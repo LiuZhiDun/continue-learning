@@ -16,7 +16,7 @@
 - M1 实现落地：systemPrompt 注入学习协议（`continue-learning:protocol`，`getSectionOrder("TOOLS_SDK")+1`，失败降级不阻断）；`cl_settings_set`（`readOnly`/`dayStartHour`/`dailyCap`/`newPerDay`/`requestRetention`/`project.default`/`reminder.enabled`/`goals`，JSON 字符串值，敏感项 confirm）；`cl_review_queue` 增 `recentProjects` 与 `goal` 进度；`store.listProjects` 与 `goalStatus` 派生；新增 `docs/M1-SPEC.md`；`test/settings.test.mjs` 5 例。
 
 - M2 实现落地：`cl_optimize`（stability 缩放拟合，≥20 条样本，网格 log-loss）、`cl_check_sources`（显式来源的 hash/存在性检测）、`cl_export`/`cl_import`（manifest + 预览/确认/备份 + updatedAt 合并）、`cl_list_cards`/`cl_search_cards`/`cl_reschedule`；`scripts/eval.mjs` 评估脚本；`ReviewLog.stabilityBefore`/`elapsedDaysBefore`；`scheduler.scale` 调度缩放；新增 `docs/M2-SPEC.md`；`test/transfer.test.mjs`、`test/optimize.test.mjs`（共 32 例）。
-- M4 实现落地：`cl_weekly`（近 7 天周摘要）、`cl_merge_candidates`（标题相似合并候选）、`cl_page_export`（页面导出到空目录，frontmatter + 关联卡）；提示词补周报/合并/导出协议；新增 `docs/M4-SPEC.md`。
+- M4 实现落地：`cl_weekly`（近 7 天周摘要）、`cl_errors`（错题视图，按错因/标签分组）、`cl_merge_candidates`（标题相似合并候选）、`cl_page_export`（页面导出到空目录，frontmatter + 关联卡）；提示词补周报/错题/合并/导出协议；新增 `docs/M4-SPEC.md`。
 - M5 实现落地：`cl_graph`（页面链接派生 Mermaid）、`cl_import_obsidian`（`::`/`#flashcard` 候选卡，只读）；提示词补图谱/导入协议；新增 `docs/M5-SPEC.md`；`test/m45.test.mjs` 5 例（共 43 例）。
 - M3 实现落地：页面层 `src/core/pages.mjs`（起草/发布/驳回/合并/墓碑，`pages.jsonl` 重放）；5 个页面工具；`[[slug]]` 解析、反向链接、关联卡变化提示；`cl_review_queue`/`cl_next_card`/`cl_finish_session` 的会话内卡片渲染（轻 UI）；新增 `docs/M3-SPEC.md`；`test/pages.test.mjs` 6 例（共 38 例）。
 

@@ -105,7 +105,7 @@
 
 - 作为 DSH bundle 安装（`dsh.bundle.patch` 指向 `cordis.patch.yml`）。
 - 插件 `apply(ctx, config)` 中通过 `ctx.effect()` 管理注册与清理；配置用 `Config` schema。
-- 暴露：M4/M5 起 26 个工具（8 个状态/会话 + 8 个 M2 + 5 个页面 + 5 个 M4/M5：周摘要/合并候选/页面导出/图谱/Obsidian 导入，见 §7）；一段 `systemPrompt.section`；轻 UI 以工具结果的会话内卡片渲染，独立侧栏面板见 ui-design.md（M4 起可选）。
+- 暴露：M4/M5 起 27 个工具（8 个状态/会话 + 8 个 M2 + 5 个页面 + 6 个 M4/M5：周摘要/错题视图/合并候选/页面导出/图谱/Obsidian 导入，见 §7）；一段 `systemPrompt.section`；轻 UI 以工具结果的会话内卡片渲染，独立侧栏面板见 ui-design.md（M4 起可选）。
 - 生命周期钩子只用于注入提示与温和提醒，不读取会话内容。
 
 ### 3.3 技术栈与关键决策
@@ -471,6 +471,7 @@ S' = S + (S'f - S)·(I/S) 或 S + (S'r - S)·(I/S)
 | `cl_page_review` | M3 | 审阅：发布/驳回/墓碑删除（三者都需确认） | `id` `action(publish/reject/delete)` `confirm` |
 | `cl_page_merge` | M3 | 合并：把 from 正文并入 into 并发布，原页保留 | `fromId` `intoId` `confirm` |
 | `cl_weekly` | M4 | 近 7 天周摘要：复习量/新增/弱项标签/按天分布/建议 | `project?` |
+| `cl_errors` | M4 | 错题视图：窗口内评分 ≤2 的复习按错因/标签分组（只读） | `windowDays?` `limit?` `project?` |
 | `cl_merge_candidates` | M4 | 同项目标题相似的合并候选（只读） | `project?` `limit?` |
 | `cl_page_export` | M4 | 页面导出到工作区（只读快照，目录必须为空） | `dir` `project?` |
 | `cl_graph` | M5 | 页面链接派生 Mermaid 图谱（只读） | `project?` |
@@ -484,7 +485,7 @@ S' = S + (S'f - S)·(I/S) 或 S + (S'r - S)·(I/S)
 | `cl_optimize` | M2 | 拟合 stability 缩放系数并写回配置 | — |
 | `cl_check_sources` | M2 | 来源失效检测（只查显式 ref） | `root?` `project?` `limit?` |
 
-v1 实现前 8 个；M2 加设置/改期/列表/检索/导出/导入/拟合/来源检测；M3 加 5 个页面工具；M4/M5 加周摘要/合并候选/页面导出/图谱/Obsidian 导入。改卡与删卡不新增工具，复用 `cl_add_cards` 的 `mode`；页面删除复用 `cl_page_review` 的 `delete`（写 tombstone）。工具只经插件持久化，不直接读写文件。
+v1 实现前 8 个；M2 加设置/改期/列表/检索/导出/导入/拟合/来源检测；M3 加 5 个页面工具；M4/M5 加周摘要/错题视图/合并候选/页面导出/图谱/Obsidian 导入。改卡与删卡不新增工具，复用 `cl_add_cards` 的 `mode`；页面删除复用 `cl_page_review` 的 `delete`（写 tombstone）。工具只经插件持久化，不直接读写文件。
 
 ### 7.2 参数与返回（摘要）
 

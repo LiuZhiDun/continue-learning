@@ -26,6 +26,7 @@
 | `cl_page_review` | 发布/驳回/删除页面（都需确认） |
 | `cl_page_merge` | 合并两页（确认后发布，原页保留） |
 | `cl_weekly` | 近 7 天周摘要（只读） |
+| `cl_errors` | 错题视图：低分复习按错因/标签分组（只读） |
 | `cl_merge_candidates` | 标题相似的合并候选 |
 | `cl_page_export` | 把页面导出到工作区（只读快照） |
 | `cl_graph` | 由页面链接派生 Mermaid 图谱 |

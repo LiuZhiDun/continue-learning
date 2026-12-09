@@ -105,6 +105,55 @@ export function coachStatus(store, opts = {}) {
 export { MASTERY };
 
 /**
+ * 错题视图（只读派生，M4）：窗口内评分 ≤2 的复习，按错因/标签分组，附最近的卡面摘要。
+ * 只展示"哪里卡住"，不展示分数（原则 P9）。
+ * @param {import("./store.mjs").Store} store
+ * @param {{project?: string|null, windowDays?: number, limit?: number, now?: Date}} [opts]
+ */
+export function errorView(store, opts = {}) {
+  const now = opts.now ?? new Date();
+  const windowDays = opts.windowDays ?? 30;
+  const project = opts.project ?? null;
+  const limit = opts.limit ?? 20;
+  const since = now.getTime() - windowDays * 86400000;
+  const inWindow = (log) =>
+    toDate(log.reviewedAt).getTime() >= since &&
+    toDate(log.reviewedAt).getTime() <= now.getTime() &&
+    (log.project ?? null) === project;
+
+  const logs = store.reviews
+    .filter((log) => inWindow(log) && log.rating <= 2)
+    .sort((a, b) => toDate(a.reviewedAt) - toDate(b.reviewedAt));
+  const cards = new Map(store.listCards().map((card) => [card.id, card]));
+
+  const byType = {};
+  const byTag = {};
+  for (const log of logs) {
+    const card = cards.get(log.cardId);
+    if (log.errorType) byType[log.errorType] = (byType[log.errorType] ?? 0) + 1;
+    for (const tag of card?.tags ?? []) byTag[tag] = (byTag[tag] ?? 0) + 1;
+  }
+
+  const recent = logs
+    .slice(-limit)
+    .reverse()
+    .map((log) => {
+      const card = cards.get(log.cardId);
+      return {
+        cardId: log.cardId,
+        front: card?.front ?? "",
+        tags: card?.tags ?? [],
+        rating: log.rating,
+        errorType: log.errorType ?? null,
+        answerSummary: log.answerSummary ?? null,
+        reviewedAt: log.reviewedAt,
+      };
+    });
+
+  return { windowDays, project, total: logs.length, byType, byTag, recent };
+}
+
+/**
  * 学习目标进度（只读派生，M1）：目标不改变到期口径，只在队列/今日页展示。
  * @param {import("./store.mjs").Store} store
  * @param {{now?: Date}} [opts]

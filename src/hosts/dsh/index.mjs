@@ -14,7 +14,7 @@ import { exportState, importState } from "../../core/transfer.mjs";
 import { fitStabilityScale } from "../../core/optimize.mjs";
 import { buildQueue, reviewStatus } from "../../core/queue.mjs";
 import { Sessions } from "../../core/sessions.mjs";
-import { coachStatus, goalStatus } from "../../core/status.mjs";
+import { coachStatus, errorView, goalStatus } from "../../core/status.mjs";
 import { backlinks as pageBacklinks, cardsChangedSince, draftPage, exportPages, getPage, graphMermaid, listPages, mergeCandidates, mergePages, resolveLinks, reviewPage } from "../../core/pages.mjs";
 import { parseObsidianFlashcards } from "../../core/obsidian.mjs";
 import { weeklySummary } from "../../core/status.mjs";
@@ -39,6 +39,7 @@ const PROMPT_TEXT = `学习协议（continue-learning）：
 - 页面（M3 起）：只在用户明确要求整理时用 cl_page_* 起草；草稿先给用户看，发布/合并必须经用户确认。
 - 设置：只经 cl_settings_set 写配置；readOnly=true 需用户确认。
 - 周报/趋势：用户问「这周怎么样」用 cl_weekly；口径与 cl_coach_status 一致，不展示分数。
+- 错题视图：用户问「总在哪些地方卡住」用 cl_errors；按错因/标签说，不展示分数。
 - 合并与导出：相似页先用 cl_merge_candidates 给候选，cl_page_merge 必须用户确认；cl_page_export 只导出到空目录，不回写。
 - 图谱与导入：cl_graph 只读派生 Mermaid；cl_import_obsidian 只产候选，确认后用 cl_add_cards 写入。`;
 
@@ -273,6 +274,41 @@ function registerTools(sctx, service) {
           return coachStatus(store, {
             now: new Date(),
             windowDays: args.windowDays ?? 30,
+            project: args.project ?? null,
+          });
+        } catch (error) {
+          throw toolError(error);
+        }
+      },
+    });
+
+    register({
+      name: "cl_errors",
+      description: "错题视图（M4，只读）：窗口内评分 ≤2 的复习，按错因/标签分组，附最近卡面摘要；用来决定下一步练什么，不展示分数。",
+      parameters: {
+        windowDays: { type: "number", description: "统计窗口天数，默认 30" },
+        limit: { type: "number", description: "最近条目上限 1–50，默认 10" },
+        project: { type: "string", description: "项目名；空字符串=通用区" },
+      },
+      output: {
+        schema: { type: "object", additionalProperties: true },
+        render(args, value) {
+          const lines = [`## 最近卡住的地方（${value.windowDays} 天，${value.total} 条）`];
+          for (const item of value.recent ?? []) {
+            const err = item.errorType ? ` · ${item.errorType}` : "";
+            lines.push(`- ${item.front}${err}${item.answerSummary ? `：${item.answerSummary}` : ""}`);
+          }
+          if (!value.recent?.length) lines.push("- 最近没有卡住的记录。");
+          return [{ type: "text", text: lines.join("\n") }];
+        },
+      },
+      async execute(args) {
+        try {
+          const { store } = await service.ready();
+          return errorView(store, {
+            now: new Date(),
+            windowDays: args.windowDays ?? 30,
+            limit: Math.min(50, Math.max(1, Number(args.limit ?? 10) || 10)),
             project: args.project ?? null,
           });
         } catch (error) {
