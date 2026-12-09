@@ -15,7 +15,9 @@ import { fitStabilityScale } from "../../core/optimize.mjs";
 import { buildQueue, reviewStatus } from "../../core/queue.mjs";
 import { Sessions } from "../../core/sessions.mjs";
 import { coachStatus, goalStatus } from "../../core/status.mjs";
-import { backlinks as pageBacklinks, cardsChangedSince, draftPage, getPage, listPages, mergePages, resolveLinks, reviewPage } from "../../core/pages.mjs";
+import { backlinks as pageBacklinks, cardsChangedSince, draftPage, exportPages, getPage, graphMermaid, listPages, mergeCandidates, mergePages, resolveLinks, reviewPage } from "../../core/pages.mjs";
+import { parseObsidianFlashcards } from "../../core/obsidian.mjs";
+import { weeklySummary } from "../../core/status.mjs";
 import { relativeDue } from "../../core/time.mjs";
 
 export const inject = ["tools", "systemPrompt"];
@@ -35,7 +37,10 @@ const PROMPT_TEXT = `学习协议（continue-learning）：
 - 模式：light 只出到期卡（≤3）；standard 到期 + 新卡（≤8）；deep 1 张、不混新卡、可展开讲解。
 - 串讲：用户说「过一遍」时，先取 3–5 张关联卡串成一条线讲清关系，再让用户复述并逐张判分；串讲不算额外卡次。
 - 页面（M3 起）：只在用户明确要求整理时用 cl_page_* 起草；草稿先给用户看，发布/合并必须经用户确认。
-- 设置：只经 cl_settings_set 写配置；readOnly=true 需用户确认。`;
+- 设置：只经 cl_settings_set 写配置；readOnly=true 需用户确认。
+- 周报/趋势：用户问「这周怎么样」用 cl_weekly；口径与 cl_coach_status 一致，不展示分数。
+- 合并与导出：相似页先用 cl_merge_candidates 给候选，cl_page_merge 必须用户确认；cl_page_export 只导出到空目录，不回写。
+- 图谱与导入：cl_graph 只读派生 Mermaid；cl_import_obsidian 只产候选，确认后用 cl_add_cards 写入。`;
 
 const SETTINGS_KEYS = Object.keys(SETTINGS_SPEC);
 
@@ -64,6 +69,20 @@ function renderCard(args, value) {
   const card = value.card ?? {};
   const remaining = value.remaining !== undefined ? `\n\n本轮还剩 **${value.remaining}** 张` : "";
   return text(`## 这张卡\n${card.front}${remaining}\n\n先自己回忆，再对照判据。`);
+}
+
+/** 会话内卡片：周摘要（M4）。 */
+function renderWeekly(args, value) {
+  const totals = value.totals ?? {};
+  const days = (value.days ?? []).map((day) => `${day.date.slice(5)} ${day.reviewed}`).join(" · ");
+  const weak = value.weakTags?.length ? `\n弱项：${value.weakTags.map((item) => `${item.tag}×${item.count}`).join("、")}` : "";
+  const rec = value.recommendations?.length ? `\n\n${value.recommendations.join("\n")}` : "";
+  return text(`## 这一周\n复习 **${totals.cards ?? 0}** 张 · 新增 **${totals.newCards ?? 0}** 张 · 没想起来 ${totals.weakReviews ?? 0} 次\n${days}${weak}${rec}`);
+}
+
+/** 会话内卡片：图谱预览（M5）。 */
+function renderGraph(args, value) {
+  return text(`## 知识图谱\n共 ${value.nodes} 页（\`\`\`mermaid 代码见返回结果，可直接贴到支持 Mermaid 的地方）\`\`\`\n\n${value.mermaid}`);
 }
 
 /** 会话内卡片：收尾摘要，不出现分数。 */
@@ -593,6 +612,94 @@ function registerTools(sctx, service) {
         try {
           const { store } = await service.ready();
           return mergePages(store, { fromId: args.fromId, intoId: args.intoId, confirm: args.confirm === true });
+        } catch (error) {
+          throw toolError(error);
+        }
+      },
+    });
+
+    register({
+      name: "cl_weekly",
+      description: "周摘要（M4，只读）：近 7 天复习量、新增卡、弱项标签、按天分布与一句建议；不展示分数。",
+      parameters: {
+        project: { type: "string", description: "项目名；空字符串=通用区；省略=全部" },
+      },
+      output: { schema: { type: "object", additionalProperties: true }, render: renderWeekly },
+      async execute(args) {
+        try {
+          const { store } = await service.ready();
+          return weeklySummary(store, { now: new Date(), project: args.project });
+        } catch (error) {
+          throw toolError(error);
+        }
+      },
+    });
+
+    register({
+      name: "cl_merge_candidates",
+      description: "合并候选（M4，只读）：同项目已发布页标题相似度 ≥0.5 的配对，供用户决定是否 cl_page_merge。",
+      parameters: {
+        project: { type: "string", description: "项目名；省略=全部" },
+        limit: { type: "number", description: "最多 5 对，默认 5" },
+      },
+      output: { schema: { type: "object", additionalProperties: true }, render: renderJson },
+      async execute(args) {
+        try {
+          const { store } = await service.ready();
+          const pairs = mergeCandidates(store, { project: args.project, limit: Math.min(10, Math.max(1, args.limit ?? 5)) });
+          return { pairs };
+        } catch (error) {
+          throw toolError(error);
+        }
+      },
+    });
+
+    register({
+      name: "cl_page_export",
+      description: "页面导出（M4）：把已发布页面写成工作区 Markdown（frontmatter + 正文 + 关联卡摘要）；只读快照，不回写。目标目录必须为空。",
+      parameters: {
+        dir: { type: "string", description: "目标目录（空或不存在）" },
+        project: { type: "string", description: "项目名；省略=全部" },
+      },
+      output: { schema: { type: "object", additionalProperties: true }, render: renderJson },
+      async execute(args) {
+        try {
+          const { store } = await service.ready();
+          return exportPages(store, { dir: args.dir, project: args.project });
+        } catch (error) {
+          throw toolError(error);
+        }
+      },
+    });
+
+    register({
+      name: "cl_graph",
+      description: "知识图谱（M5，只读）：由页面 [[链接]] 派生 Mermaid flowchart；未解析链接画成虚线。",
+      parameters: {
+        project: { type: "string", description: "项目名；省略=全部" },
+      },
+      output: { schema: { type: "object", additionalProperties: true }, render: renderGraph },
+      async execute(args) {
+        try {
+          const { store } = await service.ready();
+          return graphMermaid(store, { project: args.project });
+        } catch (error) {
+          throw toolError(error);
+        }
+      },
+    });
+
+    register({
+      name: "cl_import_obsidian",
+      description: "Obsidian 闪卡导入（M5，只读）：解析显式目录里的 `问题::答案` 与 `#flashcard`，返回候选卡；确认后用 cl_add_cards 写入。不扫子目录。",
+      parameters: {
+        dir: { type: "string", description: "Obsidian 目录（只解析目录下 .md）" },
+        limit: { type: "number", description: "最多 200 张，默认 200" },
+      },
+      output: { schema: { type: "object", additionalProperties: true }, render: renderJson },
+      async execute(args) {
+        try {
+          return parseObsidianFlashcards({ dir: args.dir, limit: args.limit });
         } catch (error) {
           throw toolError(error);
         }

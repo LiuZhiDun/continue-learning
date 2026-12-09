@@ -3,6 +3,8 @@
 // 结构（links/backlinks）由正文派生，不单独写事件；重放可重建。
 
 import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
 import { ERROR_CODES, ClError, fail, isClError } from "../contracts.mjs";
 import { localIso } from "./time.mjs";
 
@@ -268,6 +270,109 @@ export function cardsChangedSince(store, page) {
     const card = store.getCard(cardId);
     return card && String(card.updatedAt ?? "") > String(page.updatedAt ?? "");
   });
+}
+
+/**
+ * 合并候选（M4，只读）：同项目已发布页标题相似度 ≥ 阈值，或存在互链。
+ * 相似度用字符 2-gram 的 Jaccard 近似（中文友好）。
+ */
+export function mergeCandidates(store, { project, minScore = 0.5, limit = 5 } = {}) {
+  const pages = [...store.publishedPages.values()].filter(
+    (page) => project === undefined || (page.project ?? null) === (project ?? null),
+  );
+  const grams = (text) => {
+    const clean = String(text ?? "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+    const set = new Set();
+    for (let i = 0; i < clean.length - 1; i += 1) set.add(clean.slice(i, i + 2));
+    return set;
+  };
+  const score = (a, b) => {
+    const ga = grams(a);
+    const gb = grams(b);
+    if (!ga.size || !gb.size) return 0;
+    let common = 0;
+    for (const item of ga) if (gb.has(item)) common += 1;
+    return common / Math.min(ga.size, gb.size);
+  };
+  const pairs = [];
+  for (let i = 0; i < pages.length; i += 1) {
+    for (let j = i + 1; j < pages.length; j += 1) {
+      const a = pages[i];
+      const b = pages[j];
+      if ((a.mergedFrom ?? []).includes(b.id) || (b.mergedFrom ?? []).includes(a.id)) continue;
+      const s = score(a.title, b.title);
+      if (s >= minScore) {
+        pairs.push({
+          a: { id: a.id, slug: a.slug, title: a.title },
+          b: { id: b.id, slug: b.slug, title: b.title },
+          score: Math.round(s * 100) / 100,
+        });
+      }
+    }
+  }
+  return pairs.sort((x, y) => y.score - x.score).slice(0, limit);
+}
+
+/**
+ * 页面导出到工作区（M4）：Markdown 快照 + frontmatter + 关联卡摘要；只读导出，不回写。
+ * 目标目录必须为空或不存在。
+ */
+export function exportPages(store, { dir, project } = {}) {
+  if (!dir) fail(ERROR_CODES.VALIDATE, "dir 必填（导出到哪个目录）");
+  const target = path.resolve(dir);
+  if (fs.existsSync(target) && fs.readdirSync(target).length > 0) {
+    fail(ERROR_CODES.VALIDATE, "目标目录必须为空或不存在，避免覆盖已有文件");
+  }
+  const pages = [...store.publishedPages.values()].filter(
+    (page) => project === undefined || (page.project ?? null) === (project ?? null),
+  );
+  fs.mkdirSync(target, { recursive: true, mode: 0o700 });
+  const written = [];
+  for (const page of pages) {
+    const related = (page.cardIds ?? [])
+      .map((id) => store.getCard(id))
+      .filter(Boolean)
+      .map((card) => `- ${card.front}`);
+    const frontmatter = [
+      "---",
+      `id: ${page.id}`,
+      `title: ${JSON.stringify(page.title)}`,
+      `kind: ${page.kind}`,
+      `project: ${page.project ?? "null"}`,
+      `tags: [${(page.tags ?? []).map((tag) => JSON.stringify(tag)).join(", ")}]`,
+      "---",
+      "",
+    ].join("\n");
+    const body = `${frontmatter}${page.body}\n${related.length ? `\n## 关联卡\n\n${related.join("\n")}\n` : ""}`;
+    const file = path.join(target, `${page.slug}.md`);
+    fs.writeFileSync(file, body, { mode: 0o600 });
+    written.push({ slug: page.slug, file });
+  }
+  return { dir: target, pages: written.length, files: written.map((item) => item.slug) };
+}
+
+/** 知识图谱（M5，只读）：Mermaid flowchart，由页面链接派生。 */
+export function graphMermaid(store, { project } = {}) {
+  const pages = [...store.publishedPages.values()].filter(
+    (page) => project === undefined || (page.project ?? null) === (project ?? null),
+  );
+  const bySlug = new Map(pages.map((page) => [page.slug, page]));
+  const lines = ["flowchart LR"];
+  for (const page of pages) {
+    lines.push(`  ${nodeId(page.slug)}["${page.title.replace(/"/g, "'")}"]`);
+  }
+  for (const page of pages) {
+    for (const link of resolveLinks(store, page)) {
+      if (link.pageId) lines.push(`  ${nodeId(page.slug)} --> ${nodeId(link.slug)}`);
+      else if (bySlug.has(link.slug)) lines.push(`  ${nodeId(page.slug)} --> ${nodeId(link.slug)}`);
+      else lines.push(`  ${nodeId(page.slug)} -.-> ${nodeId(link.slug)}["${link.slug}（未解析）"]`);
+    }
+  }
+  return { project: project ?? null, nodes: pages.length, mermaid: lines.join("\n") };
+}
+
+function nodeId(slug) {
+  return `n_${slug.replace(/[^a-z0-9_]/g, "_")}`;
 }
 
 export { isClError, ClError };

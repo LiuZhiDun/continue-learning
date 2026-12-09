@@ -105,7 +105,7 @@
 
 - 作为 DSH bundle 安装（`dsh.bundle.patch` 指向 `cordis.patch.yml`）。
 - 插件 `apply(ctx, config)` 中通过 `ctx.effect()` 管理注册与清理；配置用 `Config` schema。
-- 暴露：M3 起 21 个工具（8 个状态/会话 + 8 个 M2 工具 + 5 个页面工具，见 §7）；一段 `systemPrompt.section`；M3 轻 UI 以工具结果的会话内卡片渲染，独立侧栏面板见 ui-design.md（M4）。
+- 暴露：M4/M5 起 26 个工具（8 个状态/会话 + 8 个 M2 + 5 个页面 + 5 个 M4/M5：周摘要/合并候选/页面导出/图谱/Obsidian 导入，见 §7）；一段 `systemPrompt.section`；轻 UI 以工具结果的会话内卡片渲染，独立侧栏面板见 ui-design.md（M4 起可选）。
 - 生命周期钩子只用于注入提示与温和提醒，不读取会话内容。
 
 ### 3.3 技术栈与关键决策
@@ -470,6 +470,11 @@ S' = S + (S'f - S)·(I/S) 或 S + (S'r - S)·(I/S)
 | `cl_page_upsert` | M3 | 起草或修订页面（只存草稿；中文标题需显式 slug） | `id?` `title` `slug?` `kind?` `body` `project?` `tags?` `cardIds?` `sources?` |
 | `cl_page_review` | M3 | 审阅：发布/驳回/墓碑删除（三者都需确认） | `id` `action(publish/reject/delete)` `confirm` |
 | `cl_page_merge` | M3 | 合并：把 from 正文并入 into 并发布，原页保留 | `fromId` `intoId` `confirm` |
+| `cl_weekly` | M4 | 近 7 天周摘要：复习量/新增/弱项标签/按天分布/建议 | `project?` |
+| `cl_merge_candidates` | M4 | 同项目标题相似的合并候选（只读） | `project?` `limit?` |
+| `cl_page_export` | M4 | 页面导出到工作区（只读快照，目录必须为空） | `dir` `project?` |
+| `cl_graph` | M5 | 页面链接派生 Mermaid 图谱（只读） | `project?` |
+| `cl_import_obsidian` | M5 | 解析 Obsidian `问题::答案`/`#flashcard` 为候选卡（只读） | `dir` `limit?` |
 | `cl_reschedule` | M2 | 改期 | `cardIds[]` `due?` `skipLearning?` |
 | `cl_settings_set` | M1 | 写配置的唯一入口：`goals`/`readOnly`/`dayStartHour`/模式默认 | `key` `value` `confirm?`（敏感项需确认） |
 | `cl_list_cards` | M2 | 列卡（分页、项目/状态过滤） | `project?` `state?` `limit?` `offset?` |
@@ -479,7 +484,7 @@ S' = S + (S'f - S)·(I/S) 或 S + (S'r - S)·(I/S)
 | `cl_optimize` | M2 | 拟合 stability 缩放系数并写回配置 | — |
 | `cl_check_sources` | M2 | 来源失效检测（只查显式 ref） | `root?` `project?` `limit?` |
 
-v1 实现前 8 个；M2 加设置/改期/列表/检索/导出/导入/拟合/来源检测；M3 加 5 个页面工具。改卡与删卡不新增工具，复用 `cl_add_cards` 的 `mode`；页面删除复用 `cl_page_review` 的 `delete`（写 tombstone）。工具只经插件持久化，不直接读写文件。
+v1 实现前 8 个；M2 加设置/改期/列表/检索/导出/导入/拟合/来源检测；M3 加 5 个页面工具；M4/M5 加周摘要/合并候选/页面导出/图谱/Obsidian 导入。改卡与删卡不新增工具，复用 `cl_add_cards` 的 `mode`；页面删除复用 `cl_page_review` 的 `delete`（写 tombstone）。工具只经插件持久化，不直接读写文件。
 
 ### 7.2 参数与返回（摘要）
 
@@ -788,7 +793,7 @@ M3 收敛建议：先做"今日 + 复习 + 收尾 + 设置"四屏 + 知识页审
 
 ## 15. 路线图
 
-> 当前进度：M0 ✅、M1 ✅、M2 ✅、M3 ✅ 已实现（`docs/M1-SPEC.md`、`docs/M2-SPEC.md`、`docs/M3-SPEC.md`）；M4–M5 待做。
+> 当前进度：M0 ✅、M1 ✅、M2 ✅、M3 ✅、M4 ✅、M5 ✅ 已实现（`docs/M1-SPEC.md`～`docs/M5-SPEC.md`）。
 
 ### M0 — 状态层与工具冒烟（1–2 天）
 
@@ -817,15 +822,17 @@ M3 收敛建议：先做"今日 + 复习 + 收尾 + 设置"四屏 + 知识页审
 - 落地说明：见 `docs/M3-SPEC.md`。偏差：独立侧栏四屏与统计页后移 M4；合并直接发布（确认后）；删除用 `delete` 墓碑。
 - 风险：中文标题 slug 派生为空 → 需显式 slug（契约已声明）。
 
-### M4 — 合并、主动性与周报（1–2 周）
+### M4 — 合并、主动性与周报（1–2 周）✅ 已实现
 
-- 范围：页面合并与冲突候选、页面导出到工作区、知识页浏览增强、收件箱视图；定时任务触发、周报、趋势、提醒。
-- 验收：提醒每天 ≤1 条；可静音；趋势口径与 `coach_status` 一致；合并必须确认、冲突给候选。
+- 范围：合并候选（标题相似度）、页面导出到工作区、周摘要、趋势口径。
+- 验收：合并候选只读、必须用户确认后 `cl_page_merge`；导出目录必须为空；周口径与 `coach_status` 一致。
+- 落地说明：见 `docs/M4-SPEC.md`。提醒/定时任务交由 DSH 计划任务（agent 触发），插件不内置调度。
 
-### M5 — 演化（按需）
+### M5 — 演化（按需）✅ 已实现（只读输出）
 
-- 范围：知识图谱视图（由页面链接派生，只读导出 Mermaid）、skill/preset 复习方法、Obsidian 语法导入。
-- 原则：L 阶段先做只读输出，不反向写。
+- 范围：知识图谱视图（页面链接派生 Mermaid）、Obsidian 语法导入（`::`/`#flashcard` → 候选卡）。
+- 原则：先只读输出，不反向写；导入只产候选，写盘仍走 `cl_add_cards`。
+- 落地说明：见 `docs/M5-SPEC.md`。
 
 ---
 

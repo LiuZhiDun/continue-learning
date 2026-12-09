@@ -139,3 +139,52 @@ export function goalStatus(store, opts = {}) {
     dueInScope,
   };
 }
+
+/**
+ * 周摘要（M4，只读）：近 7 天复习量、新增卡、弱项标签、按天分布与建议。
+ * 只派生，不落盘；口径与 coach_status 一致（不展示分数）。
+ * @param {import("./store.mjs").Store} store
+ * @param {{now?: Date, project?: string|null}} [opts]
+ */
+export function weeklySummary(store, opts = {}) {
+  const now = opts.now ?? new Date();
+  const project = opts.project === undefined ? undefined : opts.project ?? null;
+  const since = now.getTime() - 7 * 86400000;
+  const inProject = (value) => project === undefined || (value ?? null) === project;
+  const reviews = store.reviews.filter((log) => inProject(log.project) && toDate(log.reviewedAt).getTime() >= since);
+  const days = [];
+  for (let i = 6; i >= 0; i -= 1) {
+    const day = new Date(now.getTime() - i * 86400000);
+    const key = dayKey(day, store.config.dayStartHour ?? 4);
+    const reviewed = reviews.filter((log) => dayKey(toDate(log.reviewedAt), store.config.dayStartHour ?? 4) === key);
+    days.push({
+      date: key,
+      reviewed: new Set(reviewed.map((log) => log.cardId)).size,
+      again: reviewed.filter((log) => log.rating === 0 || log.rating === 1).length,
+    });
+  }
+  const weakTags = new Map();
+  for (const log of reviews.filter((item) => item.rating <= 2)) {
+    const card = store.getCard(log.cardId);
+    for (const tag of card?.tags ?? []) {
+      if (tag.startsWith("project/")) continue;
+      weakTags.set(tag, (weakTags.get(tag) ?? 0) + 1);
+    }
+  }
+  const newCards = store
+    .listCards()
+    .filter((card) => inProject(card.project) && toDate(card.createdAt ?? card.due).getTime() >= since).length;
+  const total = new Set(reviews.map((log) => log.cardId)).size;
+  const recommendations = [];
+  if (total === 0) recommendations.push("这周还没复习；从 3 张到期卡开始就够了。");
+  else if ([...weakTags.values()].some((count) => count >= 2)) {
+    recommendations.push(`弱项集中在「${[...weakTags.entries()].sort((a, b) => b[1] - a[1])[0][0]}」，下周优先复习。`);
+  } else recommendations.push("这周比较均匀；保持节奏即可。");
+  return {
+    since: localIso(new Date(since)),
+    days,
+    totals: { reviews: reviews.length, cards: total, newCards, weakReviews: reviews.filter((log) => log.rating <= 2).length },
+    weakTags: [...weakTags.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([tag, count]) => ({ tag, count })),
+    recommendations,
+  };
+}
