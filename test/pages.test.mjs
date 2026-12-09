@@ -1,0 +1,77 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { draftPage, getPage, listPages, mergePages, reviewPage, backlinks, resolveLinks } from "../src/core/pages.mjs";
+import { tempStore } from "./helpers.mjs";
+
+test("起草 → 发布需确认 → 发布后可搜到", async () => {
+  const { store } = await tempStore();
+  const draft = draftPage(store, { title: "RAG 是怎么工作的", project: "p1", body: "离线建库，在线检索。" });
+  assert.equal(draft.status, "draft");
+  assert.equal(draft.slug, "rag"); // 中文被去掉，只剩 ASCII
+  assert.throws(() => reviewPage(store, { id: draft.id, action: "publish" }), /E_VALIDATE/);
+  reviewPage(store, { id: draft.id, action: "publish", confirm: true });
+  const page = getPage(store, { id: draft.id });
+  assert.equal(page.status, "published");
+  const found = listPages(store, { query: "离线" });
+  assert.equal(found.total, 1);
+});
+
+test("中文标题需要显式 slug；重复 slug 冲突", async () => {
+  const { store } = await tempStore();
+  assert.throws(() => draftPage(store, { title: "中文标题", project: "p1", body: "x" }), /E_VALIDATE/);
+  const a = draftPage(store, { title: "A", slug: "rag", project: "p1", body: "1" });
+  reviewPage(store, { id: a.id, action: "publish", confirm: true });
+  assert.throws(
+    () => draftPage(store, { title: "B", slug: "rag", project: "p1", body: "2" }),
+    /E_CONFLICT/,
+  );
+  // 不同项目允许同 slug
+  draftPage(store, { title: "C", slug: "rag", project: "p2", body: "3" });
+});
+
+test("修订草稿替换旧草稿、驳回后可再改", async () => {
+  const { store } = await tempStore();
+  const a = draftPage(store, { title: "A", slug: "a", project: "p1", body: "v1" });
+  const b = draftPage(store, { id: a.id, title: "A", project: "p1", body: "v2" });
+  assert.equal(getPage(store, { id: a.id }).body, "v2");
+  assert.equal(b.revision, 1);
+  reviewPage(store, { id: a.id, action: "reject", confirm: true });
+  assert.equal(getPage(store, { id: a.id }).hasDraft, false);
+  const c = draftPage(store, { id: a.id, title: "A", project: "p1", body: "v3" });
+  assert.equal(c.revision, 1);
+});
+
+test("合并页面：正文并入、mergedFrom 记血缘、原页保留", async () => {
+  const { store } = await tempStore();
+  const from = draftPage(store, { title: "旧页", slug: "old", project: "p1", body: "旧内容" });
+  const into = draftPage(store, { title: "主页面", slug: "main", project: "p1", body: "主内容" });
+  reviewPage(store, { id: from.id, action: "publish", confirm: true });
+  reviewPage(store, { id: into.id, action: "publish", confirm: true });
+  assert.throws(() => mergePages(store, { fromId: from.id, intoId: into.id }), /E_VALIDATE/);
+  const merged = mergePages(store, { fromId: from.id, intoId: into.id, confirm: true });
+  assert.deepEqual(merged.mergedFrom, [from.id]);
+  const page = getPage(store, { id: into.id });
+  assert.match(page.body, /旧内容/);
+  assert.ok(getPage(store, { id: from.id }).status === "published");
+});
+
+test("链接与反向链接由正文派生", async () => {
+  const { store } = await tempStore();
+  const target = draftPage(store, { title: "Target", slug: "target", project: "p1", body: "目标页" });
+  const source = draftPage(store, { title: "Source", slug: "source", project: "p1", body: "见 [[target]]" });
+  reviewPage(store, { id: target.id, action: "publish", confirm: true });
+  reviewPage(store, { id: source.id, action: "publish", confirm: true });
+  const page = getPage(store, { id: target.id });
+  assert.deepEqual(backlinks(store, page), [{ id: source.id, slug: "source", title: "Source" }]);
+  const links = resolveLinks(store, getPage(store, { id: source.id }));
+  assert.equal(links[0].pageId, target.id);
+});
+
+test("删除是墓碑：不再出现在发布列表", async () => {
+  const { store } = await tempStore();
+  const a = draftPage(store, { title: "A", slug: "a", project: "p1", body: "x" });
+  reviewPage(store, { id: a.id, action: "publish", confirm: true });
+  reviewPage(store, { id: a.id, action: "delete", confirm: true });
+  assert.equal(listPages(store, {}).total, 0);
+  assert.throws(() => getPage(store, { id: a.id }), /E_NOT_FOUND/);
+}, );

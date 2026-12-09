@@ -12,6 +12,7 @@ export const CARDS_FILE = "cards.jsonl";
 export const REVIEWS_FILE = "reviews.jsonl";
 export const CANDIDATES_FILE = "candidates.json";
 export const NOTES_FILE = "learning_notes.md";
+export const PAGES_FILE = "pages.jsonl";
 export const BACKUPS_DIR = "backups";
 export const SCHEMA_VERSION = 1;
 
@@ -33,6 +34,12 @@ export class Store {
     this.reviews = [];
     this.reviewsByCard = new Map(); // cardId -> ReviewLog[]
     this.candidates = [];
+    /** @type {Map<string, object>} 已发布页面快照 */
+    this.publishedPages = new Map();
+    /** @type {Map<string, object>} 待审草稿（同一页最多一个） */
+    this.draftPages = new Map();
+    /** @type {Map<string, object>} 被驳回的草稿（保留以便再改） */
+    this.rejectedPages = new Map();
     this.applied = new Set(); // 幂等：type|id|at
     this.initialized = false;
   }
@@ -45,6 +52,7 @@ export class Store {
     this.warnings.push(...warnings.map((message) => ({ code: "W_CONFIG", message })));
     this.#replayCards();
     this.#replayReviews();
+    this.#replayPages();
     this.#loadCandidates();
     this.initialized = true;
     return this;
@@ -60,6 +68,36 @@ export class Store {
 
   get notesPath() {
     return path.join(this.dir, NOTES_FILE);
+  }
+
+  get pagePath() {
+    return path.join(this.dir, PAGES_FILE);
+  }
+
+  /**
+   * 追加一个页面事件（M3）：drafted/published/rejected/merged/deleted。
+   * @param {string} type
+   * @param {object|null} page
+   * @param {{id?: string, at?: string}} [extra]
+   */
+  appendPageEvent(type, page, extra = {}) {
+    const at = extra.at ?? localIso(this.now());
+    const data = page ? { page: clone(page) } : { id: extra.id };
+    this.#appendLine(this.pagePath, { v: SCHEMA_VERSION, type, at, data });
+    const id = page?.id ?? extra.id;
+    if (type === "page_drafted") this.draftPages.set(id, clone(page));
+    else if (type === "page_published" || type === "page_merged") {
+      this.publishedPages.set(id, clone(page));
+      this.draftPages.delete(id);
+      this.rejectedPages.delete(id);
+    } else if (type === "page_rejected") {
+      this.draftPages.delete(id);
+      if (page) this.rejectedPages.set(id, clone(page));
+    } else if (type === "page_deleted") {
+      this.publishedPages.delete(id);
+      this.draftPages.delete(id);
+    }
+    return at;
   }
 
   #readJsonl(file) {
@@ -102,6 +140,32 @@ export class Store {
       const list = this.reviewsByCard.get(log.cardId) ?? [];
       list.push(log);
       this.reviewsByCard.set(log.cardId, list);
+    }
+  }
+
+  #replayPages() {
+    for (const event of this.#readJsonl(this.pagePath)) {
+      const type = event?.type;
+      const page = event?.data?.page;
+      const id = page?.id ?? event?.data?.id;
+      if (!type || !id) continue;
+      const key = `${type}|${id}|${event.at ?? ""}`;
+      if (this.applied.has(key)) continue;
+      this.applied.add(key);
+      if (type === "page_drafted") {
+        if (page && typeof page === "object") this.draftPages.set(page.id, page);
+      } else if (type === "page_published" || type === "page_merged") {
+        if (page && typeof page === "object") {
+          this.publishedPages.set(page.id, page);
+          this.draftPages.delete(page.id);
+        }
+      } else if (type === "page_rejected") {
+        this.draftPages.delete(id);
+        if (page && typeof page === "object") this.rejectedPages.set(id, page);
+      } else if (type === "page_deleted") {
+        this.publishedPages.delete(id);
+        this.draftPages.delete(id);
+      }
     }
   }
 
@@ -192,7 +256,7 @@ export class Store {
     const target = path.join(this.dir, BACKUPS_DIR, `${stamp}-${label}`);
     try {
       fs.mkdirSync(target, { recursive: true, mode: 0o700 });
-      for (const file of [CARDS_FILE, REVIEWS_FILE, "config.json", CANDIDATES_FILE, NOTES_FILE]) {
+      for (const file of [CARDS_FILE, REVIEWS_FILE, "config.json", CANDIDATES_FILE, NOTES_FILE, PAGES_FILE]) {
         const source = path.join(this.dir, file);
         if (fs.existsSync(source)) fs.copyFileSync(source, path.join(target, file));
       }

@@ -105,7 +105,7 @@
 
 - 作为 DSH bundle 安装（`dsh.bundle.patch` 指向 `cordis.patch.yml`）。
 - 插件 `apply(ctx, config)` 中通过 `ctx.effect()` 管理注册与清理；配置用 `Config` schema。
-- 暴露：M2 起 16 个工具（8 个状态/会话 + 3 个设置/改期/检索/导出等 M2 工具，见 §7；M3 再加 5 个页面工具）；一段 `systemPrompt.section`、M3 起 UI 槽位（见 ui-design.md）。
+- 暴露：M3 起 21 个工具（8 个状态/会话 + 8 个 M2 工具 + 5 个页面工具，见 §7）；一段 `systemPrompt.section`；M3 轻 UI 以工具结果的会话内卡片渲染，独立侧栏面板见 ui-design.md（M4）。
 - 生命周期钩子只用于注入提示与温和提醒，不读取会话内容。
 
 ### 3.3 技术栈与关键决策
@@ -465,11 +465,11 @@ S' = S + (S'f - S)·(I/S) 或 S + (S'r - S)·(I/S)
 | `cl_coach_status` | M0 | 盲区/趋势/统计口径 | `windowDays?` |
 | `cl_add_cards` | v1 | 建卡/改卡/删卡（删需确认） | `cards[]` `mode?(create/update/delete)` `project?` `sessionId?` `confirm?` |
 | `cl_note` | M0 | 教练笔记 | `text` `project?` |
-| `cl_page_get` | M3 | 读取页面（发布版 + 修订历史 + links/backlinks/stale） | `pageId` 或 `slug`+`project` |
-| `cl_page_search` | M3 | 搜页面（标题/正文/标签/关联卡） | `query` `project?` `kind?` `limit?` |
-| `cl_page_upsert` | M3 | 起草或修订页面（只存草稿） | `pageId?` `title` `slug`(create 必填) `kind?` `body` `project?` `tags?` `cardIds?` |
-| `cl_page_review` | M3 | 审阅草稿：列出/通过/驳回/下架 | `action` `pageId?` `note?` |
-| `cl_page_merge` | M4 | 合并成草稿（不直接生效） | `pageIds[]` `title?` `body?` `project?` |
+| `cl_page_get` | M3 | 读取页面（正文 + 派生 links/backlinks + 关联卡是否变化 + 是否有草稿） | `id?` 或 `slug`+`project` |
+| `cl_page_list` | M3 | 列/搜页面（默认只看已发布，可看草稿） | `query?` `project?` `status?` `kind?` `limit?` `offset?` |
+| `cl_page_upsert` | M3 | 起草或修订页面（只存草稿；中文标题需显式 slug） | `id?` `title` `slug?` `kind?` `body` `project?` `tags?` `cardIds?` `sources?` |
+| `cl_page_review` | M3 | 审阅：发布/驳回/墓碑删除（三者都需确认） | `id` `action(publish/reject/delete)` `confirm` |
+| `cl_page_merge` | M3 | 合并：把 from 正文并入 into 并发布，原页保留 | `fromId` `intoId` `confirm` |
 | `cl_reschedule` | M2 | 改期 | `cardIds[]` `due?` `skipLearning?` |
 | `cl_settings_set` | M1 | 写配置的唯一入口：`goals`/`readOnly`/`dayStartHour`/模式默认 | `key` `value` `confirm?`（敏感项需确认） |
 | `cl_list_cards` | M2 | 列卡（分页、项目/状态过滤） | `project?` `state?` `limit?` `offset?` |
@@ -479,7 +479,7 @@ S' = S + (S'f - S)·(I/S) 或 S + (S'r - S)·(I/S)
 | `cl_optimize` | M2 | 拟合 stability 缩放系数并写回配置 | — |
 | `cl_check_sources` | M2 | 来源失效检测（只查显式 ref） | `root?` `project?` `limit?` |
 
-v1 实现前 8 个；M2 加设置/改期/列表/检索/导出/导入/拟合/来源检测；M3 加 5 个页面工具。改卡与删卡不新增工具，复用 `cl_add_cards` 的 `mode`；页面下架复用 `cl_page_review` 的 `retire`。工具只经插件持久化，不直接读写文件。
+v1 实现前 8 个；M2 加设置/改期/列表/检索/导出/导入/拟合/来源检测；M3 加 5 个页面工具。改卡与删卡不新增工具，复用 `cl_add_cards` 的 `mode`；页面删除复用 `cl_page_review` 的 `delete`（写 tombstone）。工具只经插件持久化，不直接读写文件。
 
 ### 7.2 参数与返回（摘要）
 
@@ -503,13 +503,13 @@ v1 实现前 8 个；M2 加设置/改期/列表/检索/导出/导入/拟合/来�
 - `skip: true`：跳过当前卡——不写 ReviewLog、不计入 limit、本会话不再出、下次照常到期；
 - `retry: true`：立即重出同一张（不写日志），连续最多 2 次，之后按跳过处理。
 
-`cl_add_cards` 返回 `{ created[], updated[], deleted[], skipped[] }`：`mode` 默认 `create`；`update` 只改 front/back/criteria/tags/source，不动调度字段；`delete` 写 `card_deleted` tombstone，幂等，必须带 `confirm: true`。`cl_page_review` 的 `action` 增加 `retire`（下架，不硬删）。
+`cl_add_cards` 返回 `{ created[], updated[], deleted[], skipped[] }`：`mode` 默认 `create`；`update` 只改 front/back/criteria/tags/source，不动调度字段；`delete` 写 `card_deleted` tombstone，幂等，必须带 `confirm: true`。`cl_page_review` 的 `action` 为 `publish/reject/delete`（delete 写墓碑，不硬删）。
 
 `cl_record_review` 返回：`{ nextDue, intervalDays, state, reps }`（内部字段，agent 不展示）。
 
 `cl_finish_session` 返回：`{ cardsCovered: [...front 摘要], weakPoints: [...], seed: "...", nextDueAt }`。
 
-`cl_page_get` 返回 `{ kind, title, body, cardIds, sources, links[], backlinks[], staleCards? }`。`cl_page_upsert` 返回 `{ pageId, kind, revision, status: "draft" }`；`cl_page_review` 返回 `{ pageId, status, publishedRevision? }`；`cl_page_merge` 返回 `{ draftId, mergedFrom }`（合并稿只能经 review 生效）。
+`cl_page_get` 返回 `{ page, links[], backlinks[], cardsChanged }`：`page` 含 `id/slug/kind/title/project/tags/body/cardIds/sources/status/revision/updatedAt` 与 `publishedRevision`/`hasDraft`。`cl_page_upsert` 返回 `{ id, slug, status: "draft", revision, title }`；`cl_page_review` 返回 `{ id, status, revision? }`；`cl_page_merge` 返回 `{ id, status, revision, mergedFrom[] }`（合并即发布，必须用户确认）。
 
 ### 7.3 调用次数
 
@@ -624,7 +624,7 @@ v1 实现前 8 个；M2 加设置/改期/列表/检索/导出/导入/拟合/来�
 3. **审阅**：`cl_page_review` 列草稿；用户 approve 才 `published`，reject 归档可重提；同一页最多一个待审草稿。
 4. **反哺**：卡片 `source` 可指向页面；页面 `cardIds` 反向索引；从页面起草候选卡用 `cl_add_cards`，不自动建卡。
 5. **漂移**：发布后关联卡被改，读取时标"关联卡已变化"，不自动改正文。
-6. **合并**：`cl_page_merge` 只产出合并草稿（带 `mergedFrom`），必须 review 确认；检测到同主题相似页时返回候选，不静默覆盖。
+6. **合并**：`cl_page_merge` 把来源页正文并入目标页并直接发布（必须用户确认，带 `mergedFrom`）；检测到同主题相似页时先提示，不静默覆盖；原页保留。
 7. **导出**：页面可显式导出到用户工作区（Markdown）；插件不扫描、不自动同步外部编辑。
 
 ### 8.7 思维方法论（哲学姿态，M2 可评估）
@@ -788,7 +788,7 @@ M3 收敛建议：先做"今日 + 复习 + 收尾 + 设置"四屏 + 知识页审
 
 ## 15. 路线图
 
-> 当前进度：M0 ✅、M1 ✅、M2 ✅ 已实现（`docs/M1-SPEC.md`、`docs/M2-SPEC.md`）；M3–M5 待做。
+> 当前进度：M0 ✅、M1 ✅、M2 ✅、M3 ✅ 已实现（`docs/M1-SPEC.md`、`docs/M2-SPEC.md`、`docs/M3-SPEC.md`）；M4–M5 待做。
 
 ### M0 — 状态层与工具冒烟（1–2 天）
 
@@ -810,10 +810,12 @@ M3 收敛建议：先做"今日 + 复习 + 收尾 + 设置"四屏 + 知识页审
 - 验收：参数 fitting 有 golden test；项目串味为零；评估脚本可跑。
 - 落地说明：见 `docs/M2-SPEC.md`（`cl_optimize`/`cl_check_sources`/`cl_export`/`cl_import`/`cl_list_cards`/`cl_search_cards`/`cl_reschedule`、`scripts/eval.mjs` 与 golden test）。
 
-### M3 — 页面层与 UI（3 周）
+### M3 — 页面层与 UI（3 周）✅ 已实现
 
-- 范围：页面工具（`get/search/upsert/review`）、草稿审阅与知识页最小 UI、UI 四屏（今日/复习/收尾/设置）、导出/导入、项目配置、统计口径、统计页（热力图/到期预测/掌握度趋势）、串讲入口、首跑引导、只读横幅、逾期展示、最近项目下拉。
-- 验收：草稿→批准→发布可重放；搜索命中标题/正文/标签/关联卡；UI 可用、导出可导入回放一致。
+- 范围：页面工具（`upsert/get/list/review/merge`）、草稿审阅与合并；轻 UI 以工具结果会话内卡片渲染（今日/出题/收尾）；导出/导入 M2 已覆盖。
+- 验收：草稿→批准→发布可重放；`[[slug]]`/backlinks 派生正确；合并必须确认且原页保留。
+- 落地说明：见 `docs/M3-SPEC.md`。偏差：独立侧栏四屏与统计页后移 M4；合并直接发布（确认后）；删除用 `delete` 墓碑。
+- 风险：中文标题 slug 派生为空 → 需显式 slug（契约已声明）。
 
 ### M4 — 合并、主动性与周报（1–2 周）
 

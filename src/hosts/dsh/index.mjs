@@ -15,6 +15,7 @@ import { fitStabilityScale } from "../../core/optimize.mjs";
 import { buildQueue, reviewStatus } from "../../core/queue.mjs";
 import { Sessions } from "../../core/sessions.mjs";
 import { coachStatus, goalStatus } from "../../core/status.mjs";
+import { backlinks as pageBacklinks, cardsChangedSince, draftPage, getPage, listPages, mergePages, resolveLinks, reviewPage } from "../../core/pages.mjs";
 import { relativeDue } from "../../core/time.mjs";
 
 export const inject = ["tools", "systemPrompt"];
@@ -42,6 +43,34 @@ const text = (value) => [{ type: "text", text: typeof value === "string" ? value
 
 function renderJson(args, value) {
   return text(value);
+}
+
+/** 会话内卡片：今日队列摘要（M3 轻 UI）。 */
+function renderQueue(args, value) {
+  const due = value.due ?? {};
+  const fresh = value.new ?? {};
+  const goal = value.goal
+    ? `\n目标：**${value.goal.title}** · 还剩 ${value.goal.daysLeft} 天 · 本周 ${value.goal.doneThisWeek} 张`
+    : "";
+  const streak = value.streak?.days ? `\n连续 ${value.streak.days} 天` : "";
+  return text(
+    `## 今天\n到期 **${due.total ?? 0}** 张${due.overdue ? `（其中逾 ${due.overdue}）` : ""} · 还可学 **${fresh.quotaLeft ?? 0}** 张新卡\n今天已完成 ${value.todayDone ?? 0} 张${streak}${goal}`,
+  );
+}
+
+/** 会话内卡片：出题面板；不展示 back/criteria（留给回忆之后）。 */
+function renderCard(args, value) {
+  if (value.done) return text(`本轮结束：${value.reason ?? "没有可取的卡"}`);
+  const card = value.card ?? {};
+  const remaining = value.remaining !== undefined ? `\n\n本轮还剩 **${value.remaining}** 张` : "";
+  return text(`## 这张卡\n${card.front}${remaining}\n\n先自己回忆，再对照判据。`);
+}
+
+/** 会话内卡片：收尾摘要，不出现分数。 */
+function renderFinish(args, value) {
+  const weak = value.weakPoints?.length ? `\n弱项：${value.weakPoints.join("、")}` : "";
+  const next = value.nextDueAt ? `\n下次：${relativeDue(value.nextDueAt)}` : "";
+  return text(`## 收尾\n这轮过了 **${value.reviewed}** 张${weak}\n\n${value.seed}${next}`);
 }
 
 function toolError(error) {
@@ -85,7 +114,7 @@ function registerTools(sctx, service) {
       parameters: {
         project: { type: "string", description: "项目名；空字符串表示通用区。由调用方显式传入，不自动推断。" },
       },
-      output: { schema: { type: "object", additionalProperties: true }, render: renderJson },
+      output: { schema: { type: "object", additionalProperties: true }, render: renderQueue },
       async execute(args) {
         try {
           const { store } = await service.ready();
@@ -142,7 +171,7 @@ function registerTools(sctx, service) {
         skip: { type: "boolean", description: "跳过当前卡" },
         retry: { type: "boolean", description: "重出当前卡（不评分）" },
       },
-      output: { schema: { type: "object", additionalProperties: true }, render: renderJson },
+      output: { schema: { type: "object", additionalProperties: true }, render: renderCard },
       async execute(args) {
         try {
           const { sessions } = await service.ready();
@@ -200,7 +229,7 @@ function registerTools(sctx, service) {
         sessionId: { type: "string", description: "会话 id" },
         abandoned: { type: "boolean", description: "用户主动结束（不惩罚、不补卡）" },
       },
-      output: { schema: { type: "object", additionalProperties: true }, render: renderJson },
+      output: { schema: { type: "object", additionalProperties: true }, render: renderFinish },
       async execute(args) {
         try {
           const { sessions } = await service.ready();
@@ -433,6 +462,137 @@ function registerTools(sctx, service) {
           }
           const counts = results.reduce((acc, item) => ((acc[item.status] = (acc[item.status] ?? 0) + 1), acc), {});
           return { checked: results.length, counts, items: results };
+        } catch (error) {
+          throw toolError(error);
+        }
+      },
+    });
+
+    register({
+      name: "cl_page_upsert",
+      description:
+        "起草/修订页面（M3，只写草稿，不发布）。一页一个概念；正文由用户与 agent 提供，插件不生成。传 id 表示修订已有页；新页不要传 id。",
+      parameters: {
+        id: { type: "string", description: "修订已有页面时传" },
+        title: { type: "string", description: "页面标题（必填）" },
+        slug: { type: "string", description: "可选，默认由标题生成；项目内唯一" },
+        kind: { type: "string", enum: ["concept", "moc", "index"], description: "默认 concept" },
+        project: { type: "string", description: "项目名；空字符串=通用区" },
+        body: { type: "string", description: "Markdown 正文（必填），允许 [[slug]]" },
+        tags: { type: "array", items: { type: "string" }, description: "标签" },
+        cardIds: { type: "array", items: { type: "string" }, description: "关联卡 id" },
+        sources: { type: "array", items: { type: "object", additionalProperties: false }, description: "页面来源（结构同卡片的 source）" },
+      },
+      output: { schema: { type: "object", additionalProperties: true }, render: renderJson },
+      async execute(args) {
+        try {
+          const { store } = await service.ready();
+          const page = draftPage(store, {
+            id: args.id,
+            title: args.title,
+            slug: args.slug,
+            kind: args.kind,
+            project: args.project ?? null,
+            body: args.body,
+            tags: args.tags,
+            cardIds: args.cardIds,
+            sources: args.sources,
+          });
+          return { id: page.id, slug: page.slug, status: "draft", revision: page.revision, title: page.title };
+        } catch (error) {
+          throw toolError(error);
+        }
+      },
+    });
+
+    register({
+      name: "cl_page_get",
+      description: "读一页（M3）：id 或 slug+project 定位；返回正文、结构派生链接、反向链接、关联卡是否变化、是否有待审草稿。",
+      parameters: {
+        id: { type: "string", description: "页面 id" },
+        slug: { type: "string", description: "页面 slug（需配合 project）" },
+        project: { type: "string", description: "项目名；空字符串=通用区" },
+      },
+      output: { schema: { type: "object", additionalProperties: true }, render: renderJson },
+      async execute(args) {
+        try {
+          const { store } = await service.ready();
+          const page = getPage(store, { id: args.id, slug: args.slug, project: args.project });
+          return {
+            page,
+            links: resolveLinks(store, page),
+            backlinks: pageBacklinks(store, page),
+            cardsChanged: cardsChangedSince(store, page),
+          };
+        } catch (error) {
+          throw toolError(error);
+        }
+      },
+    });
+
+    register({
+      name: "cl_page_list",
+      description: "列/搜页面（M3，只读）：默认只看已发布；status=draft 看草稿。",
+      parameters: {
+        query: { type: "string", description: "标题/正文/标签关键词" },
+        project: { type: "string", description: "项目名；空字符串=通用区；省略=全部" },
+        status: { type: "string", enum: ["published", "draft"], description: "默认 published" },
+        kind: { type: "string", enum: ["concept", "moc", "index"] },
+        limit: { type: "number", description: "1–100，默认 20" },
+        offset: { type: "number", description: "跳过条数" },
+      },
+      output: { schema: { type: "object", additionalProperties: true }, render: renderJson },
+      async execute(args) {
+        try {
+          const { store } = await service.ready();
+          return listPages(store, {
+            query: args.query,
+            project: args.project,
+            status: args.status ?? "published",
+            kind: args.kind,
+            limit: Math.min(100, Math.max(1, args.limit ?? 20)),
+            offset: Math.max(0, args.offset ?? 0),
+          });
+        } catch (error) {
+          throw toolError(error);
+        }
+      },
+    });
+
+    register({
+      name: "cl_page_review",
+      description:
+        "审阅页面（M3）：publish 发布草稿、reject 驳回草稿、delete 墓碑删除；三者都必须用户确认（confirm:true）。发布前把草稿给用户看。",
+      parameters: {
+        id: { type: "string", description: "页面 id" },
+        action: { type: "string", enum: ["publish", "reject", "delete"], description: "publish/reject/delete" },
+        confirm: { type: "boolean", description: "必须为 true（用户确认后）" },
+      },
+      output: { schema: { type: "object", additionalProperties: true }, render: renderJson },
+      async execute(args) {
+        try {
+          const { store } = await service.ready();
+          return reviewPage(store, { id: args.id, action: args.action, confirm: args.confirm === true });
+        } catch (error) {
+          throw toolError(error);
+        }
+      },
+    });
+
+    register({
+      name: "cl_page_merge",
+      description:
+        "合并页面（M3）：把 fromId 正文并入 intoId 并发布，原页保留（mergedFrom 记血缘）；必须用户确认。",
+      parameters: {
+        fromId: { type: "string", description: "被合并的页面 id" },
+        intoId: { type: "string", description: "接收内容的页面 id" },
+        confirm: { type: "boolean", description: "必须为 true（用户确认后）" },
+      },
+      output: { schema: { type: "object", additionalProperties: true }, render: renderJson },
+      async execute(args) {
+        try {
+          const { store } = await service.ready();
+          return mergePages(store, { fromId: args.fromId, intoId: args.intoId, confirm: args.confirm === true });
         } catch (error) {
           throw toolError(error);
         }

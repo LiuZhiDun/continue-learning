@@ -1,0 +1,273 @@
+// 页面层（M3）：Page 的草稿/发布/驳回/合并/删除与结构派生。
+// 正文只由 agent/用户提供；插件负责存储、审阅、合并、检索（DESIGN §4.6）。
+// 结构（links/backlinks）由正文派生，不单独写事件；重放可重建。
+
+import crypto from "node:crypto";
+import { ERROR_CODES, ClError, fail, isClError } from "../contracts.mjs";
+import { localIso } from "./time.mjs";
+
+export const PAGE_KINDS = Object.freeze(["concept", "moc", "index"]);
+export const PAGE_STATUSES = Object.freeze(["draft", "published", "rejected", "deleted"]);
+export const MAX_BODY = 20000;
+
+const WIKILINK = /\[\[([a-z0-9][a-z0-9-]{0,79})\]\]/g;
+
+/** @param {string} title */
+export function slugify(title) {
+  const slug = String(title ?? "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 80);
+  return slug;
+}
+
+function assertSlug(slug) {
+  if (!/^[a-z0-9][a-z0-9-]{0,79}$/.test(slug)) {
+    fail(ERROR_CODES.VALIDATE, `slug 不合法：「${slug}」只能用 a-z/0-9/-，以字母或数字开头，≤80 字符`);
+  }
+}
+
+function assertText(value, name, max) {
+  if (typeof value !== "string" || !value.trim()) fail(ERROR_CODES.VALIDATE, `${name} 必填（非空字符串）`);
+  if (value.length > max) fail(ERROR_CODES.VALIDATE, `${name} 超过 ${max} 字符`);
+  return value.trim();
+}
+
+/** 该 project 内某 slug 是否已被另一页发布（冲突检测）。 */
+function conflictsWithPublished(pages, { id, slug, project }) {
+  for (const page of pages) {
+    if (page.id === id) continue;
+    if (page.slug !== slug) continue;
+    if ((page.project ?? null) !== (project ?? null)) continue;
+    return page;
+  }
+  return null;
+}
+
+/**
+ * 起草新页面，或为已有页面起草一版新草稿。
+ * 同一页最多一个待审草稿；再次起草即替换旧草稿。
+ * @param {import("./store.mjs").Store} store
+ * @param {object} input
+ * @param {string} input.title
+ * @param {string} [input.slug]
+ * @param {string} [input.kind]
+ * @param {string|null} [input.project]
+ * @param {string} input.body
+ * @param {string[]} [input.tags]
+ * @param {string[]} [input.cardIds]
+ * @param {object[]} [input.sources]
+ * @param {string} [input.id] 更新已有页面时传
+ */
+export function draftPage(store, input) {
+  if (store.config.readOnly) fail(ERROR_CODES.READ_ONLY, "当前是只读模式，未写入页面");
+  const title = assertText(input.title, "title", 200);
+  const body = assertText(input.body, "body", MAX_BODY);
+  const kind = input.kind ?? "concept";
+  if (!PAGE_KINDS.includes(kind)) fail(ERROR_CODES.VALIDATE, `kind 只能是 ${PAGE_KINDS.join("/")}`);
+  const project = input.project ?? null;
+  if (project !== null && typeof project !== "string") fail(ERROR_CODES.VALIDATE, "project 必须是字符串或 null");
+
+  const published = store.publishedPages;
+  const id = input.id ?? crypto.randomUUID();
+  const previous =
+    published.get(id) ?? store.draftPages.get(id) ?? store.rejectedPages.get(id) ?? null;
+  if (input.id && !previous && !published.has(id)) {
+    fail(ERROR_CODES.NOT_FOUND, `页面不存在：${id}（新页面不要传 id）`);
+  }
+  const slug = (input.slug ?? previous?.slug ?? slugify(title)) || "";
+  assertSlug(slug);
+  const clash = conflictsWithPublished([...published.values()], { id, slug, project });
+  if (clash) fail(ERROR_CODES.CONFLICT, `slug「${slug}」已被页面《${clash.title}》占用（${clash.id}）`);
+
+  const now = localIso(store.now());
+  const page = {
+    id,
+    slug,
+    kind,
+    project,
+    title,
+    tags: Array.isArray(input.tags) ? input.tags : previous?.tags ?? [],
+    body,
+    cardIds: Array.isArray(input.cardIds) ? input.cardIds : previous?.cardIds ?? [],
+    sources: Array.isArray(input.sources) ? input.sources : previous?.sources ?? [],
+    status: "draft",
+    revision: (published.get(id)?.revision ?? 0) + 1,
+    createdAt: previous?.createdAt ?? now,
+    updatedAt: now,
+  };
+  store.appendPageEvent("page_drafted", page);
+  return page;
+}
+
+/**
+ * 取一页：id 优先，其次 slug（需 project 定位）。
+ * 有草稿时返回草稿，同时带 publishedRevision 供对照。
+ */
+export function getPage(store, { id, slug, project } = {}) {
+  let page = null;
+  if (id) {
+    page =
+      store.draftPages.get(id) ??
+      store.publishedPages.get(id) ??
+      store.rejectedPages.get(id) ??
+      null;
+  }
+  else if (slug) {
+    const all = [
+      ...store.draftPages.values(),
+      ...store.publishedPages.values(),
+      ...store.rejectedPages.values(),
+    ];
+    page = all.find((p) => p.slug === slug && (project === undefined || (p.project ?? null) === (project ?? null))) ?? null;
+  }
+  if (!page) fail(ERROR_CODES.NOT_FOUND, `页面不存在：${id ?? slug ?? "（未指定）"}`);
+  const published = store.publishedPages.get(page.id) ?? null;
+  const draft = store.draftPages.get(page.id) ?? null;
+  const rejected = store.rejectedPages.get(page.id) ?? null;
+  const view = draft ?? published ?? rejected;
+  return {
+    ...view,
+    status: draft ? "draft" : published ? "published" : "rejected",
+    publishedRevision: published?.revision ?? null,
+    hasDraft: Boolean(draft),
+  };
+}
+
+/**
+ * 列表/搜索。默认只看已发布；status=draft 看草稿。
+ * @param {import("./store.mjs").Store} store
+ */
+export function listPages(store, { query, project, status = "published", kind, limit = 20, offset = 0 } = {}) {
+  const q = String(query ?? "").trim().toLowerCase();
+  if (!PAGE_STATUSES.includes(status)) fail(ERROR_CODES.VALIDATE, `status 只能是 ${PAGE_STATUSES.join("/")}`);
+  const pool = status === "draft" ? [...store.draftPages.values()] : [...store.publishedPages.values()];
+  const out = pool
+    .filter((page) => project === undefined || (page.project ?? null) === (project ?? null))
+    .filter((page) => !kind || page.kind === kind)
+    .filter((page) => {
+      if (!q) return true;
+      return [page.title, page.body, ...(page.tags ?? [])].join("\n").toLowerCase().includes(q);
+    })
+    .sort((a, b) => String(b.updatedAt ?? "").localeCompare(String(a.updatedAt ?? "")));
+  const total = out.length;
+  return {
+    total,
+    offset,
+    limit,
+    items: out.slice(offset, offset + limit).map((page) => ({
+      id: page.id,
+      slug: page.slug,
+      kind: page.kind,
+      title: page.title,
+      project: page.project,
+      tags: page.tags ?? [],
+      revision: page.revision,
+      updatedAt: page.updatedAt,
+    })),
+  };
+}
+
+/**
+ * 审阅：publish 发布草稿；reject 驳回草稿；delete 墓碑删除。
+ * publish/merge 必须 confirm:true（由工具层强制，这里再校验一次）。
+ */
+export function reviewPage(store, { id, action, confirm } = {}) {
+  if (!id) fail(ERROR_CODES.VALIDATE, "id 必填");
+  if (!["publish", "reject", "delete"].includes(action)) {
+    fail(ERROR_CODES.VALIDATE, `action 只能是 publish/reject/delete`);
+  }
+  if (confirm !== true) fail(ERROR_CODES.VALIDATE, `${action} 页面需要用户确认：请带 confirm:true 再执行`);
+  if (store.config.readOnly) fail(ERROR_CODES.READ_ONLY, "当前是只读模式，未修改页面");
+  const draft = store.draftPages.get(id) ?? null;
+  const published = store.publishedPages.get(id) ?? null;
+  if (!draft && !published) fail(ERROR_CODES.NOT_FOUND, `页面不存在：${id}`);
+  const now = localIso(store.now());
+
+  if (action === "publish") {
+    if (!draft) fail(ERROR_CODES.STATE, "没有待审草稿可发布；先 cl_page_upsert 起草");
+    const page = { ...draft, status: "published", updatedAt: now };
+    store.appendPageEvent("page_published", page);
+    return { id, status: "published", revision: page.revision };
+  }
+  if (action === "reject") {
+    if (!draft) fail(ERROR_CODES.STATE, "没有待审草稿可驳回");
+    store.appendPageEvent("page_rejected", { ...draft, status: "rejected" }, { id });
+    return { id, status: published ? "published" : "rejected", rejectedRevision: draft.revision };
+  }
+  // delete：墓碑，不物理删
+  store.appendPageEvent("page_deleted", null, { id });
+  return { id, status: "deleted" };
+}
+
+/**
+ * 合并：把 from 页正文并入 into 页并发布 into；原页保留，血缘写 mergedFrom。
+ * 必须用户确认。
+ */
+export function mergePages(store, { fromId, intoId, confirm } = {}) {
+  if (!fromId || !intoId) fail(ERROR_CODES.VALIDATE, "fromId 与 intoId 都必填");
+  if (fromId === intoId) fail(ERROR_CODES.VALIDATE, "不能把页面合并到它自己");
+  if (confirm !== true) fail(ERROR_CODES.VALIDATE, "合并页面需要用户确认：请带 confirm:true 再执行");
+  if (store.config.readOnly) fail(ERROR_CODES.READ_ONLY, "当前是只读模式，未合并页面");
+
+  const from = store.draftPages.get(fromId) ?? store.publishedPages.get(fromId) ?? null;
+  const into = store.publishedPages.get(intoId) ?? store.draftPages.get(intoId) ?? null;
+  if (!from) fail(ERROR_CODES.NOT_FOUND, `来源页面不存在：${fromId}`);
+  if (!into) fail(ERROR_CODES.NOT_FOUND, `目标页面不存在：${intoId}`);
+  if ((from.project ?? null) !== (into.project ?? null)) {
+    fail(ERROR_CODES.CONFLICT, "不支持跨项目合并（防串味）");
+  }
+
+  const now = localIso(store.now());
+  const mergedBody = `${into.body}\n\n## 来自《${from.title}》\n\n${from.body}`.slice(0, MAX_BODY);
+  const page = {
+    ...into,
+    status: "published",
+    body: mergedBody,
+    mergedFrom: [...new Set([...(into.mergedFrom ?? []), fromId])],
+    revision: (into.revision ?? 0) + 1,
+    updatedAt: now,
+  };
+  store.appendPageEvent("page_merged", page);
+  return { id: intoId, status: "published", revision: page.revision, mergedFrom: page.mergedFrom };
+}
+
+/** 正文里的 [[slug]]（去重，保持出现顺序）。 */
+export function parseLinks(body) {
+  const out = [];
+  for (const match of String(body ?? "").matchAll(WIKILINK)) {
+    if (!out.includes(match[1])) out.push(match[1]);
+  }
+  return out;
+}
+
+/** 解析链接：同 project 已发布页优先；未解析保留 slug。 */
+export function resolveLinks(store, page) {
+  const slugs = parseLinks(page.body);
+  const pool = [...store.publishedPages.values()];
+  return slugs.map((slug) => {
+    const target =
+      pool.find((p) => p.slug === slug && (p.project ?? null) === (page.project ?? null)) ?? null;
+    return { slug, pageId: target?.id ?? null, title: target?.title ?? null };
+  });
+}
+
+/** 反向链接：哪些已发布页正文里出现了指向本页 slug 的 [[链接]]。 */
+export function backlinks(store, page) {
+  const pool = [...store.publishedPages.values()];
+  return pool
+    .filter((other) => other.id !== page.id && (other.project ?? null) === (page.project ?? null))
+    .filter((other) => parseLinks(other.body).includes(page.slug))
+    .map((other) => ({ id: other.id, slug: other.slug, title: other.title }));
+}
+
+/** 关联卡在页面最后一次更新后是否被改过（只提示，不回写正文）。 */
+export function cardsChangedSince(store, page) {
+  return (page.cardIds ?? []).some((cardId) => {
+    const card = store.getCard(cardId);
+    return card && String(card.updatedAt ?? "") > String(page.updatedAt ?? "");
+  });
+}
+
+export { isClError, ClError };
