@@ -17,6 +17,9 @@
 - §18 功能边界决议：四键与 0–5、项目上下文、改/删卡、跳过/重出/稍后、三种模式矩阵、逾期口径、导出/导入/只读/删除、首次使用。
 - 工具契约：`cl_add_cards.mode`（create/update/delete）、`cl_next_card.skip`/`retry`、`cl_page_review.retire`、P1 `cl_import`；`Card.updatedAt`；导出包结构（`manifest.json` + 各 JSONL）与导入冲突规则（同 id 取较新、同 slug 自动 `slug-2`）。
 - UI：知识页三屏（列表/阅读/草稿审阅）、收件箱、逾期弱提示、只读横幅、最近项目下拉（M1）、删除学习记录入口。
+- 教学法菜单扩展（复述/对比/例题/苏格拉底/概念图整理）与串讲协议；掌握度/错题本/置信度校准（`ReviewLog.confidence`/`errorType`，派生视图不建表）。
+- 学习目标与计划（`config.goals` + `cl_settings_set`）；统计与预测（热力图/遗忘曲线/到期预测，只读派生）；概念图由页面链接派生（M5 只读导出）。
+- §17.4「讨论结论与章节对照」：逐条列出讨论主题落在哪一节、未落的原因。
 
 ### Changed
 
