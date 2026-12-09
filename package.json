@@ -1,6 +1,6 @@
 {
   "name": "continue-learning",
-  "version": "0.1.0-rc.1",
+  "version": "0.0.1-rc.1",
   "description": "Learning continuity plugin for DSH: local state, agent-graded, FSRS-scheduled.",
   "type": "module",
   "license": "MIT",
