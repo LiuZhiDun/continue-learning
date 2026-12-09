@@ -13,6 +13,7 @@
 - `locale/{en,zh}.json`、`docs/DETAIL.md`、`icon.svg`；`scripts/acceptance.sh` 与 `eslint.config.mjs`；7 个测试文件 22 例。
 - 本机联调：bundle 装入 Windows 桌面 profile，建卡 → 复习 → 收尾 → 教练状态全链路通过；状态 JSONL 可重放。
 - 规格回写：`docs/M0-SPEC.md` §8 记录实现偏差（ts-fsrs 步进语义、schema `additionalProperties`、状态目录回退、显式测试文件列表）。
+- M1 实现落地：systemPrompt 注入学习协议（`continue-learning:protocol`，`getSectionOrder("TOOLS_SDK")+1`，失败降级不阻断）；`cl_settings_set`（`readOnly`/`dayStartHour`/`dailyCap`/`newPerDay`/`requestRetention`/`project.default`/`reminder.enabled`/`goals`，JSON 字符串值，敏感项 confirm）；`cl_review_queue` 增 `recentProjects` 与 `goal` 进度；`store.listProjects` 与 `goalStatus` 派生；新增 `docs/M1-SPEC.md`；`test/settings.test.mjs` 5 例。
 
 ### Changed
 

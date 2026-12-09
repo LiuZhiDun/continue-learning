@@ -218,6 +218,37 @@ export class Store {
   cardReviews(cardId) {
     return this.reviewsByCard.get(cardId) ?? [];
   }
+
+  /** 项目列表：从卡与复习派生，按最近活动倒序（M1 项目选择入口）。 */
+  listProjects({ limit = 5 } = {}) {
+    const map = new Map();
+    const ensure = (project) => {
+      const key = project ?? null;
+      let entry = map.get(key);
+      if (!entry) {
+        entry = { project: key, cards: 0, reviews: 0, lastActivityAt: null };
+        map.set(key, entry);
+      }
+      return entry;
+    };
+    const touch = (entry, iso) => {
+      if (!iso) return;
+      if (!entry.lastActivityAt || iso > entry.lastActivityAt) entry.lastActivityAt = iso;
+    };
+    for (const card of this.cards.values()) {
+      const entry = ensure(card.project);
+      entry.cards += 1;
+      touch(entry, card.updatedAt ?? card.createdAt);
+    }
+    for (const log of this.reviews) {
+      const entry = ensure(log.project);
+      entry.reviews += 1;
+      touch(entry, log.reviewedAt);
+    }
+    return [...map.values()]
+      .sort((a, b) => (b.lastActivityAt ?? "").localeCompare(a.lastActivityAt ?? ""))
+      .slice(0, limit);
+  }
 }
 
 /** @param {string} dir @param {{now?: () => Date, fsync?: boolean}} [opts] */

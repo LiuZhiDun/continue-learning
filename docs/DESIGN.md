@@ -471,7 +471,7 @@ S' = S + (S'f - S)·(I/S) 或 S + (S'r - S)·(I/S)
 | `cl_page_review` | M3 | 审阅草稿：列出/通过/驳回/下架 | `action` `pageId?` `note?` |
 | `cl_page_merge` | M4 | 合并成草稿（不直接生效） | `pageIds[]` `title?` `body?` `project?` |
 | `cl_reschedule` | P1 | 改期 | `cardIds[]` `due?` `skipLearning?` |
-| `cl_settings_set` | P1 | 写配置的唯一入口：`goals`/`readOnly`/`dayStartHour`/模式默认 | `key` `value` `confirm?`（敏感项需确认） |
+| `cl_settings_set` | M1 | 写配置的唯一入口：`goals`/`readOnly`/`dayStartHour`/模式默认 | `key` `value` `confirm?`（敏感项需确认） |
 | `cl_list_cards` / `cl_search_cards` / `cl_export` / `cl_import` | P1/M3 | 列表/检索/导出/导入（预览后确认） | — |
 
 v1 实现前 8 个；M3 加第 9–13 个（页面工具）；最后一行是 P1 的 6 个占位（改期/设置/列表/检索/导出/导入）。改卡与删卡不新增工具，复用 `cl_add_cards` 的 `mode`；页面下架复用 `cl_page_review` 的 `retire`。工具只经插件持久化，不直接读写文件。
@@ -783,6 +783,8 @@ M3 收敛建议：先做"今日 + 复习 + 收尾 + 设置"四屏 + 知识页审
 
 ## 15. 路线图
 
+> 当前进度：M0 ✅ 已实现，M1 ✅ 已实现（`docs/M1-SPEC.md`）；M2–M5 待做。
+
 ### M0 — 状态层与工具冒烟（1–2 天）
 
 - 范围：插件骨架、contracts、状态读写、FSRS、`start/next/record/finish/queue/coach_status/note` 七工具（`add_cards` 可先返回"候选"）、改/删卡（`mode`）、跳过/重出、四键只产 1–4、逾期口径、`project=default`、单测。
@@ -790,11 +792,12 @@ M3 收敛建议：先做"今日 + 复习 + 收尾 + 设置"四屏 + 知识页审
 - 验收：见 §16.2 的 M0 行。
 - 风险：DSH 工具 API 版本差异（以实测为准）。
 
-### M1 — 单 agent 闭环（1 周）
+### M1 — 单 agent 闭环（1 周）✅ 已实现
 
 - 范围：systemPrompt 协议、`add_cards` 直入、项目选择入口（最近项目）、三种模式的取卡矩阵、学习目标（`config.goals` + `cl_settings_set`）与串讲协议、会话端到端（真实对话跑通 100 张）、Windows/WSL 双平台验证。
 - 验收：会话中建卡 → 复习 → 数据落盘；重启后队列不变；无宿主内容读取。
 - 风险：agent 不稳定调用 → 协议里给明确触发条件。
+- 落地说明：见 `docs/M1-SPEC.md`（prompt 注入点、设置契约、项目/目标派生、测试与偏差）。
 
 ### M2 — 设计升级（1–2 周）
 
@@ -870,7 +873,7 @@ M3 收敛建议：先做"今日 + 复习 + 收尾 + 设置"四屏 + 知识页审
 | 8 | 页面正文谁写 | agent/用户写，插件只存与审阅 | 内容边界 |
 | 9 | 合并是否自动 | 否，必须 review 确认 | 信任 |
 | 10 | 教学法/掌握度/错题本/置信度 | 教学法是菜单（§6.7）；掌握度、错题、置信度都做派生视图，不新增表 | 范围与 P3 |
-| 11 | 学习目标与计划 | `config.goals` 只经 `cl_settings_set` 写；影响排序与今日页，不改到期口径 | 范围 |
+| 11 | 学习目标与计划 | `config.goals` 只经 `cl_settings_set` 写；影响排序与今日页，不改到期口径 | M1 ✅ |
 | 12 | 统计与预测 | 只读派生，M3 UI；不做拟合预测模型 | 范围 |
 | 13 | 概念图/知识图谱 | 由页面链接与卡片归属派生，M5 只读导出 | 范围 |
 

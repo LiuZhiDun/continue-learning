@@ -3,15 +3,34 @@
 
 import { defineTool } from "@deepseek-ai/dsh-tools";
 import { ClError } from "../../contracts.mjs";
-import { resolveStateDir } from "../../core/config.mjs";
+import { resolveStateDir, setConfigValue, SETTINGS_SPEC } from "../../core/config.mjs";
 import { openStore } from "../../core/store.mjs";
 import { addCards } from "../../core/cards.mjs";
 import { buildQueue, reviewStatus } from "../../core/queue.mjs";
 import { Sessions } from "../../core/sessions.mjs";
-import { coachStatus } from "../../core/status.mjs";
+import { coachStatus, goalStatus } from "../../core/status.mjs";
 import { relativeDue } from "../../core/time.mjs";
 
-export const inject = ["tools"];
+export const inject = ["tools", "systemPrompt"];
+
+// DESIGN §8.2 的学习协议：进入 system prompt，告诉 agent 何时用什么工具、怎么说话。
+const PROMPT_TEXT = `学习协议（continue-learning）：
+- 学习相关请求一律走 cl_* 工具，不要自己编造卡片、到期时间或统计数字。
+- 开始：先 cl_review_queue（带 project）。到期 >0 时问「今天过几张：3 / 8 / 1 张深聊」；不要问「是否学习」。空库时从最近聊的内容建卡。
+- 一次只取一张：cl_next_card；先让用户自己回忆，再展示判据；不要一次展示多张。
+- 评分：cl_record_review rating 0–5（四键=1/2/3/4；0/5 由你判定，并在当次说清「这次按 0/5 记」）。给一句判分理由，不展示 stability/difficulty。
+- 跳过/重出：cl_next_card({skip:true}) / ({retry:true})；不评分、不追问、不落日志，连续两次重出后按跳过。
+- 收尾：cl_finish_session；说清「今天串起了什么」+ seed + 下次时间，不展示分数。
+- 项目：project 必须显式传入。会话开始按配置默认 → 最近项目（cl_review_queue.recentProjects）→ default 解析；不确定就问一句「这次在哪个项目」。本轮不切换。
+- 建卡：用户确认后才调 cl_add_cards；一卡一题、必须带 source（无来源 kind=self）；一次 ≤10 张；建完邀请复习。
+- 话术：不出现「考试 / 得分 / 正确率 / 及格 / 排名」；说「过一遍 / 聊一轮 / 回顾」；断档不施压，用户回来第一句是「回来就好」。
+- 目标：config.goals 存在时队列会返回 goal 进度；可展示倒计时，但目标不改变到期口径。
+- 模式：light 只出到期卡（≤3）；standard 到期 + 新卡（≤8）；deep 1 张、不混新卡、可展开讲解。
+- 串讲：用户说「过一遍」时，先取 3–5 张关联卡串成一条线讲清关系，再让用户复述并逐张判分；串讲不算额外卡次。
+- 页面（M3 起）：只在用户明确要求整理时用 cl_page_* 起草；草稿先给用户看，发布/合并必须经用户确认。
+- 设置：只经 cl_settings_set 写配置；readOnly=true 需用户确认。`;
+
+const SETTINGS_KEYS = Object.keys(SETTINGS_SPEC);
 
 const text = (value) => [{ type: "text", text: typeof value === "string" ? value : JSON.stringify(value, null, 2) }];
 
@@ -63,9 +82,15 @@ function registerTools(sctx, service) {
         try {
           const { store } = await service.ready();
           const status = reviewStatus(store, { now: new Date(), project: args.project ?? null });
-          const queue = buildQueue(store, { now: new Date(), project: args.project ?? null, mode: "standard" });
+          const now = new Date();
+          const queue = buildQueue(store, { now, project: args.project ?? null, mode: "standard" });
+          const recentProjects = store
+            .listProjects({ limit: 5 })
+            .map((entry) => ({ ...entry, project: entry.project ?? "default" }));
           return {
             ...status,
+            recentProjects,
+            goal: goalStatus(store, { now }),
             recommend: queue.items.length === 0 ? "当前没有可取的卡" : `${queue.items.length} 张可开始`,
             nextDue: status.nextDueAt ? relativeDue(status.nextDueAt) : null,
           };
@@ -225,6 +250,32 @@ function registerTools(sctx, service) {
     });
 
     register({
+      name: "cl_settings_set",
+      description:
+        "写配置的唯一入口。key 见枚举；value 传字符串：数字/布尔/JSON 会按 JSON 解析（如 \"true\"、\"4\"、{\"title\":\"…\"}、null）。readOnly=true 必须带 confirm:true。",
+      parameters: {
+        key: { type: "string", enum: SETTINGS_KEYS, description: "配置键" },
+        value: { type: "string", description: "配置值（字符串；JSON 值按 JSON 解析）" },
+        confirm: { type: "boolean", description: "敏感项确认（readOnly=true 需要）" },
+      },
+      output: { schema: { type: "object", additionalProperties: true }, render: renderJson },
+      async execute(args) {
+        try {
+          const { store } = await service.ready();
+          let parsed = args.value;
+          try {
+            parsed = JSON.parse(args.value);
+          } catch {
+            parsed = args.value;
+          }
+          return setConfigValue(store, { key: args.key, value: parsed, confirm: args.confirm === true });
+        } catch (error) {
+          throw toolError(error);
+        }
+      },
+    });
+
+    register({
       name: "cl_add_cards",
       description:
         "建卡/改卡/删卡。create：front 必填、source 必填（kind/ref/title；无来源用 kind=self）；update：带 id；delete：带 id 且 confirm=true（留墓碑）。一次最多 10 张。",
@@ -282,6 +333,17 @@ function registerTools(sctx, service) {
   } catch (error) {
     for (const dispose of disposers) dispose();
     throw error;
+  }
+
+  // prompt 注入：systemPrompt 不存在时静默跳过（只影响引导，不影响工具）。
+  try {
+    const sp = sctx.systemPrompt;
+    if (sp && typeof sp.section === "function") {
+      const base = typeof sp.getSectionOrder === "function" ? sp.getSectionOrder("TOOLS_SDK") : 5000;
+      sp.section({ name: "continue-learning:protocol", order: base + 1, text: PROMPT_TEXT, interpolate: false });
+    }
+  } catch (error) {
+    sctx.logger?.warn?.(`continue-learning: prompt 注入失败：${error?.message ?? error}`);
   }
 
   return () => {

@@ -103,3 +103,39 @@ export function coachStatus(store, opts = {}) {
 }
 
 export { MASTERY };
+
+/**
+ * 学习目标进度（只读派生，M1）：目标不改变到期口径，只在队列/今日页展示。
+ * @param {import("./store.mjs").Store} store
+ * @param {{now?: Date}} [opts]
+ */
+export function goalStatus(store, opts = {}) {
+  const goal = store.config.goals ?? null;
+  if (!goal) return null;
+  const now = opts.now ?? new Date();
+  const scope = goal.scope ?? null;
+  const cards = store.listCards().filter((card) => (card.project ?? null) === scope);
+  const since = now.getTime() - 7 * 86400000;
+  const doneThisWeek = new Set(
+    store.reviews
+      .filter((log) => (log.project ?? null) === scope && toDate(log.reviewedAt).getTime() >= since)
+      .map((log) => log.cardId),
+  ).size;
+  const dueInScope = cards.filter((card) => card.state !== "new" && toDate(card.due) <= now).length;
+  let daysLeft = null;
+  if (goal.target) {
+    const target = new Date(`${goal.target}T00:00:00`);
+    if (!Number.isNaN(target.getTime())) {
+      daysLeft = Math.ceil((target.getTime() - now.getTime()) / 86400000);
+    }
+  }
+  return {
+    title: goal.title,
+    target: goal.target ?? null,
+    scope: goal.scope ?? null,
+    daysLeft,
+    cards: cards.length,
+    doneThisWeek,
+    dueInScope,
+  };
+}

@@ -17,6 +17,7 @@ export const DEFAULT_CONFIG = Object.freeze({
   project: { default: null, autoTag: "project/" },
   reminder: { enabled: true, time: "09:00", maxPerDay: 1 },
   pages: { enabled: true, exportDir: null },
+  goals: null,
 });
 
 export const CONFIG_FILE = "config.json";
@@ -105,4 +106,93 @@ export function saveConfig(dir, config) {
 /** 只读 + 写盘保护。 */
 export function assertWritable(config) {
   if (config.readOnly) fail(ERROR_CODES.READ_ONLY, "当前是只读模式，未写入任何文件");
+}
+
+/** 可写配置键与校验（DESIGN §7.4；cl_settings_set 是唯一写入口）。 */
+export const SETTINGS_SPEC = Object.freeze({
+  readOnly: { kind: "boolean", sensitive: true },
+  dayStartHour: { kind: "int", min: 0, max: 23 },
+  dailyCap: { kind: "int", min: 1, max: 500 },
+  newPerDay: { kind: "int", min: 0, max: 100 },
+  requestRetention: { kind: "number", min: 0.7, max: 0.97 },
+  "project.default": { kind: "project" },
+  "reminder.enabled": { kind: "boolean" },
+  goals: { kind: "goals" },
+});
+
+const isPlainObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
+
+/** @param {any} value @param {string} key @param {object} spec */
+function validateSetting(key, value, spec) {
+  const invalid = (message) => new ClError(ERROR_CODES.VALIDATE, `${key} ${message}`);
+  switch (spec.kind) {
+    case "boolean":
+      if (typeof value !== "boolean") throw invalid("必须是 true/false");
+      return value;
+    case "int":
+      if (!Number.isInteger(value) || value < spec.min || value > spec.max) {
+        throw invalid(`必须是 ${spec.min}–${spec.max} 的整数`);
+      }
+      return value;
+    case "number":
+      if (typeof value !== "number" || !Number.isFinite(value) || value < spec.min || value > spec.max) {
+        throw invalid(`必须是 ${spec.min}–${spec.max} 之间的数字`);
+      }
+      return value;
+    case "project":
+      if (value === null) return null;
+      if (typeof value !== "string" || !value.trim() || value.length > 64) {
+        throw invalid("必须是项目名（≤64 字符）或 null");
+      }
+      return value.trim();
+    case "goals": {
+      if (value === null) return null;
+      if (!isPlainObject(value)) throw invalid("必须是对象或 null");
+      const title = String(value.title ?? "").trim();
+      if (!title || title.length > 80) throw invalid("title 必须是 1–80 字符");
+      const goal = { title };
+      if (value.target != null) {
+        const target = String(value.target);
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(target)) throw invalid("target 必须是 YYYY-MM-DD 或省略");
+        goal.target = target;
+      }
+      if (value.scope != null) {
+        const scope = String(value.scope).trim();
+        if (scope.length > 64) throw invalid("scope 必须 ≤64 字符");
+        goal.scope = scope;
+      }
+      return goal;
+    }
+    default:
+      throw invalid("不是可写配置键");
+  }
+}
+
+/**
+ * 写一个配置项并持久化；readOnly 是敏感项，设为 true 需 confirm。
+ * @param {ReturnType<import("./store.mjs").Store>} store
+ * @param {{key: string, value: any, confirm?: boolean}} input
+ */
+export function setConfigValue(store, { key, value, confirm = false }) {
+  const spec = Object.prototype.hasOwnProperty.call(SETTINGS_SPEC, key) ? SETTINGS_SPEC[key] : null;
+  if (!spec) throw new ClError(ERROR_CODES.VALIDATE, `未知配置键：${key}`);
+  if (store.config.readOnly && key !== "readOnly") {
+    throw new ClError(ERROR_CODES.READ_ONLY, "当前是只读模式，只能把 readOnly 关掉");
+  }
+  const parsed = validateSetting(key, value, spec);
+  if (spec.sensitive && parsed === true && confirm !== true) {
+    throw new ClError(ERROR_CODES.VALIDATE, `${key}=true 是敏感项，需要 confirm: true`);
+  }
+  const next = structuredClone(store.config);
+  if (key === "project.default") {
+    next.project = { ...next.project, default: parsed };
+  } else if (key === "reminder.enabled") {
+    next.reminder = { ...next.reminder, enabled: parsed };
+  } else {
+    next[key] = parsed;
+  }
+  next.schemaVersion = 1;
+  saveConfig(store.dir, next);
+  store.config = next;
+  return { ok: true, key, value: parsed };
 }

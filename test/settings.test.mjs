@@ -1,0 +1,72 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { openStore } from "../src/core/store.mjs";
+import { setConfigValue } from "../src/core/config.mjs";
+import { goalStatus } from "../src/core/status.mjs";
+import { cardFixture, tempStore } from "./helpers.mjs";
+
+test("设置项校验并持久化", async () => {
+  const { dir, store } = await tempStore();
+  setConfigValue(store, { key: "dayStartHour", value: 5 });
+  setConfigValue(store, { key: "project.default", value: "p1" });
+  setConfigValue(store, { key: "goals", value: { title: "系统设计冲刺", target: "2026-12-31", scope: "p1" } });
+  const reloaded = await openStore(dir, { fsync: false });
+  assert.equal(reloaded.config.dayStartHour, 5);
+  assert.equal(reloaded.config.project.default, "p1");
+  assert.deepEqual(reloaded.config.goals, { title: "系统设计冲刺", target: "2026-12-31", scope: "p1" });
+});
+
+test("非法设置被拒绝", async () => {
+  const { store } = await tempStore();
+  assert.throws(() => setConfigValue(store, { key: "dayStartHour", value: 25 }), /0–23/);
+  assert.throws(() => setConfigValue(store, { key: "dayStartHour", value: 5.5 }), /0–23/);
+  assert.throws(() => setConfigValue(store, { key: "newPerDay", value: -1 }), /0–100/);
+  assert.throws(() => setConfigValue(store, { key: "goals", value: { title: "" } }), /1–80/);
+  assert.throws(() => setConfigValue(store, { key: "goals", value: { title: "x", target: "12/31" } }), /YYYY-MM-DD/);
+  assert.throws(() => setConfigValue(store, { key: "nope", value: 1 }), /未知配置键/);
+});
+
+test("readOnly 敏感项需要 confirm，且只读时只能关掉自己", async () => {
+  const { store } = await tempStore();
+  assert.throws(() => setConfigValue(store, { key: "readOnly", value: true }), /confirm/);
+  setConfigValue(store, { key: "readOnly", value: true, confirm: true });
+  assert.equal(store.config.readOnly, true);
+  assert.throws(() => setConfigValue(store, { key: "dailyCap", value: 30 }), /只读/);
+  setConfigValue(store, { key: "readOnly", value: false });
+  assert.equal(store.config.readOnly, false);
+  setConfigValue(store, { key: "dailyCap", value: 30 });
+  assert.equal(store.config.dailyCap, 30);
+});
+
+test("目标进度由卡与复习派生", async () => {
+  const { store } = await tempStore();
+  setConfigValue(store, { key: "goals", value: { title: "系统设计冲刺", target: "2026-12-31", scope: "p1" } });
+  store.appendCardEvent(cardFixture({ id: "c1", project: "p1" }), "card_created");
+  store.appendReview({
+    v: 1, id: "r1", cardId: "c1", sessionId: "s1", project: "p1",
+    reviewedAt: "2026-12-09T10:00:00+08:00", rating: 3, reviewKind: "learn", durationMs: 5000,
+  });
+  const goal = goalStatus(store, { now: new Date("2026-12-09T20:00:00+08:00") });
+  assert.equal(goal.title, "系统设计冲刺");
+  assert.equal(goal.daysLeft, 22);
+  assert.equal(goal.cards, 1);
+  assert.equal(goal.doneThisWeek, 1);
+  assert.equal(goalStatus(await (async () => {
+    const { store: fresh } = await tempStore();
+    return fresh;
+  })(), { now: new Date() }), null);
+});
+
+test("项目列表按最近活动倒序", async () => {
+  const { store } = await tempStore();
+  store.appendCardEvent(cardFixture({ id: "old", project: "p-old", updatedAt: "2026-12-01T10:00:00+08:00" }), "card_created");
+  store.appendCardEvent(cardFixture({ id: "new", project: "p-new", updatedAt: "2026-12-09T10:00:00+08:00" }), "card_created");
+  store.appendReview({
+    v: 1, id: "r2", cardId: "new", sessionId: "s1", project: "p-new",
+    reviewedAt: "2026-12-09T11:00:00+08:00", rating: 3, reviewKind: "learn", durationMs: 5000,
+  });
+  const projects = store.listProjects({ limit: 5 });
+  assert.equal(projects[0].project, "p-new");
+  assert.equal(projects[0].reviews, 1);
+  assert.equal(projects[1].project, "p-old");
+});
