@@ -12,7 +12,7 @@ export const PAGE_KINDS = Object.freeze(["concept", "moc", "index"]);
 export const PAGE_STATUSES = Object.freeze(["draft", "published", "rejected", "deleted"]);
 export const MAX_BODY = 20000;
 
-const WIKILINK = /\[\[([a-z0-9][a-z0-9-]{0,79})\]\]/g;
+const WIKILINK = /\[\[([^\]|#]{1,80})\]\]/g;
 
 /** @param {string} title */
 export function slugify(title) {
@@ -239,9 +239,20 @@ export function mergePages(store, { fromId, intoId, confirm } = {}) {
 export function parseLinks(body) {
   const out = [];
   for (const match of String(body ?? "").matchAll(WIKILINK)) {
-    if (!out.includes(match[1])) out.push(match[1]);
+    const slug = normalizeLink(match[1]);
+    if (slug && !out.includes(slug)) out.push(slug);
   }
   return out;
+}
+
+/** 把 [[链接文本]] 归一成 slug（小写 kebab）；中文会归一为空，由调用方决定是否保留原 slug。 */
+function normalizeLink(text) {
+  return String(text)
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9-]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 80);
 }
 
 /** 解析链接：同 project 已发布页优先；未解析保留 slug。 */
