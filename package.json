@@ -1,12 +1,50 @@
 {
   "name": "continue-learning",
   "version": "0.0.1-rc.1",
-  "description": "Learning continuity plugin for DSH: local state, agent-graded, FSRS-scheduled.",
+  "description": "DSH plugin: a persistent learning layer for agents. Local JSONL state, FSRS-4.5 scheduling, agent-graded reviews.",
   "type": "module",
-  "license": "MIT",
+  "main": "src/hosts/dsh/index.mjs",
+  "exports": {
+    ".": "./src/hosts/dsh/index.mjs",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./docs/*": "./docs/*",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "src/",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "docs",
+    "icon.svg"
+  ],
+  "scripts": {
+    "test": "node --test test/contracts.test.mjs test/fsrs.test.mjs test/store.test.mjs test/queue.test.mjs test/sessions.test.mjs test/status.test.mjs test/e2e.test.mjs",
+    "lint": "node node_modules/eslint/bin/eslint.js .",
+    "acceptance": "bash scripts/acceptance.sh"
+  },
   "engines": {
     "node": ">=22",
-    "dsh": ">=0.2.2-rc.1 <0.3.0-0"
+    "dsh": ">=0.2.1-rc.2 <0.4.0-0"
   },
-  "scripts": {}
+  "dependencies": {
+    "ts-fsrs": "^4.7.1"
+  },
+  "devDependencies": {
+    "eslint": "^9.39.0"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/dsh-tools": "^0.1.7-rc.1 || ^0.2.0-rc.1 || ^0.3.0-0"
+  },
+  "peerDependenciesMeta": {
+    "@deepseek-ai/dsh-tools": {
+      "optional": true
+    }
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "cordis.patch.yml"
+    }
+  },
+  "license": "MIT"
 }

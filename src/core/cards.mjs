@@ -1,0 +1,193 @@
+// 建卡/改卡/删卡：校验、去重、墓碑、批量上限。
+// 只经工具调用，不直接暴露给 agent 的文件读写。
+
+import {
+  ERROR_CODES,
+  FORMS,
+  ANSWER_KINDS,
+  assertSource,
+  assertString,
+  fail,
+  normalizeProject,
+  normalizeTags,
+  truncate,
+} from "../contracts.mjs";
+import { emptyCardFields } from "./fsrs.mjs";
+import { localIso } from "./time.mjs";
+import { newId } from "./store.mjs";
+
+export const MAX_CARDS_PER_CALL = 10;
+
+const clone = (value) => JSON.parse(JSON.stringify(value));
+
+function normalizeFront(text) {
+  return String(text ?? "")
+    .toLowerCase()
+    .replace(/[\s\p{P}\p{S}]+/gu, "");
+}
+
+function bigrams(text) {
+  const result = new Set();
+  for (let i = 0; i < text.length - 1; i += 1) result.add(text.slice(i, i + 2));
+  return result;
+}
+
+/** 粗略相似度（Sørensen–Dice），用于同项目重复建卡提示。 */
+export function frontSimilarity(a, b) {
+  const left = bigrams(normalizeFront(a));
+  const right = bigrams(normalizeFront(b));
+  if (left.size === 0 || right.size === 0) return 0;
+  let overlap = 0;
+  for (const gram of left) if (right.has(gram)) overlap += 1;
+  return (2 * overlap) / (left.size + right.size);
+}
+
+function validateCreate(input) {
+  if (!input || typeof input !== "object") fail(ERROR_CODES.VALIDATE, "每张卡必须是对象");
+  const front = assertString(input.front, "front", { max: 500 });
+  const source = assertSource(input.source);
+  const result = {
+    front,
+    back: input.back ? assertString(input.back, "back", { max: 2000, required: false }) : "",
+    criteria: Array.isArray(input.criteria)
+      ? input.criteria.map((item) => assertString(item, "criteria[]", { max: 300 }))
+      : [],
+    tags: normalizeTags(input.tags),
+    source,
+  };
+  if (input.form !== undefined) {
+    if (!FORMS.includes(input.form)) fail(ERROR_CODES.VALIDATE, `form 必须是 ${FORMS.join("/")}`);
+    result.form = input.form;
+  }
+  if (input.answer !== undefined) {
+    result.answer = assertString(input.answer, "answer", { max: 1000 });
+    const kind = input.answerKind ?? "text";
+    if (!ANSWER_KINDS.includes(kind)) fail(ERROR_CODES.VALIDATE, `answerKind 必须是 ${ANSWER_KINDS.join("/")}`);
+    result.answerKind = kind;
+  }
+  if (input.form === undefined) delete result.form;
+  return result;
+}
+
+/**
+ * @param {import("./store.mjs").Store} store
+ * @param {{cards: object[], mode?: string, project?: string|null, sessionId?: string, confirm?: boolean}} args
+ */
+export function addCards(store, args) {
+  if (store.config.readOnly) fail(ERROR_CODES.READ_ONLY, "当前是只读模式，未写入卡片");
+  const mode = args.mode ?? "create";
+  if (!["create", "update", "delete"].includes(mode)) {
+    fail(ERROR_CODES.VALIDATE, "mode 必须是 create/update/delete");
+  }
+  const input = Array.isArray(args.cards) ? args.cards : [];
+  if (input.length === 0) fail(ERROR_CODES.VALIDATE, "cards 不能为空");
+  if (input.length > MAX_CARDS_PER_CALL) {
+    fail(ERROR_CODES.VALIDATE, `一次最多 ${MAX_CARDS_PER_CALL} 张卡`);
+  }
+  const project = normalizeProject(args.project);
+  const now = store.now();
+  const nowIso = localIso(now);
+  const created = [];
+  const updated = [];
+  const deleted = [];
+  const skipped = [];
+
+  if (mode === "delete") {
+    if (args.confirm !== true) fail(ERROR_CODES.VALIDATE, "删除必须带 confirm: true");
+    let backedUp = false;
+    for (const item of input) {
+      const id = item?.id;
+      if (!id) {
+        skipped.push({ id: null, reason: "缺少 id" });
+        continue;
+      }
+      const card = store.getCard(id);
+      if (!card) {
+        skipped.push({ id, reason: store.deleted.has(id) ? "已删除（幂等）" : "不存在" });
+        continue;
+      }
+      if (!backedUp) {
+        store.backup("delete");
+        backedUp = true;
+      }
+      store.appendCardDeleted(id);
+      deleted.push(id);
+    }
+    return { created, updated, deleted, skipped };
+  }
+
+  if (mode === "update") {
+    for (const item of input) {
+      const id = item?.id;
+      const card = id ? store.getCard(id) : null;
+      if (!card) {
+        skipped.push({ id: id ?? null, reason: "不存在" });
+        continue;
+      }
+      const next = clone(card);
+      if (item.front !== undefined) next.front = assertString(item.front, "front", { max: 500 });
+      if (item.back !== undefined) next.back = assertString(item.back, "back", { max: 2000, required: false });
+      if (item.criteria !== undefined) {
+        next.criteria = Array.isArray(item.criteria)
+          ? item.criteria.map((entry) => assertString(entry, "criteria[]", { max: 300 }))
+          : [];
+      }
+      if (item.tags !== undefined) next.tags = normalizeTags(item.tags);
+      if (item.source !== undefined) next.source = assertSource(item.source);
+      next.updatedAt = nowIso;
+      store.appendCardEvent(next, "card_updated");
+      updated.push(id);
+    }
+    return { created, updated, deleted, skipped };
+  }
+
+  // create
+  for (const item of input) {
+    const fields = validateCreate(item);
+    const duplicate = store
+      .listCards()
+      .filter((card) => (card.project ?? null) === project)
+      .find((card) => frontSimilarity(card.front, fields.front) > 0.9);
+    if (duplicate) {
+      skipped.push({ front: fields.front, reason: `疑似重复：${duplicate.id}` });
+      continue;
+    }
+    const tags = [...fields.tags];
+    if (project && !tags.includes(`project/${project}`)) tags.push(`project/${project}`);
+    const card = {
+      id: newId(),
+      ...fields,
+      tags,
+      project,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+      sessionId: args.sessionId ?? undefined,
+      ...emptyCardFields(now),
+      ratingSum: 0,
+      ratingCount: 0,
+    };
+    if (card.sessionId === undefined) delete card.sessionId;
+    store.appendCardEvent(card, "card_created");
+    created.push(card.id);
+  }
+  return { created, updated, deleted, skipped };
+}
+
+/** 给 agent 的卡片视图：不暴露 stability/difficulty。 */
+export function cardView(card) {
+  const view = {
+    cardId: card.id,
+    front: card.front,
+    due: card.due,
+    reps: card.reps,
+    lapses: card.lapses,
+    source: card.source,
+  };
+  if (card.back) view.back = card.back;
+  if (card.criteria?.length) view.criteria = card.criteria;
+  if (card.form) view.form = card.form;
+  if (card.project) view.project = card.project;
+  return view;
+}
+
+export { truncate };

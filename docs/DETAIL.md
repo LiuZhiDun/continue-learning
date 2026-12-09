@@ -1,0 +1,35 @@
+# Continue Learning（继续学习）
+
+给 agent 加一个"记得住"的学习层。判分由 agent 做，调度交给 FSRS，状态只在本地磁盘。
+
+## 提供的工具（M0）
+
+| 工具 | 作用 |
+|---|---|
+| `cl_review_queue` | 看一眼今天到期什么、还能学几张新卡 |
+| `cl_start_session` | 开始一轮（light / standard / deep） |
+| `cl_next_card` | 取下一张卡出题 |
+| `cl_record_review` | 记录一次 0–5 评分（四键：没想起来 / 有点卡 / 想起来了 / 太熟了） |
+| `cl_finish_session` | 收尾：串起了什么、弱项、下次的 seed |
+| `cl_coach_status` | 只读统计：首轮通过率、盲区、掌握度、趋势 |
+| `cl_note` | 给教练/未来的自己留一句笔记 |
+| `cl_add_cards` | 建卡 / 改卡 / 删卡（一卡一题，必须带来源） |
+
+## 状态与隐私
+
+- 状态目录：`~/.continue-learning/`（可通过 `CONTINUE_LEARNING_STATE_DIR` 或插件配置覆盖；项目根有 `.continue-learning` 时优先用项目根）。
+- 只写本地文件：`cards.jsonl`、`reviews.jsonl`、`candidates.jsonl`、`learning_notes.md`、`config.json`。
+- 不读会话转录、编辑器内容、工作区文件内容；不联网；不保存对话原文。
+- `readOnly: true` 时不写盘。
+
+## M0 限制
+
+- 会话不持久化（进程重启后旧 sessionId 失效）。
+- 建卡直接入队，无候选页。
+- 无系统提示词注入、无卡片 UI（M1/M3）。
+- 调度版本：ts-fsrs 4.7.1（FSRS-4.5）；首次评分 3 会进入 10 分钟学习步进，属正常。
+- 会话工作区目录探测在 M0 未接入，状态默认落 `~/.continue-learning/`；可用插件配置 `stateDir` 或环境变量 `CONTINUE_LEARNING_STATE_DIR` 指定。
+
+## 路线
+
+M0 状态层 → M1 agent 协议 + 提示词 + 真实会话 e2e → M2 教练 → M3 UI → M4 集成 → M5 新平台。

@@ -1,0 +1,69 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { Sessions } from "../src/core/sessions.mjs";
+import { cardFixture, tempStore, NOW } from "./helpers.mjs";
+
+async function setup() {
+  const { dir, store } = await tempStore();
+  store.appendCardEvent(
+    cardFixture({ id: "c1", due: new Date(NOW.getTime() - 1000).toISOString(), front: "Q1" }),
+    "card_created",
+  );
+  store.appendCardEvent(
+    cardFixture({ id: "c2", due: new Date(NOW.getTime() - 2000).toISOString(), front: "Q2" }),
+    "card_created",
+  );
+  const sessions = new Sessions({ store, now: () => NOW });
+  return { dir, store, sessions };
+}
+
+test("完整会话：出题 → 评分 → 下一张 → 收尾", async () => {
+  const { store, sessions } = await setup();
+  const s = sessions.create({ mode: "standard", project: "p1" });
+  const first = sessions.next({ sessionId: s.sessionId });
+  assert.equal(first.done, false);
+  const rated = sessions.review({ sessionId: s.sessionId, cardId: first.card.cardId, rating: 3, durationMs: 6000 });
+  assert.equal(rated.reps, 2);
+
+  const second = sessions.next({ sessionId: s.sessionId });
+  assert.equal(second.done, false);
+  assert.notEqual(second.card.cardId, first.card.cardId);
+  sessions.review({ sessionId: s.sessionId, cardId: second.card.cardId, rating: 1 });
+
+  const done = sessions.finish({ sessionId: s.sessionId });
+  assert.equal(done.reviewed, 2);
+  assert.equal(done.weakPoints.length, 1);
+  assert.ok(done.seed.length > 0);
+  assert.equal(store.reviews.length, 2);
+});
+
+test("上一张未评分时再取卡报错", async () => {
+  const { sessions } = await setup();
+  const s = sessions.create({ mode: "standard", project: "p1" });
+  sessions.next({ sessionId: s.sessionId });
+  assert.throws(() => sessions.next({ sessionId: s.sessionId }), /还没评分/);
+});
+
+test("skip 跳过后继续，不计数", async () => {
+  const { sessions } = await setup();
+  const s = sessions.create({ mode: "standard", project: "p1" });
+  const first = sessions.next({ sessionId: s.sessionId });
+  const skipped = sessions.next({ sessionId: s.sessionId, skip: true });
+  assert.equal(skipped.done, false);
+  assert.notEqual(skipped.card.cardId, first.card.cardId);
+  const done = sessions.finish({ sessionId: s.sessionId });
+  assert.equal(done.reviewed, 0);
+});
+
+test("评分后重复评分报错，会话结束后不能再出题", async () => {
+  const { sessions } = await setup();
+  const s = sessions.create({ mode: "deep", project: "p1" });
+  const first = sessions.next({ sessionId: s.sessionId });
+  sessions.review({ sessionId: s.sessionId, cardId: first.card.cardId, rating: 3 });
+  assert.throws(
+    () => sessions.review({ sessionId: s.sessionId, cardId: first.card.cardId, rating: 3 }),
+    /不是当前出题卡/,
+  );
+  sessions.finish({ sessionId: s.sessionId });
+  assert.throws(() => sessions.next({ sessionId: s.sessionId }), /已结束/);
+});

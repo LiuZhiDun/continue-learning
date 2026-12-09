@@ -7,6 +7,13 @@
 
 ## [Unreleased]
 
+### Added
+
+- M0 实现落地：核心层（`contracts`/`time`/`config`/`store`/`fsrs`/`queue`/`cards`/`sessions`/`status`）与 DSH 宿主层（`apply(ctx, config)` + 8 个 `cl_*` 工具），全部 ESM + JSDoc，运行时依赖仅 `ts-fsrs@^4.7.1`。
+- `locale/{en,zh}.json`、`docs/DETAIL.md`、`icon.svg`；`scripts/acceptance.sh` 与 `eslint.config.mjs`；7 个测试文件 22 例。
+- 本机联调：bundle 装入 Windows 桌面 profile，建卡 → 复习 → 收尾 → 教练状态全链路通过；状态 JSONL 可重放。
+- 规格回写：`docs/M0-SPEC.md` §8 记录实现偏差（ts-fsrs 步进语义、schema `additionalProperties`、状态目录回退、显式测试文件列表）。
+
 ## [0.0.1-rc.1] - 2026-12-09
 
 ### Added

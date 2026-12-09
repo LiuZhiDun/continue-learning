@@ -1,0 +1,133 @@
+// 契约层：错误码、枚举、校验与评分映射。
+// 本文件不依赖任何宿主模块，core 与 hosts 都可引用。
+
+export const ERROR_CODES = Object.freeze({
+  VALIDATE: "E_VALIDATE",
+  NOT_FOUND: "E_NOT_FOUND",
+  STATE: "E_STATE",
+  CONFLICT: "E_CONFLICT",
+  STORE: "E_STORE",
+  READ_ONLY: "E_READ_ONLY",
+  LIMIT: "E_LIMIT",
+  INTERNAL: "E_INTERNAL",
+});
+
+export class ClError extends Error {
+  /** @param {string} code @param {string} message @param {{retryable?: boolean, details?: unknown}} [opts] */
+  constructor(code, message, opts = {}) {
+    super(`${code}: ${message}`);
+    this.name = "ClError";
+    this.code = code;
+    this.retryable = Boolean(opts.retryable);
+    this.details = opts.details ?? null;
+  }
+}
+
+/** @param {string} code @param {string} message @param {unknown} [details] */
+export function fail(code, message, details) {
+  throw new ClError(code, message, { details });
+}
+
+/** @param {unknown} value */
+export function isClError(value) {
+  return value instanceof ClError;
+}
+
+export const STATES = Object.freeze(["new", "learning", "review", "relearning"]);
+export const REVIEW_KINDS = Object.freeze(["learn", "relearn", "review"]);
+export const MODES = Object.freeze(["light", "standard", "deep"]);
+export const FORMS = Object.freeze(["recall", "cloze", "choice", "code"]);
+export const SOURCE_KINDS = Object.freeze([
+  "note",
+  "loose",
+  "problem",
+  "node",
+  "discussion",
+  "page",
+  "self",
+]);
+export const ERROR_TYPES = Object.freeze(["concept", "step", "boundary", "expression"]);
+export const ANSWER_KINDS = Object.freeze(["text", "number", "choice", "cloze"]);
+
+export const MODE_LIMITS = Object.freeze({ light: 3, standard: 8, deep: 1 });
+export const DAY_START_HOUR = 4;
+export const DAILY_CAP = 20;
+export const NEW_PER_DAY = 5;
+export const REQUEST_RETENTION = 0.9;
+
+/** 内部 0–5 评分映射到 ts-fsrs 的 1–4。 */
+export function ratingToFsrs(rating) {
+  if (rating <= 1) return 1; // Again
+  if (rating === 2) return 2; // Hard
+  if (rating <= 4) return 3; // Good
+  return 4; // Easy
+}
+
+/** @param {unknown} rating @returns {number} */
+export function assertRating(rating) {
+  if (!Number.isInteger(rating) || rating < 0 || rating > 5) {
+    fail(ERROR_CODES.VALIDATE, "rating 必须是 0–5 的整数");
+  }
+  return rating;
+}
+
+/** 项目名：空串/undefined/null → null（通用区）。 */
+export function normalizeProject(project) {
+  if (project === undefined || project === null) return null;
+  const value = String(project).trim();
+  return value === "" ? null : value;
+}
+
+/** @param {unknown} tags @returns {string[]} */
+export function normalizeTags(tags) {
+  if (tags === undefined || tags === null) return [];
+  if (!Array.isArray(tags)) fail(ERROR_CODES.VALIDATE, "tags 必须是字符串数组");
+  return tags.map((tag) => {
+    const value = String(tag).trim();
+    if (!value) fail(ERROR_CODES.VALIDATE, "tags 不允许空字符串");
+    if (value.includes("::")) fail(ERROR_CODES.VALIDATE, "tag 不能包含 ::");
+    return value;
+  });
+}
+
+/** @param {unknown} source @returns {{kind: string, ref: string, title: string, hash?: string, anchor?: string}} */
+export function assertSource(source) {
+  if (!source || typeof source !== "object") {
+    fail(ERROR_CODES.VALIDATE, "source 必填：{kind, ref, title}");
+  }
+  const kind = String(source.kind ?? "");
+  if (!SOURCE_KINDS.includes(kind)) {
+    fail(ERROR_CODES.VALIDATE, `source.kind 必须是 ${SOURCE_KINDS.join("/")} 之一`);
+  }
+  const ref = String(source.ref ?? "").trim();
+  const title = String(source.title ?? "").trim();
+  if (kind !== "self" && !ref) fail(ERROR_CODES.VALIDATE, "source.ref 必填（kind=self 除外）");
+  const result = { kind, ref: ref || title, title: title || ref };
+  if (source.hash) result.hash = String(source.hash);
+  if (source.anchor) result.anchor = String(source.anchor);
+  return result;
+}
+
+/** @param {unknown} text @param {number} max */
+export function truncate(text, max) {
+  const value = String(text ?? "").trim();
+  if (value.length <= max) return value;
+  return `${value.slice(0, Math.max(0, max - 1))}…`;
+}
+
+/** @param {unknown} value @param {string} name */
+export function assertString(value, name, { max = 4000, required = true } = {}) {
+  if (value === undefined || value === null) {
+    if (required) fail(ERROR_CODES.VALIDATE, `${name} 必填`);
+    return "";
+  }
+  const text = String(value);
+  if (required && !text.trim()) fail(ERROR_CODES.VALIDATE, `${name} 不能为空`);
+  if (text.length > max) fail(ERROR_CODES.VALIDATE, `${name} 超过 ${max} 字`);
+  return text;
+}
+
+/** 分数是否算通过（用于首轮通过率）。 */
+export function isPassing(rating) {
+  return rating >= 3;
+}

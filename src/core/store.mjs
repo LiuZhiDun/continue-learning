@@ -1,0 +1,230 @@
+// 状态存储：JSONL 追加日志 + 启动重放 + 幂等 + 备份。
+// cards.jsonl 是真相；内存 Map 只做加速（DESIGN §5.2/§5.3）。
+
+import fs from "node:fs";
+import path from "node:path";
+import crypto from "node:crypto";
+import { ERROR_CODES, ClError, fail } from "../contracts.mjs";
+import { loadConfig, saveConfig } from "./config.mjs";
+import { localIso } from "./time.mjs";
+
+export const CARDS_FILE = "cards.jsonl";
+export const REVIEWS_FILE = "reviews.jsonl";
+export const CANDIDATES_FILE = "candidates.json";
+export const NOTES_FILE = "learning_notes.md";
+export const BACKUPS_DIR = "backups";
+export const SCHEMA_VERSION = 1;
+
+const clone = (value) => JSON.parse(JSON.stringify(value));
+
+export class Store {
+  /**
+   * @param {{dir: string, now?: () => Date, fsync?: boolean}} opts
+   */
+  constructor({ dir, now = () => new Date(), fsync = true }) {
+    this.dir = dir;
+    this.now = now;
+    this.fsync = fsync;
+    /** @type {Array<{code: string, message: string}>} */
+    this.warnings = [];
+    this.config = null;
+    this.cards = new Map(); // id -> card
+    this.deleted = new Set();
+    this.reviews = [];
+    this.reviewsByCard = new Map(); // cardId -> ReviewLog[]
+    this.candidates = [];
+    this.applied = new Set(); // 幂等：type|id|at
+    this.initialized = false;
+  }
+
+  async init() {
+    if (this.initialized) return this;
+    fs.mkdirSync(this.dir, { recursive: true, mode: 0o700 });
+    const { config, warnings } = loadConfig(this.dir);
+    this.config = config;
+    this.warnings.push(...warnings.map((message) => ({ code: "W_CONFIG", message })));
+    this.#replayCards();
+    this.#replayReviews();
+    this.#loadCandidates();
+    this.initialized = true;
+    return this;
+  }
+
+  get cardsPath() {
+    return path.join(this.dir, CARDS_FILE);
+  }
+
+  get reviewsPath() {
+    return path.join(this.dir, REVIEWS_FILE);
+  }
+
+  get notesPath() {
+    return path.join(this.dir, NOTES_FILE);
+  }
+
+  #readJsonl(file) {
+    if (!fs.existsSync(file)) return [];
+    const text = fs.readFileSync(file, "utf8");
+    const rows = [];
+    for (const line of text.split("\n")) {
+      if (!line.trim()) continue;
+      try {
+        rows.push(JSON.parse(line));
+      } catch {
+        this.warnings.push({ code: "W_JSONL", message: `${path.basename(file)} 有一行无法解析，已跳过` });
+      }
+    }
+    return rows;
+  }
+
+  #replayCards() {
+    for (const event of this.#readJsonl(this.cardsPath)) {
+      const type = event?.type;
+      const card = event?.data?.card;
+      const id = card?.id ?? event?.data?.id;
+      if (!type || !id) continue;
+      const key = `${type}|${id}|${event.at ?? ""}`;
+      if (this.applied.has(key)) continue;
+      this.applied.add(key);
+      if (type === "card_created" || type === "card_updated") {
+        if (card && typeof card === "object") this.cards.set(card.id, card);
+      } else if (type === "card_deleted") {
+        this.cards.delete(id);
+        this.deleted.add(id);
+      }
+    }
+  }
+
+  #replayReviews() {
+    for (const log of this.#readJsonl(this.reviewsPath)) {
+      if (!log?.id || !log?.cardId) continue;
+      this.reviews.push(log);
+      const list = this.reviewsByCard.get(log.cardId) ?? [];
+      list.push(log);
+      this.reviewsByCard.set(log.cardId, list);
+    }
+  }
+
+  #loadCandidates() {
+    const file = path.join(this.dir, CANDIDATES_FILE);
+    if (!fs.existsSync(file)) return;
+    try {
+      const parsed = JSON.parse(fs.readFileSync(file, "utf8"));
+      this.candidates = Array.isArray(parsed) ? parsed : [];
+    } catch (error) {
+      this.warnings.push({ code: "W_CANDIDATES", message: `candidates.json 损坏：${error.message}` });
+    }
+  }
+
+  #appendLine(file, event) {
+    const line = JSON.stringify(event) + "\n";
+    let fd;
+    try {
+      fd = fs.openSync(file, "a", 0o600);
+      fs.writeSync(fd, line);
+      if (this.fsync) fs.fsyncSync(fd);
+    } catch (error) {
+      throw new ClError(ERROR_CODES.STORE, `写入 ${path.basename(file)} 失败：${error.message}`, {
+        retryable: true,
+      });
+    } finally {
+      if (fd !== undefined) fs.closeSync(fd);
+    }
+  }
+
+  /**
+   * 追加一张卡的事件（created/updated）。
+   * @param {object} card
+   * @param {"card_created"|"card_updated"} type
+   */
+  appendCardEvent(card, type) {
+    const at = localIso(this.now());
+    this.#appendLine(this.cardsPath, {
+      v: SCHEMA_VERSION,
+      type,
+      at,
+      data: { card: clone(card) },
+    });
+    this.cards.set(card.id, clone(card));
+    this.deleted.delete(card.id);
+  }
+
+  /** @param {string} cardId */
+  appendCardDeleted(cardId) {
+    const at = localIso(this.now());
+    this.#appendLine(this.cardsPath, {
+      v: SCHEMA_VERSION,
+      type: "card_deleted",
+      at,
+      data: { id: cardId },
+    });
+    this.cards.delete(cardId);
+    this.deleted.add(cardId);
+  }
+
+  /** @param {object} log */
+  appendReview(log) {
+    this.#appendLine(this.reviewsPath, log);
+    this.reviews.push(log);
+    const list = this.reviewsByCard.get(log.cardId) ?? [];
+    list.push(log);
+    this.reviewsByCard.set(log.cardId, list);
+  }
+
+  /** @param {string} text */
+  appendNote(text) {
+    if (this.config.readOnly) fail(ERROR_CODES.READ_ONLY, "当前是只读模式，未写入笔记");
+    const at = localIso(this.now());
+    const header = `\n---\n\n## ${at}\n\n`;
+    try {
+      fs.appendFileSync(this.notesPath, header + text.trim() + "\n", { mode: 0o600 });
+    } catch (error) {
+      throw new ClError(ERROR_CODES.STORE, `写入 learning_notes.md 失败：${error.message}`, {
+        retryable: true,
+      });
+    }
+    return this.notesPath;
+  }
+
+  /** 备份状态（导入/删除/迁移前）。 */
+  backup(label = "manual") {
+    const stamp = localIso(this.now()).replace(/[:+]/g, "-");
+    const target = path.join(this.dir, BACKUPS_DIR, `${stamp}-${label}`);
+    try {
+      fs.mkdirSync(target, { recursive: true, mode: 0o700 });
+      for (const file of [CARDS_FILE, REVIEWS_FILE, "config.json", CANDIDATES_FILE, NOTES_FILE]) {
+        const source = path.join(this.dir, file);
+        if (fs.existsSync(source)) fs.copyFileSync(source, path.join(target, file));
+      }
+    } catch (error) {
+      throw new ClError(ERROR_CODES.STORE, `备份失败：${error.message}`);
+    }
+    return target;
+  }
+
+  saveConfig() {
+    saveConfig(this.dir, this.config);
+  }
+
+  listCards() {
+    return [...this.cards.values()];
+  }
+
+  getCard(id) {
+    return this.cards.get(id) ?? null;
+  }
+
+  /** 该卡最近的复习记录（旧→新）。 */
+  cardReviews(cardId) {
+    return this.reviewsByCard.get(cardId) ?? [];
+  }
+}
+
+/** @param {string} dir @param {{now?: () => Date, fsync?: boolean}} [opts] */
+export async function openStore(dir, opts = {}) {
+  return new Store({ dir, ...opts }).init();
+}
+
+export function newId() {
+  return crypto.randomUUID();
+}

@@ -1,0 +1,152 @@
+// 队列：到期/新卡/配额/模式/交错；以及 heartbeat 口径的队列摘要。
+// 全部由 cards + reviews 计算，不落新表（DESIGN §9.1）。
+
+import { dayKey, startOfToday, toDate, localIso } from "./time.mjs";
+import { MODE_LIMITS } from "../contracts.mjs";
+
+const DAY_MS = 86400000;
+
+/** 该卡是否属于给定项目（null = 通用区）。 */
+export function cardInProject(card, project) {
+  return (card.project ?? null) === (project ?? null);
+}
+
+/** 当日（按 dayStartHour）的复习记录。 */
+export function reviewsOnDay(store, now, dayStartHour) {
+  const key = dayKey(now, dayStartHour);
+  return store.reviews.filter((log) => dayKey(toDate(log.reviewedAt), dayStartHour) === key);
+}
+
+/** 今日已引入的新卡数（首次复习在今天）。 */
+export function introducedToday(store, now, dayStartHour) {
+  const firsts = new Set();
+  const seen = new Set();
+  for (const log of [...store.reviews].sort((a, b) => toDate(a.reviewedAt) - toDate(b.reviewedAt))) {
+    const key = dayKey(toDate(log.reviewedAt), dayStartHour);
+    if (!seen.has(log.cardId)) {
+      seen.add(log.cardId);
+      if (key === dayKey(now, dayStartHour)) firsts.add(log.cardId);
+    }
+  }
+  return firsts.size;
+}
+
+/** 交错排列：按首个 tag 轮转，避免同主题连续。 */
+export function interleave(cards) {
+  if (cards.length <= 2) return cards;
+  const buckets = new Map();
+  for (const card of cards) {
+    const tag = (card.tags ?? []).find((item) => item.startsWith("project/")) ?? card.tags?.[0] ?? "";
+    const list = buckets.get(tag) ?? [];
+    list.push(card);
+    buckets.set(tag, list);
+  }
+  if (buckets.size === 1) return cards;
+  const lists = [...buckets.values()];
+  const result = [];
+  let index = 0;
+  while (result.length < cards.length) {
+    for (const list of lists) {
+      if (index < list.length) result.push(list[index]);
+    }
+    index += 1;
+  }
+  return result;
+}
+
+/**
+ * 构建取卡队列。
+ * @param {object} store
+ * @param {{now: Date, project: string|null, mode?: string, limit?: number, dayStartHour?: number, dailyCap?: number, newPerDay?: number, excludeIds?: Iterable<string>}} opts
+ */
+export function buildQueue(store, opts) {
+  const now = opts.now;
+  const dayStartHour = opts.dayStartHour ?? store.config.dayStartHour ?? 4;
+  const dailyCap = opts.dailyCap ?? store.config.dailyCap ?? 20;
+  const newPerDay = opts.newPerDay ?? store.config.newPerDay ?? 5;
+  const mode = opts.mode ?? "standard";
+  const limit = opts.limit ?? MODE_LIMITS[mode] ?? 8;
+  const exclude = new Set(opts.excludeIds ?? []);
+
+  const cards = store.listCards().filter((card) => cardInProject(card, opts.project));
+  const active = cards.filter((card) => !exclude.has(card.id));
+  const dueAll = active
+    .filter((card) => card.state !== "new" && toDate(card.due) <= now)
+    .sort((a, b) => toDate(a.due) - toDate(b.due));
+  const overdue = dueAll.filter((card) => toDate(card.due) < startOfToday(now, dayStartHour)).length;
+  const newAll = active
+    .filter((card) => card.state === "new")
+    .sort((a, b) => toDate(a.createdAt) - toDate(b.createdAt));
+
+  const todayCount = reviewsOnDay(store, now, dayStartHour).length;
+  const remainingCap = Math.max(0, dailyCap - todayCount);
+  const newQuota = Math.max(0, newPerDay - introducedToday(store, now, dayStartHour));
+
+  let due = dueAll;
+  let fresh = newAll.slice(0, newQuota);
+  if (mode === "light") {
+    due = dueAll.slice(0, Math.min(limit, 3));
+    fresh = [];
+  } else if (mode === "deep") {
+    // 深聊：只取 1 张，优先到期卡；不混新卡。
+    due = dueAll.slice(0, 1);
+    fresh = [];
+    if (due.length === 0) fresh = newAll.slice(0, 1);
+  }
+
+  const picked = interleave([...due, ...fresh]).slice(0, Math.max(0, Math.min(limit, remainingCap)));
+  return {
+    items: picked,
+    due: { total: dueAll.length, overdue },
+    new: { quotaLeft: newQuota },
+    capped: remainingCap === 0,
+    mode,
+    limit,
+  };
+}
+
+/** 队列摘要（heartbeat）：due 含逾期，overdue 是其中已过今日起点的部分。 */
+export function reviewStatus(store, opts = {}) {
+  const now = opts.now ?? new Date();
+  const dayStartHour = opts.dayStartHour ?? store.config.dayStartHour ?? 4;
+  const project = opts.project ?? null;
+  const cards = store.listCards().filter((card) => cardInProject(card, project));
+  const dueCards = cards.filter((card) => card.state !== "new" && toDate(card.due) <= now);
+  const overdue = dueCards.filter((card) => toDate(card.due) < startOfToday(now, dayStartHour));
+  const byProject = {};
+  for (const card of dueCards) {
+    const key = card.project ?? "null";
+    byProject[key] = (byProject[key] ?? 0) + 1;
+  }
+  const nextDueAt = cards
+    .filter((card) => card.state !== "new")
+    .map((card) => toDate(card.due).getTime())
+    .sort((a, b) => a - b)[0];
+
+  const today = reviewsOnDay(store, now, dayStartHour);
+  const dayKeys = new Set(
+    store.reviews.map((log) => dayKey(toDate(log.reviewedAt), dayStartHour)),
+  );
+  let streak = 0;
+  let cursor = dayKey(now, dayStartHour);
+  while (dayKeys.has(cursor)) {
+    streak += 1;
+    const [y, m, d] = cursor.split("-").map(Number);
+    cursor = dayKey(new Date(y, m - 1, d - 1, 12), dayStartHour);
+  }
+  const lastReview = store.reviews.length
+    ? store.reviews[store.reviews.length - 1].reviewedAt
+    : null;
+
+  return {
+    due: { total: dueCards.length, overdue: overdue.length, byProject },
+    new: { quotaLeft: Math.max(0, (store.config.newPerDay ?? 5) - introducedToday(store, now, dayStartHour)) },
+    candidates: store.candidates.length,
+    nextDueAt: nextDueAt ? localIso(new Date(nextDueAt)) : null,
+    lastReviewedAt: lastReview,
+    todayDone: today.length,
+    streak: { days: streak },
+  };
+}
+
+export { DAY_MS };

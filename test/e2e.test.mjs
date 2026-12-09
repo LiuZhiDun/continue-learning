@@ -1,0 +1,54 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { openStore } from "../src/core/store.mjs";
+import { addCards } from "../src/core/cards.mjs";
+import { buildQueue } from "../src/core/queue.mjs";
+import { Sessions } from "../src/core/sessions.mjs";
+import { coachStatus } from "../src/core/status.mjs";
+import { mkdtemp } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+
+const NOW = new Date("2026-12-09T20:00:00+08:00");
+
+test("M0 端到端：建卡 → 会话 → 评分 → 统计", async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "cl-e2e-"));
+  const store = await openStore(dir, { fsync: false });
+
+  const batch = addCards(store, {
+    project: "AgentKnowledgesTestCL",
+    cards: [
+      {
+        front: "React 的 useEffect 依赖数组为空时，回调执行几次？",
+        back: "一次，仅在挂载后执行。",
+        criteria: ["挂载后执行一次", "卸载时清理"],
+        tags: ["React", "来源/面试题"],
+        source: { kind: "note", ref: "AI编程面试题/React.md", title: "React 面试题" },
+      },
+      {
+        front: "Agent 工具调用的容错通常包含哪几层？",
+        back: "参数校验、失败重试、降级返回。",
+        source: { kind: "note", ref: "Agent面试题/LLM工具调用.md", title: "LLM 工具调用面试题" },
+      },
+    ],
+  });
+  assert.equal(batch.created.length, 2);
+
+  const sessions = new Sessions({ store, now: () => NOW });
+  const s = sessions.create({ mode: "standard", project: "AgentKnowledgesTestCL" });
+  const queue = buildQueue(store, { now: NOW, project: "AgentKnowledgesTestCL", mode: "standard" });
+  assert.equal(queue.items.length, 2);
+
+  const first = sessions.next({ sessionId: s.sessionId });
+  sessions.review({ sessionId: s.sessionId, cardId: first.card.cardId, rating: 4, durationMs: 8000 });
+  const second = sessions.next({ sessionId: s.sessionId });
+  sessions.review({ sessionId: s.sessionId, cardId: second.card.cardId, rating: 2, errorType: "concept" });
+  const done = sessions.finish({ sessionId: s.sessionId });
+  assert.equal(done.reviewed, 2);
+
+  const reloaded = await openStore(dir, { fsync: false });
+  const status = coachStatus(reloaded, { now: NOW, project: "AgentKnowledgesTestCL" });
+  assert.equal(status.reviews, 2);
+  assert.equal(status.firstReviewPassRate, 0.5);
+  assert.equal(status.errorTypes.concept, 1);
+});
