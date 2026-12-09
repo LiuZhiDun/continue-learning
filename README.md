@@ -1,2 +1,22 @@
 # continue-learning
-continue-learning
+
+给 AI agent 加一个"记得住"的学习层：状态在本地，判断由模型做，调度交给 FSRS。
+
+> 状态：设计阶段（0.1.0-rc.1），代码尚未开始。
+
+## 文档
+
+- [方案设计](docs/DESIGN.md) —— 唯一设计事实来源
+- [开发与版本规范](docs/CONVENTIONS.md) —— 版本、提交、测试、发布、DoD
+- [UI 设计](docs/ui-design.md) —— 界面级设计
+- [AGENTS.md](AGENTS.md) —— 给 AI agent 的可执行摘要（命令、禁令、验证方式）
+- [变更日志](CHANGELOG.md)
+- 历史讨论归档于 `docs/archive/`（本地保留，不随仓库分发）
+
+## 路线图
+
+M0 状态层与工具冒烟 → M1 单 agent 闭环 → M2 设计升级 → M3 UI 与导出 → M4 主动性与周报 → M5 演化
+
+## 许可
+
+MIT（见 [LICENSE](LICENSE)）。

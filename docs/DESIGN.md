@@ -1,0 +1,712 @@
+# continue-learning · 方案设计
+
+> 版本 0.1.0-rc.1 · 2026-12-09 · 状态：评审稿（待评审）
+> 版本约定：文档与项目**共用同一个版本号**（npm semver：`MAJOR.MINOR.PATCH`，预发布 `-rc.N`）；发布时同步更新全部文档头，文档不单独递增。0.x 阶段 minor 视为不兼容变更，patch 为修订；评审通过并冻结 M0 基线后进入 1.0.0。详见 §17.3。
+> 本项目按**全新项目**立项：不继承、不依赖任何既有项目的文档、数据或代码。历史讨论与调研已归档到 `docs/archive/`（已被 `.gitignore` 忽略），不构成项目叙事的一部分。
+> 界面级设计见 [ui-design.md](ui-design.md)；开发与版本规范见 [CONVENTIONS.md](CONVENTIONS.md)。本文是唯一设计主文档，其他文档以本文为准。
+
+---
+
+## 1. 愿景与定位
+
+### 1.1 一句话
+
+**给 agent 加一个"记得住"的学习层：状态落在本地，判断由模型做，调度交给 FSRS。**
+
+学习大多发生在对话里：读一个概念、踩一个坑、把两件事连起来。这些理解在会话里成立，会话一结束就散了。下一次可以从头再讲一遍，也可以什么都不讲。continue-learning 要做的是第三种选择——**让理解留下来、按时回访、并且越用越准**。
+
+### 1.2 它不是什么
+
+| 不是 | 为什么 |
+|---|---|
+| 学习内容站 / 题库 | 内容在用户的项目和对话里，插件不生产内容 |
+| 聊天机器人 | 对话由宿主 agent 负责，插件只提供工具和协议 |
+| 多用户 SaaS / 团队协作 | 单人本地优先；共享是 M5 之后的课题 |
+| Anki 的替代品 | 不追求卡库管理；只服务"会话中产生的理解" |
+| 判题器 / 课程系统 | 不判对错、不打分，只记录"这次回忆起来了吗" |
+
+### 1.3 三个用户故事
+
+**故事一：项目里学到的概念**
+> 用户："今天终于搞懂了幂等键为什么放在支付网关。"
+> agent：调 `cl_add_cards` 建一张卡（题目 + 判据 + 来源），并调 `cl_review_queue` 看今天还欠多少。
+> 三周后：agent 用 `cl_start_session` 把这题翻出来，几分钟复习完。
+
+**故事二：跨会话的连续性**
+> 用户打开 DSH，agent 在会话开始调 `cl_review_queue`，发现 12 张到期、2 张候选。
+> "有 12 张到期的，还有 2 张上次的候选没确认。现在过几张？"
+> （不是"你已经 5 天没学了"。）
+
+**故事三：自己训练出来的 skill**
+> 用户把"怎么做 SQL 索引优化"的步骤沉淀成项目里的文档 / skill / agent preset。
+> 复习时，卡片的 `source` 指向那段文档，agent 用"引用、批判、应用"三步来考——不是让用户背原文。
+
+### 1.4 北极星与度量
+
+| 层级 | 指标 | 口径 | 目标 |
+|---|---|---|---|
+| 北极星 | 每周有效复习卡次 | `reviewKind ∈ {learn,review,relearn}` 且 `durationMs ≥ 5s`，按自然周去重卡 | M0 起持续上升 |
+| 质量 | 首次复习通过率 | 新卡第一次复习 `rating ∈ {3,4,5}` 占比 | 60–90%（过高=太简单，过低=太难） |
+| 质量 | 盲区率 | `coach_status` 中低分卡占比 | 30 天内单调下降 |
+| 体验 | 一次会话完成率 | `completed / started` | ≥ 70% |
+| 体验 | 断档回归率 | 断档 ≥ 7 天后 30 天内回归的用户占比 | 不强制，观察即可 |
+
+度量只进 `coach_status` 与周报，不进复习界面（见原则 P9）。
+
+---
+
+## 2. 原则
+
+| # | 原则 | 含义 | 验收 |
+|---|---|---|---|
+| P1 | 解耦 | 学习逻辑不绑死任何宿主 | 核心可 mock 宿主运行 |
+| P2 | 状态优先 | 先问"这件事的值不值得记、该什么时候回访"，再谈界面与话术 | 每功能都影响状态或记录 |
+| P3 | 事件溯源 | 卡与复习记录只追加、不改写 | 数据可由记录重放 |
+| P4 | 内容不在仓内 | 插件代码与用户内容零耦合 | 无内置题库/文案库 |
+| P5 | 结构化教材优先，模型增强 | 模型是增强，不是事实来源；来源可为空但必须显式标注 | 判据里含可追溯来源 |
+| P6 | 单状态写者 | 状态只由插件持久化，agent 不直接写文件 | 写操作只经 JSONL API |
+| P7 | 信任凭证 | 每张卡可追溯到对话里的哪句话或哪个文件 | `source.kind` 必填 |
+| P8 | 工具要窄 | 工具少、参数少、一次一事；错误讲人话 | 每个工具 ≤ 6 个参数，错误可读 |
+| P9 | 非应试 | 不排名、不打分、不制造焦虑；用"过一遍/聊一轮" | 措辞审查通过 |
+| P10 | 以人为本 | 先照顾状态，再谈效率；断档不惩罚 | 断档回归有专门路径 |
+
+补充：
+- **本地优先**：状态在用户磁盘，插件不联网、不上报。
+- **只读可退**：用户可开只读模式，任何会话都不写盘。
+- **可解释**：每张卡能展示来源、下次时间、最近评分。
+
+---
+
+## 3. 架构
+
+### 3.1 三个环
+
+```
+┌────────────────────────────────────────────────────────┐
+│  宿主：DSH（agent 会话 / 工具注册 / 指令注入 / UI 槽位）   │
+└───────────────▲────────────────────────────────────────┘
+                │ 工具调用 / systemPrompt.section / 生命周期
+┌───────────────┴────────────────────────────────────────┐
+│  插件（core，纯 Node，无宿主依赖）                        │
+│  contracts/  领域类型与 schema（无副作用）                │
+│  core/       FSRS 调度、状态账本、心跳、度量、协议生成     │
+│  hosts/dsh/  工具定义、提示拼装、读配置、事件挂钩          │
+└───────────────┬────────────────────────────────────────┘
+                │ JSONL 追加 / 读取
+┌───────────────▼────────────────────────────────────────┐
+│  存储：~/.continue-learning/（用户磁盘，插件独占写）       │
+└────────────────────────────────────────────────────────┘
+```
+
+- **契约层**：类型、枚举、JSON schema、错误码。零依赖，被 core 与 hosts 共用。
+- **核心层**：不 import 任何 DSH 模块；可被 CLI、测试、未来其他宿主复用。
+- **宿主层**：DSH 插件形态（manifest、`apply(ctx, config)`、工具注册、prompt 注入、生命周期）。
+
+### 3.2 DSH 宿主形态
+
+- 作为 DSH bundle 安装（`dsh.bundle.patch` 指向 `cordis.patch.yml`）。
+- 插件 `apply(ctx, config)` 中通过 `ctx.effect()` 管理注册与清理；配置用 `Config` schema。
+- 暴露：8 个工具（见 §7）、一段 `systemPrompt.section`、M3 起 UI 槽位（见 ui-design.md）。
+- 生命周期钩子只用于注入提示与温和提醒，不读取会话内容。
+
+### 3.3 技术栈与关键决策
+
+| 决策 | 选择 | 理由 | 备选与否决 |
+|---|---|---|---|
+| 语言 | JavaScript（ESM `.mjs` + JSDoc 类型） | 与 DSH 插件栈一致；零构建；`.d.ts` 由类型检查生成 | TS 编译链（否决：M0 阶段不引入构建） |
+| 调度库 | `ts-fsrs` 4.x（锁定 4.x，算法语义与本文 §6 对齐） | 成熟、可测试、纯函数 | 自写 FSRS（否决：一致性风险） |
+| 运行时 | Node ≥ 22（DSH 内置 Electron 24 可用） | `crypto.randomUUID`、`structuredClone` | 无 |
+| 存储 | JSONL 追加 + 全量重放 | 事件溯源、易备份、diff 友好、免服务端 | SQLite（否决：M0 过重） |
+| 发布 | npm 包 + DSH bundle（本地目录安装） | 安装简单；跨平台 | 独立 daemon（否决：需要常驻进程） |
+| 测试 | `node --test` + 临时目录隔离 | 零依赖 | vitest（M2 可评估） |
+
+### 3.4 模块划分
+
+```
+src/
+├── contracts.js        # 类型、枚举、schema、错误码
+├── core/
+│   ├── fsrs.js         # 17 参数、公式、0–5→1–4、预测
+│   ├── state.js        # JSONL 读写、重放、原子追加、fsync
+│   ├── scheduler.js    # due 计算、配额、dayStartHour
+│   ├── session.js      # 会话状态机、pick、记录
+│   ├── metrics.js      # 首轮通过率、盲区率、完成率
+│   ├── heartbeat.js    # 聚合摘要
+│   ├── prompt.js       # systemPrompt 文案组装
+│   └── notes.js        # learning_notes.md 追加
+└── hosts/dsh/
+    ├── index.js        # manifest、apply、注册
+    ├── tools.js        # 8 个工具的定义与校验
+    └── config.js       # Config schema 与解析
+```
+
+依赖方向：`contracts ← core ← hosts`；`core` 不得 import `hosts`，也不 import 任何 DSH 模块。
+
+### 3.5 数据流
+
+```
+agent 调用工具 ──► 参数校验（contracts）──► 状态读取/计算（core）
+     ▲                                   │
+     └──────── 返回 ToolResult ◄── JSONL 追加（state）─┘
+```
+
+prompt 只在会话开始时注入一次（`ctx.effect` 注册），不随每轮变化。
+
+---
+
+## 4. 领域模型
+
+### 4.1 概念
+
+| 概念 | 定义 | 不变式 |
+|---|---|---|
+| Card | 一张"可回访的理解"：问题 + 判据 + 来源 + 调度元数据 | 有稳定 id；`front` 非空；`source.kind` 必填 |
+| Candidate | 待用户确认的候选卡（agent 提议，未入库） | 不参与调度；确认后转 Card |
+| ReviewLog | 一次回忆/复习的事实记录 | 只追加，不可改；rating 0–5 |
+| Session | 一轮学习（start → end）的记录 | 一个会话只有一个 active 状态 |
+| Project | 卡片归属（显式传入，不推断） | 空字符串/`null` = 通用区，不与具体项目混算 |
+| CoachNote | 给教练/未来自己的建议（learning_notes.md） | 不进卡库，不参与调度 |
+
+### 4.2 Card 字段
+
+| 字段 | 类型 | 必填 | 说明 |
+|---|---|---|---|
+| `id` | string (uuid) | 是 | |
+| `front` | string | 是 | 一句具体问题/题面，不写"复习一下 X" |
+| `back` | string | 否 | 模型判分时给用户对照的参考要点（不是唯一答案） |
+| `criteria` | string[] | 否 | 判据：回忆到什么程度算"想起来了" |
+| `answer` | string | 否 | 有确定答案时用于确定性比对（M2） |
+| `answerKind` | enum(text/number/choice/cloze) | 否 | 有 `answer` 时必填 |
+| `form` | enum(recall/cloze/choice/code) | 否 | 仅出题建议，不约束判分 |
+| `tags` | string[] | 否 | `project/<name>`、`来源/<kind>`；注意字符串里不能有 `::` |
+| `project` | string \| null | 是 | 与 `tags` 内的 `project/<name>` 保持一致 |
+| `source` | `{kind, ref, title, hash?}` | 是 | kind ∈ note/loose/problem/node/discussion/self |
+| `createdAt` | ISO string | 是 | |
+| `sessionId` | string | 否 | 建卡时所在会话 |
+| `stability` | number | 是 | 天；初始值见 §6 |
+| `difficulty` | number (1–10) | 是 | |
+| `due` | ISO string | 是 | 由 lastReview + interval 计算 |
+| `lastReview` | ISO \| null | 是 | |
+| `reps` | int | 是 | 复习次数 |
+| `lapses` | int | 是 | 遗忘次数 |
+| `state` | enum(new/learning/review/relearning) | 是 | |
+| `elapsedDays` / `scheduledDays` | number | 是 | FSRS 入参 |
+| `ratingSum` / `ratingCount` | number | 是 | 只用于统计 |
+
+### 4.3 ReviewLog 字段
+
+| 字段 | 类型 | 说明 |
+|---|---|---|
+| `id` | uuid | |
+| `cardId` | string | |
+| `sessionId` | string | |
+| `reviewedAt` | ISO | 本地时间 + 时区偏移（与 `dayStartHour` 一起用） |
+| `rating` | int 0–5 | 见 §6.3 |
+| `reviewKind` | enum(learn/relearn/review) | |
+| `durationMs` | number | |
+| `dayStartHour` | int | 记下当时口径，避免时区/口径变化导致回放不一致 |
+| `answerSummary` | string | 截断 200 字；绝不带对话原文 |
+| `source` | object | 冗余写入，防卡被删后丢来源 |
+
+### 4.4 状态枚举
+
+- Card.state：`new`（未学）→ `learning`（首轮通过但未到复习）→ `review`（复习中）→ `relearning`（遗忘后重学）。
+- Session.state：`active` → `completed` | `abandoned`（用户放弃，不惩罚、不补卡）。
+- 不变量：
+  - `due == lastReview + interval(stability, requestRetention)`（同 dayStartHour 口径）；
+  - `ratingCount == 0` ⇔ `state == new`；
+  - 同一会话 `next_card` 不重复返回同一张卡（除非用户显式"再来一遍"）；
+  - 卡库删除必须留 tombstone 日志（`card_deleted`），不物理删。
+
+### 4.5 会话状态机
+
+```
+start ──► 取卡（next_card）──► 出题/呈现──► 用户回忆+作答
+   ▲                                        │
+   │                                        ▼
+   │                              agent 判分（0–5）
+   │                                        │
+   └──────── record_review ◄───────────────┘
+        （累计满 limit 或用户结束）
+                    │
+                    ▼
+              finish_session ──► 收尾摘要（串起了什么 + seed）
+```
+
+---
+
+## 5. 存储与数据
+
+### 5.1 位置解析（三级）
+
+1. `CONTINUE_LEARNING_STATE_DIR`（或插件配置 `stateDir`）；
+2. 项目内标记文件 `.continue-learning`（可写时优先，内容为空即可）；
+3. 默认 `~/.continue-learning/`（`os.homedir()`）。
+
+规则：
+- 判据是**进程所在操作系统**，不是 DSH 装在哪台机器。Windows 上用 `C:\Users\<user>\.continue-learning\`；WSL 用 `/home/<user>/.continue-learning/`（不自动桥接，避免 9P 性能与权限问题）。
+- 一个进程只用一个状态目录；切换目录 = 重启插件。
+- 目录权限：创建时 `0700`，文件 `0600`（Windows 走默认 ACL，见 §13）。
+
+### 5.2 目录布局
+
+```
+~/.continue-learning/
+├── config.json            # 用户配置（见 §7.4）
+├── cards.jsonl            # WAL 日志：card_created / card_updated / card_deleted
+├── reviews.jsonl          # 复习日志
+├── candidates.json        # 候选卡（可整写，量小）
+├── projects.json          # 项目注册表（M3）
+├── learning_notes.md      # 教练笔记（人可读，agent 可读）
+├── backups/               # 导入前自动备份
+└── sessions/              # 会话摘要（可选，M3）
+```
+
+- `cards.jsonl` 是**真相**：重放得到当前卡集；内存缓存只做加速，启动时回放。
+- 重放漂移（replay drift）> 0 时写警告日志并以日志为准，不自愈写回。
+
+### 5.3 JSONL 规则
+
+- 追加：`O_APPEND` + 单行 + `\n`；写后 `fsync`（可配置 `fsync:false` 用于测试）。
+- 单写者：插件进程内串行；跨进程不做锁（DSH 单实例假设）。
+- 幂等：带 `id` 的事件重复追加时按 `id` 去重。
+- 不可变：日志行不修改；更正走新事件（`card_updated` 记录完整新状态）。
+- 审计：删除写 tombstone；不提供"清空"接口。
+
+### 5.4 写入流程
+
+```
+校验参数（契约层）
+  → 计算派生字段（FSRS/interval/due）
+  → 追加 cards.jsonl / reviews.jsonl
+  → 追加 learning_notes.md（若 note）
+  → 返回 ToolResult（含写入行号，方便排查）
+```
+
+事务边界：单条工具调用内，最多写两类文件（卡日志 + 复习日志）；任一失败则回滚内存状态并返回错误，不半写。
+
+### 5.5 迁移与版本
+
+- `config.json` 顶层 `schemaVersion: 1`；卡与日志行内有 `v` 字段。
+- 迁移脚本放 `migrations/`，按版本顺序执行，先备份到 `backups/`。
+- 不向前兼容的破坏性变更必须写迁移脚本，否则拒绝启动（fail-closed）。
+
+### 5.6 数据量估算
+
+| 项 | 单卡 | 1000 张 |
+|---|---|---|
+| Card 事件行 | ~500 B | ~500 KB |
+| ReviewLog 行 | ~200 B | 每卡 12 次 × 1000 = ~2.4 MB |
+| 总 | — | < 10 MB/年（普通强度） |
+
+---
+
+## 6. 调度与评分
+
+### 6.1 为什么是 FSRS
+
+- 只依赖三个模块：初始参数、间隔预测、下次 due；核心可替换。
+- 参数可后台优化（样本 ≥ 30 起），有公开的 17 参数语义。
+- 与 SM-2 相比，同等保持率下复习量更少（自证数据见测试与 M2 优化器）。
+
+### 6.2 公式（FSRS-4.5，与 ts-fsrs 对齐）
+
+```
+D0(G) = w[4] - e^{w[5]·(G-1)} + 1
+S0(G) = G ≥ 2 ? w[G-1] : w[3]
+R(t,S) = (1 + FACTOR·t/S)^{-DECAY}
+I(S,R) = (S/FACTOR)·(R^{1/DECAY} - 1)
+S'f = w[11]·D^{-w[12]}·((S+1)^{w[13]}-1)·e^{w[14]·(1-R)}
+S'r = w[11]·D^{-w[12]}·((S+1)^{w[13]}-1)·e^{w[14]·(1-R)}
+S' = S + (S'f - S)·(I/S) 或 S + (S'r - S)·(I/S)
+```
+
+- `FACTOR = 0.9^{-1/DECAY} - 1`，`DECAY = -0.5`（`R(t) = (1+0.9·(t/S))^{-0.5}`）。
+- 有卡 `id`/`sessionId` 时用 `ts-fsrs` 计算并通过 6.6 的黄金测试。
+
+### 6.3 四键评分（0–5）
+
+| 内部 | 教师友好名 | 用户可见文案 | 语义 |
+|---|---|---|---|
+| 0 | 完全忘记 | 没想起来 | 想不出任何要点 |
+| 1 | 能模糊回忆 | 没想起来 | 有印象但回忆不起来 |
+| 2 | 回忆困难 | 有点卡 | 想起来一部分，费劲 |
+| 3 | 回忆良好 | 想起来了 | 基本想起来，可能漏一点 |
+| 4 | 回忆轻松 | 想起来了 | 完整、顺畅 |
+| 5 | 完全掌握 | 太熟了 | 几乎不费力、能展开讲 |
+
+映射到 FSRS：0–1 → 1（Again），2 → 2（Hard），3–4 → 3（Good），5 → 4（Easy）。
+
+评分规则（写进 prompt）：
+- 先让用户自己回忆，再看判据；
+- `answer` 存在 → 确定性比对（M2），`answerKind` 决定是否允许等价答案；
+- 无 `answer` → 按 `criteria` 语义判分，输出 0–5 与一句理由（理由进 `answerSummary`，不进卡）；
+- 用户跳过不得分（不扣分，也不记录为 evaluate）；
+- 连续两次 ≤1 → 自动进 `relearning`，不劝退。
+
+### 6.4 调参
+
+- 默认参数即 FSRS 默认；`requestRetention` 默认 0.9（可 0.8–0.95）。
+- 样本 ≥ 30 次有效复习才允许拟合；拟合结果写 `config.json.fsrsParams`，带 `fittedAt`、`sampleSize`。
+- 参数升级保留旧参数快照，回放用快照，保证可复现。
+
+### 6.5 显示与透明度
+
+- 界面展示：下次时间用相对词（明天上午 / 三天内），不展示 stability 数值；
+- 配置页展示"调度算法：FSRS-4.5 · 参数版本 X"；
+- 导出包与文档写明版本，不静默升级。
+
+### 6.6 不变量与黄金测试
+
+- `due` 与 `interval(stability, requestRetention)` 一致（±1 分钟）；
+- 修复/迁移前后重放结果一致；
+- 黄金测试：给定 `(card, rating, reviewedAt)`，输出与 `ts-fsrs` 4.x 完全一致（含 17 参数默认值）。
+
+---
+
+## 7. 工具 API
+
+### 7.1 清单
+
+| 工具 | 阶段 | 用途 | 关键参数 |
+|---|---|---|---|
+| `cl_start_session` | M0 | 开始一轮学习 | `mode?` `limit?` `project?` `method?` |
+| `cl_next_card` | M0 | 取下一张卡出题 | `sessionId` |
+| `cl_record_review` | M0 | 记录一次回忆/复习 | `sessionId` `cardId` `rating(0–5)` `reviewKind` `durationMs?` `answerSummary?` |
+| `cl_finish_session` | M0 | 结束并给收尾摘要 | `sessionId` `abandoned?` |
+| `cl_review_queue` | M0 | 今日到期/候选摘要 | `project?` |
+| `cl_coach_status` | M0 | 盲区/趋势/统计口径 | `windowDays?` |
+| `cl_add_cards` | v1 | 建卡（候选或直入） | `cards[]` `project?` `sessionId?` |
+| `cl_note` | M0 | 教练笔记 | `text` `project?` |
+| `cl_reschedule` | P1 | 改期 | `cardIds[]` `due?` `skipLearning?` |
+| `cl_list_cards` / `cl_search_cards` / `cl_export` | P1/M3 | 列表/检索/导出 | — |
+
+v1 只实现前 8 个（不含改期/列表/检索/导出）。工具只经插件持久化，不直接读写文件。
+
+### 7.2 参数与返回（摘要）
+
+`cl_next_card` 返回：
+```json
+{
+  "cardId": "uuid",
+  "front": "…",
+  "back": "…",
+  "criteria": ["…"],
+  "form": "recall",
+  "source": { "kind": "note", "ref": "…", "title": "…" },
+  "due": "2026-12-10T09:00:00+08:00",
+  "reps": 2,
+  "lapses": 0
+}
+```
+不返回 `stability`/`difficulty`（避免用户对数字做比较）。
+
+`cl_record_review` 返回：`{ nextDue, intervalDays, state, reps }`（内部字段，agent 不展示）。
+
+`cl_finish_session` 返回：`{ cardsCovered: [...front 摘要], weakPoints: [...], seed: "...", nextDueAt }`。
+
+### 7.3 调用次数
+
+| 动作 | 准则 |
+|---|---|
+| 会话开始 | 1 次 `queue` + 1 次 `start` |
+| 每张卡 | 1 次 `next_card` + 1 次 `record_review` |
+| 会话结束 | 1 次 `finish_session` |
+| 建卡 | 1 次 `add_cards`（批量，最多 10 张/次） |
+
+### 7.4 配置
+
+```json
+{
+  "schemaVersion": 1,
+  "stateDir": "~/.continue-learning",
+  "dayStartHour": 4,
+  "dailyCap": 20,
+  "newPerDay": 5,
+  "requestRetention": 0.9,
+  "fsrsParams": null,
+  "readOnly": false,
+  "project": { "default": null, "autoTag": "project/" },
+  "reminder": { "enabled": true, "time": "09:00", "maxPerDay": 1 }
+}
+```
+
+所有键有默认值；配置文件损坏时使用默认值并警告（不 fail-closed 到不可用）。
+
+---
+
+## 8. 会话循环与提示协议
+
+### 8.1 一轮循环
+
+```
+1. agent 调 queue / start（带 project、limit、method）
+2. 插件返回卡片（front + criteria + source）
+3. agent 出题，等用户回答；用户先回忆
+4. agent 判分（0–5，按 criteria）；用户跳过则不评分
+5. agent 调 record_review；插件更新调度
+6. 重复 2–5 直到 limit 或用户结束
+7. finish_session → 收尾：串起了什么 + seed + 下次时间
+```
+
+### 8.2 systemPrompt.section（M1 起注入）
+
+```text
+学习协议：
+1. 会话开始先调用 cl_review_queue；若到期 > 0，问「今天过几张」（3/8/1 张深聊），不要问「是否学习」。
+2. 一次只取一张：cl_next_card；不要一次展示多张卡。
+3. 出题后先让用户自己回忆，再展示判据；不要直接给答案。
+4. 评分用 0–5；先比对 answer（若存在），否则按 criteria 语义判分，并给一句理由。
+5. 用户说「跳过/不会/先不学」时：不评分、不扣分、不追问，直接下一张或结束。
+6. 不提「考试、得分、正确率、及格、rank」；说「过一遍 / 聊一轮 / 回顾」。
+7. 不因断档施压；用户回来时第一句是「回来就好」，不是「你已断签 N 天」。
+8. 收尾时说清「今天串起了什么」与下次时间；不展示分数。
+9. 引用来源（source.ref）时如实说「上次你在 X 里写的」，没有来源就说「这次聊到的」。
+10. 只有用户确认后才写候选（cl_add_cards）；不确定就问。
+```
+
+### 8.3 非应试改造
+
+- 卡片问题写成**具体判断/连接/反例**，不写"请解释 X"；
+- 判据是**可回忆的要点**，不是标准答案；
+- 方法优先：复述 / 讲给一个刚入门的人听 / 画图 / 找反例 / 联系自己的项目；
+- 用户卡住时先问"你想到的是哪一步"，再提示第一层，不直接给答案。
+
+### 8.4 人文关怀
+
+| 机制 | 具体设计 |
+|---|---|
+| 自我决定 | 开场问"今天想怎么过"：轻度 3 / 标准 8 / 深聊一张 / 随便聊聊 |
+| 成长型思维 | 对事不对人："这次卡在边界条件"，不说"你没掌握" |
+| 自我关怀 | 断档不显示"已断签"，只说"回来就好，先来一张" |
+| 峰终定律 | 结束语落在"今天串起了什么"，不落在正确率 |
+| 蔡格尼克 | seed 是邀请："下次可以带着这个问题回来" |
+| 教学效应 | 方法库含"讲给一个初学者听"，agent 扮好奇的初学者 |
+| 心流 | 默认 8 张、5–15 分钟、随时可停；太顺换方法、太卡降一步 |
+| 实施意图 | 可选 if-then（"午饭后过 3 张"）写进 coach_note |
+
+反暗黑模式：不扣押金、不惩罚断签、不推焦虑、提醒每天最多一条、不制造比较。
+
+### 8.5 收尾
+
+固定返回结构：`cardsCovered`（front 摘要，不排序）、`weakPoints`（低分主题词，不点名卡）、`seed`（一句邀请）、`nextDueAt`（相对词）。agent 负责措辞；插件只给事实。
+
+---
+
+## 9. 触发、心跳与主动性
+
+### 9.1 heartbeat 协议（不新增真相源）
+
+由 cards + reviews 聚合：
+```json
+{
+  "due": { "total": 12, "byProject": { "payments": 9, "null": 3 } },
+  "overdue": 4,
+  "newQuotaLeft": 3,
+  "candidates": 2,
+  "streak": { "days": 3, "lastDate": "2026-12-09" },
+  "lastReviewedAt": "2026-12-08T22:10:00+08:00",
+  "nextDueAt": "2026-12-10T09:00:00+08:00",
+  "todayDone": 5
+}
+```
+
+### 9.2 三个入口
+
+1. 会话开始 / 结束（M1）：agent 主动调 `queue`；
+2. M4 定时任务：`~/.continue-learning/heartbeat.md` 协议 + 宿主 reminder API，每天最多一条；
+3. > 24h 未复习：仅在 `queue` 被调用时附加一句事实（不主动弹）。
+
+### 9.3 提醒原则
+
+- 只提醒"有到期"，不提醒"坚持"；语气是同伴，不是教练；
+- 每天最多一条，用户可静音；
+- 不补签、不冻结、不惩罚断档。
+
+### 9.4 周报（M4）
+
+7 天窗口：复习卡次、首轮通过率、盲区变化、主动回归次数；用趋势词，不用百分比大数字。
+
+---
+
+## 10. 体验层
+
+范围（M3 起）：今日、模式选择、复习、收尾、设置；可选盲区/最近；M4 趋势/周报/提醒。
+
+界面级设计（屏幕地图、线框、四键界面、视觉规范）见 [ui-design.md](ui-design.md)。本文只约束原则：
+
+- 一屏一件事；Esc 随时可退；
+- 无红绿判定、无倒计时、无排行榜；
+- 四键翻面后才出现，权重相等；
+- 所有数字次要呈现，附样本量与时间窗。
+
+M3 收敛建议：先做"今日 + 复习 + 收尾 + 设置"四屏，盲区/趋势放 M4。
+
+---
+
+## 11. 项目隔离与工作区
+
+- `project` 必须**显式传入**，不自动推断；空值 = 通用区。
+- 项目名出现在 tags（`project/<name>`）与 `project` 字段，二者必须一致；不一致时以字段为准并警告。
+- 队列默认只返回当前 project + 通用区；`allProjects: true` 才合并（M2）。
+- 建卡时去重：同 project 下 `front` 相似度 > 0.9 视为重复，返回候选而非直入。
+- 防串味验收：同目录新开会话，`queue` 必须带出正确 project 的卡；换目录不成。
+- M3 起提供项目注册表与配置覆盖；v1 用 `cl_note`/tags 表达。
+
+发布形态：本插件同时作为 **DSH 插件**与**独立 npm 包 + CLI**（`cl` 命令，M2 起）发布；两者共用契约与核心。
+
+---
+
+## 12. 内容与产物归属
+
+| 产物 | 位置 | 谁写 | 说明 |
+|---|---|---|---|
+| 调度事实 | `~/.continue-learning/` | 插件 | cards/reviews/config |
+| 教练笔记 | `learning_notes.md` | 插件 | agent 读 |
+| 知识文档 | 用户项目工作区（git） | 用户/agent | 插件不写、不扫、不索引 |
+| 会话 digest | 可选 `sessions/`（M3） | 插件 | 默认不落盘 |
+| 导出包 | 用户指定路径 | 插件 | 只含状态，不含对话原文 |
+| 无项目场景 | `~/continue-learning-notes/` | 插件 | 无项目时的知识文档落点 |
+
+- 来源诚实：卡必须标 `source`；无来源时 `source.kind = "self"`，UI 显示"无来源"。
+- 来源失效检测（M2 起）：`source.hash` 存在且文件内容变化时提示"重建/确认"，不自动改卡。
+- 笔记格式：Markdown + frontmatter + `[[wikilink]]`/`#tag`，可被任意 Markdown 工具读；插件不做双向同步、不把调度写回笔记。
+
+---
+
+## 13. 安全、隐私与权限
+
+- **只读模式**：`readOnly: true` 时不写任何文件（工具返回 `E_READ_ONLY`）。
+- **状态目录权限**：`0700`/`0600`；Windows 走默认 ACL（当前用户可写），不强制改 ACL。
+- **不读宿主内容**：不读会话转录、不读编辑器、不读项目文件内容（来源只记路径与标题）。
+- **不回传**：插件不联网；错误信息不含会话原文。
+- **项目隔离**：见 §11；错误返回绝不把 A 项目的卡带进 B 项目。
+- **导入/导出**：导出 = 状态包（JSONL + 说明）；导入 = 预览 → 合并（按 id 去重，冲突给预览）→ 用户确认。
+- **代码执行**：卡片内容永不执行；agent 若在复习中跑代码，属 agent 侧沙箱策略。
+
+---
+
+## 14. 错误契约
+
+| 码 | 含义 | 可重试 | agent 应向用户说 |
+|---|---|---|---|
+| `E_VALIDATE` | 参数不合法 | 否 | 具体哪个字段、为什么 |
+| `E_NOT_FOUND` | 卡/会话不存在 | 否 | "这张卡可能已经被删了" |
+| `E_STATE` | 状态不允许（如重复评分） | 否 | 说明当前状态 |
+| `E_STORE` | 写盘失败 | 是（一次） | "记录没写进去，我重试了一次" |
+| `E_READ_ONLY` | 只读模式 | 否 | "现在是只读模式，要看你的设置吗" |
+| `E_LIMIT` | 超配额 | 否 | 配额与下次可用时间 |
+| `E_INTERNAL` | 未知错误 | 一次 | 不暴露堆栈 |
+
+原则：错误可读、可操作；不静默吞掉；不把内部 JSON 甩给用户。
+
+---
+
+## 15. 路线图
+
+### M0 — 状态层与工具冒烟（1–2 天）
+
+- 范围：插件骨架、contracts、状态读写、FSRS、`start/next/record/finish/queue/coach_status/note` 七工具（`add_cards` 可先返回"候选"）、单测。
+- 交付：可安装的 DSH bundle + `docs/DESIGN.md` + 验收脚本。
+- 验收：见 §16.2 的 M0 行。
+- 风险：DSH 工具 API 版本差异（以实测为准）。
+
+### M1 — 单 agent 闭环（1 周）
+
+- 范围：systemPrompt 协议、`add_cards` 直入、会话端到端（真实对话跑通 100 张）、Windows/WSL 双平台验证。
+- 验收：会话中建卡 → 复习 → 数据落盘；重启后队列不变；无宿主内容读取。
+- 风险：agent 不稳定调用 → 协议里给明确触发条件。
+
+### M2 — 设计升级（1–2 周）
+
+- 范围：调参优化、答案比对、来源失效检测、项目隔离深化、评估框架、多模态题型。
+- 验收：参数 fitting 有 golden test；项目串味为零；评估脚本可跑。
+
+### M3 — UI 与导出（2 周）
+
+- 范围：UI 四屏（今日/复习/收尾/设置）、导出/导入、项目配置、统计口径。
+- 验收：UI 可用、导出可导入回放一致。
+
+### M4 — 主动性与周报（1 周）
+
+- 范围：定时任务触发、周报、趋势、提醒。
+- 验收：提醒每天 ≤1 条；可静音；趋势口径与 `coach_status` 一致。
+
+### M5 — 演化（按需）
+
+- 范围：知识图谱视图（只读导出）、skill/preset 复习方法、Obsidian 语法导入、多用户/共享（慎）。
+- 原则：L 阶段先做只读输出，不反向写。
+
+---
+
+## 16. 测试与验收
+
+### 16.1 测试金字塔
+
+1. **单元**：FSRS 公式、间隔、评分映射、状态机、参数校验（`node --test`，无网络）；
+2. **契约**：每个工具的错误码与返回结构（schema 校验）；
+3. **端到端**：临时 HOME 下跑完整会话，验证 JSONL 内容与重放；
+4. **平台**：Windows 与 WSL 各一次；文件权限、路径、换行；
+5. **验收脚本**：`scripts/acceptance.sh` 输出 PASS/FAIL 摘要。
+
+### 16.2 验收清单
+
+| 阶段 | 验收 |
+|---|---|
+| M0 | 工具可注册；空库不报错；建卡→复习→落盘→重启后队列一致；单测全绿 |
+| M1 | 真实对话完成一轮；prompt 协议被遵守（抽查 20 轮）；双平台通过 |
+| M2 | 参数优化 golden；答案比对正确；串味为零；评估可复现 |
+| M3 | UI 四屏可用；导出→导入→回放一致；只读模式不写盘 |
+| M4 | 提醒 ≤1/天；周报口径一致；可静音 |
+| M5 | 只读视图无写操作；导入需确认 |
+
+---
+
+## 17. 风险与待定问题
+
+### 17.1 风险
+
+| 风险 | 影响 | 缓解 |
+|---|---|---|
+| agent 不按协议调用工具 | 体验断裂 | 协议写明确触发条件 + 工具返回引导 |
+| 用户不愿建卡 | 空库 | 建卡成本低（一句话/候选确认） |
+| FSRS 参数不适用个人 | 调度偏差 | 默认参数 + 样本够再拟合 |
+| 多项目串味 | 信任崩塌 | 显式 project + 验收用例 |
+| Windows 路径/ACL | 写失败 | 双平台测试 + 错误提示 |
+| 插件 UI API 变化 | M3 延期 | 先验证 API 再定技术栈 |
+
+### 17.2 关键决策（待定，附建议默认）
+
+| # | 决策 | 建议默认 | 影响 |
+|---|---|---|---|
+| 1 | 语言：JS + JSDoc vs TS 编译 | JS（零构建） | M0 速度 |
+| 2 | `cl_add_cards` 进 v1 还是 v1.1 | 进 v1（候选+直入） | 核心体验 |
+| 3 | 多模态题型（code）是否 M2 | 是，但只做"建议"不判代码 | 范围 |
+| 4 | 状态目录：默认 `~/.continue-learning` | 是 | 安装体验 |
+| 5 | 每日上限 | dailyCap=20，新卡 ≤5 | 防过载 |
+| 6 | 断档处理 | 只提示事实，不惩罚 | 体验 |
+| 7 | 学习记录是否记原始作答 | 只记摘要（200 字） | 隐私 |
+
+### 17.3 版本约定与变更记录
+
+**文档与项目版本保持一致**：同一条版本线、同一个版本号，不单独演进。
+
+- 版本号由项目变更类型决定：结构/契约/数据模型变更 → minor；补充与修正 → patch；评审中的草稿 → `-rc.N`；
+- 发布动作一次性完成：`package.json` → `CHANGELOG.md` → 全部现行文档头（DESIGN / CONVENTIONS / ui-design）→ Git tag；
+- 任何文档的版本号落后于项目版本，视为发布未完成；
+- `0.x.y`：设计尚未稳定（minor 即不兼容）；`1.0.0`：评审通过、M0 基线冻结，此后破坏契约必须升 major 并附迁移说明；
+- 每次发布在变更记录里给一行：版本、日期、改了什么、为什么。
+
+| 版本 | 日期 | 变更 |
+|---|---|---|
+| 0.1.0-rc.1 | 2026-12-09 | 按全新项目重写的首版完整方案：17 节，含架构、领域模型、FSRS、工具契约、会话协议、路线图与验收 |
+
+---
+
+## 附录 A：参考
+
+- FSRS 论文与 ts-fsrs 实现（调度算法语义对齐）；
+- 间隔重复相关研究（长期保持、提取练习）；
+- DSH 插件文档（宿主 API 与安装）；以本机实际版本为准。
+
+> 本文只描述本项目的设计；历史调研与讨论稿见 `docs/archive/`（不随仓库分发）。
