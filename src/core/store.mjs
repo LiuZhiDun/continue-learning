@@ -214,6 +214,26 @@ export class Store {
     return this.cards.get(id) ?? null;
   }
 
+  /**
+   * 按关键词搜卡（M2，P1）：front/back/tags/criteria 子串匹配，按 updatedAt 倒序。
+   * @param {string} query
+   * @param {{project?: string|null, limit?: number}} [opts]
+   */
+  searchCards(query, opts = {}) {
+    const q = String(query ?? "").trim().toLowerCase();
+    const project = opts.project === undefined ? undefined : opts.project ?? null;
+    const limit = Math.min(200, Math.max(1, opts.limit ?? 20));
+    if (!q) return [];
+    return this.listCards()
+      .filter((card) => project === undefined || (card.project ?? null) === project)
+      .filter((card) => {
+        const haystack = [card.front, card.back, ...(card.tags ?? []), ...(card.criteria ?? [])].join("\n").toLowerCase();
+        return haystack.includes(q);
+      })
+      .sort((a, b) => String(b.updatedAt ?? "").localeCompare(String(a.updatedAt ?? "")))
+      .slice(0, limit);
+  }
+
   /** 该卡最近的复习记录（旧→新）。 */
   cardReviews(cardId) {
     return this.reviewsByCard.get(cardId) ?? [];

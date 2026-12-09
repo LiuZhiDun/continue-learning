@@ -15,6 +15,8 @@
 - 规格回写：`docs/M0-SPEC.md` §8 记录实现偏差（ts-fsrs 步进语义、schema `additionalProperties`、状态目录回退、显式测试文件列表）。
 - M1 实现落地：systemPrompt 注入学习协议（`continue-learning:protocol`，`getSectionOrder("TOOLS_SDK")+1`，失败降级不阻断）；`cl_settings_set`（`readOnly`/`dayStartHour`/`dailyCap`/`newPerDay`/`requestRetention`/`project.default`/`reminder.enabled`/`goals`，JSON 字符串值，敏感项 confirm）；`cl_review_queue` 增 `recentProjects` 与 `goal` 进度；`store.listProjects` 与 `goalStatus` 派生；新增 `docs/M1-SPEC.md`；`test/settings.test.mjs` 5 例。
 
+- M2 实现落地：`cl_optimize`（stability 缩放拟合，≥20 条样本，网格 log-loss）、`cl_check_sources`（显式来源的 hash/存在性检测）、`cl_export`/`cl_import`（manifest + 预览/确认/备份 + updatedAt 合并）、`cl_list_cards`/`cl_search_cards`/`cl_reschedule`；`scripts/eval.mjs` 评估脚本；`ReviewLog.stabilityBefore`/`elapsedDaysBefore`；`scheduler.scale` 调度缩放；新增 `docs/M2-SPEC.md`；`test/transfer.test.mjs`、`test/optimize.test.mjs`（共 32 例）。
+
 ### Changed
 
 - 明确去掉多用户/团队/协作方向：删除 §1.2「非目标」中的多用户行与 §15 M5 的共享条目、§17.4 对照行；项目定位为单人、本地优先。

@@ -55,6 +55,9 @@ export function scheduleCard(card, now, rating, scheduler = defaultScheduler) {
   };
   const result = scheduler.next(tsCard, now, ratingToFsrs(rating));
   const next = result.card;
+  if (Number.isFinite(scheduler.scale) && scheduler.scale > 0 && scheduler.scale !== 1) {
+    next.stability = Math.max(0.1, next.stability * scheduler.scale);
+  }
   const nextDue = toDate(next.due);
   return {
     card: {

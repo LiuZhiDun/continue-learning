@@ -1,11 +1,17 @@
 // continue-learning — DSH Host 插件入口。
 // 注册 8 个 M0 工具；先做状态层，prompt 注入与 UI 在 M1/M3。
 
+import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
 import { defineTool } from "@deepseek-ai/dsh-tools";
 import { ClError } from "../../contracts.mjs";
 import { resolveStateDir, setConfigValue, SETTINGS_SPEC } from "../../core/config.mjs";
 import { openStore } from "../../core/store.mjs";
-import { addCards } from "../../core/cards.mjs";
+import { addCards, rescheduleCards } from "../../core/cards.mjs";
+import { createScheduler } from "../../core/fsrs.mjs";
+import { exportState, importState } from "../../core/transfer.mjs";
+import { fitStabilityScale } from "../../core/optimize.mjs";
 import { buildQueue, reviewStatus } from "../../core/queue.mjs";
 import { Sessions } from "../../core/sessions.mjs";
 import { coachStatus, goalStatus } from "../../core/status.mjs";
@@ -53,7 +59,9 @@ function createService(config = {}) {
   async function ready() {
     if (!store) {
       store = await openStore(stateDir, { now });
-      sessions = new Sessions({ store, now });
+      const scheduler = createScheduler({ requestRetention: store.config.requestRetention ?? 0.9 });
+      scheduler.scale = store.config.fsrsParams?.stabilityScale ?? 1;
+      sessions = new Sessions({ store, now, scheduler });
     }
     return { store, sessions };
   }
@@ -243,6 +251,188 @@ function registerTools(sctx, service) {
           const note = args.project ? `[project:${args.project}] ${value}` : value;
           const path = store.appendNote(note);
           return { ok: true, path };
+        } catch (error) {
+          throw toolError(error);
+        }
+      },
+    });
+
+    register({
+      name: "cl_list_cards",
+      description: "列卡（只读，M2/P1）：按项目/状态过滤，返回摘要与分页；不返回会话控制。",
+      parameters: {
+        project: { type: "string", description: "项目名；空字符串=通用区；省略=全部" },
+        state: { type: "string", enum: ["new", "learning", "review", "relearning"], description: "状态过滤（可选）" },
+        limit: { type: "number", description: "每页 1–200，默认 20" },
+        offset: { type: "number", description: "跳过条数，默认 0" },
+      },
+      output: { schema: { type: "object", additionalProperties: true }, render: renderJson },
+      async execute(args) {
+        try {
+          const { store } = await service.ready();
+          const limit = Math.min(200, Math.max(1, args.limit ?? 20));
+          const offset = Math.max(0, args.offset ?? 0);
+          const all = store
+            .listCards()
+            .filter((card) => (args.project === undefined ? true : (card.project ?? null) === (args.project || null)))
+            .filter((card) => (args.state ? card.state === args.state : true))
+            .sort((a, b) => String(b.updatedAt ?? "").localeCompare(String(a.updatedAt ?? "")));
+          const page = all.slice(offset, offset + limit).map((card) => ({
+            id: card.id,
+            front: card.front,
+            back: card.back,
+            tags: card.tags,
+            state: card.state,
+            due: card.due,
+            project: card.project ?? "default",
+          }));
+          return { total: all.length, offset, limit, items: page };
+        } catch (error) {
+          throw toolError(error);
+        }
+      },
+    });
+
+    register({
+      name: "cl_search_cards",
+      description: "搜卡（只读）：front/back/tags/criteria 子串匹配，按更新时间倒序。",
+      parameters: {
+        query: { type: "string", description: "关键词" },
+        project: { type: "string", description: "项目名；空字符串=通用区；省略=全部" },
+        limit: { type: "number", description: "1–50，默认 20" },
+      },
+      output: { schema: { type: "object", additionalProperties: true }, render: renderJson },
+      async execute(args) {
+        try {
+          const { store } = await service.ready();
+          const project = args.project === undefined ? undefined : args.project || null;
+          const items = store.searchCards(args.query, { project, limit: Math.min(50, args.limit ?? 20) });
+          return {
+            query: args.query,
+            total: items.length,
+            items: items.map((card) => ({ id: card.id, front: card.front, tags: card.tags, state: card.state, project: card.project ?? "default" })),
+          };
+        } catch (error) {
+          throw toolError(error);
+        }
+      },
+    });
+
+    register({
+      name: "cl_reschedule",
+      description: "改期（M2/P1）：把卡推到指定时间或下一个学习日；不写复习记录。",
+      parameters: {
+        cardIds: { type: "array", items: { type: "string" }, description: "1–50 个卡 id" },
+        due: { type: "string", description: "ISO 时间（与 skipLearning 二选一）" },
+        skipLearning: { type: "boolean", description: "今天先不学，推到下一个 dayStartHour" },
+      },
+      output: { schema: { type: "object", additionalProperties: true }, render: renderJson },
+      async execute(args) {
+        try {
+          const { store } = await service.ready();
+          return rescheduleCards(store, { cardIds: args.cardIds ?? [], due: args.due, skipLearning: args.skipLearning === true });
+        } catch (error) {
+          throw toolError(error);
+        }
+      },
+    });
+
+    register({
+      name: "cl_export",
+      description: "导出状态到空目录（M2）：manifest.json + cards/reviews/config/notes 等，可用 cl_import 导入。",
+      parameters: { dir: { type: "string", description: "目标目录（必须为空或不存在）" } },
+      output: { schema: { type: "object", additionalProperties: true }, render: renderJson },
+      async execute(args) {
+        try {
+          const { store } = await service.ready();
+          return exportState(store, args.dir);
+        } catch (error) {
+          throw toolError(error);
+        }
+      },
+    });
+
+    register({
+      name: "cl_import",
+      description: "导入导出目录（M2）。默认 dryRun 预览；写盘需 dryRun:false 且 confirm:true；先备份再合并。",
+      parameters: {
+        dir: { type: "string", description: "导出目录" },
+        dryRun: { type: "boolean", description: "默认 true，只预览" },
+        confirm: { type: "boolean", description: "dryRun:false 时必须为 true" },
+      },
+      output: { schema: { type: "object", additionalProperties: true }, render: renderJson },
+      async execute(args) {
+        try {
+          const { store } = await service.ready();
+          return importState(store, args.dir, { dryRun: args.dryRun !== false, confirm: args.confirm === true });
+        } catch (error) {
+          throw toolError(error);
+        }
+      },
+    });
+
+    register({
+      name: "cl_optimize",
+      description: "参数拟合（M2）：用 ≥20 条带 stabilityBefore 的复习记录拟合 stability 缩放系数并写回 config.fsrsParams；样本不足会返回 E_VALIDATE。",
+      parameters: {},
+      output: { schema: { type: "object", additionalProperties: true }, render: renderJson },
+      async execute() {
+        try {
+          const { store } = await service.ready();
+          const fit = fitStabilityScale(store.reviews);
+          const next = { ...store.config, fsrsParams: { ...(store.config.fsrsParams ?? {}), stabilityScale: fit.bestScale } };
+          store.config = next;
+          store.saveConfig();
+          return { applied: true, stabilityScale: fit.bestScale, ...fit };
+        } catch (error) {
+          throw toolError(error);
+        }
+      },
+    });
+
+    register({
+      name: "cl_check_sources",
+      description: "来源失效检测（M2，只读）：按卡片的 source.ref 检查文件是否存在、sha256 是否与 source.hash 一致；只读调用方显式给出的来源，不扫描目录。",
+      parameters: {
+        root: { type: "string", description: "相对 ref 的基准目录（有相对路径时必填）" },
+        project: { type: "string", description: "项目名；空字符串=通用区；省略=全部" },
+        limit: { type: "number", description: "最多检查 200 张，默认 100" },
+      },
+      output: { schema: { type: "object", additionalProperties: true }, render: renderJson },
+      async execute(args) {
+        try {
+          const { store } = await service.ready();
+          const root = args.root ? path.resolve(args.root) : null;
+          const limit = Math.min(200, Math.max(1, args.limit ?? 100));
+          const cards = store
+            .listCards()
+            .filter((card) => (args.project === undefined ? true : (card.project ?? null) === (args.project || null)))
+            .filter((card) => card.source && card.source.kind !== "self" && card.source.ref)
+            .slice(0, limit);
+          const results = [];
+          for (const card of cards) {
+            const ref = String(card.source.ref);
+            const file = path.isAbsolute(ref) ? ref : root ? path.resolve(root, ref) : null;
+            if (!file) {
+              results.push({ cardId: card.id, ref, status: "unresolved", reason: "相对路径需要 root" });
+              continue;
+            }
+            let status = "ok";
+            let reason = null;
+            try {
+              const data = fs.readFileSync(file);
+              if (card.source.hash && crypto.createHash("sha256").update(data).digest("hex") !== card.source.hash) {
+                status = "changed";
+                reason = "文件内容与卡片记录的 hash 不一致";
+              }
+            } catch (error) {
+              status = "missing";
+              reason = error?.code ?? "读取失败";
+            }
+            results.push({ cardId: card.id, ref, status, reason });
+          }
+          const counts = results.reduce((acc, item) => ((acc[item.status] = (acc[item.status] ?? 0) + 1), acc), {});
+          return { checked: results.length, counts, items: results };
         } catch (error) {
           throw toolError(error);
         }

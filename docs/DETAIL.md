@@ -14,6 +14,12 @@
 | `cl_coach_status` | 只读统计：首轮通过率、盲区、掌握度、趋势 |
 | `cl_note` | 给教练/未来的自己留一句笔记 |
 | `cl_add_cards` | 建卡 / 改卡 / 删卡（一卡一题，必须带来源） |
+| `cl_settings_set` | 改设置（只读、每日配额、默认项目、学习目标等） |
+| `cl_list_cards` / `cl_search_cards` | 列卡 / 搜卡 |
+| `cl_reschedule` | 改期（推到指定时间或下一个学习日） |
+| `cl_export` / `cl_import` | 导出 / 导入（先预览，确认后备份再合并） |
+| `cl_optimize` | 用历史复习拟合参数（样本 ≥20 条） |
+| `cl_check_sources` | 检查来源文件是否还在、内容是否变过 |
 
 ## 状态与隐私
 

@@ -105,7 +105,7 @@
 
 - 作为 DSH bundle 安装（`dsh.bundle.patch` 指向 `cordis.patch.yml`）。
 - 插件 `apply(ctx, config)` 中通过 `ctx.effect()` 管理注册与清理；配置用 `Config` schema。
-- 暴露：13 个工具（8 个状态/会话 + 5 个页面，见 §7），另有 4 个 P1 占位（改期/列表/检索/导出）；一段 `systemPrompt.section`、M3 起 UI 槽位（见 ui-design.md）。
+- 暴露：M2 起 16 个工具（8 个状态/会话 + 3 个设置/改期/检索/导出等 M2 工具，见 §7；M3 再加 5 个页面工具）；一段 `systemPrompt.section`、M3 起 UI 槽位（见 ui-design.md）。
 - 生命周期钩子只用于注入提示与温和提醒，不读取会话内容。
 
 ### 3.3 技术栈与关键决策
@@ -470,11 +470,16 @@ S' = S + (S'f - S)·(I/S) 或 S + (S'r - S)·(I/S)
 | `cl_page_upsert` | M3 | 起草或修订页面（只存草稿） | `pageId?` `title` `slug`(create 必填) `kind?` `body` `project?` `tags?` `cardIds?` |
 | `cl_page_review` | M3 | 审阅草稿：列出/通过/驳回/下架 | `action` `pageId?` `note?` |
 | `cl_page_merge` | M4 | 合并成草稿（不直接生效） | `pageIds[]` `title?` `body?` `project?` |
-| `cl_reschedule` | P1 | 改期 | `cardIds[]` `due?` `skipLearning?` |
+| `cl_reschedule` | M2 | 改期 | `cardIds[]` `due?` `skipLearning?` |
 | `cl_settings_set` | M1 | 写配置的唯一入口：`goals`/`readOnly`/`dayStartHour`/模式默认 | `key` `value` `confirm?`（敏感项需确认） |
-| `cl_list_cards` / `cl_search_cards` / `cl_export` / `cl_import` | P1/M3 | 列表/检索/导出/导入（预览后确认） | — |
+| `cl_list_cards` | M2 | 列卡（分页、项目/状态过滤） | `project?` `state?` `limit?` `offset?` |
+| `cl_search_cards` | M2 | 搜卡（front/back/tags/criteria） | `query` `project?` `limit?` |
+| `cl_export` | M2 | 导出状态到空目录 | `dir` |
+| `cl_import` | M2 | 导入（默认预览，确认后先备份） | `dir` `dryRun?` `confirm?` |
+| `cl_optimize` | M2 | 拟合 stability 缩放系数并写回配置 | — |
+| `cl_check_sources` | M2 | 来源失效检测（只查显式 ref） | `root?` `project?` `limit?` |
 
-v1 实现前 8 个；M3 加第 9–13 个（页面工具）；最后一行是 P1 的 6 个占位（改期/设置/列表/检索/导出/导入）。改卡与删卡不新增工具，复用 `cl_add_cards` 的 `mode`；页面下架复用 `cl_page_review` 的 `retire`。工具只经插件持久化，不直接读写文件。
+v1 实现前 8 个；M2 加设置/改期/列表/检索/导出/导入/拟合/来源检测；M3 加 5 个页面工具。改卡与删卡不新增工具，复用 `cl_add_cards` 的 `mode`；页面下架复用 `cl_page_review` 的 `retire`。工具只经插件持久化，不直接读写文件。
 
 ### 7.2 参数与返回（摘要）
 
@@ -783,7 +788,7 @@ M3 收敛建议：先做"今日 + 复习 + 收尾 + 设置"四屏 + 知识页审
 
 ## 15. 路线图
 
-> 当前进度：M0 ✅ 已实现，M1 ✅ 已实现（`docs/M1-SPEC.md`）；M2–M5 待做。
+> 当前进度：M0 ✅、M1 ✅、M2 ✅ 已实现（`docs/M1-SPEC.md`、`docs/M2-SPEC.md`）；M3–M5 待做。
 
 ### M0 — 状态层与工具冒烟（1–2 天）
 
@@ -803,6 +808,7 @@ M3 收敛建议：先做"今日 + 复习 + 收尾 + 设置"四屏 + 知识页审
 
 - 范围：调参优化、答案比对、来源失效检测、项目隔离深化、评估框架、多模态题型、方法效果对比（`method` 字段）、导出/导入契约、只读 UI、删除记录（批量 tombstone）。
 - 验收：参数 fitting 有 golden test；项目串味为零；评估脚本可跑。
+- 落地说明：见 `docs/M2-SPEC.md`（`cl_optimize`/`cl_check_sources`/`cl_export`/`cl_import`/`cl_list_cards`/`cl_search_cards`/`cl_reschedule`、`scripts/eval.mjs` 与 golden test）。
 
 ### M3 — 页面层与 UI（3 周）
 

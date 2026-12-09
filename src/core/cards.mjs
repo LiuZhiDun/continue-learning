@@ -191,3 +191,36 @@ export function cardView(card) {
 }
 
 export { truncate };
+
+/**
+ * 改期（M2，P1）：due 为 ISO 日期/时间；skipLearning=true 表示"今天先不学"，推到下一个学习日的 dayStartHour。
+ * @param {import("./store.mjs").Store} store
+ * @param {{cardIds: string[], due?: string, skipLearning?: boolean}} input
+ */
+export function rescheduleCards(store, { cardIds, due, skipLearning = false }) {
+  if (store.config.readOnly) fail(ERROR_CODES.READ_ONLY, "当前是只读模式，未改期");
+  const ids = [...new Set(cardIds ?? [])].filter(Boolean).slice(0, 50);
+  if (ids.length === 0) fail(ERROR_CODES.VALIDATE, "cardIds 不能为空");
+  if (!due && !skipLearning) fail(ERROR_CODES.VALIDATE, "due 与 skipLearning 至少给一个");
+  let target;
+  if (skipLearning) {
+    const now = new Date();
+    const dayStartHour = store.config.dayStartHour ?? 4;
+    const base = new Date(now);
+    if (now.getHours() >= dayStartHour) base.setDate(base.getDate() + 1);
+    base.setHours(dayStartHour, 0, 0, 0);
+    target = base;
+  } else {
+    target = new Date(due);
+    if (Number.isNaN(target.getTime())) fail(ERROR_CODES.VALIDATE, "due 不是合法时间（ISO 格式）");
+  }
+  const results = [];
+  for (const cardId of ids) {
+    const card = store.getCard(cardId);
+    if (!card) fail(ERROR_CODES.NOT_FOUND, `卡片不存在：${cardId}`);
+    const next = { ...card, due: localIso(target), updatedAt: localIso(new Date()) };
+    store.appendCardEvent(next, "card_updated");
+    results.push({ cardId, due: next.due });
+  }
+  return { rescheduled: results.length, items: results };
+}

@@ -19,7 +19,7 @@
     "icon.svg"
   ],
   "scripts": {
-    "test": "node --test test/contracts.test.mjs test/fsrs.test.mjs test/store.test.mjs test/queue.test.mjs test/sessions.test.mjs test/status.test.mjs test/e2e.test.mjs test/settings.test.mjs",
+    "test": "node --test test/contracts.test.mjs test/fsrs.test.mjs test/store.test.mjs test/queue.test.mjs test/sessions.test.mjs test/status.test.mjs test/e2e.test.mjs test/settings.test.mjs test/transfer.test.mjs test/optimize.test.mjs",
     "lint": "node node_modules/eslint/bin/eslint.js .",
     "acceptance": "bash scripts/acceptance.sh"
   },

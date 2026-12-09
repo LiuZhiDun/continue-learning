@@ -164,6 +164,8 @@ export class Sessions {
       ...(method || session.method ? { method: method ?? session.method } : {}),
       ...(Number.isFinite(durationMs) ? { durationMs: Math.max(0, Math.round(durationMs)) } : { durationMs: 0 }),
       dayStartHour: this.store.config.dayStartHour ?? 4,
+      stabilityBefore: card.stability,
+      elapsedDaysBefore: card.elapsedDays,
       answerSummary: answerSummary ? truncate(assertString(answerSummary, "answerSummary", { max: 200, required: false }), 200) : "",
       source: card.source,
       ...(confidence !== undefined ? { confidence } : {}),
