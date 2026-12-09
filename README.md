@@ -11,7 +11,6 @@
 - [UI 设计](docs/ui-design.md) —— 界面级设计
 - [AGENTS.md](AGENTS.md) —— 给 AI agent 的可执行摘要（命令、禁令、验证方式）
 - [变更日志](CHANGELOG.md)
-- 历史讨论归档于 `docs/archive/`（本地保留，不随仓库分发）
 
 ## 路线图
 
