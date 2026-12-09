@@ -13,6 +13,7 @@ export const REVIEWS_FILE = "reviews.jsonl";
 export const CANDIDATES_FILE = "candidates.json";
 export const NOTES_FILE = "learning_notes.md";
 export const PAGES_FILE = "pages.jsonl";
+export const REMINDERS_FILE = "reminders.jsonl";
 export const BACKUPS_DIR = "backups";
 export const SCHEMA_VERSION = 1;
 
@@ -72,6 +73,25 @@ export class Store {
 
   get pagePath() {
     return path.join(this.dir, PAGES_FILE);
+  }
+
+  get reminderPath() {
+    return path.join(this.dir, REMINDERS_FILE);
+  }
+
+  /** 提醒投递日志（M4，只追加不重写）。 @returns {object[]} */
+  reminderLog() {
+    return this.#readJsonl(this.reminderPath).map((row) => row?.data?.reminder).filter(Boolean);
+  }
+
+  /** 记录一次提醒已投递（每天至多一条，见 M4「提醒 ≤1/天」）。 */
+  appendReminder(reminder) {
+    this.#appendLine(this.reminderPath, {
+      v: SCHEMA_VERSION,
+      type: "reminder_delivered",
+      at: localIso(this.now()),
+      data: { reminder: clone(reminder) },
+    });
   }
 
   /**

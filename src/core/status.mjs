@@ -2,7 +2,7 @@
 // 全部由 cards + reviews 聚合，不落新表（DESIGN §9.1）。
 
 import { cardInProject } from "./queue.mjs";
-import { dayKey, localIso, toDate } from "./time.mjs";
+import { dayKey, localIso, startOfToday, toDate } from "./time.mjs";
 
 const MASTERY = { unstable: "不稳", growing: "在长", stable: "已稳" };
 
@@ -236,4 +236,34 @@ export function weeklySummary(store, opts = {}) {
     weakTags: [...weakTags.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([tag, count]) => ({ tag, count })),
     recommendations,
   };
+}
+
+/**
+ * 每日提醒（M4）：每天至多投递一次；可静音；空库不打扰。
+ * 只由配置 + 队列派生；投递记录写 reminders.jsonl（不重写历史）。
+ * @param {import("./store.mjs").Store} store
+ * @param {{now?: Date, project?: string|null}} [opts]
+ * @returns {{ok: boolean, reason?: "silent"|"already"|"empty", day?: string, due?: number, overdue?: number, newQuotaLeft?: number, goal?: object|null}}
+ */
+export function reminderCheck(store, opts = {}) {
+  const now = opts.now ?? new Date();
+  const project = opts.project === undefined ? undefined : opts.project ?? null;
+  const config = store.config;
+  if (config.reminder?.enabled === false) return { ok: false, reason: "silent" };
+  const day = dayKey(now, config.dayStartHour ?? 4);
+  if (store.reminderLog().some((item) => item?.day === day)) return { ok: false, reason: "already" };
+  const dayStartHour = config.dayStartHour ?? 4;
+  const cards = store.listCards().filter((card) => project === undefined || (card.project ?? null) === project);
+  const dueCards = cards.filter((card) => card.state !== "new" && toDate(card.due) <= now);
+  const overdue = dueCards.filter((card) => toDate(card.due) < startOfToday(now, dayStartHour)).length;
+  const introducedToday = new Set(
+    store.reviews
+      .filter((log) => log.reviewKind === "learn" && dayKey(log.reviewedAt, dayStartHour) === day)
+      .map((log) => log.cardId),
+  ).size;
+  const newQuotaLeft = Math.max(0, (config.newPerDay ?? 5) - introducedToday);
+  if (dueCards.length === 0 && newQuotaLeft === 0) return { ok: false, reason: "empty" };
+  const reminder = { day, at: localIso(now), project: project ?? null, due: dueCards.length, overdue, newQuotaLeft };
+  store.appendReminder(reminder);
+  return { ok: true, ...reminder, goal: goalStatus(store, { now }) };
 }

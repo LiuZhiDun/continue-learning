@@ -4,6 +4,10 @@
 > 关系：`docs/DESIGN.md` §10 的界面级展开；M3 实施依据。
 > 目标：把「非应试 + 以人为本」落成具体屏幕与交互，而不是口号。
 
+## 0. 实现状态（0.0.1-rc.1）
+
+已实现为 DSH 右侧栏「学习」tab（`client.js`，真实 UI API：`sidebarRightTabs` + `sidebar.right.pane.tab`），数据经插件路由 `POST /api/continue-learning/state`（60s 轮询，只读快照）。落地四屏：今日 / 复习 / 收尾 / 设置；知识页列表并入今日。尚未实现：拖拽、键盘快捷键、独立侧栏与动画细节（后续视觉打磨时补）。
+
 ---
 
 ## 1. 设计主张

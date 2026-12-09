@@ -105,7 +105,7 @@
 
 - 作为 DSH bundle 安装（`dsh.bundle.patch` 指向 `cordis.patch.yml`）。
 - 插件 `apply(ctx, config)` 中通过 `ctx.effect()` 管理注册与清理；配置用 `Config` schema。
-- 暴露：M4/M5 起 27 个工具（8 个状态/会话 + 8 个 M2 + 5 个页面 + 6 个 M4/M5：周摘要/错题视图/合并候选/页面导出/图谱/Obsidian 导入，见 §7）；一段 `systemPrompt.section`；轻 UI 以工具结果的会话内卡片渲染，独立侧栏面板见 ui-design.md（M4 起可选）。
+- 暴露：M4/M5 起 28 个工具（8 个状态/会话 + 8 个 M2 + 5 个页面 + 7 个 M4/M5：周摘要/错题视图/提醒/合并候选/页面导出/图谱/Obsidian 导入，见 §7）；一段 `systemPrompt.section`；轻 UI 以工具结果的会话内卡片渲染，独立侧栏面板见 ui-design.md（M4 起可选）。
 - 生命周期钩子只用于注入提示与温和提醒，不读取会话内容。
 
 ### 3.3 技术栈与关键决策
@@ -182,7 +182,7 @@ prompt 只在会话开始时注入一次（`ctx.effect` 注册），不随每轮
 | `form` | enum(recall/cloze/choice/code) | 否 | 仅出题建议，不约束判分 |
 | `tags` | string[] | 否 | `project/<name>`、`来源/<kind>`；注意字符串里不能有 `::` |
 | `project` | string \| null | 是 | 与 `tags` 内的 `project/<name>` 保持一致 |
-| `source` | `{kind, ref, title, hash?, anchor?}` | 是 | kind ∈ note/loose/problem/node/discussion/page/self；`anchor` 为页面内小节（kind=page），`hash` 对页面用 revision |
+| `source` | `{kind, ref, title, hash?, anchor?}` | 是 | kind ∈ note/loose/problem/node/discussion/page/skill/preset/self；`anchor` 为页面内小节（kind=page），`hash` 对页面用 revision |
 | `createdAt` | ISO string | 是 | |
 | `updatedAt` | ISO string | 是 | 最近一次修改（改卡/导入取较新者用；不改调度） |
 | `sessionId` | string | 否 | 建卡时所在会话 |
@@ -472,6 +472,7 @@ S' = S + (S'f - S)·(I/S) 或 S + (S'r - S)·(I/S)
 | `cl_page_merge` | M3 | 合并：把 from 正文并入 into 并发布，原页保留 | `fromId` `intoId` `confirm` |
 | `cl_weekly` | M4 | 近 7 天周摘要：复习量/新增/弱项标签/按天分布/建议 | `project?` |
 | `cl_errors` | M4 | 错题视图：窗口内评分 ≤2 的复习按错因/标签分组（只读） | `windowDays?` `limit?` `project?` |
+| `cl_reminder` | M4 | 每日提醒：至多一次/天、可静音、空库不打扰（投递写 `reminders.jsonl`） | `project?` |
 | `cl_merge_candidates` | M4 | 同项目标题相似的合并候选（只读） | `project?` `limit?` |
 | `cl_page_export` | M4 | 页面导出到工作区（只读快照，目录必须为空） | `dir` `project?` |
 | `cl_graph` | M5 | 页面链接派生 Mermaid 图谱（只读） | `project?` |
@@ -854,8 +855,8 @@ M3 收敛建议：先做"今日 + 复习 + 收尾 + 设置"四屏 + 知识页审
 | M0 | 工具可注册；空库不报错；建卡→复习→落盘→重启后队列一致；四键只产 1–4；跳过/重出不计日志；改/删可重放；单测全绿 |
 | M1 | 真实对话完成一轮；prompt 协议被遵守（抽查 20 轮）；项目选择正确；三种模式按矩阵取卡；目标可设置且今日页显示；串讲可走通；双平台通过 |
 | M2 | 参数优化 golden；答案比对正确；串味为零；导出→导入→重放一致；只读不写盘；删除留 tombstone；评估可复现 |
-| M3 | 页面草稿→批准→发布可重放；搜索命中标题/正文/标签/关联卡；UI 四屏 + 知识页最小集可用；统计页可读且与 `coach_status` 口径一致；串讲入口可用；导出→导入→回放一致；只读模式不写盘；首跑引导可走通；只读横幅与逾期展示正确 |
-| M4 | 提醒 ≤1/天；周报口径一致；可静音；页面合并必须确认、冲突给候选；错题视图与掌握度证据链可用 |
+| M3 | 页面草稿→批准→发布可重放；搜索命中标题/正文/标签/关联卡；UI 四屏（右侧栏「学习」tab：今日/复习/收尾/设置，数据经 `/api/continue-learning/state`）+ 知识页列表可用；统计页可读且与 `coach_status` 口径一致；串讲入口可用；导出→导入→回放一致；只读模式不写盘；首跑引导可走通；只读横幅与逾期展示正确 |
+| M4 | 提醒 ≤1/天（`cl_reminder`）；周报口径一致；可静音；页面合并必须确认、冲突给候选；错题视图与掌握度证据链可用 |
 | M5 | 只读视图无写操作；导入需确认 |
 
 ---

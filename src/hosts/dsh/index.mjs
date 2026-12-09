@@ -1,24 +1,24 @@
 // continue-learning — DSH Host 插件入口。
-// 注册 8 个 M0 工具；先做状态层，prompt 注入与 UI 在 M1/M3。
+// 注册 cl_* 工具、注入学习协议，并为侧栏 UI 提供只读状态路由（/api/continue-learning/state）。
 
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { defineTool } from "@deepseek-ai/dsh-tools";
-import { ClError } from "../../contracts.mjs";
+import { ClError, normalizeProject } from "../../contracts.mjs";
 import { resolveStateDir, setConfigValue, SETTINGS_SPEC } from "../../core/config.mjs";
 import { openStore } from "../../core/store.mjs";
 import { addCards, rescheduleCards } from "../../core/cards.mjs";
 import { createScheduler } from "../../core/fsrs.mjs";
 import { exportState, importState } from "../../core/transfer.mjs";
 import { fitStabilityScale } from "../../core/optimize.mjs";
-import { buildQueue, reviewStatus } from "../../core/queue.mjs";
+import { buildQueue, reviewsOnDay, reviewStatus } from "../../core/queue.mjs";
 import { Sessions } from "../../core/sessions.mjs";
-import { coachStatus, errorView, goalStatus } from "../../core/status.mjs";
+import { coachStatus, errorView, goalStatus, reminderCheck } from "../../core/status.mjs";
 import { backlinks as pageBacklinks, cardsChangedSince, draftPage, exportPages, getPage, graphMermaid, listPages, mergeCandidates, mergePages, resolveLinks, reviewPage } from "../../core/pages.mjs";
 import { parseObsidianFlashcards } from "../../core/obsidian.mjs";
 import { weeklySummary } from "../../core/status.mjs";
-import { relativeDue } from "../../core/time.mjs";
+import { localIso, relativeDue } from "../../core/time.mjs";
 
 export const inject = ["tools", "systemPrompt"];
 
@@ -41,7 +41,8 @@ const PROMPT_TEXT = `学习协议（continue-learning）：
 - 周报/趋势：用户问「这周怎么样」用 cl_weekly；口径与 cl_coach_status 一致，不展示分数。
 - 错题视图：用户问「总在哪些地方卡住」用 cl_errors；按错因/标签说，不展示分数。
 - 合并与导出：相似页先用 cl_merge_candidates 给候选，cl_page_merge 必须用户确认；cl_page_export 只导出到空目录，不回写。
-- 图谱与导入：cl_graph 只读派生 Mermaid；cl_import_obsidian 只产候选，确认后用 cl_add_cards 写入。`;
+- 图谱与导入：cl_graph 只读派生 Mermaid；cl_import_obsidian 只产候选，确认后用 cl_add_cards 写入。
+- 提醒：会话开始用户没提学习时，可调一次 cl_reminder；每天至多一条，命中（到期/新卡）才说，不重复、不施压。`;
 
 const SETTINGS_KEYS = Object.keys(SETTINGS_SPEC);
 
@@ -73,6 +74,18 @@ function renderCard(args, value) {
 }
 
 /** 会话内卡片：周摘要（M4）。 */
+function renderReminder(_args, value) {
+  if (!value.ok) {
+    const text = value.reason === "silent" ? "提醒已静音。" : value.reason === "empty" ? "今天没有待学内容，不打扰。" : "今天已经提醒过了。";
+    return [{ type: "text", text }];
+  }
+  const parts = [];
+  parts.push(`今天有 ${value.due} 张到期${value.overdue > 0 ? `（其中 ${value.overdue} 张逾期）` : ""}。`);
+  if (value.newQuotaLeft > 0) parts.push(`新卡还能学 ${value.newQuotaLeft} 张。`);
+  if (value.goal) parts.push(`目标「${value.goal.title}」还剩 ${value.goal.daysLeft ?? "?"} 天。`);
+  return [{ type: "text", text: parts.join(" ") }];
+}
+
 function renderWeekly(args, value) {
   const totals = value.totals ?? {};
   const days = (value.days ?? []).map((day) => `${day.date.slice(5)} ${day.reviewed}`).join(" · ");
@@ -91,6 +104,12 @@ function renderFinish(args, value) {
   const weak = value.weakPoints?.length ? `\n弱项：${value.weakPoints.join("、")}` : "";
   const next = value.nextDueAt ? `\n下次：${relativeDue(value.nextDueAt)}` : "";
   return text(`## 收尾\n这轮过了 **${value.reviewed}** 张${weak}\n\n${value.seed}${next}`);
+}
+
+/** ctx.inject/effect 的返回值可能是单个 disposer 或数组，统一调用。 */
+function runDisposer(value) {
+  if (typeof value === "function") value();
+  else if (Array.isArray(value)) for (const item of value) if (typeof item === "function") item();
 }
 
 function toolError(error) {
@@ -655,6 +674,24 @@ function registerTools(sctx, service) {
     });
 
     register({
+      name: "cl_reminder",
+      description:
+        "每日提醒（M4）：每天至多投递一次、可静音、空库不打扰；会话开始用户没提学习时可调一次，命中才说。",
+      parameters: {
+        project: { type: "string", description: "项目名；空字符串=通用区；省略=全部" },
+      },
+      output: { schema: { type: "object", additionalProperties: true }, render: renderReminder },
+      async execute(args) {
+        try {
+          const { store } = await service.ready();
+          return reminderCheck(store, { now: new Date(), project: args.project });
+        } catch (error) {
+          throw toolError(error);
+        }
+      },
+    });
+
+    register({
       name: "cl_weekly",
       description: "周摘要（M4，只读）：近 7 天复习量、新增卡、弱项标签、按天分布与一句建议；不展示分数。",
       parameters: {
@@ -790,7 +827,7 @@ function registerTools(sctx, service) {
                 additionalProperties: false,
                 description: "来源：{kind, ref, title, hash?}",
                 properties: {
-                  kind: { type: "string", enum: ["note", "loose", "problem", "node", "discussion", "page", "self"] },
+                  kind: { type: "string", enum: ["note", "loose", "problem", "node", "discussion", "page", "skill", "preset", "self"] },
                   ref: { type: "string" },
                   title: { type: "string" },
                   hash: { type: "string" },
@@ -845,6 +882,99 @@ function registerTools(sctx, service) {
 }
 
 /** @param {object} ctx @param {object} [config] */
+
+/**
+ * 侧栏 UI 使用的只读状态路由（M3 UI）：POST /api/continue-learning/state。
+ * 只暴露派生视图与配置快照，不返回正文全文；不写盘。
+ * @param {object} sctx @param {ReturnType<typeof createService>} service
+ */
+function registerUiRoute(sctx, service) {
+  const json = (value) => Response.json(value, { headers: { "cache-control": "no-store" } });
+  const handler = async (request) => {
+    try {
+      const body = await request.json().catch(() => ({}));
+      const { store, sessions } = await service.ready();
+      const now = new Date();
+      const project = typeof body?.project === "string" && body.project.trim() !== ""
+        ? normalizeProject(body.project.trim())
+        : (store.config.project?.default ?? "default");
+      const queue = buildQueue(store, { now, project, limit: 20 });
+      const pages = listPages(store, { project, status: "published", limit: 6 });
+      const activeSessions = [...sessions.sessions.values()]
+        .filter((session) => session.project === project && session.state === "active")
+        .map((session) => ({
+          sessionId: session.id,
+          mode: session.mode,
+          reviewed: session.reviewed.size,
+          limit: session.limit,
+        }));
+      const today = reviewsOnDay(store, now, store.config.dayStartHour ?? 4);
+      return json({
+        ok: true,
+        value: {
+          now: localIso(now),
+          project,
+          projects: store.listProjects({ limit: 20 }).map((entry) => entry.project ?? "default"),
+          queue: {
+            due: queue.due,
+            newQuotaLeft: queue.new.quotaLeft,
+            capped: queue.capped,
+            cards: queue.items.slice(0, 10).map((card) => ({
+              cardId: card.id,
+              front: card.front,
+              tags: card.tags ?? [],
+              state: card.state,
+            })),
+          },
+          today: { reviews: today.length },
+          pages: pages.items.map((page) => ({ slug: page.slug, title: page.title, kind: page.kind })),
+          goal: goalStatus(store, { now }),
+          sessions: activeSessions,
+          config: {
+            readOnly: store.config.readOnly === true,
+            dayStartHour: store.config.dayStartHour ?? 4,
+            dailyCap: store.config.dailyCap ?? 20,
+            newPerDay: store.config.newPerDay ?? 5,
+            reminder: store.config.reminder ?? null,
+            projectDefault: store.config.project?.default ?? null,
+          },
+        },
+      });
+    } catch (error) {
+      return json({ ok: false, error: { code: error?.code ?? "E_INTERNAL", message: error?.message ?? "状态读取失败" } });
+    }
+  };
+
+  let dispose = null;
+  try {
+    const off = sctx.inject(["connection"], (scope) => {
+      const connection = scope.connection ?? scope.get?.("connection");
+      if (typeof connection?.fetch?.register !== "function") {
+        sctx.logger?.warn?.("continue-learning: connection service unavailable; sidebar route skipped");
+        return;
+      }
+      const registered = scope.effect(
+        () => connection.fetch.register({
+          path: "/api/continue-learning/state",
+          methods: ["POST"],
+          requestBody: "buffered",
+          fetch: handler,
+        }),
+        "continue-learning: sidebar state route",
+      );
+      sctx.logger?.info?.("continue-learning: sidebar state route registered");
+      dispose = () => registered?.();
+      return () => dispose?.();
+    });
+    return () => {
+      runDisposer(off);
+      runDisposer(dispose);
+    };
+  } catch {
+    return () => {};
+  }
+}
+
 export function apply(ctx, config) {
   const service = createService(config ?? {});
   const cleanup = ctx.effect(() => {
@@ -854,9 +984,18 @@ export function apply(ctx, config) {
       return () => dispose?.();
     });
     return () => {
-      off?.();
-      dispose?.();
+      runDisposer(off);
+      runDisposer(dispose);
     };
   }, "continue-learning: register tools");
-  return cleanup;
+  let routeCleanup = () => {};
+  try {
+    routeCleanup = registerUiRoute(ctx, service);
+  } catch {
+    routeCleanup = () => {};
+  }
+  return () => {
+    cleanup?.();
+    routeCleanup?.();
+  };
 }
