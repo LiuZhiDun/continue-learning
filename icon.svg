@@ -1,7 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="持续学习 continue-learning">
   <rect width="32" height="32" rx="7" fill="#0d1a16"/>
-  <g fill="none" stroke-linecap="round">
-    <path d="M16 27.5 A11 11 0 1 1 27 16.5 A7.6 7.6 0 1 0 19.4 8.9 A4.4 4.4 0 1 1 16 4.9" stroke="#6fd6ab" stroke-width="1.8"/>
-    <path d="M13.3 7.2 L16 4.2 L18.7 7.2" stroke="#f2f7f4" stroke-width="2.1" stroke-linejoin="round"/>
-  </g>
+  <path d="M4.4 24.6 L4.7 23.9 L5.1 23.3 L5.4 22.7 L5.8 22.1 L6.1 21.7 L6.5 21.3 L6.8 21.0 L7.2 20.9 L7.5 20.9 L7.8 21.0 L8.2 21.1 L8.5 21.4 L8.9 21.7 L9.2 22.1 L9.6 22.5 L9.9 22.8 L10.2 23.2 L10.6 23.5 L10.9 23.7 L11.3 23.8 L11.6 23.9 L12.0 23.8 L12.3 23.6 L12.7 23.3 L13.0 22.9 L13.3 22.4 L13.7 21.8 L14.0 21.1 L14.4 20.5 L14.7 19.8 L15.1 19.1 L15.4 18.5 L15.7 17.9 L16.1 17.4 L16.4 17.0 L16.8 16.7 L17.1 16.5 L17.5 16.4 L17.8 16.5 L18.1 16.6 L18.5 16.8 L18.8 17.1 L19.2 17.5 L19.5 17.8 L19.9 18.2 L20.2 18.6 L20.6 18.9 L20.9 19.1 L21.2 19.3 L21.6 19.4 L21.9 19.4 L22.3 19.2 L22.6 19.0 L23.0 18.6 L23.3 18.2 L23.6 17.6 L24.0 17.0 L24.3 16.3 L24.7 15.7 L25.0 15.0 L25.4 14.3 L25.7 13.7 L26.1 13.2 L26.4 12.7"
+        fill="none" stroke="#6fd6ab" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M27.3 11.2 L26.6 17.0 L22.6 14.7 Z" fill="#f2f7f4"/>
 </svg>
