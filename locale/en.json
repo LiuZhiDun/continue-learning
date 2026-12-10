@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Continue Learning",
-    "description": "给 agent 加一个记得住的学习层：判分归 agent，调度归 FSRS，状态在本地。",
+    "description": "A memory layer for your agent: the model grades, FSRS schedules, state stays local.",
     "detail": "docs/DETAIL.md"
   }
 }

@@ -33,6 +33,141 @@ installErrorProbe();
 
 uiLog("module-loaded");
 
+
+// ---- 中英双语 ----
+const LANG_KEY = "cl-lang";
+const langListeners = new Set();
+const detectLang = () => {
+  try {
+    const saved = localStorage.getItem(LANG_KEY);
+    if (saved === "zh" || saved === "en") return saved;
+  } catch {}
+  try {
+    return String(navigator.language || "").toLowerCase().startsWith("zh") ? "zh" : "en";
+  } catch {
+    return "zh";
+  }
+};
+let LANG = detectLang();
+const EN = {
+  " · {0} 草稿": " · {0} draft",
+  "{0} · 已过 {1}/{2} 张": "{0} · {1}/{2} done",
+  "{0} 张": "{0} cards",
+  "{0} 张到期": "{0} due",
+  "{0} 点": "{0}:00",
+  "{0} 逾期": "{0} overdue",
+  "{0} 页": "{0} pages",
+  "一天开始于": "Day starts at",
+  "不用复制任何指令。回到对话，直接说「开始学习」或「今天过 5 张」，agent 会一张一张带你过。": "No need to copy anything. Go back to the chat and say “start learning” or “5 cards today”; the agent will walk you through one by one.",
+  "今天先不学": "Not today",
+  "今天先不学，帮我推到明天": "Skip today; push it to tomorrow",
+  "今天先过这些（{0}）": "Today’s cards ({0})",
+  "今天到期多少、目标到哪了": "Due today and goal progress",
+  "今天已经过了 {0} 次": "{0} reviews today",
+  "今天没有到期的卡": "Nothing due today",
+  "今日": "Today",
+  "今日复习": "Reviews today",
+  "今日已过": "Reviewed today",
+  "全部经由对话修改": "All changes go through chat",
+  "关": "Off",
+  "其中 {0} 张逾期，不催，回来就好。": "{0} overdue — no rush; just come back when you can.",
+  "到期": "Due",
+  "刷新": "Refresh",
+  "只读": "Read-only",
+  "可建": "Can create",
+  "否": "No",
+  "四键：": "Four keys:",
+  "回到对话开始": "Back to the chat",
+  "在对话里一张张来；先自己想，再看判据。": "One card at a time in chat; think first, then check the criteria.",
+  "在对话里一张张过": "Go through them in chat",
+  "复习 {0} 次 · 新卡 {1}": "{0} reviews · {1} new cards",
+  "复习发生在对话里；": "Reviews happen in the chat;",
+  "复制一句起步话": "Copy a starter line",
+  "复制失败，请手动输入": "Copy failed; please type it manually",
+  "学习目标": "Learning goal",
+  "工作台负责看节奏。": "the workbench keeps the rhythm.",
+  "已发布的理解与来源": "Published notes and sources",
+  "已复制，粘贴到对话里即可": "Copied — paste it into the chat",
+  "帮我串讲 3 张关联的卡，然后我再逐张复述": "Walk me through 3 related cards, then I’ll retell each one",
+  "帮我串起来讲": "Connect them for me",
+  "帮我收尾：说清今天串起了什么，留一个 seed": "Wrap up: what did I connect today, and leave a seed",
+  "开始一轮": "Start a round",
+  "开始学习": "Start learning",
+  "开始学习，今天过 5 张就好": "Start learning; 5 cards today is enough",
+  "开（由计划任务触发）": "On (from a scheduled task)",
+  "弱项与建议": "Weak spots and suggestions",
+  "当前项目": "Current project",
+  "待复习": "To review",
+  "总卡住的地方": "Where I get stuck",
+  "打开持续学习工作台": "Open the Continue Learning workbench",
+  "把今天串起来": "Tie today together",
+  "持续学习": "Continue Learning",
+  "持续学习工作台：今天到期、目标进度、知识页与趋势。": "Workbench: due today, goal progress, notes and trends.",
+  "按自己的节奏来，三五张就够。": "At your own pace — three to five is plenty.",
+  "提醒": "Reminder",
+  "收尾": "Wrap up",
+  "收尾时说清「今天串起了什么」，再留一个下次可以接着想的 seed。": "In the wrap-up, say what you connected today and leave a seed to pick up next time.",
+  "新卡额度": "New-card allowance",
+  "是（任何工具都不写盘）": "Yes (no tool writes to disk)",
+  "最近 30 天有 {0} 次没答稳": "{0} shaky recalls in the last 30 days",
+  "最近 30 天没有明显卡点": "No clear sticking points in the last 30 days",
+  "最近卡住的几张": "Recently stuck cards",
+  "未设置": "Not set",
+  "本周已过 {0} 张 · 范围内到期 {1} 张": "{0} cards this week · {1} due in scope",
+  "次": "times",
+  "每天新卡": "New cards per day",
+  "每日上限": "Daily cap",
+  "没想起来 / 有点卡 / 想起来了 / 太熟了": "Forgot / Shaky / Got it / Second nature",
+  "没有待复习的卡": "Nothing to review",
+  "涉及 {0} 张卡 · {1} 轮": "{0} cards · {1} sessions",
+  "状态读取失败": "Failed to load state",
+  "状态读取失败：{0}": "Failed to load state: {0}",
+  "目标": "Goal",
+  "看看这一周": "Look at this week",
+  "知识页": "Notes",
+  "空队列也很好；去聊点东西再回来。": "An empty queue is fine too; go chat about something and come back.",
+  "继续": "Continue",
+  "继续按节奏走就好；卡点会自然积累出来。": "Just keep the rhythm; sticking points will surface naturally.",
+  "让 agent 带我收尾": "Let the agent wrap up for me",
+  "设置": "Settings",
+  "设置只经对话修改（cl_settings_set）。例如：「把一天开始时间改成 5 点」「打开只读」「这周目标改成周五前过完 40 张」。": "Settings change only through chat (cl_settings_set). e.g. “set day start to 5:00”, “turn on read-only”, “finish 40 cards by Friday”.",
+  "读取中…": "Loading…",
+  "趋势": "Trends",
+  "跟随会话": "Following session",
+  "跟随工作区": "Following workspace",
+  "近 7 天": "Last 7 days",
+  "还剩 {0} 天": "{0} days left",
+  "还没有已发布的页面。让 agent 整理一段内容时会起草。": "No published notes yet. Ask the agent to organize something and it will draft one.",
+  "还没有记录。": "No records yet.",
+  "还没有页面。让 agent 整理一段内容时会先起草，你确认后再发布。": "No notes yet. Ask the agent to organize something — it drafts first, you confirm before publishing.",
+  "这周怎么样？帮我看看周报": "How was this week? Show me the weekly report",
+  "这周的节奏与弱项": "This week’s rhythm and weak spots",
+  "这周还没有明显弱项。": "No clear weak spots this week.",
+  "进行中": "In progress",
+  "错题": "Mistakes",
+  "长期": "Long term",
+  "队列": "Queue",
+  "页面只在对话里经 cl_page_* 起草/发布；工作台只读。": "Notes are drafted/published only via cl_page_* in the chat; the workbench is read-only.",
+  "默认项目": "Default project",
+  "轻度": "Light",
+  "标准": "Standard",
+  "深度": "Deep",
+  "界面语言": "Language",
+};
+function t(key, vars) {
+  let text = LANG === "en" ? (EN[key] ?? key) : key;
+  if (Array.isArray(vars)) {
+    vars.forEach((value, index) => { text = text.split("{" + index + "}").join(String(value)); });
+  }
+  return text;
+}
+function setLang(next) {
+  if (next !== "zh" && next !== "en") return;
+  LANG = next;
+  try { localStorage.setItem(LANG_KEY, next); } catch {}
+  for (const fn of langListeners) { try { fn(); } catch {} }
+}
+
 window.__ModuleLoader__.load({
   id: "continue-learning",
   factory(require) {
@@ -40,6 +175,16 @@ window.__ModuleLoader__.load({
     const h = React.createElement;
     // 宿主 sessions 服务在 apply 时注入；会话 id / cwd 供状态路由做默认作用域。
     let sessionsService = null;
+    const MODE_LABELS = { light: "轻度", standard: "标准", deep: "深度" };
+    function useLangTick() {
+      const [, force] = React.useState(0);
+      React.useEffect(() => {
+        const fn = () => force((v) => v + 1);
+        langListeners.add(fn);
+        return () => { langListeners.delete(fn); };
+      }, []);
+      return LANG;
+    }
     const readSession = () => {
       try {
         const snapshot = sessionsService?.list?.getSnapshot?.();
@@ -58,7 +203,7 @@ window.__ModuleLoader__.load({
     };
     const { useState, useEffect, useCallback } = React;
 
-    const FOUR_KEYS = "没想起来 / 有点卡 / 想起来了 / 太熟了";
+    const FOUR_KEYS = t("没想起来 / 有点卡 / 想起来了 / 太熟了");
 
     const CSS = `
       .cl-root {
@@ -260,6 +405,16 @@ window.__ModuleLoader__.load({
       );
     }
 
+    function LangToggle() {
+      const next = LANG === "zh" ? "en" : "zh";
+      return h("button", {
+        type: "button",
+        className: "cl-btn ghost",
+        title: LANG === "zh" ? "Switch to English" : "切换到中文",
+        onClick: () => setLang(next),
+      }, LANG === "zh" ? "EN" : "中");
+    }
+
     // logo：螺旋上升——绕回原点却更高一层（否定之否定）；箭头朝上（反者道之动）。
     function Mark({ size = 28 }) {
       return h("svg", {
@@ -286,7 +441,7 @@ window.__ModuleLoader__.load({
         h(
           "div",
           { style: { minWidth: 0 } },
-          h("div", { className: "cl-name" }, "持续学习"),
+          h("div", { className: "cl-name" }, t("持续学习")),
           h("div", { className: "cl-caption" }, "continue-learning"),
         ),
       );
@@ -348,17 +503,17 @@ window.__ModuleLoader__.load({
           h("div", { className: "cl-kicker" }, "today"),
           h("div", { className: "cl-brand", style: { gap: 14, marginTop: 6 } },
             h("div", { style: { minWidth: 0 } },
-              h("div", { className: "cl-h1", style: { fontSize: 26 } }, due.total > 0 ? `${due.total} 张到期` : "今天没有到期的卡"),
+              h("div", { className: "cl-h1", style: { fontSize: 26 } }, due.total > 0 ? t("{0} 张到期", [due.total]) : t("今天没有到期的卡")),
               h("div", { className: "cl-muted", style: { marginTop: 4 } },
-                due.overdue > 0 ? `其中 ${due.overdue} 张逾期，不催，回来就好。` : "按自己的节奏来，三五张就够。")),
+                due.overdue > 0 ? t("其中 {0} 张逾期，不催，回来就好。", [due.overdue]) : t("按自己的节奏来，三五张就够。"))),
             h("div", { style: { marginLeft: "auto", textAlign: "right", flex: "none" } },
-              h("div", { style: { fontSize: 11, color: "var(--cl-muted)" } }, "今日已过"),
+              h("div", { style: { fontSize: 11, color: "var(--cl-muted)" } }, t("今日已过")),
               h("div", { className: "cl-mono", style: { fontSize: 22, fontWeight: 700 } }, String(data.today?.reviews ?? 0)),
-              h("div", { style: { fontSize: 11, color: "var(--cl-faint)" } }, "次"))),
+              h("div", { style: { fontSize: 11, color: "var(--cl-faint)" } }, t("次")))),
           h("div", { className: "cl-stat-row", style: { marginTop: 14 } },
-            h(Stat, { label: "到期", value: due.total, hint: due.overdue ? `${due.overdue} 逾期` : "今日" }),
-            h(Stat, { label: "新卡额度", value: data.queue?.newQuotaLeft ?? 0, hint: "可建" }),
-            h(Stat, { label: "今日复习", value: data.today?.reviews ?? 0, hint: "次" })),
+            h(Stat, { label: t("到期"), value: due.total, hint: due.overdue ? t("{0} 逾期", [due.overdue]) : t("今日") }),
+            h(Stat, { label: t("新卡额度"), value: data.queue?.newQuotaLeft ?? 0, hint: t("可建") }),
+            h(Stat, { label: t("今日复习"), value: data.today?.reviews ?? 0, hint: t("次") })),
         ),
         goal
           ? h(
@@ -366,35 +521,35 @@ window.__ModuleLoader__.load({
               null,
               h("div", { style: { display: "flex", justifyContent: "space-between", gap: 10, alignItems: "baseline" } },
                 h("div", null,
-                  h(Kicker, null, "目标"),
-                  h("div", { className: "cl-h2", style: { fontSize: 14, marginTop: 3 } }, goal.title ?? "学习目标")),
-                h(Chip, { tone: "warm" }, goal.daysLeft !== null && goal.daysLeft !== undefined ? `还剩 ${goal.daysLeft} 天` : "长期")),
+                  h(Kicker, null, t("目标")),
+                  h("div", { className: "cl-h2", style: { fontSize: 14, marginTop: 3 } }, goal.title ?? t("学习目标"))),
+                h(Chip, { tone: "warm" }, goal.daysLeft !== null && goal.daysLeft !== undefined ? t("还剩 {0} 天", [goal.daysLeft]) : t("长期"))),
               h("div", { className: "cl-bar", style: { marginTop: 10 } }, h("i", { style: { width: Math.round(progress * 100) + "%" } })),
               h("div", { className: "cl-faint", style: { marginTop: 6, fontSize: 11.5 } },
-                `本周已过 ${goal.doneThisWeek ?? 0} 张 · 范围内到期 ${goal.dueInScope ?? 0} 张`),
+                t("本周已过 {0} 张 · 范围内到期 {1} 张", [goal.doneThisWeek ?? 0, goal.dueInScope ?? 0])),
             )
           : null,
         h(
           Card,
           null,
-          Kicker({ children: "开始一轮" }),
+          Kicker({ children: t("开始一轮") }),
           h("div", { className: "cl-faint", style: { fontSize: 12, margin: "2px 0 10px", lineHeight: 1.7 } },
-            "不用复制任何指令。回到对话，直接说「开始学习」或「今天过 5 张」，agent 会一张一张带你过。"),
+            t("不用复制任何指令。回到对话，直接说「开始学习」或「今天过 5 张」，agent 会一张一张带你过。")),
           h("div", { style: { display: "flex", gap: 8, flexWrap: "wrap" } },
-            h(Btn, { variant: "primary", icon: "sun", onClick: onChat ?? (() => onCopy("开始学习", "chat")) }, "回到对话开始"),
-            h(Btn, { icon: "layers", onClick: () => onCopy("开始学习，今天过 5 张就好", "quick") }, "复制一句起步话")),
+            h(Btn, { variant: "primary", icon: "sun", onClick: onChat ?? (() => onCopy(t("开始学习"), "chat")) }, t("回到对话开始")),
+            h(Btn, { icon: "layers", onClick: () => onCopy(t("开始学习，今天过 5 张就好"), "quick") }, t("复制一句起步话"))),
           h("div", { style: { marginTop: 8 } },
-            h(Btn, { variant: "ghost", onClick: () => onCopy("今天先不学，帮我推到明天", "skip") }, "今天先不学")),
-          h("div", { className: "cl-faint", style: { fontSize: 11, marginTop: 6 } }, "四键：" + FOUR_KEYS),
+            h(Btn, { variant: "ghost", onClick: () => onCopy(t("今天先不学，帮我推到明天"), "skip") }, t("今天先不学"))),
+          h("div", { className: "cl-faint", style: { fontSize: 11, marginTop: 6 } }, t("四键：") + FOUR_KEYS),
         ),
         h(
           Card,
           { quiet: true },
           h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "baseline" } },
-            h(Kicker, null, "知识页"),
-            h("span", { className: "cl-faint", style: { fontSize: 11 } }, `${(data.pages ?? []).length} 页`)),
+            h(Kicker, null, t("知识页")),
+            h("span", { className: "cl-faint", style: { fontSize: 11 } }, t("{0} 页", [(data.pages ?? []).length]))),
           (data.pages ?? []).length === 0
-            ? h("div", { className: "cl-faint", style: { fontSize: 12, marginTop: 6 } }, "还没有已发布的页面。让 agent 整理一段内容时会起草。")
+            ? h("div", { className: "cl-faint", style: { fontSize: 12, marginTop: 6 } }, t("还没有已发布的页面。让 agent 整理一段内容时会起草。"))
             : h("ul", { className: "cl-list", style: { marginTop: 4 } },
                 (data.pages ?? []).slice(0, 4).map((page) => h("li", { key: page.slug, style: { fontSize: 12.5 } }, page.title))),
         ),
@@ -410,11 +565,11 @@ window.__ModuleLoader__.load({
         h(
           Card,
           null,
-          Kicker({ children: "队列" }),
+          Kicker({ children: t("队列") }),
           h("div", { className: "cl-h2", style: { marginTop: 3 } },
-            cards.length ? `今天先过这些（${cards.length}）` : "没有待复习的卡"),
+            cards.length ? t("今天先过这些（{0}）", [cards.length]) : t("没有待复习的卡")),
           h("div", { className: "cl-faint", style: { fontSize: 11.5, margin: "4px 0 8px" } },
-            "在对话里一张张来；先自己想，再看判据。"),
+            t("在对话里一张张来；先自己想，再看判据。")),
           cards.length
             ? h("ul", { className: "cl-list" },
                 cards.map((item, index) =>
@@ -425,20 +580,20 @@ window.__ModuleLoader__.load({
                     (item.tags ?? []).length
                       ? h("div", { style: { marginTop: 4, paddingLeft: 22 } }, (item.tags ?? []).map((tag) => h(Chip, { key: tag }, tag)))
                       : null)))
-            : h("div", { className: "cl-empty" }, "空队列也很好；去聊点东西再回来。"),
+            : h("div", { className: "cl-empty" }, t("空队列也很好；去聊点东西再回来。")),
         ),
         sessions.length
           ? h(
               Card,
               null,
-              Kicker({ children: "进行中" }),
+              Kicker({ children: t("进行中") }),
               sessions.map((session) =>
                 h("div", { key: session.sessionId, className: "cl-row" },
-                  h("span", null, `${session.mode} · 已过 ${session.reviewed}/${session.limit} 张`),
-                  h(Chip, { tone: "accent" }, "继续"))),
+                  h("span", null, t("{0} · 已过 {1}/{2} 张", [t(MODE_LABELS[session.mode] ?? session.mode), session.reviewed, session.limit])),
+                  h(Chip, { tone: "accent" }, t("继续")))),
             )
           : null,
-        h(Btn, { icon: "layers", onClick: () => onCopy("帮我串讲 3 张关联的卡，然后我再逐张复述", "serial") }, "帮我串起来讲"),
+        h(Btn, { icon: "layers", onClick: () => onCopy(t("帮我串讲 3 张关联的卡，然后我再逐张复述"), "serial") }, t("帮我串起来讲")),
       );
     }
 
@@ -449,27 +604,27 @@ window.__ModuleLoader__.load({
         h(
           Card,
           null,
-          Kicker({ children: "收尾" }),
-          h("div", { className: "cl-h2", style: { marginTop: 3 } }, `今天已经过了 ${data.today?.reviews ?? 0} 次`),
+          Kicker({ children: t("收尾") }),
+          h("div", { className: "cl-h2", style: { marginTop: 3 } }, t("今天已经过了 {0} 次", [data.today?.reviews ?? 0])),
           h("div", { className: "cl-muted", style: { marginTop: 4, fontSize: 12.5 } },
-            "收尾时说清「今天串起了什么」，再留一个下次可以接着想的 seed。"),
+            t("收尾时说清「今天串起了什么」，再留一个下次可以接着想的 seed。")),
         ),
         h("div", { style: { display: "flex", gap: 8, flexWrap: "wrap" } },
-          h(Btn, { variant: "primary", icon: "flag", onClick: () => onCopy("帮我收尾：说清今天串起了什么，留一个 seed", "wrap") }, "让 agent 带我收尾"),
-          h(Btn, { icon: "chart", onClick: () => onCopy("这周怎么样？帮我看看周报", "weekly") }, "看看这一周")),
+          h(Btn, { variant: "primary", icon: "flag", onClick: () => onCopy(t("帮我收尾：说清今天串起了什么，留一个 seed"), "wrap") }, t("让 agent 带我收尾")),
+          h(Btn, { icon: "chart", onClick: () => onCopy(t("这周怎么样？帮我看看周报"), "weekly") }, t("看看这一周"))),
       );
     }
 
     function ScreenSettings({ data }) {
       const config = data.config ?? {};
       const rows = [
-        ["当前项目", data.project],
-        ["只读", config.readOnly ? "是（任何工具都不写盘）" : "否"],
-        ["一天开始于", `${config.dayStartHour ?? 4} 点`],
-        ["每日上限", `${config.dailyCap ?? 20} 张`],
-        ["每天新卡", `${config.newPerDay ?? 5} 张`],
-        ["默认项目", config.projectDefault ?? "未设置"],
-        ["提醒", config.reminder?.enabled ? "开（由计划任务触发）" : "关"],
+        [t("当前项目"), data.project],
+        [t("只读"), config.readOnly ? t("是（任何工具都不写盘）") : t("否")],
+        [t("一天开始于"), t("{0} 点", [config.dayStartHour ?? 4])],
+        [t("每日上限"), t("{0} 张", [config.dailyCap ?? 20])],
+        [t("每天新卡"), t("{0} 张", [config.newPerDay ?? 5])],
+        [t("默认项目"), config.projectDefault ?? t("未设置")],
+        [t("提醒"), config.reminder?.enabled ? t("开（由计划任务触发）") : t("关")],
       ];
       return h(
         "div",
@@ -481,9 +636,15 @@ window.__ModuleLoader__.load({
             h("span", { className: "cl-muted" }, label),
             h("span", { className: "cl-mono" }, String(value ?? "")))),
         ),
+        h(Card, null,
+          h("div", { className: "cl-row" },
+            h("span", { className: "cl-muted" }, t("界面语言")),
+            h("span", { style: { display: "inline-flex", gap: 6 } },
+              h(Btn, { variant: LANG === "zh" ? "primary" : "ghost", onClick: () => setLang("zh") }, "中文"),
+              h(Btn, { variant: LANG === "en" ? "primary" : "ghost", onClick: () => setLang("en") }, "English")))),
         h(Card, { quiet: true },
           h("div", { className: "cl-faint", style: { fontSize: 11.5, lineHeight: 1.7 } },
-            "设置只经对话修改（cl_settings_set）。例如：「把一天开始时间改成 5 点」「打开只读」「这周目标改成周五前过完 40 张」。")),
+            t("设置只经对话修改（cl_settings_set）。例如：「把一天开始时间改成 5 点」「打开只读」「这周目标改成周五前过完 40 张」。"))),
       );
     }
 
@@ -505,10 +666,10 @@ window.__ModuleLoader__.load({
         Card,
         null,
         h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "baseline" } },
-          h(Kicker, null, "知识页"),
-          h("span", { className: "cl-faint", style: { fontSize: 11 } }, `${pages.length} 页` + (data.drafts ? ` · ${data.drafts} 草稿` : ""))),
+          h(Kicker, null, t("知识页")),
+          h("span", { className: "cl-faint", style: { fontSize: 11 } }, t("{0} 页", [pages.length]) + (data.drafts ? t(" · {0} 草稿", [data.drafts]) : ""))),
         pages.length === 0
-          ? h("div", { className: "cl-empty" }, "还没有页面。让 agent 整理一段内容时会先起草，你确认后再发布。")
+          ? h("div", { className: "cl-empty" }, t("还没有页面。让 agent 整理一段内容时会先起草，你确认后再发布。"))
           : h("ul", { className: "cl-list" },
               pages.map((page) =>
                 h("li", { key: page.slug },
@@ -517,7 +678,7 @@ window.__ModuleLoader__.load({
                     h(Chip, null, page.kind ?? "concept")),
                   h("div", { className: "cl-faint", style: { fontSize: 11, marginTop: 2 } },
                     page.slug + (page.updatedAt ? " · " + String(page.updatedAt).slice(0, 10) : ""))))),
-        h("div", { className: "cl-faint", style: { fontSize: 11, marginTop: 8 } }, "页面只在对话里经 cl_page_* 起草/发布；工作台只读。"),
+        h("div", { className: "cl-faint", style: { fontSize: 11, marginTop: 8 } }, t("页面只在对话里经 cl_page_* 起草/发布；工作台只读。")),
       );
     }
 
@@ -531,13 +692,13 @@ window.__ModuleLoader__.load({
         h(
           Card,
           null,
-          Kicker({ children: "错题" }),
+          Kicker({ children: t("错题") }),
           h("div", { className: "cl-h2", style: { marginTop: 3 } },
-            errors.total > 0 ? `最近 30 天有 ${errors.total} 次没答稳` : "最近 30 天没有明显卡点"),
+            errors.total > 0 ? t("最近 30 天有 {0} 次没答稳", [errors.total]) : t("最近 30 天没有明显卡点")),
           typeEntries.length
             ? h("div", { style: { display: "flex", gap: 6, flexWrap: "wrap", marginTop: 8 } },
                 typeEntries.map(([type, count]) => h(Chip, { key: type, tone: "warm" }, `${type} × ${count}`)))
-            : h("div", { className: "cl-faint", style: { fontSize: 12, marginTop: 6 } }, "继续按节奏走就好；卡点会自然积累出来。"),
+            : h("div", { className: "cl-faint", style: { fontSize: 12, marginTop: 6 } }, t("继续按节奏走就好；卡点会自然积累出来。")),
           tagEntries.length
             ? h("div", { style: { display: "flex", gap: 6, flexWrap: "wrap", marginTop: 6 } },
                 tagEntries.map(([tag, count]) => h(Chip, { key: tag }, `#${tag} × ${count}`)))
@@ -546,9 +707,9 @@ window.__ModuleLoader__.load({
         h(
           Card,
           null,
-          Kicker({ children: "最近卡住的几张" }),
+          Kicker({ children: t("最近卡住的几张") }),
           (errors.recent ?? []).length === 0
-            ? h("div", { className: "cl-empty" }, "还没有记录。")
+            ? h("div", { className: "cl-empty" }, t("还没有记录。"))
             : h("ul", { className: "cl-list" },
                 (errors.recent ?? []).map((item, index) =>
                   h("li", { key: item.cardId + index },
@@ -570,8 +731,8 @@ window.__ModuleLoader__.load({
           Card,
           null,
           h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "baseline" } },
-            h(Kicker, null, "近 7 天"),
-            h("span", { className: "cl-faint cl-mono", style: { fontSize: 11 } }, `复习 ${weekly.totals?.reviews ?? 0} 次 · 新卡 ${weekly.totals?.newCards ?? 0}`)),
+            h(Kicker, null, t("近 7 天")),
+            h("span", { className: "cl-faint cl-mono", style: { fontSize: 11 } }, t("复习 {0} 次 · 新卡 {1}", [weekly.totals?.reviews ?? 0, weekly.totals?.newCards ?? 0]))),
           h("div", { className: "cl-bars" },
             days.map((day) =>
               h("div", { key: day.date },
@@ -579,14 +740,14 @@ window.__ModuleLoader__.load({
                 h("i", { style: { height: Math.max(3, Math.round((day.reviewed / max) * 72)), opacity: day.reviewed ? 1 : 0.18 } }),
                 h("span", { className: "cl-faint", style: { fontSize: 10 } }, (day.date ?? "").slice(5))))),
           h("div", { className: "cl-muted", style: { fontSize: 12, marginTop: 8 } },
-            `涉及 ${weekly.totals?.cards ?? 0} 张卡 · ${weekly.totals?.sessions ?? 0} 轮`),
+            t("涉及 {0} 张卡 · {1} 轮", [weekly.totals?.cards ?? 0, weekly.totals?.sessions ?? 0])),
         ),
         h(
           Card,
           null,
-          Kicker({ children: "弱项与建议" }),
+          Kicker({ children: t("弱项与建议") }),
           (weekly.weakTags ?? []).length === 0
-            ? h("div", { className: "cl-faint", style: { fontSize: 12, marginTop: 6 } }, "这周还没有明显弱项。")
+            ? h("div", { className: "cl-faint", style: { fontSize: 12, marginTop: 6 } }, t("这周还没有明显弱项。"))
             : h("div", { style: { display: "flex", gap: 6, flexWrap: "wrap", margin: "8px 0 10px" } },
                 (weekly.weakTags ?? []).map((item) => h(Chip, { key: item.tag, tone: "warm" }, `#${item.tag} × ${item.count}`))),
           (weekly.recommendations ?? []).map((line, index) =>
@@ -620,13 +781,13 @@ window.__ModuleLoader__.load({
           });
           const payload = await response.json();
           if (!payload || payload.ok !== true) {
-            throw new Error(payload?.error?.message ?? "状态读取失败");
+            throw new Error(payload?.error?.message ?? t("状态读取失败"));
           }
           setState({ loading: false, error: null, data: payload.value });
           setProject(payload.value.project ?? "");
           setFollowing(payload.value.scope?.source ?? "");
         } catch (error) {
-          setState({ loading: false, error: error?.message ?? "状态读取失败", data: null });
+          setState({ loading: false, error: error?.message ?? t("状态读取失败"), data: null });
         }
       }, [explicitSessionId]);
 
@@ -650,19 +811,20 @@ window.__ModuleLoader__.load({
     }
 
     function Workbench({ openView, variant, sessionId }) {
+      useLangTick();
       const narrow = variant === "sidebar";
       const { project, following, state, toast, load, onCopy } = useLearningState(sessionId);
       const [screen, setScreen] = useState("today");
       const data = state.data;
       const labels = Object.fromEntries(WB_NAV.map(([key, label]) => [key, label]));
       const subs = {
-        today: "今天到期多少、目标到哪了",
-        review: "在对话里一张张过",
-        pages: "已发布的理解与来源",
-        errors: "总卡住的地方",
-        trends: "这周的节奏与弱项",
-        settings: "全部经由对话修改",
-        finish: "把今天串起来",
+        today: t("今天到期多少、目标到哪了"),
+        review: t("在对话里一张张过"),
+        pages: t("已发布的理解与来源"),
+        errors: t("总卡住的地方"),
+        trends: t("这周的节奏与弱项"),
+        settings: t("全部经由对话修改"),
+        finish: t("把今天串起来"),
       };
       return h(
         "div",
@@ -670,11 +832,13 @@ window.__ModuleLoader__.load({
         h("style", null, CSS),
         narrow
           ? h("div", { className: "cl-wb-top" },
-              h(Lockup),
+              h("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 } },
+                h(Lockup),
+                h(LangToggle, null)),
               h("div", { className: "cl-wb-nav" },
                 WB_NAV.map(([key, label, icon]) =>
                   h("button", { key, type: "button", "data-on": screen === key ? "1" : "0", onClick: () => setScreen(key) },
-                    h(Icon, { name: icon, size: 14 }), label))))
+                    h(Icon, { name: icon, size: 14 }), t(label)))))
           : h(
           "nav",
           { className: "cl-rail" },
@@ -687,13 +851,13 @@ window.__ModuleLoader__.load({
                 "button",
                 { key, type: "button", "data-on": screen === key ? "1" : "0", onClick: () => setScreen(key) },
                 h(Icon, { name: icon, size: 15 }),
-                label,
+                t(label),
               )),
           ),
           h("div", { style: { marginTop: "auto", padding: "10px 8px 2px", fontSize: 11, color: "var(--cl-faint)", lineHeight: 1.7 } },
-            "复习发生在对话里；",
+            t("复习发生在对话里；"),
             h("br"),
-            "工作台负责看节奏。"),
+            t("工作台负责看节奏。")),
         ),
         h(
           "main",
@@ -705,24 +869,25 @@ window.__ModuleLoader__.load({
               "div",
               { className: "cl-header" },
               h("div", null,
-                h("div", { className: "cl-h1" }, labels[screen] ?? "今日"),
+                h("div", { className: "cl-h1" }, t(labels[screen] ?? "今日")),
                 h("div", { className: "cl-sub" }, subs[screen] ?? "")),
               h(
                 "div",
                 { className: "cl-controls" },
                 h(ProjectPicker, { data, project, onChange: (value) => load(value) }),
                 following === "session"
-                  ? h("span", { className: "cl-muted", style: { fontSize: 11.5 } }, "跟随会话")
+                  ? h("span", { className: "cl-muted", style: { fontSize: 11.5 } }, t("跟随会话"))
                   : following === "cwd"
-                    ? h("span", { className: "cl-muted", style: { fontSize: 11.5 } }, "跟随工作区")
+                    ? h("span", { className: "cl-muted", style: { fontSize: 11.5 } }, t("跟随工作区"))
                     : null,
-                h(Btn, { variant: "ghost", icon: "refresh", onClick: () => load("") }, "刷新"),
+                h(LangToggle, null),
+                h(Btn, { variant: "ghost", icon: "refresh", onClick: () => load("") }, t("刷新")),
               ),
             ),
             state.error
-              ? h(Card, { quiet: true }, h("div", { className: "cl-muted" }, `状态读取失败：${state.error}`))
+              ? h(Card, { quiet: true }, h("div", { className: "cl-muted" }, t("状态读取失败：{0}", [state.error])))
               : state.loading && !data
-                ? h("div", { className: "cl-empty" }, "读取中…")
+                ? h("div", { className: "cl-empty" }, t("读取中…"))
                 : data
                   ? h(
                       "div",
@@ -765,7 +930,7 @@ window.__ModuleLoader__.load({
         name: "conversation.view",
         id: "continue-learning",
         order: 40,
-        label: () => "持续学习",
+        label: () => t("持续学习"),
       }, (props) => h(Workbench, {
         openView: props?.openView,
         sessionId: typeof props?.sessionId === "string" && props.sessionId !== "" ? props.sessionId : null,
@@ -781,12 +946,12 @@ window.__ModuleLoader__.load({
         disposers.push(tabs.register({
           id: "continue-learning",
           kind: "continue-learning",
-          title: () => "持续学习",
+          title: () => t("持续学习"),
           guide: [{
             id: "continue-learning",
             order: 25,
-            title: () => "持续学习",
-            description: () => "持续学习工作台：今天到期、目标进度、知识页与趋势。",
+            title: () => t("持续学习"),
+            description: () => t("持续学习工作台：今天到期、目标进度、知识页与趋势。"),
             icon: () => h(Mark, { size: 18 }),
           }],
         }));
@@ -797,7 +962,7 @@ window.__ModuleLoader__.load({
         disposers.push(scope.slots.inject("sidebar.right.pane.tab.title", () => scope.slots.register({
           name: "sidebar.right.pane.tab.title",
           key: "continue-learning",
-        }, () => h("span", null, "持续学习"))));
+        }, () => h("span", null, t("持续学习")))));
         uiLog("seat-ok", "sidebar-tab");
         return () => { for (const dispose of disposers) { try { dispose?.(); } catch {} } };
       }));
@@ -806,7 +971,7 @@ window.__ModuleLoader__.load({
         name: "sidebar.panellist",
         id: "continue-learning",
         order: 31,
-        label: () => "持续学习",
+        label: () => t("持续学习"),
       }, () => h(Mark, { size: 18 }))));
       openWorkbench = () => {
         try {
@@ -827,7 +992,7 @@ window.__ModuleLoader__.load({
         }
         scope.effect(() => command.register({
           name: "continue-learning",
-          description: () => "打开持续学习工作台",
+          description: () => t("打开持续学习工作台"),
           available: () => true,
           ui: { kind: "action", run: () => openWorkbench() },
         }), "continue-learning: workbench command");

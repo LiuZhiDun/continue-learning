@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "继续学习",
+    "title": "持续学习",
     "description": "给 agent 加一个记得住的学习层：判分归 agent，调度归 FSRS，状态在本地。",
     "detail": "docs/DETAIL.md"
   }
