@@ -1,0 +1,255 @@
+# 持续学习 · 功能全景（A–J）
+
+版本 0.4.3-rc.65 · 2026-12-11
+
+本文件把插件现有功能按领域列全，并给出两档评级：
+
+- **重要度**：基本（不用就转不起来）/ 普通（常用增强）/ 重要（体验骨架）/ 特色（区别于同类）
+- **复杂度**：初级（配置/文案级）/ 中级（多模块协作）/ 高级（数据格式、并发、迁移级）
+
+统计口径：40 个 `cl_*` 工具、8 个工作台屏 + 全局设置、3 个入口、4 类自动化（协议注入 / 提示策略 / 提醒 / 每日预算）。
+
+## 全景图
+
+```mermaid
+flowchart TD
+  subgraph Host[DSH 宿主]
+    Chat["对话 / 输入框"]
+    Tabs["会话顶部 tab"]
+    Panels["左栏 / 右栏"]
+  end
+  subgraph Plugin[continue-learning 插件]
+    Tools["40 个 cl_* 工具"]
+    Routes["HTTP 路由（state / theme / log / idea-status / page-detail …）"]
+    Prompt["systemPrompt 学习协议"]
+    Client["工作台客户端"]
+  end
+  subgraph Core[src/core 核心层]
+    Cards["cards / scheduler(FSRS)"]
+    Sessions["sessions / reviews"]
+    Pages["pages / graph / health"]
+    Ideas["ideas / capture"]
+    Plan["goal / diagnose / plan / today / stage / sop"]
+    Store["store（JSONL 追加）"]
+  end
+  subgraph Disk[磁盘]
+    WS["<工作区>/.continue-learning/"]
+    Global["~/.continue-learning/"]
+  end
+  Chat --> Tools
+  Tabs --> Client
+  Panels --> Client
+  Tools --> Core
+  Routes --> Client
+  Prompt --> Chat
+  Client --> Routes
+  Core --> Store
+  Store --> WS
+  Routes --> Global
+```
+
+## 学习闭环
+
+```mermaid
+flowchart LR
+  G["设定目标"] --> D["起点诊断"] --> P["排计划/单元"] --> T["今日建议"]
+  T --> S["开始一轮"] --> R["复习判分"] --> F["收尾"]
+  F --> C["沉淀成页/想法"] --> St["阶段回顾"]
+  St --> L["九步自检"] --> G
+```
+
+## A. 学习闭环（主线）
+
+| # | 功能 | 工具 / 位置 | 说明 | 重要度 | 复杂度 |
+|---|---|---|---|---|---|
+| A1 | 设定目标 | `cl_goal` | 三问：学什么、怎么算学完、每周几分钟 | 重要 | 初级 |
+| A2 | 起点诊断 | `cl_diagnose` | 从零/有点基础/直接验证 → 阶段 + 建议路径 | 重要 | 中级 |
+| A3 | 排计划 | `cl_plan` | 节点=概念/练习/项目，activeNode 串每日学习 | 重要 | 中级 |
+| A4 | 今日建议 | `cl_today` | 到期数、新卡额度、建议张数、分钟、一句理由 | 特色 | 初级 |
+| A5 | 开课向导卡 | 今日屏 | 三档按钮，复制指令回对话（诊断留在对话里） | 普通 | 初级 |
+| A6 | 学习路径卡 | 今日屏 | 单元进度、进行中单元、「开始这一单元」 | 普通 | 初级 |
+| A7 | 一轮学习 | `cl_start_session` | 标准/专项/低精力 + 每日上限/新卡额度 | 重要 | 中级 |
+| A8 | 出卡 | `cl_next_card` | 到期卡 → 新卡额度的降级，带来源与进度 | 基本 | 中级 |
+| A9 | 四键判分 | `cl_record_review` | 0–5 → FSRS 1–4 | 重要 | 初级 |
+| A10 | 收尾 | `cl_finish_session` | 数据、串起什么、seed、下次时间 | 重要 | 初级 |
+| A11 | 阶段回顾 | `cl_stage_review` | 近 14 天节奏、两个最弱点、下一步 | 特色 | 中级 |
+| A12 | 九步自检 | `cl_loop_check` | 回读九步，指出缺哪步 | 特色 | 中级 |
+| A13 | 闭环回归脚本 | `npm run loop` | 临时目录九步全跑一遍 | 特色 | 中级 |
+
+## B. 卡片与调度
+
+| # | 功能 | 工具 / 位置 | 说明 | 重要度 | 复杂度 |
+|---|---|---|---|---|---|
+| B1 | 建卡（四种） | `cl_add_cards` | problem/choice/concept/problem_solution | 基本 | 初级 |
+| B2 | 溯源必填 | contracts | `source.kind` 必填，无来源写 `self` | 基本 | 初级 |
+| B3 | 列表/搜索 | `cl_list_cards` `cl_search_cards` | 按项目/标签/状态过滤 | 基本 | 初级 |
+| B4 | FSRS 调度 | scheduler.mjs | 到期队列、新卡额度、每日上限 | 基本 | 高级 |
+| B5 | 改期 | `cl_reschedule` | 手动改到期、到期预览 | 重要 | 初级 |
+| B6 | 参数拟合 | `cl_optimize` | 复习记录 → FSRS 参数 | 重要 | 高级 |
+| B7 | 来源检测 | `cl_check_sources` | 路径存在性、标题过期检查 | 普通 | 中级 |
+| B8 | 做题/选项模式 | 判分前置 | problem 隐藏答案；choice 选项内讲解 | 普通 | 中级 |
+
+## C. 复习与复盘
+
+| # | 功能 | 工具 / 位置 | 说明 | 重要度 | 复杂度 |
+|---|---|---|---|---|---|
+| C1 | 到期队列 | `cl_review_queue` / 待复习屏 | 显示来源、cardId、伪判定答案 | 基本 | 初级 |
+| C2 | 会话出卡循环 | `cl_next_card` | 进度、上限、模式回显 | 重要 | 中级 |
+| C3 | 判分后反馈 | sessions | 立即预览下次间隔 | 重要 | 初级 |
+| C4 | 错题视图 | `cl_errors` / 错题屏 | 近 30 天类型/标签分布 | 普通 | 初级 |
+| C5 | 周报/趋势 | `cl_weekly` / 趋势屏 | 近 7 天节奏与薄弱标签 | 普通 | 中级 |
+| C6 | 每日提醒 | `cl_reminder` | 到点一句提醒（非后台定时器） | 普通 | 初级 |
+| C7 | 教练状态 | `cl_coach_status` | 本会话进度 / 总览 | 普通 | 初级 |
+
+## D. 知识页 / Wiki
+
+| # | 功能 | 工具 / 位置 | 说明 | 重要度 | 复杂度 |
+|---|---|---|---|---|---|
+| D1 | 列表/搜索 | `cl_page_list` / 知识页屏 | 草稿标记、`[[wikilink]]` | 重要 | 初级 |
+| D2 | 阅读 | `cl_page_search` `cl_page_get` | 正文 + 关联卡 + 来源 + 反链 | 重要 | 中级 |
+| D3 | 起草/发布/拒绝 | `cl_page_upsert` `cl_page_review` | 发布必须用户确认 | 重要 | 中级 |
+| D4 | 合并候选 | `cl_page_merge` `cl_merge_candidates` | 相似页检测，逐条确认 | 重要 | 高级 |
+| D5 | 修订历史 | 知识页屏 | 第 N 版·日期·标题 → 行级 diff | 特色 | 中级 |
+| D6 | 知识健康 | `cl_page_health` / 健康条 | 孤儿页/断链/久未更新/孤儿卡/草稿 | 普通 | 中级 |
+| D7 | 图谱 | `cl_graph` | Mermaid 导出 + 未链接提及 | 普通 | 中级 |
+| D8 | 增量阅读 | `cl_reading_add` | 阅读进度记录 | 普通 | 初级 |
+| D9 | 页面导出 | `cl_page_export` | Markdown/HTML 到 exports | 普通 | 初级 |
+| D10 | Obsidian 导入 | `cl_import_obsidian` | 指定 vault 导入 | 普通 | 中级 |
+
+## E. 沉淀与想法
+
+| # | 功能 | 工具 / 位置 | 说明 | 重要度 | 复杂度 |
+|---|---|---|---|---|---|
+| E1 | 沉淀成页 | `cl_capture`（kind=page） | 写草稿并留修订 | 重要 | 初级 |
+| E2 | 记想法 | `cl_capture`（kind=idea） | 假设/灵感，带来源 | 特色 | 初级 |
+| E3 | 想法管理 | `cl_ideas` | 列表、改状态、改正文 | 特色 | 初级 |
+| E4 | 想法看板 | 想法屏 | 四列分组 + 拖拽改状态 | 特色 | 中级 |
+
+## F. 来源、导入导出、项目
+
+| # | 功能 | 工具 / 位置 | 说明 | 重要度 | 复杂度 |
+|---|---|---|---|---|---|
+| F1 | 项目解析 | 全部工具 | 显式 → 会话绑定 → 工作区目录名 → default | 重要 | 中级 |
+| F2 | 项目绑定 | `cl_settings_set`? | 会话绑定的项目记入 scope.jsonl | 重要 | 初级 |
+| F3 | 导出/导入 | `cl_export` `cl_import` | 卡片+复习+页面，迁移与幂等 | 重要 | 中级 |
+| F4 | 学习目录 | `cl_learning_home` | 绑定独立学习目录/源码仓 | 普通 | 中级 |
+| F5 | 学习产物 | 目录结构 | 00-index/10-knowledge/20-projects/30-problems/90-reviews | 普通 | 中级 |
+
+## G. 配置与归属
+
+| # | 功能 | 工具 / 位置 | 说明 | 重要度 | 复杂度 |
+|---|---|---|---|---|---|
+| G1 | 全局设置 | 全局设置屏 | 外观/语言/背景/运行日志，`global.json` | 重要 | 中级 |
+| G2 | 工作区设置 | 工作区设置屏 | 契约/限额/卡片/项目/提醒/提示模式 | 重要 | 初级 |
+| G3 | 主题系统 | 全局设置屏 | 9 套主题 + 自定义 + 背景图 + 深浅 | 特色 | 中级 |
+| G4 | 双语 | 全局设置屏 | 中/英即时切换 | 普通 | 初级 |
+| G5 | 工作区启停 | 「学习」开关 | 只写全局登记，不删数据 | 特色 | 中级 |
+| G6 | 设置约定 | 每个设置 | 影响什么 / 何时生效 / 从哪来 | 普通 | 初级 |
+
+## H. 界面与入口
+
+| # | 功能 | 工具 / 位置 | 说明 | 重要度 | 复杂度 |
+|---|---|---|---|---|---|
+| H1 | 左栏入口 | panellist | 与「上下文洞察」同级 | 特色 | 初级 |
+| H2 | 会话顶部 tab | conversation.view | 全屏工作台 | 重要 | 中级 |
+| H3 | 右栏面板 | side panel | 限宽变体 | 普通 | 中级 |
+| H4 | 工作台八屏 | 工作台 | 今日/待复习/知识页/想法/错题/趋势/收尾/工作区设置 | 重要 | 中级 |
+| H5 | 提醒卡 | 今日屏 | 开始 / 5 张 / 今天先不学 | 特色 | 初级 |
+| H6 | 空态与错误态 | 工作台 | 未启用/未开始/读取失败/日志排障 | 普通 | 初级 |
+
+```mermaid
+flowchart LR
+  subgraph Entries[三个入口]
+    E1["左栏 panellist"]
+    E2["会话顶部 tab"]
+    E3["右栏面板"]
+  end
+  E1 --> WB["工作台（八屏）"]
+  E2 --> WB
+  E3 --> WB
+  WB --> S1["今日"] & S2["待复习"] & S3["知识页"] & S4["想法"]
+  WB --> S5["错题"] & S6["趋势"] & S7["收尾"] & S8["工作区设置"]
+  WB --> GS["全局设置（右上角）"]
+```
+
+## I. 协议与自动化
+
+| # | 功能 | 工具 / 位置 | 说明 | 重要度 | 复杂度 |
+|---|---|---|---|---|---|
+| I1 | 协议注入 | systemPrompt | 九步 SOP、幂等、叫停、不读宿主内容 | 重要 | 高级 |
+| I2 | 提示策略 | `guidance` | 安静/标准/主动；每次会话最多一条 | 特色 | 中级 |
+| I3 | 每日预算 | `budget` | 省电/标准/推进 + 时间预算 | 普通 | 初级 |
+| I4 | 导评触发表 | SOP §2 | 什么时候复习/建卡/沉淀/收尾 | 特色 | 中级 |
+| I5 | 幂等 | `cl_add_cards` `cl_note` `cl_capture` | sessionId+内容去重 | 重要 | 中级 |
+| I6 | 不打扰 | 协议 | 不追问断签、不打断、要 URL 不逼写路径 | 特色 | 初级 |
+| I7 | MCP 协同 | codegraph 等 | 代码结构梳理互补 | 普通 | 中级 |
+
+```mermaid
+sequenceDiagram
+  participant U as 用户
+  participant A as Agent
+  participant T as cl_* 工具
+  participant S as 工作区状态
+  U->>A: 我想学 X（目标/时长）
+  A->>T: cl_goal / cl_diagnose / cl_plan
+  T->>S: 写 goal / plan.json
+  A->>T: cl_today
+  T->>S: 读队列与统计
+  A->>U: 今日建议 + 开课向导
+  U->>A: 开始一轮
+  A->>T: cl_start_session / cl_next_card
+  A->>T: cl_record_review
+  T->>S: 追加 review
+  A->>T: cl_finish_session
+  T->>S: lastFinishAt / seed
+  A->>T: cl_capture / cl_stage_review / cl_loop_check
+  T->>S: 页面草稿 / 想法 / loop 进度
+  A->>U: 收尾 + 阶段回顾 + 下次时间
+```
+
+## J. 工程与运维
+
+| # | 功能 | 工具 / 位置 | 说明 | 重要度 | 复杂度 |
+|---|---|---|---|---|---|
+| J1 | JSONL 状态 | store.mjs | 追加写 + fsync + 幂等 id | 重要 | 高级 |
+| J2 | 错误码 | contracts.mjs | `E_*`，文案写是什么/为什么/怎么办 | 重要 | 初级 |
+| J3 | 迁移与备份 | migrate + backups/ | schemaVersion 升级，失败 fail-closed | 重要 | 高级 |
+| J4 | 运行日志 | `log.jsonl` | 512KB 轮转、7 天、可导出 | 普通 | 中级 |
+| J5 | 测试与验收 | 100 测试 / eslint / acceptance / loop | CI 口径 | 重要 | 中级 |
+| J6 | 只读约束 | `readOnly` | 全工具禁写；页面只经工具写 | 重要 | 中级 |
+| J7 | 部署同步 | rsync + bundle 重载 | 仓库 → 部署副本 | 普通 | 初级 |
+
+## 能力象限（重要度 × 复杂度）
+
+```mermaid
+quadrantChart
+    title 功能重要度 × 实现复杂度（选取代表项）
+    x-axis 低复杂度 --> 高复杂度
+    y-axis 低重要度 --> 高重要度
+    quadrant-1 重点投入
+    quadrant-2 特色加分
+    quadrant-3 保持简单
+    quadrant-4 谨慎投入
+    "九步自检": [0.62, 0.82]
+    "阶段回顾": [0.60, 0.78]
+    "FSRS 调度": [0.92, 0.95]
+    "页面合并": [0.85, 0.80]
+    "提示策略": [0.55, 0.72]
+    "修订 diff": [0.60, 0.55]
+    "想法看板": [0.55, 0.45]
+    "四键判分": [0.25, 0.78]
+    "工作区启停": [0.50, 0.70]
+    "主题系统": [0.55, 0.50]
+    "运行日志": [0.40, 0.42]
+```
+
+## 附录 K. 明确没做 / 已知短板
+
+| 项目 | 状态 | 建议 |
+|---|---|---|
+| 真实学习会话由用户跑一轮 | 未验证 | 最便宜的验收，先做 |
+| skill/preset 来源联调 | 未做 | 单独立题 |
+| 独立计划页 / 关卡地图 | 未做 | 影响多邻国式体验，优先级最高 |
+| 后台定时提醒 | 靠 agent 调用 | 宿主计划任务承接 |
+| 排行榜/金币/庆祝 | 刻意不做 | 保持非惩罚 |
+| 想法拖拽的撤销 | 未做 | 可加「刚才移错了」一键撤回 |
