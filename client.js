@@ -126,6 +126,10 @@ const EN = {
   "目标": "Goal",
   "看看这一周": "Look at this week",
   "知识页": "Notes",
+  "知识健康": "Knowledge health",
+  "{0} 孤儿页 · {1} 断链 · {2} 久未更新 · {3} 孤儿卡 · {4} 草稿": "{0} orphan pages · {1} broken links · {2} stale · {3} cards without a page · {4} drafts",
+  "复制健康检查指令": "Copy health-check prompt",
+  "跑一下知识健康检查（cl_page_health），列出孤儿页、断链、久未更新页、没挂页的卡和待审草稿，先问我整理哪一类。": "Run the knowledge health check (cl_page_health): list orphan pages, broken links, stale pages, cards without a page and pending drafts, then ask me what to tidy first.",
   "空队列也很好；去聊点东西再回来。": "An empty queue is fine too; go chat about something and come back.",
   "继续": "Continue",
   "继续按节奏走就好；卡点会自然积累出来。": "Just keep the rhythm; sticking points will surface naturally.",
@@ -662,8 +666,11 @@ window.__ModuleLoader__.load({
       ["finish", "收尾", "flag"],
     ];
 
-    function ScreenPages({ data }) {
+    function ScreenPages({ data, onCopy }) {
       const pages = data.pages ?? [];
+      const health = data.health ?? null;
+      const healthTotals = health?.totals ?? null;
+      const healthPrompt = t("跑一下知识健康检查（cl_page_health），列出孤儿页、断链、久未更新页、没挂页的卡和待审草稿，先问我整理哪一类。");
       return h(
         Card,
         null,
@@ -680,6 +687,20 @@ window.__ModuleLoader__.load({
                     h(Chip, null, page.kind ?? "concept")),
                   h("div", { className: "cl-faint", style: { fontSize: 11, marginTop: 2 } },
                     page.slug + (page.updatedAt ? " · " + String(page.updatedAt).slice(0, 10) : ""))))),
+        healthTotals
+          ? h("div", { className: "cl-inset", style: { marginTop: 10 } },
+              h(Kicker, null, t("知识健康")),
+              h("div", { className: "cl-faint", style: { fontSize: 12, marginTop: 4 } },
+                t("{0} 孤儿页 · {1} 断链 · {2} 久未更新 · {3} 孤儿卡 · {4} 草稿", [
+                  healthTotals.orphanPages ?? 0,
+                  healthTotals.brokenLinks ?? 0,
+                  healthTotals.stalePages ?? 0,
+                  healthTotals.orphanCards ?? 0,
+                  healthTotals.drafts ?? 0,
+                ])),
+              h("div", { className: "cl-row", style: { marginTop: 8, gap: 8 } },
+                h("button", { className: "cl-btn ghost", onClick: () => onCopy?.(healthPrompt) }, t("复制健康检查指令"))))
+          : null,
         h("div", { className: "cl-faint", style: { fontSize: 11, marginTop: 8 } }, t("页面只在对话里经 cl_page_* 起草/发布；工作台只读。")),
       );
     }
@@ -903,7 +924,7 @@ window.__ModuleLoader__.load({
                       null,
                       screen === "today" ? h(ScreenToday, { data, onCopy, onChat: () => openView?.("chat") }) : null,
                       screen === "review" ? h(ScreenReview, { data, onCopy }) : null,
-                      screen === "pages" ? h(ScreenPages, { data }) : null,
+                      screen === "pages" ? h(ScreenPages, { data, onCopy }) : null,
                       screen === "errors" ? h(ScreenErrors, { data }) : null,
                       screen === "trends" ? h(ScreenTrends, { data }) : null,
                       screen === "settings" ? h(ScreenSettings, { data }) : null,

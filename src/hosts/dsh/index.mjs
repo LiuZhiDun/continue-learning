@@ -1302,6 +1302,10 @@ function registerUiRoute(sctx, service) {
           today: { reviews: today.length },
           pages: pages.items.map((page) => ({ slug: page.slug, title: page.title, kind: page.kind, updatedAt: page.updatedAt })),
           drafts: drafts.total,
+          health: (() => {
+            const health = pageHealth(store, { project: project === "default" ? null : project, now, limit: 5 });
+            return { totals: health.totals, orphanPages: health.orphanPages.slice(0, 3), brokenLinks: health.brokenLinks.slice(0, 3) };
+          })(),
           errors,
           weekly,
           goal: scopedGoal,
