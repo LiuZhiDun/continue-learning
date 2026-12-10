@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { resolveStateDir, defaultArtifactsDir, MARKER } from "../src/core/config.mjs";
+import { resolveStateDir, ensureStateDir, defaultArtifactsDir, MARKER } from "../src/core/config.mjs";
 
 function tmp() {
   return fs.mkdtempSync(path.join(os.tmpdir(), "cl-state-"));
@@ -36,4 +36,15 @@ test("本地化时学习产物在状态目录的 learning/ 下", () => {
   const dir = resolveStateDir({ cwd, env: {} });
   assert.equal(defaultArtifactsDir(dir), path.join(dir, "learning"));
   assert.equal(defaultArtifactsDir(path.join(tmp(), ".continue-learning-global")), null);
+});
+
+test("首次使用时初始化且只建一次", () => {
+  const cwd = tmp();
+  assert.equal(resolveStateDir({ cwd, env: {} }), null);
+  const dir = ensureStateDir(cwd);
+  assert.equal(dir, path.join(cwd, MARKER));
+  assert.ok(fs.statSync(dir).isDirectory());
+  const again = ensureStateDir(cwd);
+  assert.equal(again, dir);
+  assert.equal(resolveStateDir({ cwd, env: {} }), dir);
 });

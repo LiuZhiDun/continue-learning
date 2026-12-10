@@ -6,7 +6,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { defineTool } from "@deepseek-ai/dsh-tools";
 import { ClError, ERROR_CODES, normalizeProject } from "../../contracts.mjs";
-import { resolveStateDir, defaultArtifactsDir, setConfigValue, SETTINGS_SPEC } from "../../core/config.mjs";
+import { resolveStateDir, ensureStateDir, defaultArtifactsDir, setConfigValue, SETTINGS_SPEC } from "../../core/config.mjs";
 import { openStore } from "../../core/store.mjs";
 import { addCards, rescheduleCards } from "../../core/cards.mjs";
 import { createScheduler } from "../../core/fsrs.mjs";
@@ -258,19 +258,21 @@ function createService(config = {}) {
     return entry;
   }
 
-  async function ready(exec) {
-    const cwd = sessionCwd(exec) || process.cwd();
-    const dir = resolveStateDir({ pluginConfig: config, cwd });
-    if (!dir) throw missingDir();
-    return openAt(dir);
+  async function ready(exec, options = {}) {
+    const cwd = sessionCwd(exec);
+    const dir = resolveStateDir({ pluginConfig: config, cwd: cwd || process.cwd() });
+    if (dir) return openAt(dir);
+    // 第一次真正用到学习功能时才在工作区初始化，只建一次；没有会话工作区就不建。
+    if (options.init === false || !cwd) throw missingDir();
+    return openAt(ensureStateDir(cwd));
   }
 
   async function readyWithCwd(cwd) {
-    const dir = resolveStateDir({ pluginConfig: config, cwd: cwd || process.cwd() });
-    if (!dir) {
+    if (!cwd) {
       if (last) return last;
       throw missingDir();
     }
+    const dir = resolveStateDir({ pluginConfig: config, cwd }) ?? ensureStateDir(cwd);
     return openAt(dir);
   }
 
@@ -853,9 +855,13 @@ function registerTools(sctx, service) {
       output: { schema: { type: "object", additionalProperties: true }, render: renderReminder },
       async execute(args, exec) {
         try {
-          const { store } = await service.ready(exec);
+          // 提醒不初始化目录：工作区还没本地化时静默跳过，等用户真正用学习功能再建。
+          const { store } = await service.ready(exec, { init: false });
           return reminderCheck(store, { now: new Date(), project: args.project });
         } catch (error) {
+          if (error?.code === ERROR_CODES.VALIDATE) {
+            return { enabled: false, reason: "no-workspace", message: "当前工作区还没有学习目录；第一次用学习功能时会自动初始化。" };
+          }
           throw toolError(error);
         }
       },

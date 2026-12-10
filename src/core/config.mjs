@@ -75,6 +75,21 @@ export function resolveStateDir(opts = {}) {
 }
 
 /**
+ * 首次真正用到学习功能时，才在工作区里初始化 `.continue-learning/`（只建一次，不覆盖）。
+ * @param {string} cwd 工作区根
+ */
+export function ensureStateDir(cwd) {
+  const dir = path.join(cwd, MARKER);
+  if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+  try {
+    fs.accessSync(dir, fs.constants.R_OK | fs.constants.W_OK);
+  } catch {
+    throw new Error("STATUS_DIR_UNWRITABLE");
+  }
+  return dir;
+}
+
+/**
  * 工作区本地化时的默认学习产物目录：状态目录就是 <工作区>/.continue-learning 时，
  * 产物落在其下 learning/；否则返回 null（沿用绑定或 <工作区>/.learning）。
  * @param {string} stateDir
