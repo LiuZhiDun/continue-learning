@@ -1415,7 +1415,7 @@ window.__ModuleLoader__.load({
           h(
             "div",
             { className: "cl-main-inner" },
-            h(
+            narrow ? null : h(
               "div",
               { className: "cl-header" },
               h("div", null,
