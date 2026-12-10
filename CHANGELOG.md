@@ -9,6 +9,11 @@
 
 暂无。
 
+## [0.4.3-rc.1] - 2026-12-10
+
+### Changed
+- 功能冻结：自本版起暂停大功能迭代，转入「使用与优化」阶段；冻结规则见 `docs/CONVENTIONS.md` §1.6（允许 bug 修复、协议话术、小 UI 调整、性能与文档；新增工具/存储/来源/调度需先由用户解除冻结）。
+
 ## [0.4.2-rc.1] - 2026-12-10
 
 - `cl_code_map` 升级：按语言过滤（`lang`），符号按语言规则提取并带行号（JS/TS/Python/Go/Rust/Java/Kotlin/Ruby/PHP/C#/C·C++/Swift/Vue）；实现移到 `src/core/code-map.mjs`，宿主只做渲染与注册。
