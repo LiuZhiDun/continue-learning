@@ -975,7 +975,7 @@ function registerTools(sctx, service) {
           const { store } = await service.ready(exec);
           const explicitDir = typeof args.dir === "string" && args.dir.trim() !== "" ? args.dir : null;
           if (explicitDir) return exportPages(store, { dir: explicitDir, project: args.project });
-          const project = args.project ?? store.recentProject() ?? store.config.project?.default ?? null;
+          const project = resolveProjectFor(store, exec, args.project);
           const entry = project ? store.workspaceEntry(project) : null;
           const dir = entry?.dir ?? defaultArtifactsDir(store.dir, store.config);
           if (dir) {
@@ -1220,9 +1220,18 @@ function registerUiRoute(sctx, service) {
       const cwdBase = typeof body?.cwd === "string" && body.cwd.trim() !== ""
         ? normalizeProject(path.basename(body.cwd.trim().replace(/[\\/]+$/, "")))
         : null;
-      const recent = store.recentProject();
-      const project = explicit ?? bound ?? cwdBase ?? recent ?? store.config.project?.default ?? "default";
-      const scopeSource = explicit ? "explicit" : bound ? "session" : cwdBase ? "cwd" : recent ? "recent" : "default";
+      // 不跨工作区兜底：不认识的会话不拿「最近项目」冒充，否则会把别的工作区的项目带过来。
+      const project = explicit ?? bound ?? cwdBase ?? store.config.project?.default ?? null;
+      if (!project) {
+        return json({
+          ok: true,
+          value: {
+            initialized: false,
+            message: "当前会话还没有学习记录，也不确定所在工作区。在这个会话里说一句「开始学习」，就会绑定到本工作区；或用上方下拉框选一个项目。",
+          },
+        });
+      }
+      const scopeSource = explicit ? "explicit" : bound ? "session" : cwdBase ? "cwd" : "default";
       const queue = buildQueue(store, { now, project, limit: 20 });
       const pages = listPages(store, { project, status: "published", limit: 20 });
       const drafts = listPages(store, { project, status: "draft", limit: 1 });
