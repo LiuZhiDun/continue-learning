@@ -215,6 +215,7 @@ const EN = {
   "开启插件运行日志（排障用）": "Enable plugin runtime log (troubleshooting)",
   "写到 ~/.continue-learning/log.jsonl（JSONL，512KB 轮转，保留最近 7 天）；记录工具调用、接口访问与客户端事件，不含对话原文。": "Writes to ~/.continue-learning/log.jsonl (JSONL, rotates at 512KB, keeps 7 days); records tool calls, route hits and client events, never conversation text.",
   "导出运行日志": "Export runtime log",
+  "开启后会把插件活动写入 log.jsonl，用于排障；不影响学习数据。": "When on, plugin activity is written to log.jsonl for troubleshooting; learning data is untouched.",
   "已导出到 {0}": "Exported to {0}",
   "写到 ~/.continue-learning/log.jsonl，只用于排障，不含对话原文。": "Writes to ~/.continue-learning/log.jsonl for troubleshooting only; never conversation text.",
   "最近项目记忆": "Last project memory",
@@ -1277,6 +1278,10 @@ window.__ModuleLoader__.load({
             h("input", { type: "checkbox", checked: ui.debugUiLog === true, disabled: saving, onChange: (event) => save({ debugUiLog: event.target.checked }), style: { marginTop: 2 } }),
             h("span", null,
               t("开启插件运行日志（排障用）"),
+              h("span", {
+                title: t("开启后会把插件活动写入 log.jsonl，用于排障；不影响学习数据。"),
+                style: { display: "inline-flex", alignItems: "center", justifyContent: "center", width: 14, height: 14, marginLeft: 6, borderRadius: 7, border: "1px solid var(--cl-border)", color: "var(--cl-muted)", fontSize: 10, cursor: "help", verticalAlign: "middle" },
+              }, "?"),
               h("span", { className: "cl-faint", style: { display: "block", fontSize: 11 } }, t("写到 ~/.continue-learning/log.jsonl（JSONL，512KB 轮转，保留最近 7 天）；记录工具调用、接口访问与客户端事件，不含对话原文。"))),
           ),
           h("div", { className: "cl-row", style: { marginTop: 8 } },
