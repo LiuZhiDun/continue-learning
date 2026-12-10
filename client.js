@@ -162,7 +162,48 @@ const EN = {
   "铺满": "Fill",
   "完整": "Fit whole",
   "遮罩": "Dim",
+  "加载失败": "Could not load",
+  "保存失败": "Could not save",
+  "已保存": "Saved",
+  "操作失败": "Something went wrong",
+  "外观": "Appearance",
+  "主题与背景": "Theme & background",
+  "主题只作用于持续学习自己的界面；自动模式跟随 DSH 深浅。": "Themes only affect Continue Learning's own UI; Auto follows DSH light/dark.",
+  "深浅": "Light & dark",
+  "自动": "Auto",
+  "浅色": "Light",
+  "深色": "Dark",
+  "调色板": "Palette",
+  "保存": "Save",
+  "重置": "Reset",
+  "背景图": "Background",
+  "选择图片": "Choose image",
+  "清除背景": "Clear background",
+  "PNG / JPG · 建议 ≥1600px 宽": "PNG / JPG · 1600px wide or more recommended",
+  "有背景图时整张图作底，可调遮罩浓度与铺满/完整。": "With a background image the whole image is the base; adjust the dim and fill/fit.",
+  "背景图为空": "The image is empty",
+  "已复制，粘贴到对话里即可": "Copied — paste it into the chat",
+  "复制失败，请手动输入": "Copy failed — type it manually",
+  "背景图读取失败": "Could not load the image",
 };
+const ERROR_TEXT = {
+  E_VALIDATE: { zh: "参数不合法", en: "Invalid value" },
+  E_NOT_FOUND: { zh: "没有找到", en: "Not found" },
+  E_CONFLICT: { zh: "数据有冲突", en: "Conflict" },
+  E_READ_ONLY: { zh: "当前是只读模式", en: "Read-only mode" },
+  E_LIMIT: { zh: "超出数量限制", en: "Limit exceeded" },
+  E_UNSUPPORTED: { zh: "暂不支持", en: "Not supported" },
+  E_INTERNAL: { zh: "出了点问题", en: "Something went wrong" },
+};
+function errorText(error) {
+  const code = error?.code;
+  if (code && ERROR_TEXT[code]) return LANG === "en" ? ERROR_TEXT[code].en : ERROR_TEXT[code].zh;
+  const message = error?.message;
+  const hasCjk = typeof message === "string" && /[\u4e00-\u9fff]/.test(message);
+  if (LANG === "en" && hasCjk) return "Something went wrong";
+  if (LANG === "zh" && !hasCjk && message) return "操作失败";
+  return message ?? (LANG === "en" ? "Something went wrong" : "操作失败");
+}
 function t(key, vars) {
   let text = LANG === "en" ? (EN[key] ?? key) : key;
   if (Array.isArray(vars)) {
@@ -900,13 +941,13 @@ window.__ModuleLoader__.load({
           });
           const payload = await response.json();
           if (!payload || payload.ok !== true) {
-            throw new Error(payload?.error?.message ?? t("状态读取失败"));
+            throw Object.assign(new Error(payload?.error?.message ?? "state"), { code: payload?.error?.code });
           }
           setState({ loading: false, error: null, data: payload.value });
           setProject(payload.value.project ?? "");
           setFollowing(payload.value.scope?.source ?? "");
         } catch (error) {
-          setState({ loading: false, error: error?.message ?? t("状态读取失败"), data: null });
+          setState({ loading: false, error: errorText(error), data: null });
         }
       }, [explicitSessionId]);
 
@@ -919,9 +960,9 @@ window.__ModuleLoader__.load({
       const onCopy = useCallback(async (value) => {
         try {
           await navigator.clipboard.writeText(value);
-          setToast("已复制，粘贴到对话里即可");
+          setToast(t("已复制，粘贴到对话里即可"));
         } catch {
-          setToast("复制失败，请手动输入");
+          setToast(t("复制失败，请手动输入"));
         }
         setTimeout(() => setToast(""), 2500);
       }, []);
@@ -1010,11 +1051,11 @@ window.__ModuleLoader__.load({
             body: JSON.stringify(patch),
           });
           const payload = await response.json();
-          if (!payload || payload.ok !== true) throw new Error(payload?.error?.message ?? t("保存失败"));
+          if (!payload || payload.ok !== true) throw Object.assign(new Error(payload?.error?.message ?? "save"), { code: payload?.error?.code });
           setToast(t("已保存"));
           await onSaved?.();
         } catch (error) {
-          setToast(String(error?.message ?? error));
+          setToast(errorText(error));
         } finally {
           setSaving(false);
           setTimeout(() => setToast(""), 2500);
@@ -1089,7 +1130,7 @@ window.__ModuleLoader__.load({
               ? h(Btn, { disabled: saving, onClick: () => save({ clearBackground: true }) }, t("清除背景"))
               : h("span", { className: "cl-faint", style: { fontSize: 11 } }, t("PNG / JPG · 建议 ≥1600px 宽"))),
           h("p", { className: "cl-faint", style: { fontSize: 11, marginTop: 6 } },
-            t("背景会盖在底色上，并自动加一层压暗层保证文字可读。")),
+            t("有背景图时整张图作底，可调遮罩浓度与铺满/完整。")),
           ui.background
             ? h("div", { style: { marginTop: 10, display: "flex", flexDirection: "column", gap: 8 } },
                 h("div", { style: { display: "flex", alignItems: "center", gap: 8 } },
@@ -1136,9 +1177,9 @@ window.__ModuleLoader__.load({
         })
           .then((res) => res.json())
           .then((payload) => {
-            if (!payload?.ok) throw new Error(payload?.error?.message ?? "背景图读取失败");
+            if (!payload?.ok) throw Object.assign(new Error(payload?.error?.message ?? "background"), { code: payload?.error?.code ?? "E_INTERNAL" });
             const data = payload.value?.data;
-            if (!data) throw new Error("背景图为空");
+            if (!data) throw Object.assign(new Error("empty"), { code: "E_VALIDATE" });
             bgBlobUrl = data;
             bgKey = savedAt;
             uiLog("bg-ok", String(data.length));
