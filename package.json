@@ -4,6 +4,7 @@
   "description": "DSH plugin: a persistent learning layer for agents. Local JSONL state, FSRS-4.5 scheduling, agent-graded reviews.",
   "type": "module",
   "main": "src/hosts/dsh/index.mjs",
+  "icon": "icon.svg",
   "exports": {
     ".": "./src/hosts/dsh/index.mjs",
     "./locale/*.json": "./locale/*.json",
