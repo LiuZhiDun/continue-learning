@@ -1,16 +1,17 @@
 # continue-learning · UI 设计（界面级）
 
-> 版本 0.0.1-rc.1 · 状态：评审稿 · 2026-12-09
+> 版本 0.1.0-rc.1 · 状态：评审稿 · 2026-12-10
 > 关系：`docs/DESIGN.md` §10 的界面级展开；M3 实施依据。
 > 目标：把「非应试 + 以人为本」落成具体屏幕与交互，而不是口号。
 
-## 0. 实现状态（0.0.1-rc.1）
+## 0. 实现状态（0.1.0-rc.1）
 
 已实现为 `client.js`（真实 UI API，数据来自插件只读路由 `POST /api/continue-learning/state`，60s 轮询）：
 
 - 三个入口渲染同一个 `Workbench`：左侧栏「学习」（`sidebar.panellist` 图标 + root `main` 面板）、会话顶部「学习」视图（`conversation.view`）、右侧栏「学习」tab（`sidebarRightTabs` + `sidebar.right.pane.tab`）；`/continue-learning` 命令直达。
 - 七个屏：今日 / 待复习 / 知识页 / 错题 / 趋势 / 设置 / 收尾。右侧栏限宽，用顶部横向导航变体（`.cl-wb-narrow`），不重复左栏。
 - 主题跟随 DSH：表面/文字/边框用 `--dsw-alias-*` token，深色用 `body[data-ds-dark-theme]` 覆盖，字号随 `--dsh-content-font-size`。
+- 作用域跟随：顶部项目下拉默认「跟随会话」——按本会话最近绑定的项目展示；没有绑定时按工作区目录名（`cwd`）兜底；手动点选后显示「显式」。
 - 尚未实现：拖拽、键盘快捷键、屏内直接改设置（设置屏只读，改动经对话）；动画细节后续打磨。
 
 ---

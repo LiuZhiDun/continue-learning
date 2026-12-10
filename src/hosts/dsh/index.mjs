@@ -33,6 +33,7 @@ const PROMPT_TEXT = `学习协议（continue-learning）：
 - 跳过/重出：cl_next_card({skip:true}) / ({retry:true})；不评分、不追问、不落日志，连续两次重出后按跳过。
 - 收尾：cl_finish_session；说清「今天串起了什么」+ seed + 下次时间，不展示分数。
 - 项目：project 必须显式传入。会话开始按配置默认 → 最近项目（cl_review_queue.recentProjects）→ default 解析；不确定就问一句「这次在哪个项目」。本轮不切换。
+- 会话与项目：一个会话默认只学一个 project；建议用工作区目录名（如 AgentKnowledgesTestCL），同一工作区多主题用「工作区/主题」。cl_start_session 时传 project，侧栏会自动跟随本会话最近一次绑定的项目。
 - 建卡：用户确认后才调 cl_add_cards；一卡一题、必须带 source（无来源 kind=self）；一次 ≤10 张；建完邀请复习。
 - 话术：不出现「考试 / 得分 / 正确率 / 及格 / 排名」；说「过一遍 / 聊一轮 / 回顾」；断档不施压，用户回来第一句是「回来就好」。
 - 目标：config.goals 存在时队列会返回 goal 进度；可展示倒计时，但目标不改变到期口径。
@@ -48,6 +49,18 @@ const PROMPT_TEXT = `学习协议（continue-learning）：
 - 来源：source.kind=skill/preset（或页面）时，用「引用→批判→应用」三步提问，不背原文；判据来自那段来源，不是插件。`;
 
 const SETTINGS_KEYS = Object.keys(SETTINGS_SPEC);
+
+/** 把「当前会话 → 项目」写入状态，侧栏据此按会话展示；失败静默（UI 退回 cwd/默认）。 */
+function bindSessionProject(store, exec, project) {
+  const sessionId = exec?.agent?.session?.id;
+  if (typeof sessionId !== "string" || sessionId === "") return;
+  if (typeof project !== "string" || project.trim() === "") return;
+  try {
+    store.bindScope({ sessionId, project: normalizeProject(project) });
+  } catch {
+    // 绑定失败不影响开课/建卡。
+  }
+}
 
 const text = (value) => [{ type: "text", text: typeof value === "string" ? value : JSON.stringify(value, null, 2) }];
 
@@ -189,15 +202,17 @@ function registerTools(sctx, service) {
         method: { type: "string", description: "本轮想用的教学法（可选，只记录，不参与调度）" },
       },
       output: { schema: { type: "object", additionalProperties: true }, render: renderJson },
-      async execute(args) {
+      async execute(args, exec) {
         try {
-          const { sessions } = await service.ready();
-          return sessions.create({
+          const { sessions, store } = await service.ready();
+          const created = sessions.create({
             mode: args.mode ?? "standard",
             limit: args.limit,
             project: args.project ?? null,
             method: args.method,
           });
+          bindSessionProject(store, exec, created.project);
+          return created;
         } catch (error) {
           throw toolError(error);
         }
@@ -848,16 +863,20 @@ function registerTools(sctx, service) {
         confirm: { type: "boolean", description: "删除时必须为 true" },
       },
       output: { schema: { type: "object", additionalProperties: true }, render: renderJson },
-      async execute(args) {
+      async execute(args, exec) {
         try {
           const { store } = await service.ready();
-          return addCards(store, {
+          const result = addCards(store, {
             cards: args.cards,
             mode: args.mode ?? "create",
             project: args.project ?? null,
             sessionId: args.sessionId,
             confirm: args.confirm === true,
           });
+          if (args.project !== undefined && args.project !== null && args.project !== "") {
+            bindSessionProject(store, exec, args.project);
+          }
+          return result;
         } catch (error) {
           throw toolError(error);
         }
@@ -898,9 +917,17 @@ function registerUiRoute(sctx, service) {
       const body = await request.json().catch(() => ({}));
       const { store, sessions } = await service.ready();
       const now = new Date();
-      const project = typeof body?.project === "string" && body.project.trim() !== ""
+      const explicit = typeof body?.project === "string" && body.project.trim() !== ""
         ? normalizeProject(body.project.trim())
-        : (store.config.project?.default ?? "default");
+        : null;
+      const bound = typeof body?.sessionId === "string" && body.sessionId !== ""
+        ? store.scopeProject(body.sessionId)
+        : null;
+      const cwdBase = typeof body?.cwd === "string" && body.cwd.trim() !== ""
+        ? normalizeProject(path.basename(body.cwd.trim().replace(/[\\/]+$/, "")))
+        : null;
+      const project = explicit ?? bound ?? cwdBase ?? store.config.project?.default ?? "default";
+      const scopeSource = explicit ? "explicit" : bound ? "session" : cwdBase ? "cwd" : "default";
       const queue = buildQueue(store, { now, project, limit: 20 });
       const pages = listPages(store, { project, status: "published", limit: 20 });
       const drafts = listPages(store, { project, status: "draft", limit: 1 });
@@ -920,6 +947,7 @@ function registerUiRoute(sctx, service) {
         value: {
           now: localIso(now),
           project,
+          scope: { sessionId: typeof body?.sessionId === "string" ? body.sessionId : null, source: scopeSource },
           projects: store.listProjects({ limit: 20 }).map((entry) => entry.project ?? "default"),
           queue: {
             due: queue.due,

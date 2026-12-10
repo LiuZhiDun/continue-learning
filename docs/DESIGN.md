@@ -1,6 +1,6 @@
 # continue-learning · 方案设计
 
-> 版本 0.0.1-rc.1 · 2026-12-09 · 状态：评审稿（待评审）
+> 版本 0.1.0-rc.1 · 2026-12-10 · 状态：评审稿（待评审）
 > 版本约定：文档与项目**共用同一个版本号**（npm semver：`MAJOR.MINOR.PATCH`，预发布 `-rc.N`）；发布时同步更新全部文档头，文档不单独递增。0.x 阶段 minor 视为不兼容变更，patch 为修订；评审通过并冻结 M0 基线后进入 1.0.0。详见 §17.3。
 > 界面级设计见 [ui-design.md](ui-design.md)；开发与版本规范见 [CONVENTIONS.md](CONVENTIONS.md)。本文是唯一设计主文档，其他文档以本文为准。
 
@@ -314,6 +314,7 @@ Page = 一篇可通读的主题页；是知识组织单元，不是课程、不�
 ├── reviews.jsonl          # 复习日志
 ├── candidates.json        # 候选卡（可整写，量小）
 ├── pages.jsonl            # 页面修订日志（draft/publish/merge/delete）
+├── scope.jsonl            # 会话 → 项目绑定（M3 起；侧栏按会话展示用）
 ├── projects.json          # 项目注册表（M3）
 ├── learning_notes.md      # 教练笔记（人可读，agent 可读）
 ├── backups/               # 导入前自动备份
@@ -349,7 +350,7 @@ Page = 一篇可通读的主题页；是知识组织单元，不是课程、不�
 
 ### 5.5 迁移与版本
 
-- `config.json` 顶层 `schemaVersion: 1`；卡与日志行内有 `v` 字段。
+- `config.json` 顶层 `schemaVersion: 2`（M3 起；`scope.jsonl` 为新增文件，旧版本忽略，无需重写迁移）；卡与日志行内有 `v` 字段。
 - 页面与卡片共用 `schemaVersion`；页面字段或事件语义变化同样升版本并写迁移。
 - 迁移脚本放 `migrations/`，按版本顺序执行，先备份到 `backups/`。
 - 不向前兼容的破坏性变更必须写迁移脚本，否则拒绝启动（fail-closed）。
@@ -486,7 +487,9 @@ S' = S + (S'f - S)·(I/S) 或 S + (S'r - S)·(I/S)
 | `cl_optimize` | M2 | 拟合 stability 缩放系数并写回配置 | — |
 | `cl_check_sources` | M2 | 来源失效检测（只查显式 ref） | `root?` `project?` `limit?` |
 
-v1 实现前 8 个；M2 加设置/改期/列表/检索/导出/导入/拟合/来源检测；M3 加 5 个页面工具；M4/M5 加周摘要/错题视图/合并候选/页面导出/图谱/Obsidian 导入。改卡与删卡不新增工具，复用 `cl_add_cards` 的 `mode`；页面删除复用 `cl_page_review` 的 `delete`（写 tombstone）。工具只经插件持久化，不直接读写文件。
+v1 实现前 8 个；M2 加设置/改期/列表/检索/导出/导入/拟合/来源检测；M3 加 5 个页面工具；M4/M5 加周摘要/错题视图/合并候选/页面导出/图谱/Obsidian 导入。
+
+UI 辅助作用域（M3 起，只读展示，不写卡）：侧栏/会话视图请求 `/api/continue-learning/state` 时携带 `sessionId` 与 `cwd`；插件按「用户显式点选 → 本会话最近绑定（`scope.jsonl`）→ cwd 目录名 → `config.project.default`」解析展示项目。`cl_start_session` / `cl_add_cards` 成功时把「当前会话 → 项目」写入绑定；工具参数里的 `project` 仍必须显式传入，两条路径互不替代。改卡与删卡不新增工具，复用 `cl_add_cards` 的 `mode`；页面删除复用 `cl_page_review` 的 `delete`（写 tombstone）。工具只经插件持久化，不直接读写文件。
 
 ### 7.2 参数与返回（摘要）
 
@@ -910,6 +913,7 @@ M3 收敛建议：先做"今日 + 复习 + 收尾 + 设置"四屏 + 知识页审
 
 | 版本 | 日期 | 变更 |
 |---|---|---|
+| 0.1.0-rc.1 | 2026-12-10 | 会话/工作区跟随：侧栏按「会话绑定 → cwd → 默认」解析展示项目，新增 `scope.jsonl` 与 `/state` 的 `sessionId`/`cwd` 参数 |
 | 0.0.1-rc.1 | 2026-12-09 | 首版完整方案（18 节）：架构、领域模型、FSRS、工具契约、会话协议、页面层（LLM-wiki，含设计依据，5 个页面工具）、教学法菜单、掌握度/错题本/置信度（派生视图）、学习目标与计划、统计与预测、串讲协议、心理学/哲学方法论、§18 功能边界决议；另加 §17.4 讨论结论对照；路线图、验收与 UI 同步 |
 
 ---
@@ -952,6 +956,7 @@ M3 收敛建议：先做"今日 + 复习 + 收尾 + 设置"四屏 + 知识页审
 - **决议**：`project` 始终由 agent 显式传入。会话开始按 `config.project.default` → 最近项目 → `default`（M0 单项目）解析；仍不确定时 agent 问一句"这次在哪个项目"；今日页提供"最近项目"下拉（M1），切换只影响新会话。
 - **落地**：§7.1 `cl_start_session.project`、§11、ui-design §3。
 - **验收**：同目录新会话带出正确 project；不传 project 时行为符合默认；中途切换不影响本轮。
+- **会话跟随（M3 起）**：工具在 `exec.agent.session.id` 存在时自动记录会话绑定；侧栏面板优先显示本会话绑定的项目，其次是工作区目录名，最后是默认项目。不同会话/工作区互不串味。
 
 ### 18.3 改卡与删卡
 

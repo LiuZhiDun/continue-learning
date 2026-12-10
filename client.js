@@ -38,6 +38,24 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = require("react");
     const h = React.createElement;
+    // 宿主 sessions 服务在 apply 时注入；会话 id / cwd 供状态路由做默认作用域。
+    let sessionsService = null;
+    const readSession = () => {
+      try {
+        const snapshot = sessionsService?.list?.getSnapshot?.();
+        const byId = snapshot?.byId;
+        const id = typeof sessionsService?.current === "string"
+          ? sessionsService.current
+          : typeof snapshot?.current === "string" ? snapshot.current : null;
+        const entry = id && byId && typeof byId === "object" ? byId[id] : null;
+        return {
+          sessionId: id,
+          cwd: typeof entry?.cwd === "string" && entry.cwd !== "" ? entry.cwd : null,
+        };
+      } catch {
+        return { sessionId: null, cwd: null };
+      }
+    };
     const { useState, useEffect, useCallback } = React;
 
     const FOUR_KEYS = "没想起来 / 有点卡 / 想起来了 / 太熟了";
@@ -560,18 +578,27 @@ window.__ModuleLoader__.load({
       );
     }
 
-    function useLearningState() {
+    function useLearningState(explicitSessionId) {
       const [project, setProject] = useState("");
+      const [following, setFollowing] = useState("");
       const [state, setState] = useState({ loading: true, error: null, data: null });
       const [toast, setToast] = useState("");
 
       const load = useCallback(async (nextProject) => {
         setState((prev) => ({ ...prev, loading: true, error: null }));
         try {
+          const session = readSession();
+          const sessionId = typeof explicitSessionId === "string" && explicitSessionId !== ""
+            ? explicitSessionId
+            : session.sessionId;
           const response = await fetch("/api/continue-learning/state", {
             method: "POST",
             headers: { "content-type": "application/json" },
-            body: JSON.stringify({ project: nextProject ?? "" }),
+            body: JSON.stringify({
+              project: nextProject ?? "",
+              sessionId,
+              cwd: session.cwd,
+            }),
           });
           const payload = await response.json();
           if (!payload || payload.ok !== true) {
@@ -579,16 +606,17 @@ window.__ModuleLoader__.load({
           }
           setState({ loading: false, error: null, data: payload.value });
           setProject(payload.value.project ?? "");
+          setFollowing(payload.value.scope?.source ?? "");
         } catch (error) {
           setState({ loading: false, error: error?.message ?? "状态读取失败", data: null });
         }
-      }, []);
+      }, [explicitSessionId]);
 
       useEffect(() => {
-        load(project);
-        const timer = setInterval(() => load(project), 60000);
+        load("");
+        const timer = setInterval(() => load(""), 60000);
         return () => clearInterval(timer);
-      }, [load, project]);
+      }, [load]);
 
       const onCopy = useCallback(async (value) => {
         try {
@@ -600,12 +628,12 @@ window.__ModuleLoader__.load({
         setTimeout(() => setToast(""), 2500);
       }, []);
 
-      return { project, setProject, state, toast, load, onCopy };
+      return { project, following, setProject, state, toast, load, onCopy };
     }
 
-    function Workbench({ openView, variant }) {
+    function Workbench({ openView, variant, sessionId }) {
       const narrow = variant === "sidebar";
-      const { project, state, toast, load, onCopy } = useLearningState();
+      const { project, following, state, toast, load, onCopy } = useLearningState(sessionId);
       const [screen, setScreen] = useState("today");
       const data = state.data;
       const labels = Object.fromEntries(WB_NAV.map(([key, label]) => [key, label]));
@@ -665,7 +693,12 @@ window.__ModuleLoader__.load({
                 "div",
                 { className: "cl-controls" },
                 h(ProjectPicker, { data, project, onChange: (value) => load(value) }),
-                h(Btn, { variant: "ghost", icon: "refresh", onClick: () => load(project) }, "刷新"),
+                following === "session"
+                  ? h("span", { className: "cl-muted", style: { fontSize: 11.5 } }, "跟随会话")
+                  : following === "cwd"
+                    ? h("span", { className: "cl-muted", style: { fontSize: 11.5 } }, "跟随工作区")
+                    : null,
+                h(Btn, { variant: "ghost", icon: "refresh", onClick: () => load("") }, "刷新"),
               ),
             ),
             state.error
@@ -693,6 +726,12 @@ window.__ModuleLoader__.load({
 
     function apply(ctx) {
       uiLog("apply-enter");
+      // conversation.view 的 props 自带 sessionId；侧栏/命令没有，就查宿主 sessions 服务。
+      try {
+        sessionsService = ctx.get?.("sessions") ?? null;
+      } catch {
+        sessionsService = null;
+      }
       const attempt = (label, fn) => {
         try {
           const dispose = fn();
@@ -709,7 +748,10 @@ window.__ModuleLoader__.load({
         id: "continue-learning",
         order: 40,
         label: () => "学习",
-      }, (props) => h(Workbench, { openView: props?.openView }))));
+      }, (props) => h(Workbench, {
+        openView: props?.openView,
+        sessionId: typeof props?.sessionId === "string" && props.sessionId !== "" ? props.sessionId : null,
+      }))));
       // 右侧栏 tab：与「上下文」「文件」等并列，在侧边栏指南页里可选一个「学习」面板。
       attempt("sidebar-tab", () => ctx.inject(["sidebarRightTabs"], (scope) => {
         const tabs = typeof scope?.sidebarRightTabs === "object" ? scope.sidebarRightTabs : scope?.get?.("sidebarRightTabs");

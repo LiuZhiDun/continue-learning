@@ -14,8 +14,9 @@ export const CANDIDATES_FILE = "candidates.json";
 export const NOTES_FILE = "learning_notes.md";
 export const PAGES_FILE = "pages.jsonl";
 export const REMINDERS_FILE = "reminders.jsonl";
+export const SCOPE_FILE = "scope.jsonl";
 export const BACKUPS_DIR = "backups";
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 
 const clone = (value) => JSON.parse(JSON.stringify(value));
 
@@ -42,6 +43,8 @@ export class Store {
     /** @type {Map<string, object>} 被驳回的草稿（保留以便再改） */
     this.rejectedPages = new Map();
     this.applied = new Set(); // 幂等：type|id|at
+    /** @type {Map<string, string>} 会话 id → 项目名（侧栏展示用，不参与调度） */
+    this.scopes = new Map();
     this.initialized = false;
   }
 
@@ -54,6 +57,7 @@ export class Store {
     this.#replayCards();
     this.#replayReviews();
     this.#replayPages();
+    this.#replayScopes();
     this.#loadCandidates();
     this.initialized = true;
     return this;
@@ -79,6 +83,10 @@ export class Store {
     return path.join(this.dir, REMINDERS_FILE);
   }
 
+  get scopePath() {
+    return path.join(this.dir, SCOPE_FILE);
+  }
+
   /** 提醒投递日志（M4，只追加不重写）。 @returns {object[]} */
   reminderLog() {
     return this.#readJsonl(this.reminderPath).map((row) => row?.data?.reminder).filter(Boolean);
@@ -92,6 +100,32 @@ export class Store {
       at: localIso(this.now()),
       data: { reminder: clone(reminder) },
     });
+  }
+
+  /**
+   * 记录「会话 → 项目」绑定（M3 起）：侧栏按会话解析展示哪个项目。
+   * 同会话重复绑定只在项目变化时追加；失败不影响主流程（调用方自行降级）。
+   */
+  bindScope({ sessionId, project }) {
+    if (typeof sessionId !== "string" || sessionId === "") {
+      fail(ERROR_CODES.VALIDATE, "sessionId 必须是非空字符串");
+    }
+    if (typeof project !== "string" || project === "") {
+      fail(ERROR_CODES.VALIDATE, "project 必须是非空字符串");
+    }
+    if (this.scopes.get(sessionId) === project) return;
+    this.scopes.set(sessionId, project);
+    this.#appendLine(this.scopePath, {
+      v: SCHEMA_VERSION,
+      type: "scope_bound",
+      at: localIso(this.now()),
+      data: { sessionId, project },
+    });
+  }
+
+  /** 会话最近一次绑定的项目；无绑定返回 null。 */
+  scopeProject(sessionId) {
+    return typeof sessionId === "string" && sessionId !== "" ? (this.scopes.get(sessionId) ?? null) : null;
   }
 
   /**
@@ -160,6 +194,14 @@ export class Store {
       const list = this.reviewsByCard.get(log.cardId) ?? [];
       list.push(log);
       this.reviewsByCard.set(log.cardId, list);
+    }
+  }
+
+  #replayScopes() {
+    for (const event of this.#readJsonl(this.scopePath)) {
+      if (event?.type !== "scope_bound") continue;
+      const { sessionId, project } = event.data ?? {};
+      if (typeof sessionId === "string" && typeof project === "string") this.scopes.set(sessionId, project);
     }
   }
 
@@ -276,7 +318,7 @@ export class Store {
     const target = path.join(this.dir, BACKUPS_DIR, `${stamp}-${label}`);
     try {
       fs.mkdirSync(target, { recursive: true, mode: 0o700 });
-      for (const file of [CARDS_FILE, REVIEWS_FILE, "config.json", CANDIDATES_FILE, NOTES_FILE, PAGES_FILE]) {
+      for (const file of [CARDS_FILE, REVIEWS_FILE, "config.json", CANDIDATES_FILE, NOTES_FILE, PAGES_FILE, SCOPE_FILE]) {
         const source = path.join(this.dir, file);
         if (fs.existsSync(source)) fs.copyFileSync(source, path.join(target, file));
       }
