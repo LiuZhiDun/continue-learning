@@ -1,0 +1,125 @@
+// 学习闭环 P1：今日安排与 streak 推导（工作区级，只读计算，不写盘）。
+// 口径：streak 按「当天完成至少一次复习」计；graceDays 内断签不清零，只打宽限标记。
+
+import { dayKey, startOfDay, toDate } from "./time.mjs";
+import { cardInProject, introducedToday, reviewsOnDay } from "./queue.mjs";
+
+const DAY_MS = 86_400_000;
+
+/**
+ * 连续复习天数。今天还没复习但宽限未用完时，从昨天继续数。
+ * @param {Array<{reviewedAt: string}>} reviews
+ * @param {{now?: Date, dayStartHour?: number, graceDays?: number}} opts
+ */
+export function computeStreak(reviews, opts = {}) {
+  const now = opts.now ?? new Date();
+  const dayStartHour = opts.dayStartHour ?? 4;
+  const graceDays = Math.max(0, Math.min(7, Number(opts.graceDays ?? 0)));
+  const days = new Set(reviews.map((log) => dayKey(toDate(log.reviewedAt), dayStartHour)));
+  let streak = 0;
+  let usedGrace = 0;
+  let cursor = dayKey(now, dayStartHour);
+  for (let step = 0; step < 400; step += 1) {
+    if (days.has(cursor)) {
+      streak += 1;
+      cursor = shiftDay(cursor, -1);
+      continue;
+    }
+    if (step === 0 && streak === 0) {
+      // 今天还没复习：不算断签，从昨天开始数。
+      cursor = shiftDay(cursor, -1);
+      continue;
+    }
+    if (usedGrace < graceDays) {
+      usedGrace += 1;
+      cursor = shiftDay(cursor, -1);
+      continue;
+    }
+    break;
+  }
+  return { current: streak, graceUsed: usedGrace, graceDays };
+}
+
+/** 未来 n 天每天到期的卡片数（含逾期归到第 0 天）。 */
+export function forecastDue(store, { now = new Date(), project = null, days = 7, dayStartHour = 4 } = {}) {
+  const start = startOfDay(dayKey(now, dayStartHour), dayStartHour).getTime();
+  const buckets = Array.from({ length: days }, (_, index) => {
+    const key = shiftDay(dayKey(new Date(start), dayStartHour), index);
+    return { day: key, count: 0 };
+  });
+  const byKey = new Map(buckets.map((bucket) => [bucket.day, bucket]));
+  for (const card of store.listCards()) {
+    if (!cardInProject(card, project)) continue;
+    if (card.state === "new") continue;
+    const due = toDate(card.due);
+    if (due.getTime() > start + days * DAY_MS) continue;
+    const key = dayKey(due, dayStartHour);
+    const bucket = byKey.get(key);
+    if (bucket) bucket.count += 1;
+  }
+  return buckets;
+}
+
+/**
+ * 今日安排：到期 + 新卡 + 预算 + 一句理由 + 7 天预报 + streak + 目标倒计时。
+ * @param {ReturnType<import("./store.mjs").Store>} store
+ * @param {{now?: Date, project?: string|null, dayStartHour?: number, dailyCap?: number, newPerDay?: number}} opts
+ */
+export function buildToday(store, opts = {}) {
+  const now = opts.now ?? new Date();
+  const dayStartHour = opts.dayStartHour ?? store.config.dayStartHour ?? 4;
+  const dailyCap = opts.dailyCap ?? store.config.dailyCap ?? 20;
+  const newPerDay = opts.newPerDay ?? store.config.newPerDay ?? 5;
+  const project = opts.project ?? null;
+
+  const cards = store.listCards().filter((card) => cardInProject(card, project));
+  const dueCards = cards.filter((card) => card.state !== "new" && toDate(card.due) <= now);
+  const startToday = startOfDay(dayKey(now, dayStartHour), dayStartHour);
+  const overdue = dueCards.filter((card) => toDate(card.due) < startToday).length;
+  const newQuota = Math.max(0, newPerDay - introducedToday(store, now, dayStartHour));
+  const reviewedToday = reviewsOnDay(store, now, dayStartHour).length;
+  const remainingCap = Math.max(0, dailyCap - reviewedToday);
+
+  const goal = store.config.goals ?? null;
+  const weeklyMinutes = Number(goal?.weeklyMinutes ?? 0);
+  const budgetMinutes = weeklyMinutes > 0 ? Math.max(5, Math.round(weeklyMinutes / 7)) : 15;
+  const planned = Math.min(dueCards.length + newQuota, remainingCap);
+  const minutes = planned === 0 ? 0 : Math.max(3, Math.min(budgetMinutes, planned * 2));
+
+  const parts = [];
+  if (dueCards.length > 0) parts.push(`到期 ${dueCards.length} 张`);
+  if (newQuota > 0) parts.push(`新卡 ${newQuota} 张额度`);
+  if (remainingCap === 0) parts.push("今日已到上限");
+  const reason = parts.length ? parts.join(" · ") : "今天没有到期卡，按自己的节奏来";
+
+  let daysLeft = null;
+  if (goal?.target) {
+    const target = new Date(`${goal.target}T23:59:59`);
+    daysLeft = Math.max(0, Math.ceil((target.getTime() - now.getTime()) / DAY_MS));
+  }
+
+  return {
+    due: { total: dueCards.length, overdue },
+    newQuota,
+    dailyCap,
+    reviewedToday,
+    planned,
+    budgetMinutes,
+    minutes,
+    reason,
+    streak: computeStreak(store.reviews, { now, dayStartHour, graceDays: goal?.graceDays ?? 0 }),
+    forecast: forecastDue(store, { now, project, dayStartHour }),
+    goal: goal
+      ? { title: goal.title, target: goal.target ?? null, outcome: goal.outcome ?? null, weeklyMinutes, graceDays: goal.graceDays ?? 0, daysLeft }
+      : null,
+    project,
+  };
+}
+
+/** "YYYY-MM-DD" 前后移动 n 天。 */
+export function shiftDay(key, offset) {
+  const [y, m, d] = key.split("-").map(Number);
+  const date = new Date(y, m - 1, d + offset, 12);
+  const pad = (value) => String(value).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}

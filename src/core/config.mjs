@@ -283,6 +283,25 @@ function validateSetting(key, value, spec) {
         if (scope.length > 64) throw invalid("scope 必须 ≤64 字符");
         goal.scope = scope;
       }
+      if (value.outcome != null) {
+        const outcome = String(value.outcome).trim();
+        if (outcome.length > 200) throw invalid("outcome 必须 ≤200 字符");
+        goal.outcome = outcome;
+      }
+      if (value.weeklyMinutes != null) {
+        const weekly = Number(value.weeklyMinutes);
+        if (!Number.isInteger(weekly) || weekly < 15 || weekly > 1400) {
+          throw invalid("weeklyMinutes 必须是 15–1400 的整数（每周可用分钟）");
+        }
+        goal.weeklyMinutes = weekly;
+      }
+      if (value.graceDays != null) {
+        const grace = Number(value.graceDays);
+        if (!Number.isInteger(grace) || grace < 0 || grace > 7) {
+          throw invalid("graceDays 必须是 0–7 的整数（断签宽限天数）");
+        }
+        goal.graceDays = grace;
+      }
       return goal;
     }
     default:

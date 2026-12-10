@@ -749,6 +749,16 @@ window.__ModuleLoader__.load({
             h(Stat, { label: t("到期"), value: due.total, hint: due.overdue ? t("{0} 逾期", [due.overdue]) : t("今日") }),
             h(Stat, { label: t("新卡额度"), value: data.queue?.newQuotaLeft ?? 0, hint: t("可建") }),
             h(Stat, { label: t("今日复习"), value: data.today?.reviews ?? 0, hint: t("次") })),
+          data.todayPlan
+            ? h("div", { style: { display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", marginTop: 12, fontSize: 12 } },
+                h(Chip, { tone: (data.todayPlan.streak?.current ?? 0) > 0 ? "good" : "muted" },
+                  (data.todayPlan.streak?.current ?? 0) > 0 ? t("连续 {0} 天", [data.todayPlan.streak.current]) : t("今天还没开始")),
+                h("span", { className: "cl-faint" },
+                  data.todayPlan.planned > 0
+                    ? t("今日建议 {0} 张 · 约 {1} 分钟", [data.todayPlan.planned, data.todayPlan.minutes])
+                    : t("按自己的节奏来")),
+                h("span", { className: "cl-faint", style: { marginLeft: "auto" } }, data.todayPlan.reason ?? ""))
+            : null,
         ),
         goal
           ? h(
