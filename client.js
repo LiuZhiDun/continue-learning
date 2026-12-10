@@ -669,11 +669,14 @@ window.__ModuleLoader__.load({
     function ProjectPicker({ data, project, onChange }) {
       const raw = data?.projects ?? [];
       const current = project || "default";
-      const list = raw.includes(current) ? raw : [current, ...raw];
+      // 空的兜底桶不参与选择：未绑定时显示“未绑定项目”，有卡时才允许切回。
+      const list = raw.filter((name) => name !== "default" || current === "default");
+      if (!list.includes(current)) list.unshift(current);
+      const label = (item) => (item === "default" ? t("未绑定项目") : item);
       return h(
         "select",
         { className: "cl-select", value: current, onChange: (event) => onChange(event.target.value) },
-        list.map((item) => h("option", { key: item, value: item }, item === "default" ? t("默认项目") : item)),
+        list.map((item) => h("option", { key: item, value: item }, label(item))),
       );
     }
 
