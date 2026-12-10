@@ -25,7 +25,9 @@ export const inject = ["tools", "systemPrompt"];
 // DESIGN §8.2 的学习协议：进入 system prompt，告诉 agent 何时用什么工具、怎么说话。
 const PROMPT_TEXT = `学习协议（continue-learning）：
 - 学习相关请求一律走 cl_* 工具，不要自己编造卡片、到期时间或统计数字。
-- 开始：先 cl_review_queue（带 project）。到期 >0 时问「今天过几张：3 / 8 / 1 张深聊」；不要问「是否学习」。空库时从最近聊的内容建卡。
+- 入口就在对话里：用户说「开始学习 / 继续 / 过一遍 / 来一张」就直接开始，不问「是否学习」，也不要让用户复制任何指令。
+- 开始：先 cl_review_queue（带 project）。到期 >0 时问「今天过几张：3 / 8 / 1 张深聊」；空库时从最近聊的内容建卡。
+- 沉浸呈现：题面用引用块单独成段，一次一张；用户回答后一句判分理由，紧接着下一张。少播报工具细节，保持对话节奏。
 - 一次只取一张：cl_next_card；先让用户自己回忆，再展示判据；不要一次展示多张。
 - 评分：cl_record_review rating 0–5（四键=1/2/3/4；0/5 由你判定，并在当次说清「这次按 0/5 记」）。给一句判分理由，不展示 stability/difficulty。
 - 跳过/重出：cl_next_card({skip:true}) / ({retry:true})；不评分、不追问、不落日志，连续两次重出后按跳过。
@@ -900,7 +902,10 @@ function registerUiRoute(sctx, service) {
         ? normalizeProject(body.project.trim())
         : (store.config.project?.default ?? "default");
       const queue = buildQueue(store, { now, project, limit: 20 });
-      const pages = listPages(store, { project, status: "published", limit: 6 });
+      const pages = listPages(store, { project, status: "published", limit: 20 });
+      const drafts = listPages(store, { project, status: "draft", limit: 1 });
+      const errors = errorView(store, { now, project: project === "default" ? null : project, limit: 8 });
+      const weekly = weeklySummary(store, { now, project: project === "default" ? null : project });
       const activeSessions = [...sessions.sessions.values()]
         .filter((session) => session.project === project && session.state === "active")
         .map((session) => ({
@@ -928,7 +933,10 @@ function registerUiRoute(sctx, service) {
             })),
           },
           today: { reviews: today.length },
-          pages: pages.items.map((page) => ({ slug: page.slug, title: page.title, kind: page.kind })),
+          pages: pages.items.map((page) => ({ slug: page.slug, title: page.title, kind: page.kind, updatedAt: page.updatedAt })),
+          drafts: drafts.total,
+          errors,
+          weekly,
           goal: goalStatus(store, { now }),
           sessions: activeSessions,
           config: {
@@ -963,8 +971,30 @@ function registerUiRoute(sctx, service) {
         }),
         "continue-learning: sidebar state route",
       );
+      const logRegistered = scope.effect(
+        () => connection.fetch.register({
+          path: "/api/continue-learning/ui-log",
+          methods: ["POST"],
+          requestBody: "buffered",
+          fetch: async (request) => {
+            try {
+              const body = await request.json().catch(() => ({}));
+              const { store } = await service.ready();
+              const line = JSON.stringify({ at: new Date().toISOString(), ...body }) + "\n";
+              fs.appendFileSync(path.join(store.dir, "ui-log.jsonl"), line, { mode: 0o600 });
+            } catch {
+              // 日志写失败不影响页面
+            }
+            return json({ ok: true });
+          },
+        }),
+        "continue-learning: ui log route",
+      );
       sctx.logger?.info?.("continue-learning: sidebar state route registered");
-      dispose = () => registered?.();
+      dispose = () => {
+        registered?.();
+        logRegistered?.();
+      };
       return () => dispose?.();
     });
     return () => {

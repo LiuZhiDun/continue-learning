@@ -6,7 +6,12 @@
 
 ## 0. 实现状态（0.0.1-rc.1）
 
-已实现为 DSH 右侧栏「学习」tab（`client.js`，真实 UI API：`sidebarRightTabs` + `sidebar.right.pane.tab`），数据经插件路由 `POST /api/continue-learning/state`（60s 轮询，只读快照）。落地四屏：今日 / 复习 / 收尾 / 设置；知识页列表并入今日。尚未实现：拖拽、键盘快捷键、独立侧栏与动画细节（后续视觉打磨时补）。
+已实现为 `client.js`（真实 UI API，数据来自插件只读路由 `POST /api/continue-learning/state`，60s 轮询）：
+
+- 三个入口渲染同一个 `Workbench`：左侧栏「学习」（`sidebar.panellist` 图标 + root `main` 面板）、会话顶部「学习」视图（`conversation.view`）、右侧栏「学习」tab（`sidebarRightTabs` + `sidebar.right.pane.tab`）；`/continue-learning` 命令直达。
+- 七个屏：今日 / 待复习 / 知识页 / 错题 / 趋势 / 设置 / 收尾。右侧栏限宽，用顶部横向导航变体（`.cl-wb-narrow`），不重复左栏。
+- 主题跟随 DSH：表面/文字/边框用 `--dsw-alias-*` token，深色用 `body[data-ds-dark-theme]` 覆盖，字号随 `--dsh-content-font-size`。
+- 尚未实现：拖拽、键盘快捷键、屏内直接改设置（设置屏只读，改动经对话）；动画细节后续打磨。
 
 ---
 

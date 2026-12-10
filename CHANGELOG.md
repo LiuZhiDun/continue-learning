@@ -10,7 +10,7 @@
 ### Added
 
 - M4 提醒落地：`cl_reminder`（每天至多一次、可静音、空库不打扰；投递日志 `reminders.jsonl`）+ 协议提醒行；`source.kind` 增 `skill`/`preset`（M5 复习路径），协议补「引用→批判→应用」提问方式；新增 `test/reminder.test.mjs`。
-- M3 UI 落地：右侧栏「学习」tab（今日/复习/收尾/设置四屏，知识页列表并入今日），真实 UI API（`sidebarRightTabs`/`sidebar.right.pane.tab`）+ 插件路由 `POST /api/continue-learning/state`（只读快照、60s 轮询、项目下拉切换）；按钮复制 3/8/1 与「过一遍」指令。
+- UI 定稿：一个 `Workbench` 组件挂在三个入口——左侧栏「学习」（`sidebar.panellist` + root `main`）、会话顶部「学习」视图（`conversation.view`）、右侧栏「学习」tab（`sidebarRightTabs` + `sidebar.right.pane.tab`）；七屏（今日/待复习/知识页/错题/趋势/设置/收尾），右栏窄宽变体用顶部横向导航；主题跟随 DSH token，深色经 `body[data-ds-dark-theme]`；`/continue-learning` 命令直达；插件路由 `POST /api/continue-learning/state`（只读快照、60s 轮询、项目切换）；增加 `window.error`/`unhandledrejection` 探针写 `ui-log.jsonl`。
 - M0 实现落地：核心层（`contracts`/`time`/`config`/`store`/`fsrs`/`queue`/`cards`/`sessions`/`status`）与 DSH 宿主层（`apply(ctx, config)` + 8 个 `cl_*` 工具），全部 ESM + JSDoc，运行时依赖仅 `ts-fsrs@^4.7.1`。
 - `locale/{en,zh}.json`、`docs/DETAIL.md`、`icon.svg`；`scripts/acceptance.sh` 与 `eslint.config.mjs`；7 个测试文件 22 例。
 - 本机联调：bundle 装入 Windows 桌面 profile，建卡 → 复习 → 收尾 → 教练状态全链路通过；状态 JSONL 可重放。

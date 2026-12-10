@@ -1,6 +1,37 @@
-// continue-learning — 浏览器侧 UI（侧栏「学习」页）。
-// 注册右侧栏 tab 与四个屏幕：今日 / 复习 / 收尾 / 设置（知识页单列在今日下方）。
-// 数据来自宿主侧只读路由 POST /api/continue-learning/state（见 src/hosts/dsh/index.mjs）。
+// continue-learning — 浏览器侧 UI。
+// 右侧栏「学习」页 + 全屏「学习工作台」；数据来自宿主只读路由
+// POST /api/continue-learning/state（见 src/hosts/dsh/index.mjs）。
+
+function uiLog(event, detail) {
+  try {
+    fetch("/api/continue-learning/ui-log", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ event, detail: detail ?? null, href: location.href }),
+      keepalive: true,
+    }).catch(() => {});
+  } catch {}
+}
+
+function installErrorProbe() {
+  try {
+    window.addEventListener("error", (event) => {
+      const error = event?.error;
+      try {
+        uiLog("window-error", String(error?.stack || event?.message || error));
+      } catch {}
+    });
+    window.addEventListener("unhandledrejection", (event) => {
+      const reason = event?.reason;
+      try {
+        uiLog("unhandled-rejection", String(reason?.stack || reason));
+      } catch {}
+    });
+  } catch {}
+}
+installErrorProbe();
+
+uiLog("module-loaded");
 
 window.__ModuleLoader__.load({
   id: "continue-learning",
@@ -9,161 +40,327 @@ window.__ModuleLoader__.load({
     const h = React.createElement;
     const { useState, useEffect, useCallback } = React;
 
-    const TONE = {
-      label: "var(--dsw-alias-label-primary, #1f2329)",
-      secondary: "var(--dsw-alias-label-secondary, #646a73)",
-      tertiary: "var(--dsw-alias-label-tertiary, #8f959e)",
-      border: "var(--dsw-alias-border-l1, rgba(0,0,0,.08))",
-      layer: "var(--dsw-alias-bg-layer-1, #fff)",
-      layer2: "var(--dsw-alias-bg-layer-2, #f5f6f7)",
-      brand: "var(--dsw-alias-brand-primary, #247bbf)",
-      hover: "var(--dsw-alias-interactive-bg-hover, rgba(36,123,191,.08))",
-    };
-
-    const SCREENS = [
-      ["today", "今日"],
-      ["review", "复习"],
-      ["finish", "收尾"],
-      ["settings", "设置"],
-    ];
-
     const FOUR_KEYS = "没想起来 / 有点卡 / 想起来了 / 太熟了";
 
-    function Icon() {
+    const CSS = `
+      .cl-root {
+        --cl-surface: var(--dsw-alias-bg-layer-1, #ffffff);
+        --cl-surface2: var(--dsw-alias-bg-layer-2, #f5f6f7);
+        --cl-border: var(--dsw-alias-border-l1, rgba(0, 0, 0, .08));
+        --cl-fg: var(--dsw-alias-label-primary, #1f2329);
+        --cl-muted: var(--dsw-alias-label-secondary, #646a73);
+        --cl-faint: var(--dsw-alias-label-tertiary, #8f959e);
+        --cl-accent: #248a5f;
+        --cl-accent-ink: #ffffff;
+        --cl-accent-dim: rgba(36, 138, 95, .10);
+        --cl-warm: #a8721c;
+        --cl-track: rgba(16, 24, 22, .08);
+        --cl-bg: var(--dsw-alias-bg-base, transparent);
+        color: var(--cl-fg);
+        font-family: "SF Pro Text", "PingFang SC", "Microsoft YaHei", ui-sans-serif, system-ui, sans-serif;
+        font-size: var(--dsh-content-font-size, 13px);
+        line-height: 1.55;
+        -webkit-font-smoothing: antialiased;
+      }
+      /* DSH 主题由宿主写在 body[data-ds-dark-theme] 上；浅色/深色/跟随系统都会落到这个属性。 */
+      body[data-ds-dark-theme] .cl-root {
+        --cl-accent: #6fd6ab;
+        --cl-accent-ink: #06231a;
+        --cl-accent-dim: rgba(111, 214, 171, .14);
+        --cl-warm: #f2c777;
+        --cl-track: rgba(255, 255, 255, .08);
+      }
+      .cl-root * { box-sizing: border-box; }
+      .cl-root ::selection { background: var(--cl-accent-dim); }
+      .cl-brand { display: flex; align-items: center; gap: 9px; min-width: 0; }
+      .cl-logo {
+        width: 26px; height: 26px; flex: none; border-radius: 8px;
+        background: linear-gradient(140deg, var(--cl-accent), #2f8f68);
+        color: var(--cl-accent-ink); display: grid; place-items: center;
+        font-weight: 800; font-size: 10px; letter-spacing: -.03em;
+        box-shadow: 0 2px 10px rgba(0,0,0,.25), inset 0 1px 0 rgba(255,255,255,.28);
+      }
+      .cl-logo.big { width: 34px; height: 34px; border-radius: 10px; font-size: 12px; }
+      .cl-name { font-size: 14px; font-weight: 680; letter-spacing: .01em; line-height: 1.2; }
+      .cl-caption {
+        font-size: 9.5px; letter-spacing: .14em; text-transform: uppercase;
+        color: var(--cl-faint); font-weight: 600; margin-top: 1px;
+      }
+      .cl-muted { color: var(--cl-muted); }
+      .cl-faint { color: var(--cl-faint); }
+      .cl-mono { font-variant-numeric: tabular-nums; }
+      .cl-h1 { font-size: 21px; font-weight: 700; letter-spacing: -.015em; line-height: 1.25; }
+      .cl-h2 { font-size: 13px; font-weight: 650; }
+      .cl-kicker {
+        font-size: 10px; font-weight: 700; letter-spacing: .13em;
+        text-transform: uppercase; color: var(--cl-faint);
+      }
+      .cl-stat-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+      .cl-stat {
+        background: var(--cl-surface); border: 1px solid var(--cl-border);
+        border-radius: 12px; padding: 8px 10px 7px; min-width: 0;
+      }
+      .cl-stat b { display: block; font-size: 19px; font-weight: 720; letter-spacing: -.02em; line-height: 1.15; }
+      .cl-stat span { display: block; font-size: 10.5px; color: var(--cl-muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .cl-card {
+        background: var(--cl-surface); border: 1px solid var(--cl-border);
+        border-radius: 14px; padding: 13px 15px; margin-bottom: 10px;
+      }
+      .cl-card.quiet { background: transparent; border-style: dashed; }
+      .cl-seg {
+        display: flex; gap: 2px; background: var(--cl-surface2);
+        border: 1px solid var(--cl-border); border-radius: 10px; padding: 2px;
+      }
+      .cl-seg button {
+        flex: 1; border: 0; background: transparent; color: var(--cl-muted);
+        border-radius: 8px; padding: 4px 8px; font: inherit; font-size: 12px;
+        font-weight: 550; cursor: pointer; white-space: nowrap;
+      }
+      .cl-seg button:hover { color: var(--cl-fg); }
+      .cl-seg button[data-on="1"] {
+        background: var(--cl-surface); color: var(--cl-fg);
+        box-shadow: 0 1px 3px rgba(0,0,0,.22);
+      }
+      .cl-btn {
+        display: inline-flex; align-items: center; gap: 6px;
+        border: 1px solid var(--cl-border); background: var(--cl-surface2);
+        color: var(--cl-fg); border-radius: 9px; padding: 5px 11px;
+        font: inherit; font-size: 12px; font-weight: 550; cursor: pointer;
+        transition: border-color .12s ease, background .12s ease, transform .06s ease;
+      }
+      .cl-btn:hover { border-color: var(--cl-accent); }
+      .cl-btn:active { transform: translateY(1px); }
+      .cl-btn.primary {
+        background: var(--cl-accent); border-color: transparent;
+        color: var(--cl-accent-ink); font-weight: 680;
+      }
+      .cl-btn.primary:hover { filter: brightness(1.06); }
+      .cl-btn.ghost { background: transparent; color: var(--cl-muted); }
+      .cl-btn.ghost:hover { color: var(--cl-fg); }
+      .cl-btn.wide { width: 100%; justify-content: center; }
+      .cl-chip {
+        display: inline-flex; align-items: center; gap: 3px;
+        border-radius: 999px; padding: 1.5px 8px; font-size: 11px;
+        background: var(--cl-surface2); color: var(--cl-muted);
+        border: 1px solid var(--cl-border); white-space: nowrap;
+      }
+      .cl-chip.accent { background: var(--cl-accent-dim); color: var(--cl-accent); border-color: transparent; }
+      .cl-chip.warm { background: rgba(242,199,119,.12); color: var(--cl-warm); border-color: transparent; }
+      .cl-bar { height: 6px; border-radius: 999px; background: var(--cl-track); overflow: hidden; }
+      .cl-bar > i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--cl-accent), #a9ecd0); }
+      .cl-list { list-style: none; margin: 0; padding: 0; }
+      .cl-list > li { padding: 8px 0; border-top: 1px dashed var(--cl-border); }
+      .cl-list > li:first-child { border-top: 0; }
+      .cl-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 0; border-top: 1px dashed var(--cl-border); font-size: 12px; }
+      .cl-row:first-child { border-top: 0; }
+      .cl-rail {
+        width: 204px; flex: none; display: flex; flex-direction: column;
+        padding: 16px 12px 12px; border-right: 1px solid var(--cl-border);
+        background: transparent;
+      }
+      .cl-nav { display: flex; flex-direction: column; gap: 1px; margin-top: 20px; }
+      .cl-nav button {
+        position: relative; display: flex; align-items: center; gap: 9px;
+        border: 0; background: transparent; color: var(--cl-muted);
+        border-radius: 9px; padding: 7px 10px; font: inherit; font-size: 12.5px;
+        cursor: pointer; text-align: left;
+      }
+      .cl-nav button:hover { background: var(--cl-surface2); color: var(--cl-fg); }
+      .cl-nav button[data-on="1"] { background: var(--cl-surface); color: var(--cl-fg); font-weight: 650; }
+      .cl-nav button[data-on="1"]::before {
+        content: ""; position: absolute; left: -12px; top: 8px; bottom: 8px;
+        width: 3px; border-radius: 0 3px 3px 0; background: var(--cl-accent);
+      }
+      .cl-nav .cl-faint { margin-left: auto; font-size: 10px; }
+      .cl-workbench { display: flex; height: 100%; min-height: 0; background: var(--cl-bg, transparent); }
+      .cl-wb-narrow { flex-direction: column; }
+      .cl-wb-top { display: flex; flex-direction: column; gap: 8px; padding: 12px 12px 9px; border-bottom: 1px solid var(--cl-border); flex: none; }
+      .cl-wb-nav { display: flex; flex-wrap: wrap; gap: 4px; }
+      .cl-wb-nav button { display: inline-flex; align-items: center; gap: 5px; border: 0; background: transparent; color: var(--cl-muted); font: inherit; font-size: 11.5px; line-height: 1.4; padding: 4px 8px; border-radius: 6px; cursor: pointer; }
+      .cl-wb-nav button:hover { background: var(--cl-surface2); }
+      .cl-wb-nav button[data-on="1"] { background: var(--cl-accent-dim); color: var(--cl-accent); font-weight: 600; }
+      .cl-wb-narrow .cl-main { flex: 1; min-height: 0; overflow: auto; padding: 0; }
+      .cl-wb-narrow .cl-main-inner { max-width: none; padding: 14px 14px 24px; }
+      .cl-main { flex: 1; min-width: 0; overflow-y: auto; padding: 22px 30px 40px; }
+      .cl-main-inner { max-width: 760px; }
+      .cl-header { display: flex; align-items: flex-end; justify-content: space-between; gap: 14px; margin-bottom: 18px; }
+      .cl-header .cl-sub { font-size: 12px; color: var(--cl-muted); margin-top: 4px; }
+      .cl-controls { display: flex; align-items: center; gap: 8px; flex: none; }
+      .cl-select {
+        appearance: none; font: inherit; font-size: 11.5px; font-weight: 550;
+        color: var(--cl-fg); background: var(--cl-surface);
+        border: 1px solid var(--cl-border); border-radius: 8px;
+        padding: 4px 24px 4px 9px; max-width: 190px; cursor: pointer;
+        background-image: linear-gradient(45deg, transparent 50%, var(--cl-muted) 50%), linear-gradient(135deg, var(--cl-muted) 50%, transparent 50%);
+        background-position: calc(100% - 12px) 50%, calc(100% - 8px) 50%;
+        background-size: 4px 4px; background-repeat: no-repeat;
+      }
+      .cl-toast {
+        position: sticky; bottom: 12px; margin-top: 14px;
+        display: inline-flex; align-items: center; gap: 6px;
+        background: var(--cl-surface); border: 1px solid var(--cl-border);
+        border-radius: 999px; padding: 5px 12px; font-size: 11.5px; color: var(--cl-muted);
+        box-shadow: 0 6px 20px rgba(0,0,0,.25);
+      }
+      .cl-bars { display: flex; align-items: flex-end; gap: 10px; height: 108px; margin: 6px 0 2px; }
+      .cl-bars > div { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 5px; min-width: 0; }
+      .cl-bars i {
+        width: 100%; max-width: 26px; border-radius: 4px 4px 2px 2px;
+        background: linear-gradient(180deg, var(--cl-accent), rgba(111,214,171,.35));
+      }
+      .cl-pane { padding: 12px 14px 14px; height: 100%; overflow-y: auto; background: transparent; }
+      .cl-pane ::-webkit-scrollbar, .cl-main ::-webkit-scrollbar { width: 8px; }
+      .cl-pane ::-webkit-scrollbar-thumb, .cl-main ::-webkit-scrollbar-thumb { background: var(--cl-surface2); border-radius: 4px; }
+      .cl-empty { padding: 18px 4px; text-align: center; color: var(--cl-faint); font-size: 12px; }
+      .cl-link {
+        border: 0; background: transparent; color: var(--cl-accent);
+        font: inherit; font-size: 12px; cursor: pointer; padding: 0;
+        display: inline-flex; align-items: center; gap: 4px;
+      }
+      .cl-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+      .cl-tabpane-title { display: inline-flex; align-items: center; gap: 5px; }
+    `;
+
+    function Icon({ name, size = 14 }) {
+      const paths = {
+        sun: ["M12 4v2M12 18v2M4 12h2M18 12h2M6.3 6.3l1.4 1.4M16.3 16.3l1.4 1.4M17.7 6.3l-1.4 1.4M7.7 16.3l-1.4 1.4", "M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z"],
+        layers: ["M12 3 3 8l9 5 9-5-9-5z", "M3 12l9 5 9-5", "M3 16l9 5 9-5"],
+        book: ["M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5V5.5z", "M4 20.5A2.5 2.5 0 0 1 6.5 18H20"],
+        alert: ["M12 3 2 21h20L12 3z", "M12 10v5", "M12 17.6v.4"],
+        chart: ["M4 19V5", "M4 19h16", "M8 15v-4M12 15V8M16 15v-6"],
+        sliders: ["M4 7h9M17 7h3M4 17h3M11 17h9", "M15 7a2 2 0 1 0 0-4 2 2 0 0 0 0 4z", "M9 17a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"],
+        flag: ["M5 21V4", "M5 4h11l-2 4 2 4H5"],
+        refresh: ["M20 11a8 8 0 1 0-2.3 6.3", "M20 5v6h-6"],
+        arrow: ["M5 12h14", "M13 6l6 6-6 6"],
+        spark: ["M12 3v4M12 17v4M3 12h4M17 12h4", "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z"],
+      };
+      const list = paths[name] ?? paths.spark;
       return h(
         "svg",
-        { viewBox: "0 0 24 24", width: 16, height: 16, "aria-hidden": true },
-        h("path", {
-          d: "M12 3a9 9 0 1 0 9 9", fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round",
-        }),
-        h("path", {
-          d: "M12 7v5l3 2", fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round",
-        }),
+        { viewBox: "0 0 24 24", width: size, height: size, "aria-hidden": true, fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round", style: { flex: "none" } },
+        list.map((d, index) => h("path", { key: index, d })),
       );
     }
 
-    function text(value) {
-      return h("span", null, value);
-    }
-
-    function card(children, key) {
+    function Lockup({ big }) {
       return h(
         "div",
-        {
-          key,
-          style: {
-            border: `1px solid ${TONE.border}`,
-            borderRadius: 10,
-            padding: "10px 12px",
-            background: TONE.layer,
-            marginBottom: 8,
-          },
-        },
-        children,
+        { className: "cl-brand" },
+        h("div", { className: "cl-logo" + (big ? " big" : "") }, "CL"),
+        h(
+          "div",
+          { style: { minWidth: 0 } },
+          h("div", { className: "cl-name" }, "继续学习"),
+          h("div", { className: "cl-caption" }, "continue-learning"),
+        ),
       );
     }
 
-    function Button({ children, onClick, ghost }) {
+    function Card({ children, quiet }) {
+      return h("div", { className: "cl-card" + (quiet ? " quiet" : "") }, children);
+    }
+
+    function Btn({ children, onClick, variant, wide, icon }) {
+      const className = "cl-btn" + (variant ? " " + variant : "") + (wide ? " wide" : "");
       return h(
         "button",
-        {
-          onClick,
-          type: "button",
-          style: {
-            border: `1px solid ${ghost ? TONE.border : "transparent"}`,
-            background: ghost ? "transparent" : TONE.brand,
-            color: ghost ? TONE.label : "#fff",
-            borderRadius: 8,
-            padding: "4px 10px",
-            fontSize: 12,
-            cursor: "pointer",
-            marginRight: 6,
-            marginBottom: 6,
-          },
-        },
+        { type: "button", className, onClick },
+        icon ? h(Icon, { name: icon }) : null,
         children,
       );
     }
 
-    function Pill({ children }) {
+    function Chip({ children, tone }) {
+      return h("span", { className: "cl-chip" + (tone ? " " + tone : "") }, children);
+    }
+
+    function Kicker({ children }) {
+      return h("div", { className: "cl-kicker" }, children);
+    }
+
+    function Stat({ label, value, hint }) {
       return h(
-        "span",
-        {
-          style: {
-            display: "inline-block",
-            borderRadius: 999,
-            padding: "1px 8px",
-            fontSize: 11,
-            background: TONE.layer2,
-            color: TONE.secondary,
-            marginRight: 4,
-            marginTop: 2,
-          },
-        },
-        children,
+        "div",
+        { className: "cl-stat" },
+        h("b", { className: "cl-mono" }, String(value)),
+        h("span", null, label + (hint ? " · " + hint : "")),
       );
     }
 
-    function ScreenToday({ data, onCopy }) {
+    function ProjectPicker({ data, project, onChange }) {
+      const options = data?.projects ?? [];
+      const list = options.length ? options : [project || "default"];
+      return h(
+        "select",
+        { className: "cl-select", value: project || list[0], onChange: (event) => onChange(event.target.value) },
+        list.map((item) => h("option", { key: item, value: item }, item)),
+      );
+    }
+
+    function ScreenToday({ data, onCopy, onChat }) {
       const due = data.queue?.due ?? { total: 0, overdue: 0 };
       const goal = data.goal;
+      const progress = goal
+        ? Math.min(1, (goal.doneThisWeek ?? 0) / Math.max(1, (goal.doneThisWeek ?? 0) + (goal.dueInScope ?? 0)))
+        : 0;
       return h(
         "div",
         null,
-        card(
-          h(
-            "div",
-            null,
-            h("div", { style: { fontSize: 13, fontWeight: 600, color: TONE.label } },
-              due.total > 0 ? `今天有 ${due.total} 张到期` : "今天没有到期的卡"),
-            h("div", { style: { fontSize: 12, color: TONE.secondary, marginTop: 4 } },
-              due.overdue > 0 ? `其中 ${due.overdue} 张逾期，不催，回来就好。` : "按自己的节奏来，三五张就够。"),
-            h("div", { style: { fontSize: 12, color: TONE.tertiary, marginTop: 4 } },
-              `今日已复习 ${data.today?.reviews ?? 0} 次 · 新卡额度还剩 ${data.queue?.newQuotaLeft ?? 0} 张`),
-          ),
-          "due",
+        h(
+          "div",
+          { className: "cl-card", style: { padding: "16px 18px", background: "linear-gradient(160deg, var(--cl-surface2), var(--cl-surface))" } },
+          h("div", { className: "cl-kicker" }, "today"),
+          h("div", { className: "cl-brand", style: { gap: 14, marginTop: 6 } },
+            h("div", { style: { minWidth: 0 } },
+              h("div", { className: "cl-h1", style: { fontSize: 26 } }, due.total > 0 ? `${due.total} 张到期` : "今天没有到期的卡"),
+              h("div", { className: "cl-muted", style: { marginTop: 4 } },
+                due.overdue > 0 ? `其中 ${due.overdue} 张逾期，不催，回来就好。` : "按自己的节奏来，三五张就够。")),
+            h("div", { style: { marginLeft: "auto", textAlign: "right", flex: "none" } },
+              h("div", { style: { fontSize: 11, color: "var(--cl-muted)" } }, "今日已过"),
+              h("div", { className: "cl-mono", style: { fontSize: 22, fontWeight: 700 } }, String(data.today?.reviews ?? 0)),
+              h("div", { style: { fontSize: 11, color: "var(--cl-faint)" } }, "次"))),
+          h("div", { className: "cl-stat-row", style: { marginTop: 14 } },
+            h(Stat, { label: "到期", value: due.total, hint: due.overdue ? `${due.overdue} 逾期` : "今日" }),
+            h(Stat, { label: "新卡额度", value: data.queue?.newQuotaLeft ?? 0, hint: "可建" }),
+            h(Stat, { label: "今日复习", value: data.today?.reviews ?? 0, hint: "次" })),
         ),
-        goal &&
-          card(
-            h(
-              "div",
+        goal
+          ? h(
+              Card,
               null,
-              h("div", { style: { fontSize: 13, fontWeight: 600, color: TONE.label } }, goal.title ?? "学习目标"),
-              h("div", { style: { fontSize: 12, color: TONE.secondary, marginTop: 4 } },
-                [
-                  goal.daysLeft !== null && goal.daysLeft !== undefined ? `还剩 ${goal.daysLeft} 天` : "长期目标",
-                  `本周已过 ${goal.doneThisWeek ?? 0} 张`,
-                  `范围内到期 ${goal.dueInScope ?? 0} 张`,
-                ].join(" · ")),
-            ),
-            "goal",
-          ),
-        card(
-          h(
-            "div",
-            null,
-            h("div", { style: { fontSize: 13, fontWeight: 600, color: TONE.label, marginBottom: 6 } }, "开始一轮"),
-            h(Button, { onClick: () => onCopy("开始学习：今天过 3 张，项目 " + data.project, "light") }, "3 张轻过"),
-            h(Button, { onClick: () => onCopy("开始学习：今天过 8 张，项目 " + data.project, "standard") }, "8 张标准"),
-            h(Button, { onClick: () => onCopy("开始学习：深聊 1 张，项目 " + data.project, "deep") }, "1 张深聊"),
-            h(Button, { ghost: true, onClick: () => onCopy("今天先不学，帮我推到明天", "skip") }, "今天先不学"),
-            h("div", { style: { fontSize: 11, color: TONE.tertiary, marginTop: 4 } },
-              "点击后复制一句指令，粘贴到对话里发给 agent 即可。"),
-          ),
-          "start",
+              h("div", { style: { display: "flex", justifyContent: "space-between", gap: 10, alignItems: "baseline" } },
+                h("div", null,
+                  h(Kicker, null, "目标"),
+                  h("div", { className: "cl-h2", style: { fontSize: 14, marginTop: 3 } }, goal.title ?? "学习目标")),
+                h(Chip, { tone: "warm" }, goal.daysLeft !== null && goal.daysLeft !== undefined ? `还剩 ${goal.daysLeft} 天` : "长期")),
+              h("div", { className: "cl-bar", style: { marginTop: 10 } }, h("i", { style: { width: Math.round(progress * 100) + "%" } })),
+              h("div", { className: "cl-faint", style: { marginTop: 6, fontSize: 11.5 } },
+                `本周已过 ${goal.doneThisWeek ?? 0} 张 · 范围内到期 ${goal.dueInScope ?? 0} 张`),
+            )
+          : null,
+        h(
+          Card,
+          null,
+          Kicker({ children: "开始一轮" }),
+          h("div", { className: "cl-faint", style: { fontSize: 12, margin: "2px 0 10px", lineHeight: 1.7 } },
+            "不用复制任何指令。回到对话，直接说「开始学习」或「今天过 5 张」，agent 会一张一张带你过。"),
+          h("div", { style: { display: "flex", gap: 8, flexWrap: "wrap" } },
+            h(Btn, { variant: "primary", icon: "sun", onClick: onChat ?? (() => onCopy("开始学习", "chat")) }, "回到对话开始"),
+            h(Btn, { icon: "layers", onClick: () => onCopy("开始学习，今天过 5 张就好", "quick") }, "复制一句起步话")),
+          h("div", { style: { marginTop: 8 } },
+            h(Btn, { variant: "ghost", onClick: () => onCopy("今天先不学，帮我推到明天", "skip") }, "今天先不学")),
+          h("div", { className: "cl-faint", style: { fontSize: 11, marginTop: 6 } }, "四键：" + FOUR_KEYS),
         ),
-        card(
-          h(
-            "div",
-            null,
-            h("div", { style: { fontSize: 13, fontWeight: 600, color: TONE.label, marginBottom: 4 } }, "知识页"),
-            (data.pages ?? []).length === 0
-              ? h("div", { style: { fontSize: 12, color: TONE.secondary } }, "还没有已发布的页面。让 agent 整理一段内容时会起草。")
-              : (data.pages ?? []).map((page, index) =>
-                  h("div", { key: page.slug, style: { fontSize: 12, color: TONE.secondary, padding: "2px 0" } },
-                    `${index + 1}. ${page.title}`)),
-          ),
-          "pages",
+        h(
+          Card,
+          { quiet: true },
+          h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "baseline" } },
+            h(Kicker, null, "知识页"),
+            h("span", { className: "cl-faint", style: { fontSize: 11 } }, `${(data.pages ?? []).length} 页`)),
+          (data.pages ?? []).length === 0
+            ? h("div", { className: "cl-faint", style: { fontSize: 12, marginTop: 6 } }, "还没有已发布的页面。让 agent 整理一段内容时会起草。")
+            : h("ul", { className: "cl-list", style: { marginTop: 4 } },
+                (data.pages ?? []).slice(0, 4).map((page) => h("li", { key: page.slug, style: { fontSize: 12.5 } }, page.title))),
         ),
       );
     }
@@ -174,38 +371,38 @@ window.__ModuleLoader__.load({
       return h(
         "div",
         null,
-        card(
-          h(
-            "div",
-            null,
-            h("div", { style: { fontSize: 13, fontWeight: 600, color: TONE.label, marginBottom: 4 } }, "今天先过这些"),
-            h("div", { style: { fontSize: 11, color: TONE.tertiary, marginBottom: 6 } },
-              "在对话里一张张来；先自己想，再看判据。四键：" + FOUR_KEYS + "。"),
-            cards.length === 0
-              ? h("div", { style: { fontSize: 12, color: TONE.secondary } }, "没有待复习的卡。")
-              : cards.map((item, index) =>
-                  h("div", { key: item.cardId, style: { padding: "5px 0", borderTop: index ? `1px solid ${TONE.border}` : "none" } },
-                    h("div", { style: { fontSize: 12, color: TONE.label } }, item.front),
+        h(
+          Card,
+          null,
+          Kicker({ children: "队列" }),
+          h("div", { className: "cl-h2", style: { marginTop: 3 } },
+            cards.length ? `今天先过这些（${cards.length}）` : "没有待复习的卡"),
+          h("div", { className: "cl-faint", style: { fontSize: 11.5, margin: "4px 0 8px" } },
+            "在对话里一张张来；先自己想，再看判据。"),
+          cards.length
+            ? h("ul", { className: "cl-list" },
+                cards.map((item, index) =>
+                  h("li", { key: item.cardId },
+                    h("div", { style: { display: "flex", gap: 8, alignItems: "baseline" } },
+                      h("span", { className: "cl-mono cl-faint", style: { fontSize: 11, flex: "none" } }, String(index + 1).padStart(2, "0")),
+                      h("span", { style: { fontSize: 12.5 } }, item.front)),
                     (item.tags ?? []).length
-                      ? h("div", { style: { marginTop: 3 } }, (item.tags ?? []).map((tag) => h(Pill, { key: tag }, tag)))
-                      : null)),
-          ),
-          "list",
+                      ? h("div", { style: { marginTop: 4, paddingLeft: 22 } }, (item.tags ?? []).map((tag) => h(Chip, { key: tag }, tag)))
+                      : null)))
+            : h("div", { className: "cl-empty" }, "空队列也很好；去聊点东西再回来。"),
         ),
         sessions.length
-          ? card(
-              h(
-                "div",
-                null,
-                h("div", { style: { fontSize: 13, fontWeight: 600, color: TONE.label, marginBottom: 4 } }, "进行中的会话"),
-                sessions.map((session) =>
-                  h("div", { key: session.sessionId, style: { fontSize: 12, color: TONE.secondary } },
-                    `${session.mode} · 已过 ${session.reviewed}/${session.limit} 张`)),
-              ),
-              "sessions",
+          ? h(
+              Card,
+              null,
+              Kicker({ children: "进行中" }),
+              sessions.map((session) =>
+                h("div", { key: session.sessionId, className: "cl-row" },
+                  h("span", null, `${session.mode} · 已过 ${session.reviewed}/${session.limit} 张`),
+                  h(Chip, { tone: "accent" }, "继续"))),
             )
           : null,
-        h(Button, { ghost: true, onClick: () => onCopy("帮我串讲 3 张关联的卡，然后我再逐张复述", "serial") }, "帮我串起来讲"),
+        h(Btn, { icon: "layers", onClick: () => onCopy("帮我串讲 3 张关联的卡，然后我再逐张复述", "serial") }, "帮我串起来讲"),
       );
     }
 
@@ -213,19 +410,17 @@ window.__ModuleLoader__.load({
       return h(
         "div",
         null,
-        card(
-          h(
-            "div",
-            null,
-            h("div", { style: { fontSize: 13, fontWeight: 600, color: TONE.label, marginBottom: 4 } }, "收尾"),
-            h("div", { style: { fontSize: 12, color: TONE.secondary } },
-              `今天已经过了 ${data.today?.reviews ?? 0} 次。`,
-              "收尾时说清「今天串起了什么」，再留一个下次可以接着想的 seed。"),
-          ),
-          "finish",
+        h(
+          Card,
+          null,
+          Kicker({ children: "收尾" }),
+          h("div", { className: "cl-h2", style: { marginTop: 3 } }, `今天已经过了 ${data.today?.reviews ?? 0} 次`),
+          h("div", { className: "cl-muted", style: { marginTop: 4, fontSize: 12.5 } },
+            "收尾时说清「今天串起了什么」，再留一个下次可以接着想的 seed。"),
         ),
-        h(Button, { onClick: () => onCopy("帮我收尾：说清今天串起了什么，留一个 seed", "wrap") }, "让 agent 带我收尾"),
-        h(Button, { ghost: true, onClick: () => onCopy("这周怎么样？帮我看看周报", "weekly") }, "看看这一周"),
+        h("div", { style: { display: "flex", gap: 8, flexWrap: "wrap" } },
+          h(Btn, { variant: "primary", icon: "flag", onClick: () => onCopy("帮我收尾：说清今天串起了什么，留一个 seed", "wrap") }, "让 agent 带我收尾"),
+          h(Btn, { icon: "chart", onClick: () => onCopy("这周怎么样？帮我看看周报", "weekly") }, "看看这一周")),
       );
     }
 
@@ -243,24 +438,129 @@ window.__ModuleLoader__.load({
       return h(
         "div",
         null,
-        card(
-          h(
-            "div",
-            null,
-            rows.map(([label, value], index) =>
-              h("div", { key: label, style: { display: "flex", justifyContent: "space-between", fontSize: 12, padding: "4px 0", borderTop: index ? `1px solid ${TONE.border}` : "none" } },
-                h("span", { style: { color: TONE.secondary } }, label),
-                h("span", { style: { color: TONE.label } }, String(value ?? "")))),
-          ),
-          "config",
+        h(
+          Card,
+          null,
+          rows.map(([label, value]) => h("div", { key: label, className: "cl-row" },
+            h("span", { className: "cl-muted" }, label),
+            h("span", { className: "cl-mono" }, String(value ?? "")))),
         ),
-        h("div", { style: { fontSize: 11, color: TONE.tertiary, lineHeight: 1.6 } },
-          "设置只经对话修改（cl_settings_set）：例如「把一天开始时间改成 5 点」「打开只读」「这周目标改成周五前过完 40 张」。"),
+        h(Card, { quiet: true },
+          h("div", { className: "cl-faint", style: { fontSize: 11.5, lineHeight: 1.7 } },
+            "设置只经对话修改（cl_settings_set）。例如：「把一天开始时间改成 5 点」「打开只读」「这周目标改成周五前过完 40 张」。")),
       );
     }
 
-    function Pane() {
-      const [screen, setScreen] = useState("today");
+    let openWorkbench = () => {};
+
+    const WB_NAV = [
+      ["today", "今日", "sun"],
+      ["review", "待复习", "layers"],
+      ["pages", "知识页", "book"],
+      ["errors", "错题", "alert"],
+      ["trends", "趋势", "chart"],
+      ["settings", "设置", "sliders"],
+      ["finish", "收尾", "flag"],
+    ];
+
+    function ScreenPages({ data }) {
+      const pages = data.pages ?? [];
+      return h(
+        Card,
+        null,
+        h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "baseline" } },
+          h(Kicker, null, "知识页"),
+          h("span", { className: "cl-faint", style: { fontSize: 11 } }, `${pages.length} 页` + (data.drafts ? ` · ${data.drafts} 草稿` : ""))),
+        pages.length === 0
+          ? h("div", { className: "cl-empty" }, "还没有页面。让 agent 整理一段内容时会先起草，你确认后再发布。")
+          : h("ul", { className: "cl-list" },
+              pages.map((page) =>
+                h("li", { key: page.slug },
+                  h("div", { style: { display: "flex", justifyContent: "space-between", gap: 10, alignItems: "baseline" } },
+                    h("span", { style: { fontSize: 13 } }, page.title),
+                    h(Chip, null, page.kind ?? "concept")),
+                  h("div", { className: "cl-faint", style: { fontSize: 11, marginTop: 2 } },
+                    page.slug + (page.updatedAt ? " · " + String(page.updatedAt).slice(0, 10) : ""))))),
+        h("div", { className: "cl-faint", style: { fontSize: 11, marginTop: 8 } }, "页面只在对话里经 cl_page_* 起草/发布；工作台只读。"),
+      );
+    }
+
+    function ScreenErrors({ data }) {
+      const errors = data.errors ?? { total: 0, byType: {}, byTag: {}, recent: [] };
+      const typeEntries = Object.entries(errors.byType ?? {});
+      const tagEntries = Object.entries(errors.byTag ?? {}).slice(0, 8);
+      return h(
+        "div",
+        null,
+        h(
+          Card,
+          null,
+          Kicker({ children: "错题" }),
+          h("div", { className: "cl-h2", style: { marginTop: 3 } },
+            errors.total > 0 ? `最近 30 天有 ${errors.total} 次没答稳` : "最近 30 天没有明显卡点"),
+          typeEntries.length
+            ? h("div", { style: { display: "flex", gap: 6, flexWrap: "wrap", marginTop: 8 } },
+                typeEntries.map(([type, count]) => h(Chip, { key: type, tone: "warm" }, `${type} × ${count}`)))
+            : h("div", { className: "cl-faint", style: { fontSize: 12, marginTop: 6 } }, "继续按节奏走就好；卡点会自然积累出来。"),
+          tagEntries.length
+            ? h("div", { style: { display: "flex", gap: 6, flexWrap: "wrap", marginTop: 6 } },
+                tagEntries.map(([tag, count]) => h(Chip, { key: tag }, `#${tag} × ${count}`)))
+            : null,
+        ),
+        h(
+          Card,
+          null,
+          Kicker({ children: "最近卡住的几张" }),
+          (errors.recent ?? []).length === 0
+            ? h("div", { className: "cl-empty" }, "还没有记录。")
+            : h("ul", { className: "cl-list" },
+                (errors.recent ?? []).map((item, index) =>
+                  h("li", { key: item.cardId + index },
+                    h("div", { style: { fontSize: 12.5 } }, item.front),
+                    h("div", { className: "cl-faint", style: { fontSize: 11, marginTop: 2 } },
+                      [item.errorType, ...(item.tags ?? []).slice(0, 3).map((tag) => `#${tag}`)].filter(Boolean).join(" · "))))),
+        ),
+      );
+    }
+
+    function ScreenTrends({ data }) {
+      const weekly = data.weekly ?? { days: [], totals: {}, weakTags: [], recommendations: [] };
+      const days = weekly.days ?? [];
+      const max = Math.max(1, ...days.map((day) => day.reviewed));
+      return h(
+        "div",
+        null,
+        h(
+          Card,
+          null,
+          h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "baseline" } },
+            h(Kicker, null, "近 7 天"),
+            h("span", { className: "cl-faint cl-mono", style: { fontSize: 11 } }, `复习 ${weekly.totals?.reviews ?? 0} 次 · 新卡 ${weekly.totals?.newCards ?? 0}`)),
+          h("div", { className: "cl-bars" },
+            days.map((day) =>
+              h("div", { key: day.date },
+                h("span", { className: "cl-faint cl-mono", style: { fontSize: 10 } }, String(day.reviewed || "")),
+                h("i", { style: { height: Math.max(3, Math.round((day.reviewed / max) * 72)), opacity: day.reviewed ? 1 : 0.18 } }),
+                h("span", { className: "cl-faint", style: { fontSize: 10 } }, (day.date ?? "").slice(5))))),
+          h("div", { className: "cl-muted", style: { fontSize: 12, marginTop: 8 } },
+            `涉及 ${weekly.totals?.cards ?? 0} 张卡 · ${weekly.totals?.sessions ?? 0} 轮`),
+        ),
+        h(
+          Card,
+          null,
+          Kicker({ children: "弱项与建议" }),
+          (weekly.weakTags ?? []).length === 0
+            ? h("div", { className: "cl-faint", style: { fontSize: 12, marginTop: 6 } }, "这周还没有明显弱项。")
+            : h("div", { style: { display: "flex", gap: 6, flexWrap: "wrap", margin: "8px 0 10px" } },
+                (weekly.weakTags ?? []).map((item) => h(Chip, { key: item.tag, tone: "warm" }, `#${item.tag} × ${item.count}`))),
+          (weekly.recommendations ?? []).map((line, index) =>
+            h("div", { key: index, className: "cl-muted", style: { fontSize: 12.5, padding: "3px 0 3px 16px", position: "relative" } },
+              h("span", { style: { position: "absolute", left: 0, color: "var(--cl-accent)" } }, "·"), line)),
+        ),
+      );
+    }
+
+    function useLearningState() {
       const [project, setProject] = useState("");
       const [state, setState] = useState({ loading: true, error: null, data: null });
       const [toast, setToast] = useState("");
@@ -300,104 +600,197 @@ window.__ModuleLoader__.load({
         setTimeout(() => setToast(""), 2500);
       }, []);
 
+      return { project, setProject, state, toast, load, onCopy };
+    }
+
+    function Workbench({ openView, variant }) {
+      const narrow = variant === "sidebar";
+      const { project, state, toast, load, onCopy } = useLearningState();
+      const [screen, setScreen] = useState("today");
       const data = state.data;
+      const labels = Object.fromEntries(WB_NAV.map(([key, label]) => [key, label]));
+      const subs = {
+        today: "今天到期多少、目标到哪了",
+        review: "在对话里一张张过",
+        pages: "已发布的理解与来源",
+        errors: "总卡住的地方",
+        trends: "这周的节奏与弱项",
+        settings: "全部经由对话修改",
+        finish: "把今天串起来",
+      };
       return h(
         "div",
-        { style: { padding: "12px 14px", color: TONE.label, fontSize: 12, overflowY: "auto", height: "100%" } },
-        h(
-          "div",
-          { style: { display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10 } },
-          h("div", { style: { fontSize: 14, fontWeight: 600 } }, "学习"),
+        { className: "cl-root cl-workbench" + (narrow ? " cl-wb-narrow" : "") },
+        h("style", null, CSS),
+        narrow
+          ? h("div", { className: "cl-wb-top" },
+              h(Lockup),
+              h("div", { className: "cl-wb-nav" },
+                WB_NAV.map(([key, label, icon]) =>
+                  h("button", { key, type: "button", "data-on": screen === key ? "1" : "0", onClick: () => setScreen(key) },
+                    h(Icon, { name: icon, size: 14 }), label))))
+          : h(
+          "nav",
+          { className: "cl-rail" },
+          h(Lockup, { big: true }),
           h(
-            "select",
-            {
-              value: project,
-              onChange: (event) => load(event.target.value),
-              style: {
-                fontSize: 11, padding: "2px 6px", borderRadius: 6,
-                border: `1px solid ${TONE.border}`, background: TONE.layer, color: TONE.label,
-                maxWidth: 140,
-              },
-            },
-            (data?.projects ?? [project]).map((item) => h("option", { key: item, value: item }, item)),
+            "div",
+            { className: "cl-nav" },
+            WB_NAV.map(([key, label, icon]) =>
+              h(
+                "button",
+                { key, type: "button", "data-on": screen === key ? "1" : "0", onClick: () => setScreen(key) },
+                h(Icon, { name: icon, size: 15 }),
+                label,
+              )),
+          ),
+          h("div", { style: { marginTop: "auto", padding: "10px 8px 2px", fontSize: 11, color: "var(--cl-faint)", lineHeight: 1.7 } },
+            "复习发生在对话里；",
+            h("br"),
+            "工作台负责看节奏。"),
+        ),
+        h(
+          "main",
+          { className: "cl-main" },
+          h(
+            "div",
+            { className: "cl-main-inner" },
+            h(
+              "div",
+              { className: "cl-header" },
+              h("div", null,
+                h("div", { className: "cl-h1" }, labels[screen] ?? "今日"),
+                h("div", { className: "cl-sub" }, subs[screen] ?? "")),
+              h(
+                "div",
+                { className: "cl-controls" },
+                h(ProjectPicker, { data, project, onChange: (value) => load(value) }),
+                h(Btn, { variant: "ghost", icon: "refresh", onClick: () => load(project) }, "刷新"),
+              ),
+            ),
+            state.error
+              ? h(Card, { quiet: true }, h("div", { className: "cl-muted" }, `状态读取失败：${state.error}`))
+              : state.loading && !data
+                ? h("div", { className: "cl-empty" }, "读取中…")
+                : data
+                  ? h(
+                      "div",
+                      null,
+                      screen === "today" ? h(ScreenToday, { data, onCopy, onChat: () => openView?.("chat") }) : null,
+                      screen === "review" ? h(ScreenReview, { data, onCopy }) : null,
+                      screen === "pages" ? h(ScreenPages, { data }) : null,
+                      screen === "errors" ? h(ScreenErrors, { data }) : null,
+                      screen === "trends" ? h(ScreenTrends, { data }) : null,
+                      screen === "settings" ? h(ScreenSettings, { data }) : null,
+                      screen === "finish" ? h(ScreenFinish, { data, onCopy }) : null,
+                    )
+                  : null,
+            toast ? h("div", { className: "cl-toast" }, toast) : null,
           ),
         ),
-        h(
-          "div",
-          { style: { display: "flex", gap: 4, marginBottom: 10, flexWrap: "wrap" } },
-          SCREENS.map(([key, label]) =>
-            h("button", {
-              key,
-              type: "button",
-              onClick: () => setScreen(key),
-              style: {
-                border: `1px solid ${screen === key ? TONE.brand : TONE.border}`,
-                background: screen === key ? TONE.hover : "transparent",
-                color: screen === key ? TONE.brand : TONE.secondary,
-                borderRadius: 999, padding: "3px 10px", fontSize: 12, cursor: "pointer",
-              },
-            }, label)),
-        ),
-        state.error
-          ? h("div", { style: { color: TONE.secondary, fontSize: 12 } }, `状态读取失败：${state.error}`)
-          : state.loading && !data
-            ? h("div", { style: { color: TONE.tertiary, fontSize: 12 } }, "读取中…")
-            : data
-              ? h(
-                  "div",
-                  null,
-                  screen === "today" ? h(ScreenToday, { data, onCopy }) : null,
-                  screen === "review" ? h(ScreenReview, { data, onCopy }) : null,
-                  screen === "finish" ? h(ScreenFinish, { data, onCopy }) : null,
-                  screen === "settings" ? h(ScreenSettings, { data }) : null,
-                )
-              : null,
-        toast
-          ? h("div", { style: { position: "sticky", bottom: 0, marginTop: 8, fontSize: 11, color: TONE.brand } }, toast)
-          : null,
-        h("div", { style: { marginTop: 12, textAlign: "right" } },
-          h(Button, { ghost: true, onClick: () => load(project) }, "刷新")),
       );
     }
 
     function apply(ctx) {
-      try {
-        ctx.inject(["sidebarRightTabs"], (scope) => {
-          const disposers = [];
-          const add = (fn) => {
-            if (typeof fn === "function") disposers.push(fn);
-          };
-          const tabs = scope.sidebarRightTabs;
-          if (tabs === undefined || typeof tabs.register !== "function") return undefined;
-          add(tabs.register({
+      uiLog("apply-enter");
+      const attempt = (label, fn) => {
+        try {
+          const dispose = fn();
+          uiLog("seat-ok", label);
+          return typeof dispose === "function" ? dispose : null;
+        } catch (error) {
+          uiLog("seat-error", label + " | " + String(error && error.message ? error.message : error));
+          return null;
+        }
+      };
+      // 会话顶部的「学习」视图：和 对话 / 轨迹 / 上下文 并排，占满会话区。
+      attempt("view", () => ctx.slots.inject("conversation.view", () => ctx.slots.register({
+        name: "conversation.view",
+        id: "continue-learning",
+        order: 40,
+        label: () => "学习",
+      }, (props) => h(Workbench, { openView: props?.openView }))));
+      // 右侧栏 tab：与「上下文」「文件」等并列，在侧边栏指南页里可选一个「学习」面板。
+      attempt("sidebar-tab", () => ctx.inject(["sidebarRightTabs"], (scope) => {
+        const tabs = typeof scope?.sidebarRightTabs === "object" ? scope.sidebarRightTabs : scope?.get?.("sidebarRightTabs");
+        if (!tabs || typeof tabs.register !== "function") {
+          uiLog("seat-error", "sidebarRightTabs missing");
+          return;
+        }
+        const disposers = [];
+        disposers.push(tabs.register({
+          id: "continue-learning",
+          kind: "continue-learning",
+          title: () => "学习",
+          guide: [{
             id: "continue-learning",
-            kind: "continue-learning",
+            order: 25,
             title: () => "学习",
-            guide: [{
-              id: "continue-learning",
-              order: 30,
-              title: () => "学习",
-              description: () => "今日节奏、复习、收尾与设置；数据来自本地状态层。",
-              icon: Icon,
-            }],
-          }));
-          add(scope.slots.inject("sidebar.right.pane.tab", () => scope.slots.register({
-            name: "sidebar.right.pane.tab",
-            key: "continue-learning",
-          }, () => h(Pane))));
-          add(scope.slots.inject("sidebar.right.pane.tab.title", () => scope.slots.register({
-            name: "sidebar.right.pane.tab.title",
-            key: "continue-learning",
-          }, () => h("span", { style: { display: "inline-flex", alignItems: "center", gap: 4 } }, h(Icon), text("学习")))));
-          return () => {
-            for (const dispose of disposers) dispose();
-          };
-        });
-      } catch {
-        // 侧栏不可用时静默降级：工具与提示词照常工作。
-      }
+            description: () => "学习工作台：今天到期、目标进度、知识页与趋势。",
+            icon: () => h(Icon, { name: "book", size: 18 }),
+          }],
+        }));
+        disposers.push(scope.slots.inject("sidebar.right.pane.tab", () => scope.slots.register({
+          name: "sidebar.right.pane.tab",
+          key: "continue-learning",
+        }, () => h(Workbench, { variant: "sidebar" }))));
+        disposers.push(scope.slots.inject("sidebar.right.pane.tab.title", () => scope.slots.register({
+          name: "sidebar.right.pane.tab.title",
+          key: "continue-learning",
+        }, () => h("span", null, "学习"))));
+        uiLog("seat-ok", "sidebar-tab");
+        return () => { for (const dispose of disposers) { try { dispose?.(); } catch {} } };
+      }));
+      // 左侧栏一级入口：和 插件 / 自动化任务 / 上下文洞察 并列，点击选中 main 面板。
+      attempt("panellist", () => ctx.slots.inject("sidebar.panellist", () => ctx.slots.register({
+        name: "sidebar.panellist",
+        id: "continue-learning",
+        order: 31,
+        label: () => "学习",
+      }, () => h(Icon, { name: "book", size: 18 }))));
+      openWorkbench = () => {
+        try {
+          ctx.get("layout")?.selectPanel?.("continue-learning");
+        } catch {
+          // 宿主的布局服务不可用时，工作台命令退化为无操作。
+        }
+      };
+      attempt("main", () => ctx.slots.inject("main", () => ctx.slots.register(
+        { name: "main", key: "continue-learning" },
+        () => h(Workbench),
+      )));
+      attempt("command", () => ctx.inject(["commandUi"], (scope) => {
+        const command = scope.get?.("commandUi") ?? scope.commandUi;
+        if (!command || typeof command.register !== "function") {
+          uiLog("seat-error", "commandUi.register missing");
+          return;
+        }
+        scope.effect(() => command.register({
+          name: "continue-learning",
+          description: () => "打开学习工作台",
+          available: () => true,
+          ui: { kind: "action", run: () => openWorkbench() },
+        }), "continue-learning: workbench command");
+        uiLog("seat-ok", "command");
+      }));
+      return undefined;
     }
-
-    return { name: "continue-learning", inject: ["slots"], apply };
+    return {
+      name: "continue-learning",
+      inject: ["slots"],
+      apply(ctx) {
+        uiLog("apply-call");
+        try {
+          const styleDispose = apply(ctx);
+          uiLog("applied");
+          return () => {
+            try { styleDispose?.(); } catch {}
+          };
+        } catch (error) {
+          uiLog("apply-error", String(error && error.stack ? error.stack : error));
+          throw error;
+        }
+      },
+    };
   },
 });
