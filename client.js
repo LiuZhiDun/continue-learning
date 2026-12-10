@@ -1371,9 +1371,20 @@ window.__ModuleLoader__.load({
         h("style", null, CSS),
         narrow
           ? h("div", { className: "cl-wb-top" },
-              h("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 } },
+              h("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" } },
                 h(Lockup),
-                h(LangToggle, null)),
+                h(
+                  "div",
+                  { className: "cl-controls", style: { marginLeft: "auto" } },
+                  h(ProjectPicker, { data, project, onChange: (value) => load(value) }),
+                  following === "session"
+                    ? h("span", { className: "cl-muted", style: { fontSize: 11 } }, t("跟随会话"))
+                    : following === "cwd"
+                      ? h("span", { className: "cl-muted", style: { fontSize: 11 } }, t("跟随工作区"))
+                      : null,
+                  h(Btn, { variant: "ghost", icon: "refresh", onClick: () => load("") }, t("刷新")),
+                  h(Btn, { variant: "ghost", icon: "spark", onClick: () => setScreen("look") }, t("全局设置")),
+                )),
               h("div", { className: "cl-wb-nav" },
                 WB_NAV.map(([key, label, icon]) =>
                   h("button", { key, type: "button", "data-on": screen === key ? "1" : "0", onClick: () => setScreen(key) },
@@ -1421,7 +1432,6 @@ window.__ModuleLoader__.load({
                     : null,
                 h(Btn, { variant: "ghost", icon: "refresh", onClick: () => load("") }, t("刷新")),
                 h(Btn, { variant: "ghost", icon: "spark", onClick: () => setScreen("look") }, t("全局设置")),
-                h(LangToggle, null),
               ),
             ),
             data?.initialized === false && screen !== "appearance"
