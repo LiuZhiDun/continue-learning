@@ -34,7 +34,7 @@
 
 ## 状态与隐私
 
-- 状态目录：`<工作区>/.continue-learning/`（放一个空目录即本地化）；可用 `CONTINUE_LEARNING_STATE_DIR` 或插件配置 `stateDir` 覆盖；没有标记时工具报 E_VALIDATE，不回退全局目录。
+- 状态目录：`<工作区>/.continue-learning/`（放一个空目录即本地化）；可用 `CONTINUE_LEARNING_STATE_DIR` 或插件配置 `stateDir` 覆盖；没有标记时用全局 `~/.continue-learning/`（首次真正使用自动创建）。
 - 只写本地文件：`cards.jsonl`、`reviews.jsonl`、`candidates.jsonl`、`learning_notes.md`、`config.json`。
 - 不读会话转录、编辑器内容、工作区文件内容；不联网；不保存对话原文。
 - `readOnly: true` 时不写盘。

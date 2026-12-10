@@ -40,6 +40,22 @@ export const MARKER = ".continue-learning";
 /** 工作区本地化时，学习产物放在状态目录下的这个子目录。 */
 export const ARTIFACTS_SUBDIR = "learning";
 
+/** 全局状态目录：所有工作区共享的兜底 store（工作区没有 `.continue-learning/` 时用）。 */
+export function globalStateDir() {
+  return path.join(os.homedir(), MARKER);
+}
+
+/** 确保目录存在且可读写（0700）。 */
+export function ensureDir(dir) {
+  fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+  try {
+    fs.accessSync(dir, fs.constants.R_OK | fs.constants.W_OK);
+  } catch {
+    throw new Error("STATUS_DIR_UNWRITABLE");
+  }
+  return dir;
+}
+
 /** @param {string} value */
 export function expandHome(value) {
   if (value === "~") return os.homedir();
@@ -50,8 +66,8 @@ export function expandHome(value) {
 }
 
 /**
- * 状态目录解析：插件配置/环境变量 → 工作区内的 `.continue-learning/` 目录本身。
- * 不再回退全局 `~/.continue-learning`：没有工作区标记时返回 null，由调用方报错。
+ * 状态目录解析：插件配置/环境变量 → 工作区内的 `.continue-learning/` 目录本身 →
+ * 全局 `~/.continue-learning/`（工作区未本地化时的共享 store）。
  * @param {{env?: Record<string,string|undefined>, pluginConfig?: {stateDir?: string}, cwd?: string}} [opts]
  */
 export function resolveStateDir(opts = {}) {
@@ -69,9 +85,9 @@ export function resolveStateDir(opts = {}) {
       return marker;
     }
   } catch {
-    // 标记不可用：视为未本地化。
+    // 标记不可用：用全局 store。
   }
-  return null;
+  return globalStateDir();
 }
 
 /**
@@ -98,6 +114,7 @@ export function defaultArtifactsDir(stateDir, config = {}) {
   const resolved = path.resolve(stateDir);
   const explicit = config?.project?.artifactsDir;
   if (explicit && String(explicit).trim()) return path.resolve(expandHome(String(explicit).trim()));
+  if (resolved === globalStateDir()) return path.join(resolved, ARTIFACTS_SUBDIR);
   if (path.basename(resolved) !== MARKER) return null;
   const workspace = path.dirname(resolved);
   const mode = config?.project?.artifacts ?? "state";
