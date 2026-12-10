@@ -1247,6 +1247,36 @@ window.__ModuleLoader__.load({
       }, [data?.ui?.background, data?.ui?.backgroundSavedAt, bgTick]);
       useEffect(() => {
         const el = rootRef.current;
+        if (!el || narrow) return;
+        const r = el.getBoundingClientRect();
+        const left = r.left;
+        const top = r.top;
+        const rightGap = window.innerWidth - r.right;
+        const applySize = () => {
+          el.style.position = "fixed";
+          el.style.left = left + "px";
+          el.style.top = top + "px";
+          el.style.width = Math.max(320, window.innerWidth - left - rightGap) + "px";
+          el.style.height = Math.max(320, window.innerHeight - top) + "px";
+          el.style.zIndex = "30";
+          el.style.borderRadius = "0";
+        };
+        applySize();
+        window.addEventListener("resize", applySize);
+        uiLog("cover", JSON.stringify({ left, top, rightGap }));
+        return () => {
+          window.removeEventListener("resize", applySize);
+          el.style.position = "";
+          el.style.left = "";
+          el.style.top = "";
+          el.style.width = "";
+          el.style.height = "";
+          el.style.zIndex = "";
+          el.style.borderRadius = "";
+        };
+      }, [narrow]);
+      useEffect(() => {
+        const el = rootRef.current;
         if (!el) return;
         try {
           const cs = getComputedStyle(el);
