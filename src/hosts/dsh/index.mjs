@@ -8,7 +8,7 @@ import { defineTool } from "@deepseek-ai/dsh-tools";
 import { ClError, ERROR_CODES, normalizeProject } from "../../contracts.mjs";
 import { resolveStateDir, ensureStateDir, defaultArtifactsDir, setConfigValue, SETTINGS_SPEC } from "../../core/config.mjs";
 import { openStore } from "../../core/store.mjs";
-import { readLastProject, rememberLastProject, readGlobal, updateGlobal, readGlobalBackground, saveGlobalBackground, clearGlobalBackground, getWorkspaceEnabled, setWorkspaceEnabled, globalDir } from "../../core/config.mjs";
+import { readLastProject, rememberLastProject, readGlobal, updateGlobal, readGlobalBackground, saveGlobalBackground, clearGlobalBackground, getWorkspaceEnabled, setWorkspaceEnabled, globalStateDir } from "../../core/config.mjs";
 import { addCards, rescheduleCards } from "../../core/cards.mjs";
 import { createScheduler } from "../../core/fsrs.mjs";
 import { exportState, importState } from "../../core/transfer.mjs";
@@ -1528,7 +1528,7 @@ function registerUiRoute(sctx, service) {
           methods: ["POST"],
           requestBody: "buffered",
           fetch: async () => {
-            const dir = globalDir();
+            const dir = globalStateDir();
             const files = [RUNTIME_LOG_FILE, RUNTIME_LOG_BACKUP].map((name) => path.join(dir, name)).filter((file) => fs.existsSync(file));
             const outDir = path.join(dir, "exports");
             fs.mkdirSync(outDir, { recursive: true, mode: 0o700 });
@@ -1628,7 +1628,7 @@ function pruneRuntimeLog(dir) {
 
 function appendRuntimeLog(entry) {
   try {
-    const dir = globalDir();
+    const dir = globalStateDir();
     fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
     rotateRuntimeLog(dir);
     pruneRuntimeLog(dir);
