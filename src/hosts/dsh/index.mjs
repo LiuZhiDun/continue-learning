@@ -1246,6 +1246,18 @@ function registerUiRoute(sctx, service) {
       }
     };
 
+  // 工作区未初始化时，外观/语言仍应可用：把全局配置一并返回。
+  const uninitializedView = () => {
+    const bg = readGlobalBackground();
+    return {
+      initialized: false,
+      message: INIT_HINT,
+      ui: readGlobal().appearance,
+      background: Boolean(bg),
+      backgroundSavedAt: bg?.savedAt ?? 0,
+    };
+  };
+
   const handler = async (request) => {
     try {
       const body = await request.json().catch(() => ({}));
@@ -1256,12 +1268,12 @@ function registerUiRoute(sctx, service) {
         // 只用客户端给的 cwd，或「确实绑定过本会话」的状态目录；不做宿主级最近工作区兜底。
         const sessionIdFromClient = typeof body?.sessionId === "string" && body.sessionId !== "" ? body.sessionId : null;
         const entry = await resolveEntry({ cwd: cwdFromClient, sessionId: sessionIdFromClient, init: false });
-        if (!entry) return json({ ok: true, value: { initialized: false, message: INIT_HINT } });
+        if (!entry) return json({ ok: true, value: uninitializedView() });
         ({ store, sessions } = entry);
       } catch (error) {
         // 没有工作区时不要抛「参数不合法」，改成可操作的初始化提示。
         if (error?.code === ERROR_CODES.VALIDATE) {
-          return json({ ok: true, value: { initialized: false, message: INIT_HINT } });
+          return json({ ok: true, value: uninitializedView() });
         }
         throw error;
       }

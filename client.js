@@ -1388,7 +1388,7 @@ window.__ModuleLoader__.load({
                 h(Btn, { variant: "ghost", icon: "refresh", onClick: () => load("") }, t("刷新")),
               ),
             ),
-            data?.initialized === false
+            data?.initialized === false && screen !== "appearance"
               ? h(
                   Card,
                   { quiet: true },
