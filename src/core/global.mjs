@@ -30,6 +30,7 @@ export const DEFAULT_GLOBAL = Object.freeze({
   language: "zh",
   display: { lastProject: null, lastProjectAt: null },
   debug: { uiLog: true },
+  workspaces: {},
 });
 
 /** 允许写进全局配置的键（其余一律跟随工作区）。 */
@@ -81,6 +82,9 @@ function normalize(raw) {
   merged.appearance = { ...structuredClone(DEFAULT_APPEARANCE), ...(merged.appearance ?? {}) };
   merged.display = { ...structuredClone(DEFAULT_GLOBAL.display), ...(merged.display ?? {}) };
   merged.debug = { ...structuredClone(DEFAULT_GLOBAL.debug), ...(merged.debug ?? {}) };
+  merged.workspaces = merged.workspaces && typeof merged.workspaces === "object" && !Array.isArray(merged.workspaces)
+    ? merged.workspaces
+    : {};
   merged.schemaVersion = GLOBAL_SCHEMA_VERSION;
   return merged;
 }
@@ -159,6 +163,30 @@ export function setGlobalValue(key, value) {
   if (!rest.length) return updateGlobal({ [head]: value });
   const nested = { [head]: { [rest.join(".")]: value } };
   return updateGlobal(nested);
+}
+
+/* ---------------- 工作区启停（全局登记，数据仍在工作区） ---------------- */
+
+/** 规范化工作区路径作为登记键。 */
+function workspaceKey(dir) {
+  return path.resolve(String(dir));
+}
+
+/**
+ * 该工作区是否被用户显式启用/关闭。
+ * @returns {boolean|undefined} true=明确开启，false=明确关闭，undefined=使用默认（有状态目录即视为启用）。
+ */
+export function getWorkspaceEnabled(dir) {
+  if (!dir) return undefined;
+  const entry = readGlobal().workspaces?.[workspaceKey(dir)];
+  return entry && typeof entry.enabled === "boolean" ? entry.enabled : undefined;
+}
+
+/** 记录工作区启停；只写全局登记，不碰学习数据。 */
+export function setWorkspaceEnabled(dir, enabled) {
+  if (!dir) throw new ClError(ERROR_CODES.VALIDATE, "缺少工作区目录，无法记录启停状态");
+  updateGlobal({ workspaces: { [workspaceKey(dir)]: { enabled: Boolean(enabled), at: new Date().toISOString() } } });
+  return Boolean(enabled);
 }
 
 /** 读单个全局键。 */

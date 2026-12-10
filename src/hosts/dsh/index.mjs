@@ -8,7 +8,7 @@ import { defineTool } from "@deepseek-ai/dsh-tools";
 import { ClError, ERROR_CODES, normalizeProject } from "../../contracts.mjs";
 import { resolveStateDir, ensureStateDir, defaultArtifactsDir, setConfigValue, SETTINGS_SPEC, readSharedConfig } from "../../core/config.mjs";
 import { openStore } from "../../core/store.mjs";
-import { readLastProject, rememberLastProject, readGlobal, updateGlobal, readGlobalBackground, saveGlobalBackground, clearGlobalBackground } from "../../core/config.mjs";
+import { readLastProject, rememberLastProject, readGlobal, updateGlobal, readGlobalBackground, saveGlobalBackground, clearGlobalBackground, getWorkspaceEnabled, setWorkspaceEnabled } from "../../core/config.mjs";
 import { addCards, rescheduleCards } from "../../core/cards.mjs";
 import { createScheduler } from "../../core/fsrs.mjs";
 import { exportState, importState } from "../../core/transfer.mjs";
@@ -246,7 +246,7 @@ function toolError(error) {
 
 /** @param {object|undefined} config */
 const INIT_HINT =
-  "当前工作区还没有初始化学习目录。回到对话里说一句「开始学习」（或任何需要学习的说法），第一次使用时会在工作区创建 .continue-learning/（只建一次）。";
+  "这个工作区还没有启用「持续学习」。点输入框下方的「学习」按钮启用，或直接说一句「开始学习」——第一次真正用到时才会在工作区创建 .continue-learning/。";
 
 function createService(config = {}) {
   const now = () => new Date();
@@ -1247,9 +1247,10 @@ function registerUiRoute(sctx, service) {
     };
 
   // 工作区未初始化时，外观/语言仍应可用：把全局配置一并返回。
-  const uninitializedView = () => {
+  const uninitializedView = (enabled = false) => {
     const bg = readGlobalBackground();
     return {
+      enabled: enabled === true,
       initialized: false,
       message: INIT_HINT,
       ui: readGlobal().appearance,
@@ -1267,8 +1268,15 @@ function registerUiRoute(sctx, service) {
       try {
         // 只用客户端给的 cwd，或「确实绑定过本会话」的状态目录；不做宿主级最近工作区兜底。
         const sessionIdFromClient = typeof body?.sessionId === "string" && body.sessionId !== "" ? body.sessionId : null;
+        // 用户显式关闭过这个工作区：直接返回未启用视图，不初始化、不提示「开始」。
+        if (cwdFromClient && getWorkspaceEnabled(cwdFromClient) === false) {
+          return json({ ok: true, value: uninitializedView(false) });
+        }
         const entry = await resolveEntry({ cwd: cwdFromClient, sessionId: sessionIdFromClient, init: false });
-        if (!entry) return json({ ok: true, value: uninitializedView() });
+        if (!entry) {
+          const enabled = cwdFromClient ? getWorkspaceEnabled(cwdFromClient) === true : false;
+          return json({ ok: true, value: uninitializedView(enabled) });
+        }
         ({ store, sessions } = entry);
       } catch (error) {
         // 没有工作区时不要抛「参数不合法」，改成可操作的初始化提示。
@@ -1337,6 +1345,7 @@ function registerUiRoute(sctx, service) {
       return json({
         ok: true,
         value: {
+          enabled: true,
           now: localIso(now),
           project,
           scope: { sessionId: typeof body?.sessionId === "string" ? body.sessionId : null, source: scopeSource },
@@ -1433,6 +1442,27 @@ function registerUiRoute(sctx, service) {
     }
   };
 
+  // 工作区启停：开关只写全局登记；启用时惰性创建状态目录，关闭时不动学习数据。
+  const toggleHandler = async (request) => {
+    try {
+      const body = await request.json().catch(() => ({}));
+      const cwd = typeof body?.cwd === "string" && body.cwd.trim() !== "" ? body.cwd.trim() : null;
+      if (!cwd) {
+        return json({ ok: false, error: { code: ERROR_CODES.VALIDATE, message: "缺少工作区目录（cwd），无法启用或关闭持续学习" } });
+      }
+      const enabled = body?.enabled === true;
+      if (enabled) {
+        await service.readyWithCwd(cwd, { init: true });
+        setWorkspaceEnabled(cwd, true);
+      } else {
+        setWorkspaceEnabled(cwd, false);
+      }
+      return json({ ok: true, value: { cwd, enabled } });
+    } catch (error) {
+      return json({ ok: false, error: { code: error?.code ?? "E_INTERNAL", message: error?.message ?? "启停状态保存失败" } });
+    }
+  };
+
   const backgroundHandler = async () => {
     try {
       const store = globalUiStore;
@@ -1503,12 +1533,22 @@ function registerUiRoute(sctx, service) {
         }),
         "continue-learning: background route",
       );
+      const toggleRoute = scope.effect(
+        () => connection.fetch.register({
+          path: "/api/continue-learning/toggle",
+          methods: ["POST"],
+          requestBody: "buffered",
+          fetch: toggleHandler,
+        }),
+        "continue-learning: toggle route",
+      );
       sctx.logger?.info?.("continue-learning: sidebar state route registered");
       dispose = () => {
         registered?.();
         logRegistered?.();
         themeRoute?.();
         backgroundRoute?.();
+        toggleRoute?.();
       };
       return () => dispose?.();
     });

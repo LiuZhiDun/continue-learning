@@ -535,6 +535,9 @@ window.__ModuleLoader__.load({
       .cl-wb-wide .cl-main { padding: 26px 38px 48px; }
       .cl-wb-wide .cl-main-inner { max-width: none; }
       .cl-wb-wide .cl-hero { max-width: none; }
+      .cl-composer-toggle { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--cl-line); background: transparent; color: var(--cl-ink-2); font-size: 12.5px; cursor: pointer; }
+      .cl-composer-toggle:hover { color: var(--cl-ink); border-color: var(--cl-accent); }
+      .cl-composer-toggle[data-on="0"] { opacity: .55; }
       .cl-header { display: flex; align-items: flex-end; justify-content: space-between; gap: 14px; margin-bottom: 18px; }
       .cl-header .cl-sub { font-size: 12px; color: var(--cl-muted); margin-top: 4px; }
       .cl-controls { display: flex; align-items: center; gap: 8px; flex: none; }
@@ -1281,6 +1284,25 @@ window.__ModuleLoader__.load({
       useLangTick();
       const narrow = variant === "sidebar";
       const { project, following, state, toast, load, onCopy } = useLearningState(sessionId);
+      const enableHere = async () => {
+        const session = readSession();
+        if (!session.cwd) return;
+        try {
+          await fetch("/api/continue-learning/toggle", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ cwd: session.cwd, enabled: true }),
+          });
+        } catch {
+          /* 网络失败时保留原状，用户可重试 */
+        }
+        load("");
+      };
+      useEffect(() => {
+        const refresh = () => load("");
+        window.addEventListener("cl-refresh", refresh);
+        return () => window.removeEventListener("cl-refresh", refresh);
+      }, [load]);
       const [screen, setScreen] = useState("today");
       const [bgTick, setBgTick] = useState(0);
       const data = state.data;
@@ -1435,13 +1457,27 @@ window.__ModuleLoader__.load({
               ),
             ),
             data?.initialized === false && screen !== "appearance"
-              ? h(
-                  Card,
-                  { quiet: true },
-                  h("div", { className: "cl-h1", style: { fontSize: 16 } }, t("这个工作区还没有开始")),
-                  h("div", { className: "cl-muted", style: { margin: "6px 0 10px" } }, t(data.message ?? "")),
-                  h(Btn, { variant: "primary", onClick: () => openView?.("chat") }, t("打开对话开始")),
-                )
+              ? data?.enabled === false
+                ? h(
+                    Card,
+                    { quiet: true },
+                    h("div", { className: "cl-h1", style: { fontSize: 16 } }, t("这个工作区没有启用「持续学习」")),
+                    h("div", { className: "cl-muted", style: { margin: "6px 0 10px" } },
+                      t("启用后卡片、复习与产物只存在这个工作区；不想用时可以随时关掉，数据不会删。")),
+                    h(
+                      "div",
+                      { style: { display: "flex", gap: 8, flexWrap: "wrap" } },
+                      h(Btn, { variant: "primary", icon: "spark", onClick: () => enableHere() }, t("在本工作区启用")),
+                      h(Btn, { variant: "ghost", onClick: () => openView?.("chat") }, t("打开对话开始")),
+                    ),
+                  )
+                : h(
+                    Card,
+                    { quiet: true },
+                    h("div", { className: "cl-h1", style: { fontSize: 16 } }, t("这个工作区还没有开始")),
+                    h("div", { className: "cl-muted", style: { margin: "6px 0 10px" } }, t(data.message ?? "")),
+                    h(Btn, { variant: "primary", onClick: () => openView?.("chat") }, t("打开对话开始")),
+                  )
               : state.error
               ? h(Card, { quiet: true }, h("div", { className: "cl-muted" }, state.error))
               : state.loading && !data
@@ -1463,6 +1499,57 @@ window.__ModuleLoader__.load({
             toast ? h("div", { className: "cl-toast" }, toast) : null,
           ),
         ),
+      );
+    }
+
+    // 输入框左侧的「学习」开关（参考设计台）：按工作区记录启用/关闭，不删除数据。
+    function ToggleButton() {
+      const [enabled, setEnabled] = useState(null);
+      const [busy, setBusy] = useState(false);
+      const cwdRef = useRef(null);
+      useEffect(() => {
+        const session = readSession();
+        cwdRef.current = session.cwd;
+        if (!session.cwd) return;
+        fetch("/api/continue-learning/state", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ cwd: session.cwd, sessionId: session.sessionId ?? null }),
+        })
+          .then((res) => res.json())
+          .then((body) => setEnabled(body?.value?.enabled !== false))
+          .catch(() => setEnabled(false));
+      }, []);
+      const toggle = async () => {
+        if (!cwdRef.current || busy) return;
+        setBusy(true);
+        const next = !enabled;
+        try {
+          await fetch("/api/continue-learning/toggle", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ cwd: cwdRef.current, enabled: next }),
+          });
+          setEnabled(next);
+          window.dispatchEvent(new CustomEvent("cl-refresh"));
+        } catch {
+          /* 保持原状态 */
+        } finally {
+          setBusy(false);
+        }
+      };
+      if (!cwdRef.current) return null;
+      return h(
+        "button",
+        {
+          type: "button",
+          className: "cl-composer-toggle",
+          "data-on": enabled ? "1" : "0",
+          title: enabled ? t("关闭本工作区的持续学习（数据保留）") : t("在本工作区启用持续学习"),
+          onClick: toggle,
+        },
+        h(Icon, { name: "spark", size: 14 }),
+        t("学习"),
       );
     }
 
@@ -1543,6 +1630,11 @@ window.__ModuleLoader__.load({
         { name: "main", key: "continue-learning" },
         () => h(Workbench),
       )));
+      attempt("composer-toggle", () => ctx.slots.inject("conversation.input.left", () => ctx.slots.register({
+        name: "conversation.input.left",
+        id: "continue-learning-toggle",
+        order: 40,
+      }, () => h(ToggleButton))));
       attempt("command", () => ctx.inject(["commandUi"], (scope) => {
         const command = scope.get?.("commandUi") ?? scope.commandUi;
         if (!command || typeof command.register !== "function") {

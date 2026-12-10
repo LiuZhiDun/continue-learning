@@ -770,6 +770,7 @@ M3 收敛建议：先做"今日 + 复习 + 收尾 + 设置"四屏 + 知识页审
 - `project` 优先**显式传入**；省略时按「本会话绑定 → 工作区目录名 → `config.project.default`」解析；空值 = 通用区。
 - 会话开始解析 project：显式 → 工作区目录名（如 `hot100`）→ `config.project.default` → 最近绑定；仍无法确定时 agent 必须问一句"这次在哪个项目"，不猜。
 - 全局配置：`~/.continue-learning/global.json` 只保存插件系统级配置（外观、语言、背景、调试开关与「最近使用的项目名」展示兜底），实现集中在 `src/core/global.mjs`；旧版 `shared.json` / `ui-state.json` 在首次读取时自动迁移。学习数据、卡片、复习记录一律不写这个目录。
+- 启停：每个工作区有一个用户开关（输入框左侧「学习」）；启用登记在全局 `workspaces`，关闭只写登记、不删数据。未启用时侧栏只给“一键启用”，不做“初始化”提示；首次真正启用或调用工具时才惰性创建 `.continue-learning/`。
 - 学习目录：工作区有 `.continue-learning/` 标记时，产物位置由 `config.project.artifacts` 决定——`state`（默认，`<工作区>/.continue-learning/learning/`）、`workspace`（`<工作区>/learning/`）、`root`（`<工作区>/` 本身）；也可用 `config.project.artifactsDir` 指定绝对路径，或用 `cl_learning_home` 把项目绑定到独立学习目录（可另指 `source` 源码仓，两者分离）。
 - 学习目录分层：`00-index.md`（总索引）/ `10-knowledge/`（概念）/ `20-projects/`（项目理解）/ `30-problems/`（题目解法）/ `90-reviews/`（复盘）；脚手架只建缺失文件、不覆盖。
 - 今日页提供"最近项目"下拉（M1）；切换只影响新会话，不中途改本轮 project。

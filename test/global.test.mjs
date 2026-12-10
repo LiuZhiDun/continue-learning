@@ -6,6 +6,7 @@ import test from "node:test";
 import {
   readGlobal, setGlobalValue, readLastProject, rememberLastProject,
   saveGlobalBackground, readGlobalBackground, clearGlobalBackground, globalDir,
+  getWorkspaceEnabled, setWorkspaceEnabled,
 } from "../src/core/global.mjs";
 
 function tempDir() {
@@ -58,4 +59,22 @@ test("背景图存在全局目录并可清除", () => {
   clearGlobalBackground();
   assert.equal(readGlobalBackground(), null);
   assert.equal(fs.existsSync(path.join(globalDir(), "background.bin")), false);
+});
+
+test("工作区启停登记在全局，默认 undefined", () => {
+  tempDir();
+  assert.equal(getWorkspaceEnabled("/tmp/proj-a"), undefined);
+  setWorkspaceEnabled("/tmp/proj-a", false);
+  assert.equal(getWorkspaceEnabled("/tmp/proj-a"), false);
+  setWorkspaceEnabled("/tmp/proj-a", true);
+  assert.equal(getWorkspaceEnabled("/tmp/proj-a"), true);
+  assert.equal(getWorkspaceEnabled("/tmp/proj-b"), undefined, "登记按工作区隔离");
+});
+
+test("工作区启停登记不碰学习数据文件", () => {
+  const dir = tempDir();
+  setWorkspaceEnabled("/tmp/proj-c", true);
+  const files = fs.readdirSync(dir);
+  assert.deepEqual(files.sort(), ["global.json"]);
+  assert.equal(getWorkspaceEnabled("/tmp/proj-c"), true);
 });
