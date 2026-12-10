@@ -1,3 +1,4 @@
+import fs from "node:fs";
 import { mkdtemp } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -5,6 +6,11 @@ import { openStore } from "../src/core/store.mjs";
 
 export const NOW = new Date("2026-12-09T20:00:00+08:00");
 export const DAY = 86400000;
+
+// 所有测试把共享配置目录指到临时目录，避免写用户真实 ~/.continue-learning。
+if (!process.env.CONTINUE_LEARNING_GLOBAL_DIR) {
+  process.env.CONTINUE_LEARNING_GLOBAL_DIR = fs.mkdtempSync(path.join(os.tmpdir(), "cl-global-"));
+}
 
 export async function tempStore() {
   const dir = await mkdtemp(path.join(os.tmpdir(), "cl-test-"));

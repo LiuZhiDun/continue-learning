@@ -40,9 +40,38 @@ export const MARKER = ".continue-learning";
 /** 工作区本地化时，学习产物放在状态目录下的这个子目录。 */
 export const ARTIFACTS_SUBDIR = "learning";
 
-/** 全局状态目录：所有工作区共享的兜底 store（工作区没有 `.continue-learning/` 时用）。 */
+/** 全局目录（`~/.continue-learning/`）：只放跨工作区共享的插件配置（外观、语言等），不放学习数据。 */
 export function globalStateDir() {
+  const override = process.env.CONTINUE_LEARNING_GLOBAL_DIR;
+  if (override && String(override).trim()) return path.resolve(expandHome(String(override).trim()));
   return path.join(os.homedir(), MARKER);
+}
+
+export const SHARED_CONFIG_FILE = "shared.json";
+/** 允许全局共享的配置键（其余一律跟随工作区）。 */
+export const SHARED_KEYS = new Set(["ui.theme", "ui.mode", "ui.custom", "ui.veil", "ui.backgroundFit"]);
+
+/** @returns {{ui?: Record<string, any>}} */
+export function readSharedConfig() {
+  const file = path.join(globalStateDir(), SHARED_CONFIG_FILE);
+  try {
+    const parsed = JSON.parse(fs.readFileSync(file, "utf8"));
+    return parsed && typeof parsed === "object" ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+/** 合并写入共享配置（原子写）；目录不存在时创建。 */
+export function writeSharedConfig(patch) {
+  const dir = globalStateDir();
+  fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+  const next = { ...readSharedConfig(), ...patch };
+  const file = path.join(dir, SHARED_CONFIG_FILE);
+  const tmp = `${file}.tmp`;
+  fs.writeFileSync(tmp, JSON.stringify(next, null, 2) + "\n", { mode: 0o600 });
+  fs.renameSync(tmp, file);
+  return next;
 }
 
 /** 确保目录存在且可读写（0700）。 */
@@ -66,8 +95,8 @@ export function expandHome(value) {
 }
 
 /**
- * 状态目录解析：插件配置/环境变量 → 工作区内的 `.continue-learning/` 目录本身 →
- * 全局 `~/.continue-learning/`（工作区未本地化时的共享 store）。
+ * 状态目录解析：插件配置/环境变量 → 工作区内的 `.continue-learning/` 目录本身；
+ * 都没有时返回 null（不再回退全局目录，全局目录只放共享配置）。
  * @param {{env?: Record<string,string|undefined>, pluginConfig?: {stateDir?: string}, cwd?: string}} [opts]
  */
 export function resolveStateDir(opts = {}) {
@@ -85,9 +114,9 @@ export function resolveStateDir(opts = {}) {
       return marker;
     }
   } catch {
-    // 标记不可用：用全局 store。
+    // 标记不可用：返回 null，由调用方按需在工作区初始化（不回落全局目录）。
   }
-  return globalStateDir();
+  return null;
 }
 
 /**
@@ -114,7 +143,6 @@ export function defaultArtifactsDir(stateDir, config = {}) {
   const resolved = path.resolve(stateDir);
   const explicit = config?.project?.artifactsDir;
   if (explicit && String(explicit).trim()) return path.resolve(expandHome(String(explicit).trim()));
-  if (resolved === globalStateDir()) return path.join(resolved, ARTIFACTS_SUBDIR);
   if (path.basename(resolved) !== MARKER) return null;
   const workspace = path.dirname(resolved);
   const mode = config?.project?.artifacts ?? "state";
@@ -144,6 +172,10 @@ export function loadConfig(dir) {
     if (Number(parsed.schemaVersion) !== 1) {
       warnings.push(`config.schemaVersion=${parsed.schemaVersion} 与当前实现不一致，按默认值继续`);
     }
+  }
+  const shared = readSharedConfig();
+  if (shared?.ui && typeof shared.ui === "object") {
+    config.ui = { ...(config.ui ?? {}), ...shared.ui };
   }
   return { config, warnings, exists: parsed !== null };
 }
@@ -274,6 +306,10 @@ function validateSetting(key, value, spec) {
  * @param {ReturnType<import("./store.mjs").Store>} store
  * @param {{key: string, value: any, confirm?: boolean}} input
  */
+function uiPatch(key, parsed) {
+  return { [key.slice(3)]: parsed };
+}
+
 export function setConfigValue(store, { key, value, confirm = false }) {
   const spec = Object.prototype.hasOwnProperty.call(SETTINGS_SPEC, key) ? SETTINGS_SPEC[key] : null;
   if (!spec) throw new ClError(ERROR_CODES.VALIDATE, `未知配置键：${key}`);
@@ -284,7 +320,14 @@ export function setConfigValue(store, { key, value, confirm = false }) {
   if (spec.sensitive && parsed === true && confirm !== true) {
     throw new ClError(ERROR_CODES.VALIDATE, `${key}=true 是敏感项，需要 confirm: true`);
   }
+  if (SHARED_KEYS.has(key)) {
+    writeSharedConfig({ ui: { ...(readSharedConfig().ui ?? {}), ...uiPatch(key, parsed) } });
+    const merged = { ...(store.config.ui ?? {}), ...uiPatch(key, parsed) };
+    store.config = { ...store.config, ui: merged };
+    return { ok: true, key, value: parsed };
+  }
   const next = structuredClone(store.config);
+  delete next.ui;
   if (key === "project.default") {
     next.project = { ...next.project, default: parsed };
   } else if (key === "project.subdir") {

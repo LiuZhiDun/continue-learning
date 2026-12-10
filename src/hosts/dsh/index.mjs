@@ -6,7 +6,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { defineTool } from "@deepseek-ai/dsh-tools";
 import { ClError, ERROR_CODES, normalizeProject } from "../../contracts.mjs";
-import { resolveStateDir, ensureDir, defaultArtifactsDir, globalStateDir, setConfigValue, SETTINGS_SPEC } from "../../core/config.mjs";
+import { resolveStateDir, ensureStateDir, defaultArtifactsDir, setConfigValue, SETTINGS_SPEC } from "../../core/config.mjs";
 import { openStore } from "../../core/store.mjs";
 import { lastProject, rememberProject } from "../../core/ui-memory.mjs";
 import { addCards, rescheduleCards } from "../../core/cards.mjs";
@@ -92,10 +92,6 @@ function resolveProjectFor(store, exec, explicit) {
   if (!project) {
     const bound = store.scopeProject(sessionId);
     if (typeof bound === "string" && bound !== "") project = bound;
-  }
-  if (!project && store.dir === globalStateDir()) {
-    // 全局库只放「未配置项目」：不再按目录名派生项目，避免不同目录/工作区在全局库里互相串味。
-    project = "default";
   }
   if (!project) {
     const cwd = sessionCwd(exec);
@@ -280,17 +276,20 @@ function createService(config = {}) {
     const cwd = sessionCwd(exec);
     if (cwd) lastCwd = cwd;
     const dir = resolveStateDir({ pluginConfig: config, cwd: cwd || process.cwd() });
-    if (fs.existsSync(dir)) return openAt(dir);
-    // 只读场景（如每日提醒）不创建目录；真正用时才建。
+    if (dir && fs.existsSync(dir)) return openAt(dir);
+    // 只读场景（如每日提醒/侧栏）不创建目录；真正用时才在工作区初始化。
     if (options.init === false) throw missingDir();
-    return openAt(ensureDir(dir));
+    if (!cwd) throw missingDir();
+    return openAt(ensureStateDir(cwd));
   }
 
-  async function readyWithCwd(cwd) {
+  async function readyWithCwd(cwd, options = {}) {
     if (cwd) lastCwd = cwd;
     const dir = resolveStateDir({ pluginConfig: config, cwd: cwd || process.cwd() });
-    if (fs.existsSync(dir)) return openAt(dir);
-    return openAt(ensureDir(dir));
+    if (dir && fs.existsSync(dir)) return openAt(dir);
+    if (options.init === false) return null;
+    if (!cwd) return null;
+    return openAt(ensureStateDir(cwd));
   }
 
   function lastWorkspaceCwd() {
@@ -1241,9 +1240,8 @@ function registerUiRoute(sctx, service) {
         ? normalizeProject(path.basename(body.cwd.trim().replace(/[\\/]+$/, "")))
         : null;
       // 不跨工作区兜底：不认识的会话不拿「最近项目」冒充，否则会把别的工作区的项目带过来。
-      const globalStore = store.dir === globalStateDir();
-      let project = explicit ?? bound ?? (globalStore ? "default" : cwdBase) ?? store.config.project?.default ?? null;
-      let scopeSource = explicit ? "explicit" : bound ? "session" : globalStore ? "global" : cwdBase ? "cwd" : "default";
+      let project = explicit ?? bound ?? cwdBase ?? store.config.project?.default ?? null;
+      let scopeSource = explicit ? "explicit" : bound ? "session" : cwdBase ? "cwd" : "default";
       if (!project) {
         // UI 拿不到会话 id/工作区时，允许跟随 15 分钟内刚发生的工具活动（非全局最近项目）。
         const hint = store.readActivity?.();
