@@ -870,7 +870,6 @@ window.__ModuleLoader__.load({
       ["pages", "知识页", "book"],
       ["errors", "错题", "alert"],
       ["trends", "趋势", "chart"],
-      ["look", "全局设置", "spark"],
       ["settings", "工作区设置", "sliders"],
       ["finish", "收尾", "flag"],
     ];
@@ -1355,7 +1354,7 @@ window.__ModuleLoader__.load({
           }));
         } catch {}
       }, [data?.ui?.theme, data?.ui?.veil, data?.ui?.background]);
-      const labels = Object.fromEntries(WB_NAV.map(([key, label]) => [key, label]));
+      const labels = { ...Object.fromEntries(WB_NAV.map(([key, label]) => [key, label])), look: t("全局设置") };
       const subs = {
         today: t("今天到期多少、目标到哪了"),
         review: t("在对话里一张张过"),
@@ -1420,8 +1419,9 @@ window.__ModuleLoader__.load({
                   : following === "cwd"
                     ? h("span", { className: "cl-muted", style: { fontSize: 11.5 } }, t("跟随工作区"))
                     : null,
-                h(LangToggle, null),
                 h(Btn, { variant: "ghost", icon: "refresh", onClick: () => load("") }, t("刷新")),
+                h(Btn, { variant: "ghost", icon: "spark", onClick: () => setScreen("look") }, t("全局设置")),
+                h(LangToggle, null),
               ),
             ),
             data?.initialized === false && screen !== "appearance"
