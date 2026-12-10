@@ -238,6 +238,90 @@ window.__ModuleLoader__.load({
         --cl-warm: #f2c777;
         --cl-track: rgba(255, 255, 255, .08);
       }
+      /* ---- 主题：8 套内置 + 自定义。变量只落在 .cl-root 上，不碰宿主全局。 ---- */
+      .cl-root[data-cl-theme] {
+        background: var(--cl-bg, transparent);
+        background-image: linear-gradient(var(--cl-veil, transparent), var(--cl-veil, transparent)), var(--cl-bg-image, none);
+        background-size: cover; background-position: center; background-attachment: local;
+      }
+      .cl-root[data-cl-theme="dsh"][data-cl-mode="light"] {
+        --cl-bg:#f6f8fb; --cl-surface:#ffffff; --cl-surface2:#eef2f7;
+        --cl-border:rgba(24,48,84,.10); --cl-fg:#1b2433; --cl-muted:#55637a; --cl-faint:#78859a;
+        --cl-accent:#2f6fd0; --cl-accent-ink:#ffffff; --cl-accent-dim:rgba(47,111,208,.10); --cl-track:rgba(16,32,64,.08);
+      }
+      .cl-root[data-cl-theme="dsh"][data-cl-mode="dark"] {
+        --cl-bg:#14181f; --cl-surface:#1c2129; --cl-surface2:#252b34;
+        --cl-border:rgba(255,255,255,.09); --cl-fg:#e8edf5; --cl-muted:#9aa6b6; --cl-faint:#77839a;
+        --cl-accent:#6fa8f5; --cl-accent-ink:#0a1626; --cl-accent-dim:rgba(111,168,245,.12); --cl-track:rgba(255,255,255,.08);
+      }
+      .cl-root[data-cl-theme="glass"][data-cl-mode="light"] {
+        --cl-bg:#eaf0f6; --cl-surface:rgba(255,255,255,.78); --cl-surface2:rgba(255,255,255,.55);
+        --cl-border:rgba(90,110,140,.18); --cl-fg:#23303f; --cl-muted:#586a80; --cl-faint:#71839a;
+        --cl-accent:#cc4520; --cl-accent-ink:#ffffff; --cl-accent-dim:rgba(204,69,32,.10); --cl-track:rgba(35,48,63,.10);
+      }
+      .cl-root[data-cl-theme="glass"][data-cl-mode="dark"] {
+        --cl-bg:#101826; --cl-surface:rgba(255,255,255,.08); --cl-surface2:rgba(255,255,255,.05);
+        --cl-border:rgba(255,255,255,.14); --cl-fg:#eaf2fb; --cl-muted:#a9b8ca; --cl-faint:#8596ab;
+        --cl-accent:#e86b45; --cl-accent-ink:#1c0d07; --cl-accent-dim:rgba(232,107,69,.14); --cl-track:rgba(255,255,255,.10);
+      }
+      .cl-root[data-cl-theme="nightgold"][data-cl-mode="light"] {
+        --cl-bg:#f5f1e8; --cl-surface:#ffffff; --cl-surface2:#efe8da;
+        --cl-border:rgba(138,107,47,.20); --cl-fg:#201a10; --cl-muted:#5f5645; --cl-faint:#7d725d;
+        --cl-accent:#8a6b2f; --cl-accent-ink:#ffffff; --cl-accent-dim:rgba(138,107,47,.10); --cl-track:rgba(32,26,16,.08);
+      }
+      .cl-root[data-cl-theme="nightgold"][data-cl-mode="dark"] {
+        --cl-bg:#0e0e10; --cl-surface:#17171a; --cl-surface2:#1f1f23;
+        --cl-border:rgba(201,168,106,.22); --cl-fg:#efe6d6; --cl-muted:#a99f8c; --cl-faint:#8a8070;
+        --cl-accent:#c9a86a; --cl-accent-ink:#161208; --cl-accent-dim:rgba(201,168,106,.14); --cl-track:rgba(255,255,255,.08);
+      }
+      .cl-root[data-cl-theme="nightgold"] .cl-h1, .cl-root[data-cl-theme="autumn"] .cl-h1 {
+        font-family:"Songti SC","Noto Serif SC","Source Han Serif SC",serif; font-weight:500;
+      }
+      .cl-root[data-cl-theme="paper"][data-cl-mode="light"] {
+        --cl-bg:#fafaf9; --cl-surface:#ffffff; --cl-surface2:#f4f4f2;
+        --cl-border:rgba(24,24,27,.10); --cl-fg:#18181b; --cl-muted:#5a5a63; --cl-faint:#8a8a93;
+        --cl-accent:#18181b; --cl-accent-ink:#ffffff; --cl-accent-dim:rgba(24,24,27,.06); --cl-track:rgba(24,24,27,.08);
+      }
+      .cl-root[data-cl-theme="paper"][data-cl-mode="dark"] {
+        --cl-bg:#121214; --cl-surface:#1b1b1e; --cl-surface2:#232327;
+        --cl-border:rgba(255,255,255,.09); --cl-fg:#ececef; --cl-muted:#a0a0a8; --cl-faint:#7b7b84;
+        --cl-accent:#f2f2f5; --cl-accent-ink:#101014; --cl-accent-dim:rgba(255,255,255,.08); --cl-track:rgba(255,255,255,.08);
+      }
+      .cl-root[data-cl-theme="bluehour"][data-cl-mode="light"] {
+        --cl-bg:linear-gradient(180deg,#f5f8fc 0%,#eef3f9 62%,#e4ebf3 100%);
+        --cl-surface:rgba(255,255,255,.86); --cl-surface2:#eef3f9;
+        --cl-border:rgba(110,135,160,.22); --cl-fg:#1f2b3d; --cl-muted:#5e6e84; --cl-faint:#7c8ba0;
+        --cl-accent:#a9521f; --cl-accent-ink:#ffffff; --cl-accent-dim:rgba(169,82,31,.10); --cl-track:rgba(31,43,61,.08);
+        --cl-warm:#3e6e9e;
+      }
+      .cl-root[data-cl-theme="bluehour"][data-cl-mode="dark"] {
+        --cl-bg:linear-gradient(180deg,#070e20 0%,#0d1a34 38%,#1a2c4e 68%,#324660 88%,#4b3d34 100%);
+        --cl-surface:rgba(255,255,255,.08); --cl-surface2:rgba(255,255,255,.05);
+        --cl-border:rgba(255,255,255,.14); --cl-fg:#eaf0fa; --cl-muted:#9fb2cc; --cl-faint:#7c8fa8;
+        --cl-accent:#f0a96b; --cl-accent-ink:#24160a; --cl-accent-dim:rgba(240,169,107,.14); --cl-track:rgba(255,255,255,.10);
+        --cl-warm:#9fc3e8;
+      }
+      .cl-root[data-cl-theme="snow"][data-cl-mode="light"] {
+        --cl-bg:linear-gradient(180deg,#f7fafd 0%,#eef4fa 100%);
+        --cl-surface:#ffffff; --cl-surface2:#f1f6fb;
+        --cl-border:rgba(110,140,170,.18); --cl-fg:#22303f; --cl-muted:#5f7288; --cl-faint:#7f92a8;
+        --cl-accent:#3e6e9e; --cl-accent-ink:#ffffff; --cl-accent-dim:rgba(62,110,158,.10); --cl-track:rgba(34,48,63,.08);
+      }
+      .cl-root[data-cl-theme="snow"][data-cl-mode="dark"] {
+        --cl-bg:#121a24; --cl-surface:rgba(255,255,255,.07); --cl-surface2:rgba(255,255,255,.05);
+        --cl-border:rgba(255,255,255,.12); --cl-fg:#eaf2fb; --cl-muted:#a3b4c8; --cl-faint:#7f92a8;
+        --cl-accent:#7fb2de; --cl-accent-ink:#0a1626; --cl-accent-dim:rgba(127,178,222,.14); --cl-track:rgba(255,255,255,.09);
+      }
+      .cl-root[data-cl-theme="autumn"][data-cl-mode="light"] {
+        --cl-bg:#f8f2e8; --cl-surface:#fffdf8; --cl-surface2:#f2e9db;
+        --cl-border:rgba(180,86,46,.16); --cl-fg:#2a2018; --cl-muted:#6a5a4a; --cl-faint:#8a7866;
+        --cl-accent:#b4562e; --cl-accent-ink:#ffffff; --cl-accent-dim:rgba(180,86,46,.10); --cl-track:rgba(42,32,24,.08);
+      }
+      .cl-root[data-cl-theme="autumn"][data-cl-mode="dark"] {
+        --cl-bg:#1a1410; --cl-surface:#241b16; --cl-surface2:#2c221b;
+        --cl-border:rgba(208,122,78,.20); --cl-fg:#f1e5d8; --cl-muted:#bda895; --cl-faint:#9a8774;
+        --cl-accent:#d07a4e; --cl-accent-ink:#1f130c; --cl-accent-dim:rgba(208,122,78,.14); --cl-track:rgba(255,255,255,.08);
+      }
       .cl-root * { box-sizing: border-box; }
       .cl-root ::selection { background: var(--cl-accent-dim); }
       .cl-brand { display: flex; align-items: center; gap: 9px; min-width: 0; }
@@ -662,6 +746,7 @@ window.__ModuleLoader__.load({
       ["pages", "知识页", "book"],
       ["errors", "错题", "alert"],
       ["trends", "趋势", "chart"],
+      ["look", "外观", "spark"],
       ["settings", "设置", "sliders"],
       ["finish", "收尾", "flag"],
     ];
@@ -840,6 +925,155 @@ window.__ModuleLoader__.load({
       return { project, following, setProject, state, toast, load, onCopy };
     }
 
+    const THEMES = [
+      ["auto", "自动", "跟随 DSH", ["#eef2f7", "#ffffff", "#2f6fd0", "#c9a86a"]],
+      ["dsh", "DSH 适配", "中性灰 · 一点蓝", ["#f6f8fb", "#ffffff", "#2f6fd0", "#1b2433"]],
+      ["glass", "玻璃质感", "柔光 · 毛玻璃", ["#eaf0f6", "#ffffff", "#cc4520", "#23303f"]],
+      ["nightgold", "夜色金线", "近黑 · 香槟金", ["#0e0e10", "#17171a", "#c9a86a", "#efe6d6"]],
+      ["paper", "极简纸白", "细线 · 黑白", ["#fafaf9", "#ffffff", "#18181b", "#5a5a63"]],
+      ["bluehour", "蓝调时刻", "日落后 · 冻住的雾", ["#0d1a34", "#1a2c4e", "#f0a96b", "#9fb2cc"]],
+      ["snow", "雪原清晨", "空旷 · 一点暖光", ["#f7fafd", "#ffffff", "#3e6e9e", "#d9a05b"]],
+      ["autumn", "秋日落叶", "羊皮纸 · 赭色", ["#f8f2e8", "#fffdf8", "#b4562e", "#2a2018"]],
+      ["custom", "自定义", "调色板", ["#16233f", "#070e20", "#f0a96b", "#eaf0fa"]],
+    ];
+
+    function hostDark() {
+      try { return document.body.hasAttribute("data-ds-dark-theme"); } catch { return false; }
+    }
+
+    function resolveMode(ui) {
+      const mode = ui?.mode;
+      if (mode === "light" || mode === "dark") return mode;
+      return hostDark() ? "dark" : "light";
+    }
+
+    function inkFor(hex) {
+      const m = /^#([0-9a-f]{6})$/i.exec(hex ?? "");
+      if (!m) return "#ffffff";
+      const n = parseInt(m[1], 16);
+      const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+      const luminance = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+      return luminance > 0.62 ? "#101014" : "#ffffff";
+    }
+
+    function themeProps(ui) {
+      const theme = ui?.theme ?? "auto";
+      const mode = resolveMode(ui);
+      const attrs = { "data-cl-theme": theme, "data-cl-mode": mode };
+      const style = {};
+      if (theme === "custom" && ui?.custom) {
+        const c = ui.custom;
+        if (c.bg) style["--cl-bg"] = c.bg;
+        if (c.surface) style["--cl-surface"] = c.surface;
+        if (c.text) style["--cl-fg"] = c.text;
+        if (c.accent) { style["--cl-accent"] = c.accent; style["--cl-accent-ink"] = inkFor(c.accent); }
+        style["--cl-veil"] = mode === "dark" ? "rgba(0,0,0,.25)" : "rgba(255,255,255,.15)";
+      }
+      if (ui?.background) {
+        style["--cl-bg-image"] = 'url("' + "/api/continue-learning/background?v=" + Date.now() + '")';
+        style["--cl-veil"] = mode === "dark" ? "rgba(6,10,18,.55)" : "rgba(255,255,255,.62)";
+      }
+      return { attrs, style };
+    }
+
+    function ScreenAppearance({ data, onSaved }) {
+      const ui = data?.ui ?? {};
+      const [saving, setSaving] = useState(false);
+      const [custom, setCustom] = useState(ui.custom ?? { bg: "#070e20", surface: "#16233f", text: "#eaf0fa", accent: "#f0a96b" });
+      const [toast, setToast] = useState("");
+      const save = async (patch) => {
+        setSaving(true);
+        try {
+          const response = await fetch("/api/continue-learning/theme", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify(patch),
+          });
+          const payload = await response.json();
+          if (!payload || payload.ok !== true) throw new Error(payload?.error?.message ?? t("保存失败"));
+          setToast(t("已保存"));
+          await onSaved?.();
+        } catch (error) {
+          setToast(String(error?.message ?? error));
+        } finally {
+          setSaving(false);
+          setTimeout(() => setToast(""), 2500);
+        }
+      };
+      const onFile = (event) => {
+        const file = event.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => save({ backgroundDataUrl: String(reader.result) });
+        reader.readAsDataURL(file);
+      };
+      return h(
+        Card,
+        null,
+        h(Kicker, null, t("外观")),
+        h("p", { className: "cl-muted", style: { margin: "4px 0 12px", fontSize: 12 } },
+          t("主题只作用于持续学习自己的界面；自动模式跟随 DSH 深浅。")),
+        h("div", { style: { display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 8 } },
+          THEMES.map(([key, name, caption, swatches]) =>
+            h("button", {
+              key,
+              type: "button",
+              className: "cl-btn",
+              "data-on": (ui.theme ?? "auto") === key ? "1" : "0",
+              disabled: saving,
+              onClick: () => save({ theme: key }),
+              style: {
+                flexDirection: "column", alignItems: "stretch", gap: 6, padding: "9px 10px",
+                borderRadius: 10, opacity: saving ? 0.7 : 1,
+                boxShadow: (ui.theme ?? "auto") === key ? "inset 0 0 0 1px var(--cl-accent)" : "none",
+              },
+            },
+              h("span", { style: { display: "flex", gap: 4 } },
+                swatches.map((color, index) =>
+                  h("span", { key: index, style: { width: 14, height: 14, borderRadius: 4, background: color, boxShadow: "inset 0 0 0 1px rgba(0,0,0,.12)" } }))),
+              h("span", { style: { fontSize: 12, fontWeight: 600, textAlign: "left" } }, t(name)),
+              h("span", { className: "cl-faint", style: { fontSize: 11, textAlign: "left", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" } }, t(caption)))),
+        ),
+        h("div", { style: { display: "flex", alignItems: "center", gap: 8, marginTop: 12 } },
+          h("span", { className: "cl-faint", style: { fontSize: 12 } }, t("深浅")),
+          h("div", { className: "cl-seg", style: { width: 190 } },
+            [["auto", t("自动")], ["light", t("浅色")], ["dark", t("深色")]].map(([mode, label]) =>
+              h("button", { key: mode, type: "button", "data-on": (ui.mode ?? "auto") === mode ? "1" : "0", disabled: saving, onClick: () => save({ mode }) }, label)))),
+        (ui.theme === "custom")
+          ? h("div", { style: { marginTop: 12 } },
+              h(Kicker, null, t("调色板")),
+              [["bg", "#070e20"], ["surface", "#16233f"], ["text", "#eaf0fa"], ["accent", "#f0a96b"]].map(([key, fallback]) =>
+                h("div", { key, style: { display: "flex", alignItems: "center", gap: 8, marginTop: 6 } },
+                  h("span", { style: { fontSize: 12, width: 60, color: "var(--cl-muted)" } }, key),
+                  h("input", {
+                    type: "color", value: custom[key] ?? fallback, disabled: saving,
+                    onChange: (event) => setCustom({ ...custom, [key]: event.target.value }),
+                    style: { width: 26, height: 24, padding: 0, border: "1px solid var(--cl-border)", borderRadius: 6, background: "transparent" },
+                  }),
+                  h("input", {
+                    type: "text", value: custom[key] ?? fallback, disabled: saving,
+                    onChange: (event) => setCustom({ ...custom, [key]: event.target.value }),
+                    style: { flex: 1, minWidth: 0, background: "var(--cl-surface2)", border: "1px solid var(--cl-border)", borderRadius: 7, color: "var(--cl-fg)", font: "inherit", fontSize: 12, padding: "4px 8px" },
+                  }))),
+              h("div", { className: "cl-btns", style: { marginTop: 8 } },
+                h(Btn, { disabled: saving, onClick: () => save({ custom }) }, t("保存")),
+                h(Btn, { disabled: saving, onClick: () => { setCustom({ bg: "#070e20", surface: "#16233f", text: "#eaf0fa", accent: "#f0a96b" }); save({ custom: null }); } }, t("重置"))))
+          : null,
+        h("div", { style: { marginTop: 14 } },
+          h(Kicker, null, t("背景图")),
+          h("div", { style: { display: "flex", alignItems: "center", gap: 8, marginTop: 6 } },
+            h("label", { className: "cl-btn", style: { cursor: saving ? "default" : "pointer", opacity: saving ? 0.7 : 1 } },
+              t("选择图片"),
+              h("input", { type: "file", accept: "image/png,image/jpeg,image/webp", disabled: saving, onChange: onFile, style: { display: "none" } })),
+            ui.background
+              ? h(Btn, { disabled: saving, onClick: () => save({ clearBackground: true }) }, t("清除背景"))
+              : h("span", { className: "cl-faint", style: { fontSize: 11 } }, t("PNG / JPG · 建议 ≥1600px 宽"))),
+          h("p", { className: "cl-faint", style: { fontSize: 11, marginTop: 6 } },
+            t("背景会盖在底色上，并自动加一层压暗层保证文字可读。"))),
+        toast ? h("div", { className: "cl-toast" }, toast) : null,
+      );
+    }
+
     function Workbench({ openView, variant, sessionId }) {
       useLangTick();
       const narrow = variant === "sidebar";
@@ -853,12 +1087,13 @@ window.__ModuleLoader__.load({
         pages: t("已发布的理解与来源"),
         errors: t("总卡住的地方"),
         trends: t("这周的节奏与弱项"),
+        look: t("主题与背景"),
         settings: t("全部经由对话修改"),
         finish: t("把今天串起来"),
       };
       return h(
         "div",
-        { className: "cl-root cl-workbench" + (narrow ? " cl-wb-narrow" : "") },
+        { className: "cl-root cl-workbench" + (narrow ? " cl-wb-narrow" : ""), ...themeProps(data?.ui).attrs, style: themeProps(data?.ui).style },
         h("style", null, CSS),
         narrow
           ? h("div", { className: "cl-wb-top" },
@@ -927,6 +1162,7 @@ window.__ModuleLoader__.load({
                       screen === "pages" ? h(ScreenPages, { data, onCopy }) : null,
                       screen === "errors" ? h(ScreenErrors, { data }) : null,
                       screen === "trends" ? h(ScreenTrends, { data }) : null,
+                      screen === "look" ? h(ScreenAppearance, { data, onSaved: () => load("") }) : null,
                       screen === "settings" ? h(ScreenSettings, { data }) : null,
                       screen === "finish" ? h(ScreenFinish, { data, onCopy }) : null,
                     )

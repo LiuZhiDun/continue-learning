@@ -5,7 +5,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { defineTool } from "@deepseek-ai/dsh-tools";
-import { ClError, normalizeProject } from "../../contracts.mjs";
+import { ClError, ERROR_CODES, normalizeProject } from "../../contracts.mjs";
 import { resolveStateDir, setConfigValue, SETTINGS_SPEC } from "../../core/config.mjs";
 import { openStore } from "../../core/store.mjs";
 import { addCards, rescheduleCards } from "../../core/cards.mjs";
@@ -1223,6 +1223,12 @@ function registerUiRoute(sctx, service) {
           weekly,
           goal: scopedGoal,
           sessions: activeSessions,
+          ui: {
+            theme: store.config.ui?.theme ?? "auto",
+            mode: store.config.ui?.mode ?? "auto",
+            custom: store.config.ui?.custom ?? null,
+            background: Boolean(store.readBackground()),
+          },
           config: {
             readOnly: store.config.readOnly === true,
             dayStartHour: store.config.dayStartHour ?? 4,
@@ -1235,6 +1241,41 @@ function registerUiRoute(sctx, service) {
       });
     } catch (error) {
       return json({ ok: false, error: { code: error?.code ?? "E_INTERNAL", message: error?.message ?? "状态读取失败" } });
+    }
+  };
+
+  const themeHandler = async (request) => {
+    try {
+      const body = await request.json().catch(() => ({}));
+      const { store } = await service.ready();
+      if (body?.clearBackground === true) store.clearBackground();
+      let background = null;
+      if (typeof body?.backgroundDataUrl === "string" && body.backgroundDataUrl !== "") {
+        const match = /^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=]+)$/.exec(body.backgroundDataUrl);
+        if (!match) throw new ClError(ERROR_CODES.VALIDATE, "背景图必须是 PNG/JPEG/WebP 的 data URL");
+        const buffer = Buffer.from(match[2], "base64");
+        if (buffer.length > 4 * 1024 * 1024) throw new ClError(ERROR_CODES.VALIDATE, "背景图不能超过 4MB");
+        background = store.saveBackground(buffer, match[1]);
+      }
+      if (typeof body?.theme === "string") setConfigValue(store, { key: "ui.theme", value: body.theme });
+      if (typeof body?.mode === "string") setConfigValue(store, { key: "ui.mode", value: body.mode });
+      if (body && "custom" in body) setConfigValue(store, { key: "ui.custom", value: body.custom ?? null });
+      return json({ ok: true, value: { ui: store.config.ui, background: Boolean(store.readBackground()), saved: background } });
+    } catch (error) {
+      return json({ ok: false, error: { code: error?.code ?? "E_INTERNAL", message: error?.message ?? "主题保存失败" } });
+    }
+  };
+
+  const backgroundHandler = async () => {
+    try {
+      const { store } = await service.ready();
+      const image = store.readBackground();
+      if (!image) return new Response("not found", { status: 404 });
+      return new Response(image.buffer, {
+        headers: { "content-type": image.mime, "cache-control": "no-store" },
+      });
+    } catch {
+      return new Response("error", { status: 500 });
     }
   };
 
@@ -1274,10 +1315,29 @@ function registerUiRoute(sctx, service) {
         }),
         "continue-learning: ui log route",
       );
+      const themeRoute = scope.effect(
+        () => connection.fetch.register({
+          path: "/api/continue-learning/theme",
+          methods: ["POST"],
+          requestBody: "buffered",
+          fetch: themeHandler,
+        }),
+        "continue-learning: theme route",
+      );
+      const backgroundRoute = scope.effect(
+        () => connection.fetch.register({
+          path: "/api/continue-learning/background",
+          methods: ["GET"],
+          fetch: backgroundHandler,
+        }),
+        "continue-learning: background route",
+      );
       sctx.logger?.info?.("continue-learning: sidebar state route registered");
       dispose = () => {
         registered?.();
         logRegistered?.();
+        themeRoute?.();
+        backgroundRoute?.();
       };
       return () => dispose?.();
     });

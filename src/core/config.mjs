@@ -18,7 +18,21 @@ export const DEFAULT_CONFIG = Object.freeze({
   reminder: { enabled: true, time: "09:00", maxPerDay: 1 },
   pages: { enabled: true, exportDir: null },
   goals: null,
+  ui: { theme: "auto", mode: "auto", custom: null, background: false },
 });
+
+/** 可选主题；custom 使用 ui.custom 里的颜色。 */
+export const THEME_NAMES = Object.freeze([
+  "auto",
+  "dsh",
+  "glass",
+  "nightgold",
+  "paper",
+  "bluehour",
+  "snow",
+  "autumn",
+  "custom",
+]);
 
 export const CONFIG_FILE = "config.json";
 export const STATE_DIR_ENV = "CONTINUE_LEARNING_STATE_DIR";
@@ -118,6 +132,9 @@ export const SETTINGS_SPEC = Object.freeze({
   "project.default": { kind: "project" },
   "project.subdir": { kind: "string", min: 1, max: 64 },
   "reminder.enabled": { kind: "boolean" },
+  "ui.theme": { kind: "enum", values: THEME_NAMES },
+  "ui.mode": { kind: "enum", values: ["auto", "light", "dark"] },
+  "ui.custom": { kind: "customTheme" },
   goals: { kind: "goals" },
 });
 
@@ -154,6 +171,25 @@ function validateSetting(key, value, spec) {
         throw invalid("必须是项目名（≤64 字符）或 null");
       }
       return value.trim();
+    case "enum": {
+      const textValue = String(value ?? "").trim();
+      if (!spec.values.includes(textValue)) throw invalid(`必须是 ${spec.values.join(" / ")} 之一`);
+      return textValue;
+    }
+    case "customTheme": {
+      if (value === null) return null;
+      if (!isPlainObject(value)) throw invalid("必须是 {bg,surface,text,accent} 对象或 null");
+      const hex = /^#[0-9a-fA-F]{6}$/;
+      const out = {};
+      for (const name of ["bg", "surface", "text", "accent"]) {
+        if (value[name] == null) continue;
+        if (typeof value[name] !== "string" || !hex.test(value[name])) {
+          throw invalid(`${name} 必须是 #rrggbb；缺省项忽略`);
+        }
+        out[name] = value[name].toLowerCase();
+      }
+      return out;
+    }
     case "goals": {
       if (value === null) return null;
       if (!isPlainObject(value)) throw invalid("必须是对象或 null");
@@ -199,6 +235,8 @@ export function setConfigValue(store, { key, value, confirm = false }) {
     next.project = { ...next.project, subdir: parsed };
   } else if (key === "reminder.enabled") {
     next.reminder = { ...next.reminder, enabled: parsed };
+  } else if (key.startsWith("ui.")) {
+    next.ui = { ...next.ui, [key.slice(3)]: parsed };
   } else {
     next[key] = parsed;
   }

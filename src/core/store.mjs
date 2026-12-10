@@ -363,6 +363,51 @@ export class Store {
     return this.notesPath;
   }
 
+  /** 主题背景图：存在状态目录，避免把图片塞进 config.json。 */
+  get backgroundPath() {
+    return path.join(this.dir, "background.bin");
+  }
+
+  get backgroundMetaPath() {
+    return path.join(this.dir, "background.json");
+  }
+
+  /** @param {Buffer} buffer @param {string} mime */
+  saveBackground(buffer, mime) {
+    if (this.config.readOnly) fail(ERROR_CODES.READ_ONLY, "当前是只读模式，未写入背景图");
+    try {
+      fs.writeFileSync(this.backgroundPath, buffer, { mode: 0o600 });
+      fs.writeFileSync(this.backgroundMetaPath, JSON.stringify({ mime }), { mode: 0o600 });
+    } catch (error) {
+      throw new ClError(ERROR_CODES.STORE, `写入背景图失败：${error.message}`);
+    }
+    return { bytes: buffer.length, mime };
+  }
+
+  /** @returns {{buffer: Buffer, mime: string} | null} */
+  readBackground() {
+    try {
+      if (!fs.existsSync(this.backgroundPath)) return null;
+      const meta = fs.existsSync(this.backgroundMetaPath)
+        ? JSON.parse(fs.readFileSync(this.backgroundMetaPath, "utf8"))
+        : {};
+      return { buffer: fs.readFileSync(this.backgroundPath), mime: meta.mime ?? "image/png" };
+    } catch {
+      return null;
+    }
+  }
+
+  clearBackground() {
+    if (this.config.readOnly) fail(ERROR_CODES.READ_ONLY, "当前是只读模式，未清除背景图");
+    for (const file of [this.backgroundPath, this.backgroundMetaPath]) {
+      try {
+        if (fs.existsSync(file)) fs.rmSync(file);
+      } catch {
+        /* 清不掉不算致命 */
+      }
+    }
+  }
+
   /** 备份状态（导入/删除/迁移前）。 */
   backup(label = "manual") {
     const stamp = localIso(this.now()).replace(/[:+]/g, "-");
