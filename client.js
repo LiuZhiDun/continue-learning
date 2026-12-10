@@ -174,6 +174,25 @@ const EN = {
   "浅色": "Light",
   "深色": "Dark",
   "调色板": "Palette",
+  "跟随 DSH": "Follows DSH",
+  "DSH 适配": "DSH native",
+  "中性灰 · 一点蓝": "Neutral grey · a touch of blue",
+  "玻璃质感": "Glass",
+  "柔光 · 毛玻璃": "Soft light · frosted glass",
+  "夜色金线": "Night gold",
+  "近黑 · 香槟金": "Near-black · champagne gold",
+  "极简纸白": "Minimal paper",
+  "细线 · 黑白": "Hairline · black & white",
+  "蓝调时刻": "Blue hour",
+  "日落后 · 冻住的雾": "After sunset · frozen mist",
+  "雪原清晨": "Snowfield morning",
+  "空旷 · 一点暖光": "Open air · a warm light",
+  "秋日落叶": "Autumn leaves",
+  "羊皮纸 · 赭色": "Parchment · ochre",
+  "自定义": "Custom",
+  "这周还没复习；从 3 张到期卡开始就够了。": "No reviews yet this week — start with 3 due cards.",
+  "这周比较均匀；保持节奏即可。": "A steady week — keep the rhythm.",
+  "弱项集中在「{0}」，下周优先复习。": "Weak spots cluster around “{0}” — review it first next week.",
   "保存": "Save",
   "重置": "Reset",
   "背景图": "Background",
@@ -873,6 +892,15 @@ window.__ModuleLoader__.load({
       );
     }
 
+    function localizeRec(line) {
+      const text = String(line ?? "");
+      if (text.startsWith("这周还没复习")) return t("这周还没复习；从 3 张到期卡开始就够了。");
+      if (text.startsWith("这周比较均匀")) return t("这周比较均匀；保持节奏即可。");
+      const match = /「(.+?)」/.exec(text);
+      if (text.startsWith("弱项集中在") && match) return t("弱项集中在「{0}」，下周优先复习。", [match[1]]);
+      return text;
+    }
+
     function ScreenTrends({ data }) {
       const weekly = data.weekly ?? { days: [], totals: {}, weakTags: [], recommendations: [] };
       const days = weekly.days ?? [];
@@ -905,7 +933,7 @@ window.__ModuleLoader__.load({
                 (weekly.weakTags ?? []).map((item) => h(Chip, { key: item.tag, tone: "warm" }, `#${item.tag} × ${item.count}`))),
           (weekly.recommendations ?? []).map((line, index) =>
             h("div", { key: index, className: "cl-muted", style: { fontSize: 12.5, padding: "3px 0 3px 16px", position: "relative" } },
-              h("span", { style: { position: "absolute", left: 0, color: "var(--cl-accent)" } }, "·"), line)),
+              h("span", { style: { position: "absolute", left: 0, color: "var(--cl-accent)" } }, "·"), localizeRec(line))),
         ),
       );
     }
