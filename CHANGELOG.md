@@ -9,6 +9,17 @@
 
 暂无。
 
+## [0.4.3-rc.17] - 2026-12-10
+
+### 新增
+- 工作区本地化：在工作区根放一个空的 `.continue-learning/` 目录，该目录即状态目录——卡、日志、页面、设置与学习产物（`learning/` 子目录）全部跟着工作区走；没有标记时仍用 `~/.continue-learning/`。
+- `cl_learning_home` 的 `dir` 可省略（本地化工作区自动落到 `.continue-learning/learning/`）；`cl_page_export` 同理。
+- 新增 `test/state-dir.test.mjs`（标记目录、回退、显式覆盖、产物路径）。
+
+### 变更
+- 状态目录解析：标记是**目录** `.continue-learning/` 本身，而不是工作区根（旧行为把状态文件直接撒在工作区根）。
+- 设计文档同步：DESIGN §5.1/§7.3/§17.2、README 状态说明。
+
 ## [0.4.3-rc.16] - 2026-12-10
 
 ### 变更

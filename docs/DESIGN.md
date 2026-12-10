@@ -1,6 +1,6 @@
 # continue-learning · 方案设计
 
-> 版本 0.4.3-rc.16 · 2026-12-10 · 状态：评审稿（待评审）
+> 版本 0.4.3-rc.17 · 2026-12-10 · 状态：评审稿（待评审）
 > 版本约定：文档与项目**共用同一个版本号**（npm semver：`MAJOR.MINOR.PATCH`，预发布 `-rc.N`）；发布时同步更新全部文档头，文档不单独递增。0.x 阶段 minor 视为不兼容变更，patch 为修订；评审通过并冻结 M0 基线后进入 1.0.0。详见 §17.3。
 > 界面级设计见 [ui-design.md](ui-design.md)；开发与版本规范见 [CONVENTIONS.md](CONVENTIONS.md)。本文是唯一设计主文档，其他文档以本文为准。
 
@@ -303,12 +303,13 @@ Page = 一篇可通读的主题页；是知识组织单元，不是课程、不�
 ### 5.1 位置解析（三级）
 
 1. `CONTINUE_LEARNING_STATE_DIR`（或插件配置 `stateDir`）；
-2. 项目内标记文件 `.continue-learning`（可写时优先，内容为空即可）；
+2. 工作区内的目录标记 `.continue-learning/`——该目录**本身就是状态目录**：卡片、日志、页面、设置都在里面，学习产物在其 `learning/` 子目录；
 3. 默认 `~/.continue-learning/`（`os.homedir()`）。
 
 规则：
 - 判据是**进程所在操作系统**，不是 DSH 装在哪台机器。Windows 上用 `C:\Users\<user>\.continue-learning\`；WSL 用 `/home/<user>/.continue-learning/`（不自动桥接，避免 9P 性能与权限问题）。
 - 一个进程只用一个状态目录；切换目录 = 重启插件。
+- 工作区本地化：仓库里建一个空的 `.continue-learning/` 目录即可让该项目的数据与产物都跟着仓库走（建议把它写进仓库的 `.gitignore`）。
 - 目录权限：创建时 `0700`，文件 `0600`（Windows 走默认 ACL，见 §13）。
 
 ### 5.2 目录布局
@@ -758,7 +759,7 @@ M3 收敛建议：先做"今日 + 复习 + 收尾 + 设置"四屏 + 知识页审
 
 - `project` 优先**显式传入**；省略时按「本会话绑定 → 工作区目录名 → `config.project.default`」解析；空值 = 通用区。
 - 会话开始解析 project：显式 → 工作区目录名（如 `hot100`）→ `config.project.default` → 最近绑定；仍无法确定时 agent 必须问一句"这次在哪个项目"，不猜。
-- 学习目录：`cl_learning_home` 把项目绑定到独立学习目录（可另指 `source` 源码仓，两者分离）；未绑定时才回退工作区 `.learning/`。
+- 学习目录：工作区有 `.continue-learning/` 标记时，产物默认落 `<工作区>/.continue-learning/learning/`；`cl_learning_home` 可把项目绑定到独立学习目录（可另指 `source` 源码仓，两者分离）；都没有时才回退工作区 `.learning/`。
 - 学习目录分层：`00-index.md`（总索引）/ `10-knowledge/`（概念）/ `20-projects/`（项目理解）/ `30-problems/`（题目解法）/ `90-reviews/`（复盘）；脚手架只建缺失文件、不覆盖。
 - 今日页提供"最近项目"下拉（M1）；切换只影响新会话，不中途改本轮 project。
 - 项目名出现在 tags（`project/<name>`）与 `project` 字段，二者必须一致；不一致时以字段为准并警告。
@@ -925,7 +926,7 @@ M3 收敛建议：先做"今日 + 复习 + 收尾 + 设置"四屏 + 知识页审
 | 1 | 语言：JS + JSDoc vs TS 编译 | JS（零构建） | M0 速度 |
 | 2 | `cl_add_cards` 进 v1 还是 v1.1 | 进 v1（候选+直入） | 核心体验 |
 | 3 | 多模态题型（code）是否 M2 | 是，但只做"建议"不判代码 | 范围 |
-| 4 | 状态目录：默认 `~/.continue-learning` | 是 | 安装体验 |
+| 4 | 状态目录：默认 `~/.continue-learning`；工作区放 `.continue-learning/` 即本地化 | 是 | 安装体验 |
 | 5 | 每日上限 | dailyCap=20，新卡 ≤5 | 防过载 |
 | 6 | 断档处理 | 只提示事实，不惩罚 | 体验 |
 | 7 | 学习记录是否记原始作答 | 只记摘要（200 字） | 隐私 |

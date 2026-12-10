@@ -37,6 +37,8 @@ export const THEME_NAMES = Object.freeze([
 export const CONFIG_FILE = "config.json";
 export const STATE_DIR_ENV = "CONTINUE_LEARNING_STATE_DIR";
 export const MARKER = ".continue-learning";
+/** 工作区本地化时，学习产物放在状态目录下的这个子目录。 */
+export const ARTIFACTS_SUBDIR = "learning";
 
 /** @param {string} value */
 export function expandHome(value) {
@@ -61,14 +63,26 @@ export function resolveStateDir(opts = {}) {
 
   const marker = path.join(cwd, MARKER);
   try {
-    if (fs.existsSync(marker)) {
-      fs.accessSync(cwd, fs.constants.W_OK);
-      return cwd;
+    // 标记本身即状态目录：工作区内的 .continue-learning/ 既存状态，也存学习产物。
+    if (fs.statSync(marker).isDirectory()) {
+      fs.accessSync(marker, fs.constants.R_OK | fs.constants.W_OK);
+      return marker;
     }
   } catch {
-    // 标记存在但不可写：退回默认目录。
+    // 标记存在但不可用：退回默认目录。
   }
   return path.join(home, ".continue-learning");
+}
+
+/**
+ * 工作区本地化时的默认学习产物目录：状态目录就是 <工作区>/.continue-learning 时，
+ * 产物落在其下 learning/；否则返回 null（沿用绑定或 <工作区>/.learning）。
+ * @param {string} stateDir
+ */
+export function defaultArtifactsDir(stateDir) {
+  const resolved = path.resolve(stateDir);
+  if (path.basename(resolved) === MARKER) return path.join(resolved, ARTIFACTS_SUBDIR);
+  return null;
 }
 
 /** @param {string} dir */
