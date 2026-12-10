@@ -1222,7 +1222,8 @@ function registerUiRoute(sctx, service) {
       try {
         // 客户端拿不到工作区时，用本进程最近一次工具调用解析到的工作区（不是全局最近项目）。
         // 侧栏只读：不创建目录，没有工作区就返回初始化提示。
-        const entry = await service.readyWithCwd(cwdFromClient ?? service.lastWorkspaceCwd(), { init: false });
+        // 不用宿主级「最近工作区」兜底：那会把上一个工作区的项目带到新会话里。
+        const entry = await service.readyWithCwd(cwdFromClient, { init: false });
         if (!entry) return json({ ok: true, value: { initialized: false, message: INIT_HINT } });
         ({ store, sessions } = entry);
       } catch (error) {

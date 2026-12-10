@@ -259,20 +259,32 @@ window.__ModuleLoader__.load({
       }, []);
       return LANG;
     }
+    const readStoredSessionId = () => {
+      try {
+        const raw = localStorage.getItem("dsh.sessions.current");
+        const parsed = raw ? JSON.parse(raw) : null;
+        const id = parsed && typeof parsed.sessionId === "string" ? parsed.sessionId : null;
+        return id && id !== "" ? id : null;
+      } catch {
+        return null;
+      }
+    };
     const readSession = () => {
       try {
         const snapshot = sessionsService?.list?.getSnapshot?.();
         const byId = snapshot?.byId;
-        const id = typeof sessionsService?.current === "string"
+        const id = (typeof sessionsService?.current === "string" && sessionsService.current !== ""
           ? sessionsService.current
-          : typeof snapshot?.current === "string" ? snapshot.current : null;
+          : typeof snapshot?.current === "string" && snapshot.current !== "" ? snapshot.current : null)
+          ?? readStoredSessionId();
         const entry = id && byId && typeof byId === "object" ? byId[id] : null;
+        const cwd = entry?.cwd ?? entry?.header?.cwd ?? entry?.workspace?.cwd ?? null;
         return {
           sessionId: id,
-          cwd: typeof entry?.cwd === "string" && entry.cwd !== "" ? entry.cwd : null,
+          cwd: typeof cwd === "string" && cwd !== "" ? cwd : null,
         };
       } catch {
-        return { sessionId: null, cwd: null };
+        return { sessionId: readStoredSessionId(), cwd: null };
       }
     };
     const { useState, useEffect, useCallback, useRef } = React;
@@ -1019,8 +1031,17 @@ window.__ModuleLoader__.load({
 
       useEffect(() => {
         load("");
-        const timer = setInterval(() => load(""), 60000);
-        return () => clearInterval(timer);
+        // 自动刷新：可见时 10 秒轮询，窗口回到前台立即刷新。
+        const timer = setInterval(() => {
+          if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+          load("");
+        }, 10000);
+        const onFocus = () => load("");
+        if (typeof window !== "undefined") window.addEventListener("focus", onFocus);
+        return () => {
+          clearInterval(timer);
+          if (typeof window !== "undefined") window.removeEventListener("focus", onFocus);
+        };
       }, [load]);
 
       const onCopy = useCallback(async (value) => {
