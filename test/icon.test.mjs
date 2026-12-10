@@ -13,9 +13,11 @@ test("client.js 的 Mark 与 icon.svg 保持同步", () => {
   assert.equal(expected, client, "图标漂移：执行 node scripts/sync-icon.mjs 重新生成");
 });
 
-test("icon.svg 含渐变、波纹与箭头", () => {
+test("icon.svg 是透明底的渐变箭头", () => {
   const svg = readFileSync(join(root, "icon.svg"), "utf8");
   assert.match(svg, /<linearGradient/);
-  assert.match(svg, /stroke="#6fd6ab"/);
-  assert.match(svg, /fill="#fdf7ec"/);
+  assert.match(svg, /stroke="url\(#clfg\)"/);
+  assert.match(svg, /fill="#f6e9d3"/);
+  assert.doesNotMatch(svg, /<rect/);
+  for (const c of ["#e9a86b", "#3f4462", "#6f8fd4", "#f6e9d3"]) assert.ok(svg.includes(c), c);
 });
