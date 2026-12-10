@@ -158,6 +158,10 @@ const EN = {
   "标准": "Standard",
   "深度": "Deep",
   "界面语言": "Language",
+  "适配": "Fit",
+  "铺满": "Fill",
+  "完整": "Fit whole",
+  "遮罩": "Dim",
 };
 function t(key, vars) {
   let text = LANG === "en" ? (EN[key] ?? key) : key;
@@ -206,7 +210,7 @@ window.__ModuleLoader__.load({
         return { sessionId: null, cwd: null };
       }
     };
-    const { useState, useEffect, useCallback } = React;
+    const { useState, useEffect, useCallback, useRef } = React;
 
     const FOUR_KEYS = t("没想起来 / 有点卡 / 想起来了 / 太熟了");
 
@@ -240,9 +244,9 @@ window.__ModuleLoader__.load({
       }
       /* ---- 主题：8 套内置 + 自定义。变量只落在 .cl-root 上，不碰宿主全局。 ---- */
       .cl-root[data-cl-theme] {
-        background: var(--cl-bg, transparent);
-        background-image: linear-gradient(var(--cl-veil, transparent), var(--cl-veil, transparent)), var(--cl-bg-image, none);
-        background-size: cover; background-position: center; background-attachment: local;
+        background-color: var(--cl-bg, transparent);
+        background-image: var(--cl-bg-layers, none);
+        background-size: var(--cl-bg-size, cover); background-position: center; background-attachment: local;
       }
       .cl-root[data-cl-theme="dsh"][data-cl-mode="light"] {
         --cl-bg:#f6f8fb; --cl-surface:#ffffff; --cl-surface2:#eef2f7;
@@ -302,13 +306,13 @@ window.__ModuleLoader__.load({
         --cl-warm:#9fc3e8;
       }
       .cl-root[data-cl-theme="snow"][data-cl-mode="light"] {
-        --cl-bg:linear-gradient(180deg,#f7fafd 0%,#eef4fa 100%);
+        --cl-bg:linear-gradient(180deg,#f0f6fb 0%,#e0eaf4 55%,#cfe0ee 100%);
         --cl-surface:#ffffff; --cl-surface2:#f1f6fb;
         --cl-border:rgba(110,140,170,.18); --cl-fg:#22303f; --cl-muted:#5f7288; --cl-faint:#7f92a8;
         --cl-accent:#3e6e9e; --cl-accent-ink:#ffffff; --cl-accent-dim:rgba(62,110,158,.10); --cl-track:rgba(34,48,63,.08);
       }
       .cl-root[data-cl-theme="snow"][data-cl-mode="dark"] {
-        --cl-bg:#121a24; --cl-surface:rgba(255,255,255,.07); --cl-surface2:rgba(255,255,255,.05);
+        --cl-bg:linear-gradient(180deg,#0b1420 0%,#12233a 55%,#1b3452 100%); --cl-surface:rgba(255,255,255,.07); --cl-surface2:rgba(255,255,255,.05);
         --cl-border:rgba(255,255,255,.12); --cl-fg:#eaf2fb; --cl-muted:#a3b4c8; --cl-faint:#7f92a8;
         --cl-accent:#7fb2de; --cl-accent-ink:#0a1626; --cl-accent-dim:rgba(127,178,222,.14); --cl-track:rgba(255,255,255,.09);
       }
@@ -424,7 +428,7 @@ window.__ModuleLoader__.load({
         width: 3px; border-radius: 0 3px 3px 0; background: var(--cl-accent);
       }
       .cl-nav .cl-faint { margin-left: auto; font-size: 10px; }
-      .cl-workbench { display: flex; height: 100%; min-height: 0; background: var(--cl-bg, transparent); }
+      .cl-workbench { display: flex; height: 100%; min-height: 0; }
       .cl-wb-narrow { flex-direction: column; }
       .cl-wb-top { display: flex; flex-direction: column; gap: 8px; padding: 12px 12px 9px; border-bottom: 1px solid var(--cl-border); flex: none; }
       .cl-wb-nav { display: flex; flex-wrap: wrap; gap: 4px; }
@@ -956,7 +960,12 @@ window.__ModuleLoader__.load({
       return luminance > 0.62 ? "#101014" : "#ffffff";
     }
 
-    function themeProps(ui) {
+    // 渐变类主题的底图放这里（JS 侧拼图层）；纯色主题的底色仍由 CSS 变量 --cl-bg 给。
+    const THEME_GRADIENTS = {
+      bluehour: { light: "linear-gradient(180deg,#f5f8fc 0%,#eef3f9 62%,#e4ebf3 100%)", dark: "linear-gradient(180deg,#070e20 0%,#0d1a34 38%,#1a2c4e 68%,#324660 88%,#4b3d34 100%)" },
+      snow: { light: "linear-gradient(180deg,#f0f6fb 0%,#e0eaf4 55%,#cfe0ee 100%)", dark: "linear-gradient(180deg,#0b1420 0%,#12233a 55%,#1b3452 100%)" },
+    };
+    function themeProps(ui, imageUrl) {
       const theme = ui?.theme ?? "auto";
       const mode = resolveMode(ui);
       const attrs = { "data-cl-theme": theme, "data-cl-mode": mode };
@@ -967,18 +976,29 @@ window.__ModuleLoader__.load({
         if (c.surface) style["--cl-surface"] = c.surface;
         if (c.text) style["--cl-fg"] = c.text;
         if (c.accent) { style["--cl-accent"] = c.accent; style["--cl-accent-ink"] = inkFor(c.accent); }
-        style["--cl-veil"] = mode === "dark" ? "rgba(0,0,0,.25)" : "rgba(255,255,255,.15)";
       }
-      if (ui?.background) {
-        style["--cl-bg-image"] = 'url("' + "/api/continue-learning/background?v=" + Date.now() + '")';
-        style["--cl-veil"] = mode === "dark" ? "rgba(6,10,18,.55)" : "rgba(255,255,255,.62)";
+      style["--cl-bg-size"] = ui?.backgroundFit === "contain" ? "contain" : "cover";
+      const veilPct = Number.isFinite(Number(ui?.veil)) ? Math.min(90, Math.max(0, Number(ui.veil))) / 100 : 0.45;
+      const layers = [];
+      const hasImage = Boolean(ui?.background && imageUrl);
+      if (hasImage) {
+        const veil = mode === "dark" ? "rgba(6,10,18," + veilPct + ")" : "rgba(255,255,255," + Math.max(veilPct, 0.2) + ")";
+        layers.push("linear-gradient(" + veil + "," + veil + ")");
+        layers.push('url("' + imageUrl + '")');
+        // 有整张背景图时不再铺主题底色/渐变，图就是底。
+        style["--cl-bg"] = "transparent";
+      } else {
+        const gradient = THEME_GRADIENTS[theme]?.[mode];
+        if (gradient) layers.push(gradient);
       }
+      style["--cl-bg-layers"] = layers.length ? layers.join(", ") : "none";
       return { attrs, style };
     }
 
     function ScreenAppearance({ data, onSaved }) {
       const ui = data?.ui ?? {};
       const [saving, setSaving] = useState(false);
+      const [veil, setVeil] = useState(Number(ui.veil ?? 45));
       const [custom, setCustom] = useState(ui.custom ?? { bg: "#070e20", surface: "#16233f", text: "#eaf0fa", accent: "#f0a96b" });
       const [toast, setToast] = useState("");
       const save = async (patch) => {
@@ -1069,17 +1089,78 @@ window.__ModuleLoader__.load({
               ? h(Btn, { disabled: saving, onClick: () => save({ clearBackground: true }) }, t("清除背景"))
               : h("span", { className: "cl-faint", style: { fontSize: 11 } }, t("PNG / JPG · 建议 ≥1600px 宽"))),
           h("p", { className: "cl-faint", style: { fontSize: 11, marginTop: 6 } },
-            t("背景会盖在底色上，并自动加一层压暗层保证文字可读。"))),
+            t("背景会盖在底色上，并自动加一层压暗层保证文字可读。")),
+          ui.background
+            ? h("div", { style: { marginTop: 10, display: "flex", flexDirection: "column", gap: 8 } },
+                h("div", { style: { display: "flex", alignItems: "center", gap: 8 } },
+                  h("span", { className: "cl-faint", style: { fontSize: 12, width: 60 } }, t("适配")),
+                  h("div", { className: "cl-seg", style: { width: 180 } },
+                    [["cover", t("铺满")], ["contain", t("完整")]].map(([fit, label]) =>
+                      h("button", { key: fit, type: "button", "data-on": (ui.backgroundFit ?? "cover") === fit ? "1" : "0", disabled: saving, onClick: () => save({ backgroundFit: fit }) }, label)))),
+                h("div", { style: { display: "flex", alignItems: "center", gap: 8 } },
+                  h("span", { className: "cl-faint", style: { fontSize: 12, width: 60 } }, t("遮罩")),
+                  h("input", {
+                    type: "range", min: 0, max: 90, value: veil, disabled: saving,
+                    onChange: (event) => setVeil(Number(event.target.value)),
+                    onPointerUp: () => save({ veil }),
+                    onKeyUp: () => save({ veil }),
+                    style: { flex: 1, accentColor: "var(--cl-accent)" },
+                  }),
+                  h("span", { className: "cl-faint", style: { fontSize: 12, width: 34, textAlign: "right" } }, veil + "%")))
+            : null),
         toast ? h("div", { className: "cl-toast" }, toast) : null,
       );
     }
 
+    let bgBlobUrl = null;
+    let bgKey = 0;
     function Workbench({ openView, variant, sessionId }) {
       useLangTick();
       const narrow = variant === "sidebar";
       const { project, following, state, toast, load, onCopy } = useLearningState(sessionId);
       const [screen, setScreen] = useState("today");
+      const [bgTick, setBgTick] = useState(0);
       const data = state.data;
+      const rootRef = useRef(null);
+      useEffect(() => {
+        const want = Boolean(data?.ui?.background);
+        const savedAt = Number(data?.ui?.backgroundSavedAt ?? 0);
+        const fresh = want && bgBlobUrl && bgKey === savedAt;
+        if (fresh) return;
+        if (bgBlobUrl) { URL.revokeObjectURL(bgBlobUrl); bgBlobUrl = null; bgKey = 0; }
+        if (!want) { setBgTick((v) => v + 1); return; }
+        fetch("/api/continue-learning/background", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: "{}",
+        })
+          .then((res) => res.json())
+          .then((payload) => {
+            if (!payload?.ok) throw new Error(payload?.error?.message ?? "背景图读取失败");
+            const data = payload.value?.data;
+            if (!data) throw new Error("背景图为空");
+            bgBlobUrl = data;
+            bgKey = savedAt;
+            uiLog("bg-ok", String(data.length));
+            setBgTick((v) => v + 1);
+          })
+          .catch((error) => uiLog("bg-fail", String(error && error.message ? error.message : error)));
+      }, [data?.ui?.background, data?.ui?.backgroundSavedAt, bgTick]);
+      useEffect(() => {
+        const el = rootRef.current;
+        if (!el) return;
+        try {
+          const cs = getComputedStyle(el);
+          uiLog("theme-probe", JSON.stringify({
+            theme: el.getAttribute("data-cl-theme"),
+            mode: el.getAttribute("data-cl-mode"),
+            bgVar: cs.getPropertyValue("--cl-bg").trim(),
+            bgColor: cs.backgroundColor,
+            bgImage: String(cs.backgroundImage).slice(0, 70),
+            ui: { theme: data?.ui?.theme, veil: data?.ui?.veil, background: data?.ui?.background },
+          }));
+        } catch {}
+      }, [data?.ui?.theme, data?.ui?.veil, data?.ui?.background]);
       const labels = Object.fromEntries(WB_NAV.map(([key, label]) => [key, label]));
       const subs = {
         today: t("今天到期多少、目标到哪了"),
@@ -1093,7 +1174,7 @@ window.__ModuleLoader__.load({
       };
       return h(
         "div",
-        { className: "cl-root cl-workbench" + (narrow ? " cl-wb-narrow" : ""), ...themeProps(data?.ui).attrs, style: themeProps(data?.ui).style },
+        { className: "cl-root cl-workbench" + (narrow ? " cl-wb-narrow" : ""), ref: rootRef, ...themeProps(data?.ui, bgBlobUrl).attrs, style: themeProps(data?.ui, bgBlobUrl).style },
         h("style", null, CSS),
         narrow
           ? h("div", { className: "cl-wb-top" },

@@ -18,7 +18,7 @@ export const DEFAULT_CONFIG = Object.freeze({
   reminder: { enabled: true, time: "09:00", maxPerDay: 1 },
   pages: { enabled: true, exportDir: null },
   goals: null,
-  ui: { theme: "auto", mode: "auto", custom: null, background: false },
+  ui: { theme: "auto", mode: "auto", custom: null, veil: 45, backgroundFit: "cover" },
 });
 
 /** 可选主题；custom 使用 ui.custom 里的颜色。 */
@@ -135,6 +135,8 @@ export const SETTINGS_SPEC = Object.freeze({
   "ui.theme": { kind: "enum", values: THEME_NAMES },
   "ui.mode": { kind: "enum", values: ["auto", "light", "dark"] },
   "ui.custom": { kind: "customTheme" },
+  "ui.veil": { kind: "int", min: 0, max: 90 },
+  "ui.backgroundFit": { kind: "enum", values: ["cover", "contain"] },
   goals: { kind: "goals" },
 });
 

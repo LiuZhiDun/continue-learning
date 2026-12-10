@@ -377,11 +377,11 @@ export class Store {
     if (this.config.readOnly) fail(ERROR_CODES.READ_ONLY, "当前是只读模式，未写入背景图");
     try {
       fs.writeFileSync(this.backgroundPath, buffer, { mode: 0o600 });
-      fs.writeFileSync(this.backgroundMetaPath, JSON.stringify({ mime }), { mode: 0o600 });
+      fs.writeFileSync(this.backgroundMetaPath, JSON.stringify({ mime, savedAt: Date.now() }), { mode: 0o600 });
     } catch (error) {
       throw new ClError(ERROR_CODES.STORE, `写入背景图失败：${error.message}`);
     }
-    return { bytes: buffer.length, mime };
+    return { bytes: buffer.length, mime, savedAt: Date.now() };
   }
 
   /** @returns {{buffer: Buffer, mime: string} | null} */
@@ -391,7 +391,7 @@ export class Store {
       const meta = fs.existsSync(this.backgroundMetaPath)
         ? JSON.parse(fs.readFileSync(this.backgroundMetaPath, "utf8"))
         : {};
-      return { buffer: fs.readFileSync(this.backgroundPath), mime: meta.mime ?? "image/png" };
+      return { buffer: fs.readFileSync(this.backgroundPath), mime: meta.mime ?? "image/png", savedAt: meta.savedAt ?? 0 };
     } catch {
       return null;
     }

@@ -1192,6 +1192,7 @@ function registerUiRoute(sctx, service) {
         }));
       const todayAll = reviewsOnDay(store, now, store.config.dayStartHour ?? 4);
       const today = project === "default" ? todayAll : todayAll.filter((log) => (log.project ?? "default") === project);
+      const bg = store.readBackground();
       const goal = goalStatus(store, { now });
       const scopedGoal = goal && (!goal.scope || goal.scope === project) ? goal : null;
       return json({
@@ -1227,7 +1228,10 @@ function registerUiRoute(sctx, service) {
             theme: store.config.ui?.theme ?? "auto",
             mode: store.config.ui?.mode ?? "auto",
             custom: store.config.ui?.custom ?? null,
-            background: Boolean(store.readBackground()),
+            veil: store.config.ui?.veil ?? 45,
+            backgroundFit: store.config.ui?.backgroundFit ?? "cover",
+            background: Boolean(bg),
+            backgroundSavedAt: bg?.savedAt ?? 0,
           },
           config: {
             readOnly: store.config.readOnly === true,
@@ -1260,6 +1264,8 @@ function registerUiRoute(sctx, service) {
       if (typeof body?.theme === "string") setConfigValue(store, { key: "ui.theme", value: body.theme });
       if (typeof body?.mode === "string") setConfigValue(store, { key: "ui.mode", value: body.mode });
       if (body && "custom" in body) setConfigValue(store, { key: "ui.custom", value: body.custom ?? null });
+      if (body && "veil" in body) setConfigValue(store, { key: "ui.veil", value: body.veil });
+      if (typeof body?.backgroundFit === "string") setConfigValue(store, { key: "ui.backgroundFit", value: body.backgroundFit });
       return json({ ok: true, value: { ui: store.config.ui, background: Boolean(store.readBackground()), saved: background } });
     } catch (error) {
       return json({ ok: false, error: { code: error?.code ?? "E_INTERNAL", message: error?.message ?? "主题保存失败" } });
@@ -1270,12 +1276,16 @@ function registerUiRoute(sctx, service) {
     try {
       const { store } = await service.ready();
       const image = store.readBackground();
-      if (!image) return new Response("not found", { status: 404 });
-      return new Response(image.buffer, {
-        headers: { "content-type": image.mime, "cache-control": "no-store" },
+      if (!image) return json({ ok: true, value: { data: null, savedAt: 0 } });
+      return json({
+        ok: true,
+        value: {
+          data: "data:" + image.mime + ";base64," + image.buffer.toString("base64"),
+          savedAt: image.savedAt ?? 0,
+        },
       });
-    } catch {
-      return new Response("error", { status: 500 });
+    } catch (error) {
+      return json({ ok: false, error: { code: error?.code ?? "E_INTERNAL", message: error?.message ?? "背景图读取失败" } });
     }
   };
 
@@ -1327,7 +1337,7 @@ function registerUiRoute(sctx, service) {
       const backgroundRoute = scope.effect(
         () => connection.fetch.register({
           path: "/api/continue-learning/background",
-          methods: ["GET"],
+          methods: ["POST"],
           fetch: backgroundHandler,
         }),
         "continue-learning: background route",
