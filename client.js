@@ -126,6 +126,7 @@ const EN = {
   "目标": "Goal",
   "看看这一周": "Look at this week",
   "知识页": "Notes",
+  "想法": "Ideas",
   "知识健康": "Knowledge health",
   "{0} 孤儿页 · {1} 断链 · {2} 久未更新 · {3} 孤儿卡 · {4} 草稿": "{0} orphan pages · {1} broken links · {2} stale · {3} cards without a page · {4} drafts",
   "复制健康检查指令": "Copy health-check prompt",
@@ -602,6 +603,7 @@ window.__ModuleLoader__.load({
         refresh: ["M20 11a8 8 0 1 0-2.3 6.3", "M20 5v6h-6"],
         arrow: ["M5 12h14", "M13 6l6 6-6 6"],
         spark: ["M12 3v4M12 17v4M3 12h4M17 12h4", "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z"],
+        bulb: ["M9 18h6M10 21h4", "M12 3a6 6 0 0 0-4 10.5c.8.8 1.3 1.7 1.5 2.5h5c.2-.8.7-1.7 1.5-2.5A6 6 0 0 0 12 3z"],
       };
       const list = paths[name] ?? paths.spark;
       return h(
@@ -943,11 +945,38 @@ window.__ModuleLoader__.load({
       ["today", "今日", "sun"],
       ["review", "待复习", "layers"],
       ["pages", "知识页", "book"],
+      ["ideas", "想法", "bulb"],
       ["errors", "错题", "alert"],
       ["trends", "趋势", "chart"],
       ["finish", "收尾", "flag"],
       ["settings", "工作区设置", "sliders"],
     ];
+
+    function ScreenIdeas({ data, onCopy }) {
+      const ideas = data.ideas ?? [];
+      const open = ideas.filter((idea) => idea.status === "open").length;
+      return h(
+        "div",
+        null,
+        h(Card, null,
+          Kicker({ children: t("想法板") }),
+          h("div", { className: "cl-h2", style: { marginTop: 3 } }, t("{0} 条待验证", [open])),
+          h("div", { className: "cl-muted", style: { marginTop: 4, fontSize: 12.5 } },
+            t("对话里冒出的假设、灵感、待验证的判断，先记一笔；验证后标成 已证实 / 已证伪。")),
+          h("div", { style: { display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 } },
+            h(Btn, { variant: "primary", icon: "bulb", onClick: () => onCopy(t("帮我把刚才这段记成一条想法"), "idea") }, t("记一条想法")),
+            h(Btn, { icon: "book", onClick: () => onCopy(t("把这段整理成一页知识页草稿"), "page") }, t("沉淀成知识页")))),
+        ideas.length === 0
+          ? h(Card, { quiet: true }, h("div", { className: "cl-faint" }, t("还没有想法。看到一个值得记住的念头时，在对话里说「记一条想法」即可。")))
+          : ideas.map((idea) =>
+              h(Card, { key: idea.id },
+                h("div", { style: { display: "flex", justifyContent: "space-between", gap: 10, alignItems: "baseline" } },
+                  h("div", { className: "cl-h2", style: { fontSize: 13.5 } }, idea.title),
+                  h(Chip, { tone: idea.status === "verified" ? "accent" : idea.status === "refuted" ? "muted" : "muted" },
+                    t(idea.status === "open" ? "待验证" : idea.status === "verified" ? "已证实" : idea.status === "refuted" ? "已证伪" : "已归档"))),
+                idea.body ? h("div", { className: "cl-muted", style: { marginTop: 4, fontSize: 12.5 } }, idea.body) : null,
+                h("div", { className: "cl-faint", style: { marginTop: 6, fontSize: 11 } }, idea.updatedAt ?? ""))));
+    }
 
     function ScreenPages({ data, onCopy }) {
       const pages = data.pages ?? [];
@@ -1580,6 +1609,7 @@ window.__ModuleLoader__.load({
                       screen === "today" ? h(ScreenToday, { data, onCopy, onChat: () => openView?.("chat") }) : null,
                       screen === "review" ? h(ScreenReview, { data, onCopy }) : null,
                       screen === "pages" ? h(ScreenPages, { data, onCopy }) : null,
+                      screen === "ideas" ? h(ScreenIdeas, { data, onCopy }) : null,
                       screen === "errors" ? h(ScreenErrors, { data }) : null,
                       screen === "trends" ? h(ScreenTrends, { data }) : null,
                       screen === "look" ? h(ScreenAppearance, { data, onSaved: () => load("") }) : null,

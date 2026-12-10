@@ -17,9 +17,10 @@ import { buildQueue, reviewsOnDay, reviewStatus } from "../../core/queue.mjs";
 import { buildToday } from "../../core/today.mjs";
 import { planView, updatePlan, nodeTagFilter } from "../../core/plan.mjs";
 import { buildDiagnosis, readDiagnosis } from "../../core/diagnose.mjs";
+import { addIdea, listIdeas, updateIdea } from "../../core/ideas.mjs";
 import { Sessions } from "../../core/sessions.mjs";
 import { coachStatus, errorView, goalStatus, reminderCheck } from "../../core/status.mjs";
-import { addReading, backlinks as pageBacklinks, cardsChangedSince, draftPage, exportPages, getPage, graphMermaid, listPages, mergeCandidates, mergePages, pageHealth, resolveLinks, reviewPage } from "../../core/pages.mjs";
+import { addReading, backlinks as pageBacklinks, cardsChangedSince, draftPage, exportPages, getPage, graphMermaid, listPages, mergeCandidates, mergePages, pageHealth, resolveLinks, reviewPage, slugify } from "../../core/pages.mjs";
 import { parseObsidianFlashcards } from "../../core/obsidian.mjs";
 import { weeklySummary } from "../../core/status.mjs";
 import { localIso, relativeDue } from "../../core/time.mjs";
@@ -42,7 +43,8 @@ const PROMPT_TEXT = `学习协议（continue-learning）：
 - 一次只取一张：cl_next_card；先让用户自己回忆，再展示判据；不要一次展示多张。
 - 评分：cl_record_review rating 0–5（四键=1/2/3/4；0/5 由你判定，并在当次说清「这次按 0/5 记」）。给一句判分理由，不展示 stability/difficulty。
 - 跳过/重出：cl_next_card({skip:true}) / ({retry:true})；不评分、不追问、不落日志，连续两次重出后按跳过。
-- 收尾：cl_finish_session；说清「今天串起了什么」+ seed + 下次时间，不展示分数。
+- 收尾：cl_finish_session；说清「今天串起了什么」+ seed + 下次时间，不展示分数；顺口问一句「今天有没有值得沉淀成页或想法的东西」，有就 cl_capture。
+- 沉淀迭代：cl_capture 把一段理解落成知识页草稿（发布仍走 cl_page_review）或想法；想法后续用 cl_ideas 标 verified/refuted/done；页面更新会自动留修订记录。
 - 项目：project 优先显式传入；省略时按「本会话已绑定项目 → 工作区目录名（如 hot100）→ 配置默认」解析。cl_start_session / cl_add_cards / cl_review_queue 会自动记住会话与工作区的绑定；一个会话默认只学一个项目。
 - 会话与项目：一个会话默认只学一个 project；建议用工作区目录名（如 AgentKnowledgesTestCL），同一工作区多主题用「工作区/主题」。省略 project 时自动取工作区目录名，侧栏跟随本会话最近一次绑定的项目。
 - 学习目录：工作区有 <工作区>/.continue-learning/ 时用工作区（产物在其 learning/ 子目录）；工作区没有时用全局 ~/.continue-learning/（首次真正用时自动创建），此时项目固定为「未配置项目」（default），不按目录名派生，保证工作区之间隔离。产物位置由 config.project.artifacts 决定：state（默认，状态目录下的 learning/）、workspace（<工作区>/learning/）、root（<工作区>/ 本身）；也可用 project.artifactsDir 指定绝对路径，或用 cl_learning_home 绑定独立目录。cl_learning_home 可把项目绑定到独立学习目录（可同时指定 source 源码仓）；产物按 00-index / 10-knowledge / 20-projects / 30-problems / 90-reviews 分层，插件只建缺失文件、不覆盖。
@@ -584,6 +586,73 @@ function registerTools(sctx, service) {
           const project = resolveProjectFor(store, exec, args.project);
           bindContext(store, exec, project);
           return { ok: true, ...buildToday(store, { project, now: new Date() }) };
+        } catch (error) {
+          throw toolError(error);
+        }
+      },
+    });
+
+    register({
+      name: "cl_capture",
+      description:
+        "把对话里的一段理解沉淀下来：kind=page 起草一页知识页（草稿，发布另走 cl_page_review）；kind=idea 记一条想法/假设（可再验证）。",
+      parameters: {
+        kind: { type: "string", enum: ["page", "idea"], description: "沉淀成知识页，还是想法" },
+        title: { type: "string", description: "标题（页/想法都必填，≤120 字）" },
+        body: { type: "string", description: "正文/Markdown 或想法描述" },
+        tags: { type: "array", description: "标签（可选）", items: { type: "string" } },
+        source: { type: "object", description: "来源 {kind,ref,title}（可选；无来源写 {kind:\"self\"}）", additionalProperties: true },
+        project: { type: "string", description: "项目名；省略时按会话/工作区解析。" },
+      },
+      output: { schema: { type: "object", additionalProperties: true }, render: renderJson },
+      async execute(args, exec) {
+        try {
+          const { store } = await service.ready(exec);
+          const project = resolveProjectFor(store, exec, args.project);
+          if (store.config.readOnly) throw new ClError(ERROR_CODES.READ_ONLY, "当前是只读模式，未写入");
+          const tags = Array.isArray(args.tags) ? args.tags.map(String) : [];
+          if (args.kind === "idea") {
+            const idea = addIdea(store, { title: args.title, body: args.body, project, tags, source: args.source });
+            return { ok: true, kind: "idea", idea, project, hint: "验证后可用 cl_ideas 把它标成 verified / refuted / done" };
+          }
+          if (args.kind !== "page") throw new ClError(ERROR_CODES.VALIDATE, "kind 只能是 page / idea");
+          const page = draftPage(store, {
+            title: args.title,
+            slug: slugify(args.title) || `capture-${Date.now().toString(36)}`,
+            body: args.body ?? "",
+            kind: "concept",
+            project,
+            tags,
+            sources: args.source ? [args.source] : [],
+          });
+          return { ok: true, kind: "page", page: { id: page.id, slug: page.slug, title: page.title, status: page.status, revision: page.revision }, project, hint: "草稿已建；给用户看过后用 cl_page_review 发布" };
+        } catch (error) {
+          throw toolError(error);
+        }
+      },
+    });
+
+    register({
+      name: "cl_ideas",
+      description: "想法板：列出想法（可按项目/状态过滤）；带 id+status 时改状态（open/verified/refuted/done）。",
+      parameters: {
+        id: { type: "string", description: "要改状态的想法 id（与 status 同用）" },
+        status: { type: "string", enum: ["open", "verified", "refuted", "done"], description: "新状态" },
+        project: { type: "string", description: "项目名；省略时按会话/工作区解析。" },
+        filter: { type: "string", description: "只看某状态；空=全部" },
+        limit: { type: "number", description: "条数，默认 20" },
+        body: { type: "string", description: "更新想法正文（可选，配合 id）" },
+      },
+      output: { schema: { type: "object", additionalProperties: true }, render: renderJson },
+      async execute(args, exec) {
+        try {
+          const { store } = await service.ready(exec);
+          const project = resolveProjectFor(store, exec, args.project);
+          if (args.id) {
+            const idea = updateIdea(store, { id: args.id, status: args.status, body: args.body });
+            return { ok: true, idea };
+          }
+          return { ok: true, project, ideas: listIdeas(store, { project, status: args.filter || null, limit: args.limit ?? 20 }) };
         } catch (error) {
           throw toolError(error);
         }
@@ -1536,6 +1605,7 @@ function registerUiRoute(sctx, service) {
           todayPlan: buildToday(store, { project, now }),
           plan: planView(store),
           diagnosis: readDiagnosis(store),
+          ideas: listIdeas(store, { project, limit: 20 }),
           pages: pages.items.map((page) => ({ slug: page.slug, title: page.title, kind: page.kind, updatedAt: page.updatedAt })),
           drafts: drafts.total,
           health: (() => {

@@ -99,6 +99,25 @@ export function draftPage(store, input) {
     createdAt: previous?.createdAt ?? now,
     updatedAt: now,
   };
+  if (previous && input.id) {
+    try {
+      fs.appendFileSync(
+        path.join(store.dir, "page-revisions.jsonl"),
+        `${JSON.stringify({
+          type: "page_revised",
+          pageId: id,
+          revision: previous.revision,
+          title: previous.title,
+          body: previous.body,
+          status: previous.status,
+          at: now,
+        })}\n`,
+        { mode: 0o600 },
+      );
+    } catch {
+      // 修订记录是旁路：写不进去不影响草稿本身。
+    }
+  }
   store.appendPageEvent("page_drafted", page);
   return page;
 }
@@ -107,6 +126,23 @@ export function draftPage(store, input) {
  * 取一页：id 优先，其次 slug（需 project 定位）。
  * 有草稿时返回草稿，同时带 publishedRevision 供对照。
  */
+/** 页面修订史（append-only page-revisions.jsonl），最近 n 条。 */
+export function pageRevisions(store, pageId, limit = 5) {
+  const file = path.join(store.dir, "page-revisions.jsonl");
+  if (!fs.existsSync(file)) return [];
+  const rows = [];
+  for (const line of fs.readFileSync(file, "utf8").split("\n")) {
+    if (!line.trim()) continue;
+    try {
+      const event = JSON.parse(line);
+      if (event.pageId === pageId) rows.push(event);
+    } catch {
+      // 跳过坏行
+    }
+  }
+  return rows.slice(-Math.max(1, Math.min(50, limit)));
+}
+
 export function getPage(store, { id, slug, project } = {}) {
   let page = null;
   if (id) {
