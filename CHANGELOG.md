@@ -9,13 +9,18 @@
 
 暂无。
 
-## [0.4.3-rc.21] - 2026-12-10
+## [0.4.3-rc.22] - 2026-12-10
+### 修复
+- 未初始化工作区不再显示「状态读取失败：参数不合法」：状态接口返回 `initialized:false` 与初始化说明，侧栏/工作台显示「这个工作区还没有开始 + 打开对话开始」引导。
+- 错误展示优先用服务端的中文 message，错误码仅作兜底，各处提示（主题/背景/设置）都能带上可操作说明。
+
+## [0.4.3-rc.22] - 2026-12-10
 ### 新增
 - 学习产物位置可选：`project.artifacts` = `state`（默认，`.continue-learning/learning/`）/ `workspace`（`<工作区>/learning/`）/ `root`（工作区根）；`project.artifactsDir` 可指定绝对路径。
 ### 变更
 - `cl_learning_home`、`cl_page_export`、`cl_code_map` 与学习协议里的默认目录改为读取上述配置。
 
-## [0.4.3-rc.21] - 2026-12-10
+## [0.4.3-rc.22] - 2026-12-10
 
 ### 变更
 - 学习协议同步：产物固定落 `<工作区>/.continue-learning/learning/`，不再建议 `<repo>/.learning/` 或全局目录；只有用户明确要求独立学习目录时才用 `cl_learning_home` 绑定。

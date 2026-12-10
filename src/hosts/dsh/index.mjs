@@ -233,6 +233,9 @@ function toolError(error) {
 }
 
 /** @param {object|undefined} config */
+const INIT_HINT =
+  "当前工作区还没有初始化学习目录。回到对话里说一句「开始学习」（或任何需要学习的说法），第一次使用时会在工作区创建 .continue-learning/（只建一次）。";
+
 function createService(config = {}) {
   const now = () => new Date();
   const entries = new Map();
@@ -1196,7 +1199,17 @@ function registerUiRoute(sctx, service) {
   const handler = async (request) => {
     try {
       const body = await request.json().catch(() => ({}));
-      const { store, sessions } = await service.readyWithCwd(body?.cwd);
+      let store;
+      let sessions;
+      try {
+        ({ store, sessions } = await service.readyWithCwd(body?.cwd));
+      } catch (error) {
+        // 没有工作区时不要抛「参数不合法」，改成可操作的初始化提示。
+        if (error?.code === ERROR_CODES.VALIDATE) {
+          return json({ ok: true, value: { initialized: false, message: INIT_HINT } });
+        }
+        throw error;
+      }
       const now = new Date();
       const explicit = typeof body?.project === "string" && body.project.trim() !== ""
         ? normalizeProject(body.project.trim())

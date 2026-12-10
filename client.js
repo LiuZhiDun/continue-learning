@@ -203,6 +203,9 @@ const EN = {
   "背景图为空": "The image is empty",
   "已复制，粘贴到对话里即可": "Copied — paste it into the chat",
   "复制失败，请手动输入": "Copy failed — type it manually",
+  "这个工作区还没有开始": "This workspace has not started yet",
+  "回到对话说「开始学习」，第一次使用时会自动创建学习目录（只建一次）。": "Say “start learning” in the chat — the first use creates the learning folder (once).",
+  "打开对话开始": "Back to chat",
   "背景图读取失败": "Could not load the image",
 };
 const ERROR_TEXT = {
@@ -215,10 +218,12 @@ const ERROR_TEXT = {
   E_INTERNAL: { zh: "出了点问题", en: "Something went wrong" },
 };
 function errorText(error) {
-  const code = error?.code;
-  if (code && ERROR_TEXT[code]) return LANG === "en" ? ERROR_TEXT[code].en : ERROR_TEXT[code].zh;
   const message = error?.message;
   const hasCjk = typeof message === "string" && /[\u4e00-\u9fff]/.test(message);
+  // 服务端的 message 通常是可操作的中文原话（例如初始化提示），优先展示它。
+  if (LANG === "zh" && hasCjk) return message;
+  const code = error?.code;
+  if (code && ERROR_TEXT[code]) return LANG === "en" ? ERROR_TEXT[code].en : ERROR_TEXT[code].zh;
   if (LANG === "en" && hasCjk) return "Something went wrong";
   if (LANG === "zh" && !hasCjk && message) return "操作失败";
   return message ?? (LANG === "en" ? "Something went wrong" : "操作失败");
@@ -1359,8 +1364,16 @@ window.__ModuleLoader__.load({
                 h(Btn, { variant: "ghost", icon: "refresh", onClick: () => load("") }, t("刷新")),
               ),
             ),
-            state.error
-              ? h(Card, { quiet: true }, h("div", { className: "cl-muted" }, t("状态读取失败：{0}", [state.error])))
+            data?.initialized === false
+              ? h(
+                  Card,
+                  { quiet: true },
+                  h("div", { className: "cl-h1", style: { fontSize: 16 } }, t("这个工作区还没有开始")),
+                  h("div", { className: "cl-muted", style: { margin: "6px 0 10px" } }, t(data.message ?? "")),
+                  h(Btn, { variant: "primary", onClick: () => openView?.("chat") }, t("打开对话开始")),
+                )
+              : state.error
+              ? h(Card, { quiet: true }, h("div", { className: "cl-muted" }, state.error))
               : state.loading && !data
                 ? h("div", { className: "cl-empty" }, t("读取中…"))
                 : data
