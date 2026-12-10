@@ -1306,6 +1306,7 @@ window.__ModuleLoader__.load({
         } catch {
           /* 网络失败时保留原状，用户可重试 */
         }
+        window.dispatchEvent(new CustomEvent("cl-enabled-changed", { detail: { cwd: session.cwd, enabled: true } }));
         load("");
       };
       useEffect(() => {
@@ -1534,6 +1535,15 @@ window.__ModuleLoader__.load({
           .then((body) => setEnabled(body?.value?.enabled !== false))
           .catch(() => setEnabled(false));
       }, []);
+      useEffect(() => {
+        const onEnabled = (event) => {
+          const detail = event?.detail;
+          if (!detail || detail.cwd !== cwdRef.current) return;
+          setEnabled(detail.enabled !== false);
+        };
+        window.addEventListener("cl-enabled-changed", onEnabled);
+        return () => window.removeEventListener("cl-enabled-changed", onEnabled);
+      }, []);
       const toggle = async () => {
         if (!cwdRef.current || busy) return;
         setBusy(true);
@@ -1545,6 +1555,7 @@ window.__ModuleLoader__.load({
             body: JSON.stringify({ cwd: cwdRef.current, enabled: next }),
           });
           setEnabled(next);
+          window.dispatchEvent(new CustomEvent("cl-enabled-changed", { detail: { cwd: cwdRef.current, enabled: next } }));
           window.dispatchEvent(new CustomEvent("cl-refresh"));
         } catch {
           /* 保持原状态 */
