@@ -1297,9 +1297,11 @@ function registerUiRoute(sctx, service) {
       // 未启用/未初始化时也返回全局外观，主题与背景不依赖工作区。
       ui: {
         ...readGlobal().appearance,
+        debugUiLog: readGlobal().debug.uiLog === true,
         background: Boolean(bg),
         backgroundSavedAt: bg?.savedAt ?? 0,
         language: readGlobal().language ?? null,
+        lastProject: readGlobal().display.lastProject ?? null,
       },
     };
   };
