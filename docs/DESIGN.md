@@ -872,7 +872,7 @@ M3 收敛建议：先做"今日 + 复习 + 收尾 + 设置"四屏 + 知识页审
 
 ## 15. 路线图
 
-> 当前进度：M0 ✅、M1 ✅、M2 ✅、M3 ✅、M4 ✅、M5 ✅ 已实现（`docs/M1-SPEC.md`～`docs/M5-SPEC.md`）。
+> 当前进度：M0–M5 已全部落地（各阶段规格随代码维护，历史提案已归档，不在仓库内）。
 
 ### M0 — 状态层与工具冒烟（1–2 天）
 
@@ -886,32 +886,32 @@ M3 收敛建议：先做"今日 + 复习 + 收尾 + 设置"四屏 + 知识页审
 - 范围：systemPrompt 协议、`add_cards` 直入、项目选择入口（最近项目）、三种模式的取卡矩阵、学习目标（`config.goals` + `cl_settings_set`）与串讲协议、会话端到端（真实对话跑通 100 张）、Windows/WSL 双平台验证。
 - 验收：会话中建卡 → 复习 → 数据落盘；重启后队列不变；无宿主内容读取。
 - 风险：agent 不稳定调用 → 协议里给明确触发条件。
-- 落地说明：见 `docs/M1-SPEC.md`（prompt 注入点、设置契约、项目/目标派生、测试与偏差）。
+- 落地说明：prompt 注入点在 `src/hosts/dsh/index.mjs` 的 `continue-learning:protocol`；设置契约见 `src/core/config.mjs` 的 `SETTINGS_SPEC`；项目/目标派生见 `src/core/sessions.mjs`/`src/core/status.mjs`。
 
 ### M2 — 设计升级（1–2 周）
 
 - 范围：调参优化、答案比对、来源失效检测、项目隔离深化、评估框架、多模态题型、方法效果对比（`method` 字段）、导出/导入契约、只读 UI、删除记录（批量 tombstone）。
 - 验收：参数 fitting 有 golden test；项目串味为零；评估脚本可跑。
-- 落地说明：见 `docs/M2-SPEC.md`（`cl_optimize`/`cl_check_sources`/`cl_export`/`cl_import`/`cl_list_cards`/`cl_search_cards`/`cl_reschedule`、`scripts/eval.mjs` 与 golden test）。
+- 落地说明：`cl_optimize`/`cl_check_sources`/`cl_export`/`cl_import`/`cl_list_cards`/`cl_search_cards`/`cl_reschedule` 均在 `src/hosts/dsh/index.mjs`；评估脚本 `scripts/eval.mjs` 与 golden 测试在 `test/`。
 
 ### M3 — 页面层与 UI（3 周）✅ 已实现
 
 - 范围：页面工具（`upsert/get/list/review/merge`）、草稿审阅与合并；轻 UI 以工具结果会话内卡片渲染（今日/出题/收尾）；导出/导入 M2 已覆盖。
 - 验收：草稿→批准→发布可重放；`[[slug]]`/backlinks 派生正确；合并必须确认且原页保留。
-- 落地说明：见 `docs/M3-SPEC.md`。偏差：独立侧栏四屏与统计页后移 M4；合并直接发布（确认后）；删除用 `delete` 墓碑。
+- 落地说明：页面层在 `src/core/pages.mjs`；合并确认后直接发布，删除用 `delete` 墓碑。
 - 风险：中文标题 slug 派生为空 → 需显式 slug（契约已声明）。
 
 ### M4 — 合并、主动性与周报（1–2 周）✅ 已实现
 
 - 范围：合并候选（标题相似度）、页面导出到工作区、周摘要、趋势口径。
 - 验收：合并候选只读、必须用户确认后 `cl_page_merge`；导出目录必须为空；周口径与 `coach_status` 一致。
-- 落地说明：见 `docs/M4-SPEC.md`。提醒/定时任务交由 DSH 计划任务（agent 触发），插件不内置调度。
+- 落地说明：周报/错题/合并/导出均为工具调用；提醒由 agent 触发 `cl_reminder`，插件不内置调度。
 
 ### M5 — 演化（按需）✅ 已实现（只读输出）
 
 - 范围：知识图谱视图（页面链接派生 Mermaid）、Obsidian 语法导入（`::`/`#flashcard` → 候选卡）。
 - 原则：先只读输出，不反向写；导入只产候选，写盘仍走 `cl_add_cards`。
-- 落地说明：见 `docs/M5-SPEC.md`。
+- 落地说明：图谱/导入/知识健康/增量阅读均在 `src/core/` 与工具层实现。
 
 ---
 
