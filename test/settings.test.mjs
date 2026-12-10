@@ -16,6 +16,14 @@ test("设置项校验并持久化", async () => {
   assert.deepEqual(reloaded.config.goals, { title: "系统设计冲刺", target: "2026-12-31", scope: "p1" });
 });
 
+test("提示模式三档与非法值", async () => {
+  const { dir, store } = await tempStore();
+  setConfigValue(store, { key: "guidance", value: "quiet" });
+  const reloaded = await openStore(dir, { fsync: false });
+  assert.equal(reloaded.config.guidance, "quiet");
+  assert.throws(() => setConfigValue(store, { key: "guidance", value: "loud" }), /quiet \/ standard \/ proactive|只能是/);
+});
+
 test("非法设置被拒绝", async () => {
   const { store } = await tempStore();
   assert.throws(() => setConfigValue(store, { key: "dayStartHour", value: 25 }), /0–23/);

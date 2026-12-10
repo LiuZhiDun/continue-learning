@@ -904,8 +904,23 @@ window.__ModuleLoader__.load({
           h("div", { className: "cl-muted", style: { marginTop: 4, fontSize: 12.5 } },
             t("收尾时说清「今天串起了什么」，再留一个下次可以接着想的 seed。")),
         ),
+        data.stageReview
+          ? h(Card, null,
+              Kicker({ children: t("阶段回顾") }),
+              h("div", { className: "cl-h2", style: { marginTop: 3, fontSize: 15 } }, data.stageReview.sentence),
+              (data.stageReview.weakest ?? []).length > 0
+                ? h("div", { style: { marginTop: 8 } },
+                    data.stageReview.weakest.map((item) =>
+                      h("div", { key: item.id, className: "cl-row" },
+                        h("span", { className: "cl-muted", style: { fontSize: 12 } }, item.front),
+                        h("span", { className: "cl-faint", style: { fontSize: 11 } }, t("过了 {0} 次", [item.tries])))))
+                : null,
+              h("div", { className: "cl-muted", style: { marginTop: 8, fontSize: 12.5 } },
+                t("下一步：{0}", [data.stageReview.next ?? "—"])))
+          : null,
         h("div", { style: { display: "flex", gap: 8, flexWrap: "wrap" } },
           h(Btn, { variant: "primary", icon: "flag", onClick: () => onCopy(t("帮我收尾：说清今天串起了什么，留一个 seed"), "wrap") }, t("让 agent 带我收尾")),
+          h(Btn, { icon: "chart", onClick: () => onCopy(t("这阵子学得怎么样"), "stage") }, t("阶段回顾")),
           h(Btn, { icon: "chart", onClick: () => onCopy(t("这周怎么样？帮我看看周报"), "weekly") }, t("看看这一周"))),
       );
     }
@@ -918,6 +933,7 @@ window.__ModuleLoader__.load({
         [t("一天开始于"), t("{0} 点", [config.dayStartHour ?? 4])],
         [t("每日上限"), t("{0} 张", [config.dailyCap ?? 20])],
         [t("每天新卡"), t("{0} 张", [config.newPerDay ?? 5])],
+        [t("提示模式"), t(({ quiet: "安静（只在被问时答）", standard: "标准（每次会话最多一条提示）", proactive: "主动（最多两条，可随时叫停）" })[config.guidance ?? "standard"] ?? "标准（每次会话最多一条提示）")],
         [t("默认项目"), config.projectDefault ?? t("未设置")],
         [t("提醒"), config.reminder?.enabled ? t("开（由计划任务触发）") : t("关")],
       ];

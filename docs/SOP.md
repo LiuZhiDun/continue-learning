@@ -24,6 +24,14 @@
 | 8 | 阶段回顾 | 「这阵子学得怎么样」 | `cl_stage_review`（P4） | 用一句话说完成度/最常卡住的点/下一步 | 回顾屏或对话结论 |
 | 9 | 维护 | 「整理一下知识库」 | `cl_page_health` → `cl_merge_candidates` | 列清单、问用户、逐条确认 | 更新后的页面与合并结果 |
 
+## 可自检的完成条件
+
+每一步都有可核对的数据面：目标→`config.goals`；诊断→`plan.diagnosis`；计划→`plan.nodes`；学/复习→`cards.jsonl` + `reviews.jsonl`；收尾→`config.loop.lastFinishAt`；沉淀→页面/想法；阶段回顾→`config.loop.lastStageAt`；维护→`config.loop.lastMaintainAt`。`cl_loop_check` 会按这九步回读并给出「下一步」，agent 跑完一轮可以自己核对缺哪步。
+
+## 提示与打扰
+
+开工前先判断要不要打扰：用户表达学习意图、或收尾这种自然边界才介入；`guidance=quiet` 只在被问时答，`standard` 每次会话最多一条提示，`proactive` 最多两条且用户叫停即停。不追问断签、不推销功能。
+
 ## 边界（不做什么）
 
 - 插件不判分、不生成正文、不自动发布页面；

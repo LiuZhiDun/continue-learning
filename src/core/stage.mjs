@@ -9,7 +9,9 @@ import { startOfDay, dayKey, toDate } from "./time.mjs";
 const WINDOW_DAYS = 14;
 
 export function buildStageReview(store, { now = new Date(), project = null, dayStartHour = 4 } = {}) {
-  const goal = store.config.goals?.[normalizeProject(project)];
+  const goalRaw = store.config.goals ?? null;
+  const scope = normalizeProject(project);
+  const goal = goalRaw && (goalRaw.scope ?? null) === scope ? goalRaw : null;
   const plan = planView(store);
   const reviews = (store.reviews ?? []).filter((review) => review.project === normalizeProject(project));
   const cutoff = startOfDay(dayKey(now, dayStartHour), dayStartHour);

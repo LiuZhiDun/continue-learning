@@ -13,6 +13,7 @@ import {
   truncate,
 } from "../contracts.mjs";
 import { buildQueue } from "./queue.mjs";
+import { patchConfig } from "./config.mjs";
 import { cardView } from "./cards.mjs";
 import { scheduleCard } from "./fsrs.mjs";
 import { localIso, toDate } from "./time.mjs";
@@ -208,6 +209,20 @@ export class Sessions {
     if (session.state !== "active") fail(ERROR_CODES.STATE, "会话已结束");
     session.state = abandoned ? "abandoned" : "completed";
     session.finishedAt = localIso(this.now());
+    if (!this.store.config.readOnly) {
+      try {
+        patchConfig(this.store, {
+          loop: {
+            ...(this.store.config.loop ?? {}),
+            lastFinishAt: session.finishedAt,
+            lastFinishProject: session.project ?? null,
+            finishedProjects: [...new Set([...(this.store.config.loop?.finishedProjects ?? []), session.project].filter(Boolean))],
+          },
+        });
+      } catch {
+        // 进度记录失败不影响收尾本身。
+      }
+    }
 
     const reviews = [...session.reviewed]
       .map((id) => this.store.cardReviews(id).at(-1))

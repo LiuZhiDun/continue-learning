@@ -15,6 +15,9 @@ import { exportState, importState } from "../../core/transfer.mjs";
 import { fitStabilityScale } from "../../core/optimize.mjs";
 import { buildQueue, reviewsOnDay, reviewStatus } from "../../core/queue.mjs";
 import { buildToday } from "../../core/today.mjs";
+import { buildStageReview, stageSentence } from "../../core/stage.mjs";
+import { loopProgress, loopSentence } from "../../core/sop.mjs";
+import { patchConfig } from "../../core/config.mjs";
 import { planView, updatePlan, nodeTagFilter } from "../../core/plan.mjs";
 import { buildDiagnosis, readDiagnosis } from "../../core/diagnose.mjs";
 import { addIdea, listIdeas, updateIdea } from "../../core/ideas.mjs";
@@ -45,6 +48,11 @@ const PROMPT_TEXT = `学习协议（continue-learning）：
 - 跳过/重出：cl_next_card({skip:true}) / ({retry:true})；不评分、不追问、不落日志，连续两次重出后按跳过。
 - 收尾：cl_finish_session；说清「今天串起了什么」+ seed + 下次时间，不展示分数；顺口问一句「今天有没有值得沉淀成页或想法的东西」，有就 cl_capture。
 - 沉淀迭代：cl_capture 把一段理解落成知识页草稿（发布仍走 cl_page_review）或想法；想法后续用 cl_ideas 标 verified/refuted/done；页面更新会自动留修订记录。
+- 提示与打扰（默认 standard，读 config.guidance；quiet 只在被问时答，proactive 可多提但最多两次）：
+  - 用户开启插件不等于想天天学：不追问断签、不说「你几天没学」，不弹窗、不打断；
+  - standard：每次会话最多一条自然提示，只在能明显省时间时给（比如收尾后问一句要不要沉淀），一句话、可忽略、不重复；
+  - 用户说「不用」「先这样」就停，下一轮不再提；
+  - 只在用户表达学习意图或明确问功能时主动介入；无关对话里不推销功能。
 - 项目：project 优先显式传入；省略时按「本会话已绑定项目 → 工作区目录名（如 hot100）→ 配置默认」解析。cl_start_session / cl_add_cards / cl_review_queue 会自动记住会话与工作区的绑定；一个会话默认只学一个项目。
 - 会话与项目：一个会话默认只学一个 project；建议用工作区目录名（如 AgentKnowledgesTestCL），同一工作区多主题用「工作区/主题」。省略 project 时自动取工作区目录名，侧栏跟随本会话最近一次绑定的项目。
 - 学习目录：工作区有 <工作区>/.continue-learning/ 时用工作区（产物在其 learning/ 子目录）；工作区没有时用全局 ~/.continue-learning/（首次真正用时自动创建），此时项目固定为「未配置项目」（default），不按目录名派生，保证工作区之间隔离。产物位置由 config.project.artifacts 决定：state（默认，状态目录下的 learning/）、workspace（<工作区>/learning/）、root（<工作区>/ 本身）；也可用 project.artifactsDir 指定绝对路径，或用 cl_learning_home 绑定独立目录。cl_learning_home 可把项目绑定到独立学习目录（可同时指定 source 源码仓）；产物按 00-index / 10-knowledge / 20-projects / 30-problems / 90-reviews 分层，插件只建缺失文件、不覆盖。
@@ -525,6 +533,49 @@ function registerTools(sctx, service) {
         try {
           const { sessions } = await service.ready(exec);
           return sessions.finish({ sessionId: args.sessionId, abandoned: args.abandoned === true });
+        } catch (error) {
+          throw toolError(error);
+        }
+      },
+    });
+
+    register({
+      name: "cl_stage_review",
+      description:
+        "阶段回顾：近 14 天的节奏（连续天数、复习张数、单元进度）、两个最常卡住的点、下一阶段一步。只读，不写状态；用户问「这阵子学得怎么样」时用。",
+      parameters: {
+        project: { type: "string", description: "项目名；省略时按会话/工作区解析。" },
+      },
+      output: { schema: { type: "object", additionalProperties: true }, render: renderQueue },
+      async execute(args, exec) {
+        try {
+          const { store, project } = await service.ready(exec);
+          const review = buildStageReview(store, { project: project ?? args.project ?? null });
+          try {
+            patchConfig(store, { loop: { ...(store.config.loop ?? {}), lastStageAt: localIso(new Date()) } });
+          } catch {
+            // 进度记录失败不影响本次回顾。
+          }
+          return { ...review, sentence: stageSentence(review) };
+        } catch (error) {
+          throw toolError(error);
+        }
+      },
+    });
+
+    register({
+      name: "cl_loop_check",
+      description:
+        "自学闭环自检：按 SOP 九步（目标/诊断/计划/学习/复习/收尾/沉淀/阶段回顾/维护）列出哪一步已走、下一步该做什么。只读。",
+      parameters: {
+        project: { type: "string", description: "项目名；省略时按会话/工作区解析。" },
+      },
+      output: { schema: { type: "object", additionalProperties: true }, render: renderQueue },
+      async execute(args, exec) {
+        try {
+          const { store, project } = await service.ready(exec);
+          const progress = loopProgress(store, { project: project ?? args.project ?? null });
+          return { ...progress, sentence: loopSentence(progress) };
         } catch (error) {
           throw toolError(error);
         }
@@ -1603,6 +1654,14 @@ function registerUiRoute(sctx, service) {
           },
           today: { reviews: today.length },
           todayPlan: buildToday(store, { project, now }),
+          loop: (() => {
+            const progress = loopProgress(store, { project, now });
+            return { ...progress, sentence: loopSentence(progress) };
+          })(),
+          stageReview: (() => {
+            const review = buildStageReview(store, { project, now });
+            return { ...review, sentence: stageSentence(review) };
+          })(),
           plan: planView(store),
           diagnosis: readDiagnosis(store),
           ideas: listIdeas(store, { project, limit: 20 }),

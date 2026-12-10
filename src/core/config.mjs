@@ -207,6 +207,7 @@ export const SETTINGS_SPEC = Object.freeze({
   "project.artifacts": { kind: "enum", values: ["state", "workspace", "root"] },
   "project.artifactsDir": { kind: "string", min: 1, max: 400 },
   "reminder.enabled": { kind: "boolean" },
+  guidance: { kind: "enum", values: ["quiet", "standard", "proactive"] },
   "ui.theme": { kind: "enum", values: THEME_NAMES },
   "ui.mode": { kind: "enum", values: ["auto", "light", "dark"] },
   "ui.custom": { kind: "customTheme" },
@@ -321,6 +322,15 @@ function validateSetting(key, value, spec) {
  */
 function uiPatch(key, parsed) {
   return { [key.slice(3)]: parsed };
+}
+
+/** 内部状态用：合并写 config（loop 进度等，不走用户设置校验）。 */
+export function patchConfig(store, patch) {
+  if (store.config.readOnly) throw new ClError(ERROR_CODES.READ_ONLY, "当前是只读模式，只能把 readOnly 关掉");
+  const next = { ...structuredClone(store.config), ...patch, schemaVersion: 1 };
+  saveConfig(store.dir, next);
+  store.config = next;
+  return next;
 }
 
 export function setConfigValue(store, { key, value, confirm = false }) {

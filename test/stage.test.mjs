@@ -1,0 +1,54 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { addCards } from "../src/core/cards.mjs";
+import { Sessions } from "../src/core/sessions.mjs";
+import { buildStageReview, stageSentence } from "../src/core/stage.mjs";
+import { tempStore } from "./helpers.mjs";
+
+const NOW = new Date("2026-12-10T20:00:00+08:00");
+
+test("阶段回顾：近 14 天计数、最弱卡与下一步", async () => {
+  const { store } = await tempStore();
+  addCards(store, {
+    project: "p",
+    cards: [
+      { front: "Q1?", back: "A1", source: { kind: "note", ref: "n1.md", title: "n1" } },
+      { front: "Q2?", back: "A2", source: { kind: "note", ref: "n2.md", title: "n2" } },
+    ],
+  });
+  const sessions = new Sessions({ store, now: () => NOW });
+  const s = sessions.create({ mode: "standard", project: "p" });
+  const first = sessions.next({ sessionId: s.sessionId });
+  sessions.review({ sessionId: s.sessionId, cardId: first.card.cardId, rating: 1 });
+  const second = sessions.next({ sessionId: s.sessionId });
+  sessions.review({ sessionId: s.sessionId, cardId: second.card.cardId, rating: 4 });
+  // 同一张卡再评一次（直接追加日志），让最弱卡满足「至少试过 2 次」。
+  const cardId = first.card.cardId;
+  const baseLog = store.cardReviews(cardId).at(-1);
+  store.appendReview({
+    ...baseLog,
+    id: `review-${Date.now()}-extra`,
+    reviewedAt: new Date(NOW.getTime() - 30 * 86400000).toISOString(),
+    rating: 1,
+    reviewKind: "review",
+  });
+  sessions.finish({ sessionId: s.sessionId });
+
+  const review = buildStageReview(store, { project: "p", now: NOW });
+  assert.equal(review.windowDays, 14);
+  assert.equal(review.reviewed, 2);
+  assert.ok(review.weakest.length >= 1);
+  assert.match(review.weakest[0].front, /Q/);
+  assert.ok(review.weakest[0].passRate <= 50);
+  const sentence = stageSentence(review);
+  assert.match(sentence, /近 14 天过了 2 张/);
+  assert.match(sentence, /下一步/);
+});
+
+test("阶段回顾：没有评分记录时给保守建议", async () => {
+  const { store } = await tempStore();
+  const review = buildStageReview(store, { project: "p", now: NOW });
+  assert.equal(review.reviewed, 0);
+  assert.equal(review.weakest.length, 0);
+  assert.ok(review.next.length > 0);
+});
