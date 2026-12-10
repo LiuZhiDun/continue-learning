@@ -247,6 +247,7 @@ const INIT_HINT =
 function createService(config = {}) {
   const now = () => new Date();
   const entries = new Map();
+  let lastCwd = null;
 
   function missingDir() {
     return new ClError(
@@ -269,6 +270,7 @@ function createService(config = {}) {
 
   async function ready(exec, options = {}) {
     const cwd = sessionCwd(exec);
+    if (cwd) lastCwd = cwd;
     const dir = resolveStateDir({ pluginConfig: config, cwd: cwd || process.cwd() });
     if (dir) return openAt(dir);
     // 第一次真正用到学习功能时才在工作区初始化，只建一次；没有会话工作区就不建。
@@ -283,7 +285,11 @@ function createService(config = {}) {
     return openAt(dir);
   }
 
-  return { ready, readyWithCwd };
+  function lastWorkspaceCwd() {
+    return lastCwd;
+  }
+
+  return { ready, readyWithCwd, lastWorkspaceCwd };
 }
 
 /** @param {object} sctx @param {ReturnType<typeof createService>} service */
@@ -1205,8 +1211,10 @@ function registerUiRoute(sctx, service) {
       const body = await request.json().catch(() => ({}));
       let store;
       let sessions;
+      const cwdFromClient = typeof body?.cwd === "string" && body.cwd.trim() !== "" ? body.cwd.trim() : null;
       try {
-        ({ store, sessions } = await service.readyWithCwd(body?.cwd));
+        // 客户端拿不到工作区时，用本进程最近一次工具调用解析到的工作区（不是全局最近项目）。
+        ({ store, sessions } = await service.readyWithCwd(cwdFromClient ?? service.lastWorkspaceCwd()));
       } catch (error) {
         // 没有工作区时不要抛「参数不合法」，改成可操作的初始化提示。
         if (error?.code === ERROR_CODES.VALIDATE) {
