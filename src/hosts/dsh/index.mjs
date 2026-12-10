@@ -23,7 +23,7 @@ import { buildDiagnosis, readDiagnosis } from "../../core/diagnose.mjs";
 import { addIdea, listIdeas, updateIdea } from "../../core/ideas.mjs";
 import { Sessions } from "../../core/sessions.mjs";
 import { coachStatus, errorView, goalStatus, reminderCheck } from "../../core/status.mjs";
-import { addReading, backlinks as pageBacklinks, cardsChangedSince, draftPage, exportPages, getPage, graphMermaid, listPages, mergeCandidates, mergePages, pageHealth, resolveLinks, reviewPage, slugify } from "../../core/pages.mjs";
+import { addReading, backlinks as pageBacklinks, cardsChangedSince, draftPage, exportPages, getPage, graphMermaid, listPages, mergeCandidates, mergePages, pageHealth, pageRevisions, resolveLinks, reviewPage, slugify } from "../../core/pages.mjs";
 import { parseObsidianFlashcards } from "../../core/obsidian.mjs";
 import { weeklySummary } from "../../core/status.mjs";
 import { localIso, relativeDue } from "../../core/time.mjs";
@@ -1665,7 +1665,13 @@ function registerUiRoute(sctx, service) {
           plan: planView(store),
           diagnosis: readDiagnosis(store),
           ideas: listIdeas(store, { project, limit: 20 }),
-          pages: pages.items.map((page) => ({ slug: page.slug, title: page.title, kind: page.kind, updatedAt: page.updatedAt })),
+          pages: pages.items.map((page) => ({
+            slug: page.slug,
+            title: page.title,
+            kind: page.kind,
+            updatedAt: page.updatedAt,
+            revisions: pageRevisions(store, page.slug, 4).map((entry) => ({ revision: entry.revision, at: entry.at, title: entry.title })),
+          })),
           drafts: drafts.total,
           health: (() => {
             const health = pageHealth(store, { project: project === "default" ? null : project, now, limit: 5 });
@@ -1764,6 +1770,26 @@ function registerUiRoute(sctx, service) {
       return json({ ok: true, value: { cwd, enabled } });
     } catch (error) {
       return json({ ok: false, error: { code: error?.code ?? "E_INTERNAL", message: error?.message ?? "启停状态保存失败" } });
+    }
+  };
+
+  const ideaStatusHandler = async (request) => {
+    try {
+      const body = await request.json().catch(() => ({}));
+      const cwd = typeof body?.cwd === "string" && body.cwd.trim() !== "" ? body.cwd.trim() : null;
+      const ideaId = typeof body?.id === "string" && body.id.trim() !== "" ? body.id.trim() : null;
+      if (!cwd || !ideaId) {
+        return json({ ok: false, error: { code: ERROR_CODES.VALIDATE, message: "缺少工作区目录或想法 id，无法更新想法状态" } });
+      }
+      const entry = await service.readyWithCwd(cwd, { init: true });
+      const updated = updateIdea(entry.store, {
+        id: ideaId,
+        status: typeof body?.status === "string" ? body.status : undefined,
+        body: typeof body?.body === "string" ? body.body : undefined,
+      });
+      return json({ ok: true, value: { idea: updated, ideas: listIdeas(entry.store, { limit: 20 }) } });
+    } catch (error) {
+      return json({ ok: false, error: { code: error?.code ?? "E_INTERNAL", message: error?.message ?? "想法状态更新失败" } });
     }
   };
 
@@ -1867,6 +1893,15 @@ function registerUiRoute(sctx, service) {
         }),
         "continue-learning: toggle route",
       );
+      const ideaStatusRoute = scope.effect(
+        () => connection.fetch.register({
+          path: "/api/continue-learning/idea-status",
+          methods: ["POST"],
+          requestBody: "buffered",
+          fetch: withRouteLog("idea-status", ideaStatusHandler),
+        }),
+        "continue-learning: idea status route",
+      );
       sctx.logger?.info?.("continue-learning: sidebar state route registered");
       dispose = () => {
         registered?.();
@@ -1875,6 +1910,7 @@ function registerUiRoute(sctx, service) {
         logExportRoute?.();
         backgroundRoute?.();
         toggleRoute?.();
+        ideaStatusRoute?.();
       };
       return () => dispose?.();
     });

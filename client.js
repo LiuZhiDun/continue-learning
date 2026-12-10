@@ -126,6 +126,13 @@ const EN = {
   "目标": "Goal",
   "看看这一周": "Look at this week",
   "知识页": "Notes",
+  "拖到这里": "Drop here",
+  "修订历史": "Revision history",
+  "复制恢复指令": "Copy restore prompt",
+  "修订 {0}": "Rev {0}",
+  "第 {0} 版 · {1}": "Rev {0} · {1}",
+  "已移到「{0}」": "Moved to \"{0}\"",
+  "把「{0}」的第 {1} 版恢复成草稿：用 cl_capture 更新这页，标题和正文用修订里的内容。": "Restore revision {1} of \"{0}\" as a draft: update the page with cl_capture using the revised title and body.",
   "想法": "Ideas",
   "知识健康": "Knowledge health",
   "{0} 孤儿页 · {1} 断链 · {2} 久未更新 · {3} 孤儿卡 · {4} 草稿": "{0} orphan pages · {1} broken links · {2} stale · {3} cards without a page · {4} drafts",
@@ -572,6 +579,17 @@ window.__ModuleLoader__.load({
         border-radius: 999px; padding: 5px 12px; font-size: 11.5px; color: var(--cl-muted);
         box-shadow: 0 6px 20px rgba(0,0,0,.25);
       }
+      .cl-kanban { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
+      .cl-lane { background: var(--cl-surface2); border: 1px solid var(--cl-border); border-radius: 12px; padding: 10px; min-height: 140px; display: flex; flex-direction: column; gap: 8px; }
+      .cl-lane.is-over { border-color: var(--cl-accent); background: var(--cl-surface); }
+      .cl-lane-h { display: flex; justify-content: space-between; align-items: center; font-size: 11.5px; color: var(--cl-muted); }
+      .cl-idea { background: var(--cl-surface); border: 1px solid var(--cl-border); border-radius: 10px; padding: 8px 9px; cursor: grab; }
+      .cl-idea:active { cursor: grabbing; }
+      .cl-idea.dragging { opacity: .5; }
+      .cl-idea-t { font-size: 12.5px; font-weight: 560; line-height: 1.45; }
+      .cl-idea-b { font-size: 11.5px; color: var(--cl-muted); margin-top: 3px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+      .cl-lane-empty { border: 1px dashed var(--cl-border); border-radius: 9px; padding: 8px; font-size: 11px; color: var(--cl-faint); text-align: center; }
+      @media (max-width: 940px) { .cl-kanban { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
       .cl-bars { display: flex; align-items: flex-end; gap: 10px; height: 108px; margin: 6px 0 2px; }
       .cl-bars > div { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 5px; min-width: 0; }
       .cl-bars i {
@@ -968,9 +986,38 @@ window.__ModuleLoader__.load({
       ["settings", "工作区设置", "sliders"],
     ];
 
-    function ScreenIdeas({ data, onCopy }) {
+    const IDEA_COLUMNS = [
+      ["open", "待验证"],
+      ["verified", "已证实"],
+      ["refuted", "已证伪"],
+      ["done", "已归档"],
+    ];
+
+    function ScreenIdeas({ data, onCopy, onReload, onToast }) {
       const ideas = data.ideas ?? [];
       const open = ideas.filter((idea) => idea.status === "open").length;
+      const [dragging, setDragging] = useState(null);
+      const [over, setOver] = useState(null);
+
+      const move = async (id, status) => {
+        const idea = ideas.find((entry) => entry.id === id);
+        if (!idea || idea.status === status) return;
+        const session = readSession();
+        try {
+          const res = await fetch("/api/continue-learning/idea-status", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ cwd: session.cwd, sessionId: session.sessionId, id, status }),
+          });
+          const payload = await res.json().catch(() => null);
+          if (!res.ok || payload?.ok !== true) throw new Error(payload?.error?.message ?? "想法状态更新失败");
+          onToast?.(t("已移到「{0}」", [t({ open: "待验证", verified: "已证实", refuted: "已证伪", done: "已归档" }[status])]));
+          onReload?.();
+        } catch (error) {
+          onToast?.(String(error?.message ?? error));
+        }
+      };
+
       return h(
         "div",
         null,
@@ -978,26 +1025,49 @@ window.__ModuleLoader__.load({
           Kicker({ children: t("想法板") }),
           h("div", { className: "cl-h2", style: { marginTop: 3 } }, t("{0} 条待验证", [open])),
           h("div", { className: "cl-muted", style: { marginTop: 4, fontSize: 12.5 } },
-            t("对话里冒出的假设、灵感、待验证的判断，先记一笔；验证后标成 已证实 / 已证伪。")),
+            t("对话里冒出的假设、灵感、待验证的判断，先记一笔；把卡片拖到对应列即可改状态。")),
           h("div", { style: { display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 } },
             h(Btn, { variant: "primary", icon: "bulb", onClick: () => onCopy(t("帮我把刚才这段记成一条想法"), "idea") }, t("记一条想法")),
             h(Btn, { icon: "book", onClick: () => onCopy(t("把这段整理成一页知识页草稿"), "page") }, t("沉淀成知识页")))),
         ideas.length === 0
           ? h(Card, { quiet: true }, h("div", { className: "cl-faint" }, t("还没有想法。看到一个值得记住的念头时，在对话里说「记一条想法」即可。")))
-          : ideas.map((idea) =>
-              h(Card, { key: idea.id },
-                h("div", { style: { display: "flex", justifyContent: "space-between", gap: 10, alignItems: "baseline" } },
-                  h("div", { className: "cl-h2", style: { fontSize: 13.5 } }, idea.title),
-                  h(Chip, { tone: idea.status === "verified" ? "accent" : idea.status === "refuted" ? "muted" : "muted" },
-                    t(idea.status === "open" ? "待验证" : idea.status === "verified" ? "已证实" : idea.status === "refuted" ? "已证伪" : "已归档"))),
-                idea.body ? h("div", { className: "cl-muted", style: { marginTop: 4, fontSize: 12.5 } }, idea.body) : null,
-                h("div", { className: "cl-faint", style: { marginTop: 6, fontSize: 11 } }, idea.updatedAt ?? ""))));
+          : h("div", { className: "cl-kanban" },
+              IDEA_COLUMNS.map(([status, label]) =>
+                h("section", {
+                  key: status,
+                  className: "cl-lane" + (over === status ? " is-over" : ""),
+                  onDragOver: (event) => { event.preventDefault(); if (over !== status) setOver(status); },
+                  onDragLeave: () => { if (over === status) setOver(null); },
+                  onDrop: (event) => {
+                    event.preventDefault();
+                    setOver(null);
+                    const id = event.dataTransfer?.getData("text/plain") || dragging;
+                    if (id) move(id, status);
+                  },
+                },
+                  h("div", { className: "cl-lane-h" }, h("span", null, t(label)), h("span", null, String(ideas.filter((idea) => idea.status === status).length))),
+                  ideas.filter((idea) => idea.status === status).map((idea) =>
+                    h("article", {
+                      key: idea.id,
+                      className: "cl-idea" + (dragging === idea.id ? " dragging" : ""),
+                      draggable: true,
+                      onDragStart: (event) => { event.dataTransfer?.setData("text/plain", idea.id); setDragging(idea.id); },
+                      onDragEnd: () => { setDragging(null); setOver(null); },
+                    },
+                      h("div", { className: "cl-idea-t" }, idea.title),
+                      idea.body ? h("div", { className: "cl-idea-b" }, idea.body) : null)),
+                  ideas.filter((idea) => idea.status === status).length === 0
+                    ? h("div", { className: "cl-lane-empty" }, t("拖到这里"))
+                    : null)),
+            ),
+      );
     }
 
     function ScreenPages({ data, onCopy }) {
       const pages = data.pages ?? [];
       const health = data.health ?? null;
       const healthTotals = health?.totals ?? null;
+      const [expanded, setExpanded] = useState(null);
       const healthPrompt = t("跑一下知识健康检查（cl_page_health），列出孤儿页、断链、久未更新页、没挂页的卡和待审草稿，先问我整理哪一类。");
       return h(
         Card,
@@ -1008,13 +1078,35 @@ window.__ModuleLoader__.load({
         pages.length === 0
           ? h("div", { className: "cl-empty" }, t("还没有页面。让 agent 整理一段内容时会先起草，你确认后再发布。"))
           : h("ul", { className: "cl-list" },
-              pages.map((page) =>
-                h("li", { key: page.slug },
-                  h("div", { style: { display: "flex", justifyContent: "space-between", gap: 10, alignItems: "baseline" } },
+              pages.map((page) => {
+                const revisions = page.revisions ?? [];
+                const isOpen = expanded === page.slug;
+                return h("li", { key: page.slug },
+                  h("div", {
+                    className: "cl-row",
+                    style: { justifyContent: "space-between", gap: 10, alignItems: "baseline", cursor: revisions.length ? "pointer" : "default" },
+                    onClick: () => revisions.length && setExpanded(isOpen ? null : page.slug),
+                  },
                     h("span", { style: { fontSize: 13 } }, page.title),
-                    h(Chip, null, page.kind ?? "concept")),
+                    h("div", { style: { display: "flex", gap: 6, alignItems: "center" } },
+                      revisions.length ? h("span", { className: "cl-faint", style: { fontSize: 11 } }, t("修订 {0}", [revisions[0]?.revision ?? revisions.length])) : null,
+                      h(Chip, null, page.kind ?? "concept"))),
                   h("div", { className: "cl-faint", style: { fontSize: 11, marginTop: 2 } },
-                    page.slug + (page.updatedAt ? " · " + String(page.updatedAt).slice(0, 10) : ""))))),
+                    page.slug + (page.updatedAt ? " · " + String(page.updatedAt).slice(0, 10) : "")),
+                  isOpen
+                    ? h("div", { className: "cl-inset", style: { marginTop: 8 } },
+                        h(Kicker, null, t("修订历史")),
+                        revisions.map((entry) =>
+                          h("div", { key: entry.at, style: { display: "flex", justifyContent: "space-between", gap: 8, fontSize: 12, padding: "3px 0" } },
+                            h("span", null, t("第 {0} 版 · {1}", [entry.revision ?? "?", String(entry.at ?? "").slice(0, 10)])),
+                            h("span", { className: "cl-faint" }, entry.title ?? ""))),
+                        h("div", { className: "cl-row", style: { marginTop: 8, gap: 8 } },
+                          h("button", {
+                            className: "cl-btn ghost",
+                            onClick: () => onCopy?.(t("把「{0}」的第 {1} 版恢复成草稿：用 cl_capture 更新这页，标题和正文用修订里的内容。", [page.slug, revisions[0]?.revision ?? "?"]), "revision"),
+                          }, t("复制恢复指令"))))
+                    : null);
+              })),
         healthTotals
           ? h("div", { className: "cl-inset", style: { marginTop: 10 } },
               h(Kicker, null, t("知识健康")),
@@ -1625,7 +1717,7 @@ window.__ModuleLoader__.load({
                       screen === "today" ? h(ScreenToday, { data, onCopy, onChat: () => openView?.("chat") }) : null,
                       screen === "review" ? h(ScreenReview, { data, onCopy }) : null,
                       screen === "pages" ? h(ScreenPages, { data, onCopy }) : null,
-                      screen === "ideas" ? h(ScreenIdeas, { data, onCopy }) : null,
+                      screen === "ideas" ? h(ScreenIdeas, { data, onCopy, onReload: () => load(""), onToast: (msg) => { setToast(msg); setTimeout(() => setToast(""), 2500); } }) : null,
                       screen === "errors" ? h(ScreenErrors, { data }) : null,
                       screen === "trends" ? h(ScreenTrends, { data }) : null,
                       screen === "look" ? h(ScreenAppearance, { data, onSaved: () => load("") }) : null,
