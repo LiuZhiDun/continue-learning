@@ -1,6 +1,6 @@
 {
   "name": "continue-learning",
-  "version": "0.4.3-rc.8",
+  "version": "0.4.3-rc.11",
   "description": "DSH plugin: a persistent learning layer for agents. Local JSONL state, FSRS-4.5 scheduling, agent-graded reviews.",
   "type": "module",
   "main": "src/hosts/dsh/index.mjs",
@@ -24,7 +24,8 @@
   "scripts": {
     "test": "node --test test/*.test.mjs",
     "lint": "node node_modules/eslint/bin/eslint.js .",
-    "acceptance": "bash scripts/acceptance.sh"
+    "acceptance": "bash scripts/acceptance.sh",
+    "icon:gen": "node scripts/gen-icon.mjs && node scripts/sync-icon.mjs"
   },
   "engines": {
     "node": ">=22",
