@@ -3,7 +3,6 @@
 
 import fs from "node:fs";
 import path from "node:path";
-import os from "node:os";
 import { ERROR_CODES, ClError, fail } from "../contracts.mjs";
 
 export const DEFAULT_CONFIG = Object.freeze({
@@ -40,38 +39,38 @@ export const MARKER = ".continue-learning";
 /** 工作区本地化时，学习产物放在状态目录下的这个子目录。 */
 export const ARTIFACTS_SUBDIR = "learning";
 
-/** 全局目录（`~/.continue-learning/`）：只放跨工作区共享的插件配置（外观、语言等），不放学习数据。 */
-export function globalStateDir() {
-  const override = process.env.CONTINUE_LEARNING_GLOBAL_DIR;
-  if (override && String(override).trim()) return path.resolve(expandHome(String(override).trim()));
-  return path.join(os.homedir(), MARKER);
-}
+/** 全局目录与全局配置的实现都在 core/global.mjs；这里只做转发，保持旧调用点不变。 */
+export {
+  globalDir as globalStateDir,
+  readGlobal,
+  updateGlobal,
+  setGlobalValue,
+  saveGlobalBackground,
+  readGlobalBackground,
+  clearGlobalBackground,
+  readLastProject,
+  rememberLastProject,
+} from "./global.mjs";
+import {
+  LEGACY_SHARED_FILE,
+  readGlobal,
+  updateGlobal,
+  expandHome,
+} from "./global.mjs";
+export { expandHome };
 
-export const SHARED_CONFIG_FILE = "shared.json";
+export const SHARED_CONFIG_FILE = LEGACY_SHARED_FILE;
 /** 允许全局共享的配置键（其余一律跟随工作区）。 */
 export const SHARED_KEYS = new Set(["ui.theme", "ui.mode", "ui.custom", "ui.veil", "ui.backgroundFit"]);
 
-/** @returns {{ui?: Record<string, any>}} */
+/** @returns {{ui?: Record<string, any>}} 全局外观（兼容旧调用点）。 */
 export function readSharedConfig() {
-  const file = path.join(globalStateDir(), SHARED_CONFIG_FILE);
-  try {
-    const parsed = JSON.parse(fs.readFileSync(file, "utf8"));
-    return parsed && typeof parsed === "object" ? parsed : {};
-  } catch {
-    return {};
-  }
+  return { ui: readGlobal().appearance };
 }
 
-/** 合并写入共享配置（原子写）；目录不存在时创建。 */
+/** 合并写入全局外观（兼容旧调用点）。 */
 export function writeSharedConfig(patch) {
-  const dir = globalStateDir();
-  fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
-  const next = { ...readSharedConfig(), ...patch };
-  const file = path.join(dir, SHARED_CONFIG_FILE);
-  const tmp = `${file}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(next, null, 2) + "\n", { mode: 0o600 });
-  fs.renameSync(tmp, file);
-  return next;
+  return { ui: updateGlobal({ appearance: patch?.ui ?? {} }).appearance };
 }
 
 /** 确保目录存在且可读写（0700）。 */
@@ -83,15 +82,6 @@ export function ensureDir(dir) {
     throw new Error("STATUS_DIR_UNWRITABLE");
   }
   return dir;
-}
-
-/** @param {string} value */
-export function expandHome(value) {
-  if (value === "~") return os.homedir();
-  if (value.startsWith("~/") || value.startsWith("~\\")) {
-    return path.join(os.homedir(), value.slice(2));
-  }
-  return value;
 }
 
 /**

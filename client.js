@@ -168,7 +168,7 @@ const EN = {
   "操作失败": "Something went wrong",
   "外观": "Appearance",
   "主题与背景": "Theme & background",
-  "主题只作用于持续学习自己的界面；自动模式跟随 DSH 深浅。": "Themes only affect Continue Learning's own UI; Auto follows DSH light/dark.",
+  "外观是全局设置（不随工作区变化）：只作用于持续学习自己的界面；自动模式跟随 DSH 深浅。": "Appearance is global (not workspace-scoped): it only affects Continue Learning's own UI; Auto follows DSH light/dark.",
   "深浅": "Light & dark",
   "自动": "Auto",
   "浅色": "Light",
@@ -1160,7 +1160,7 @@ window.__ModuleLoader__.load({
         null,
         h(Kicker, null, t("外观")),
         h("p", { className: "cl-muted", style: { margin: "4px 0 12px", fontSize: 12 } },
-          t("主题只作用于持续学习自己的界面；自动模式跟随 DSH 深浅。")),
+          t("外观是全局设置（不随工作区变化）：只作用于持续学习自己的界面；自动模式跟随 DSH 深浅。")),
         h("div", { style: { display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 8 } },
           THEMES.map(([key, name, caption, swatches]) =>
             h("button", {

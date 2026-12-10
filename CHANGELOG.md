@@ -9,6 +9,15 @@
 
 暂无。
 
+## [0.4.3-rc.37] — 2026-12-10
+### 重构
+- 新增 `src/core/global.mjs`：插件系统级配置统一归口（外观/语言/背景/调试/最近项目），落在 `~/.continue-learning/global.json` 与 `background.*`；旧 `shared.json`、`ui-state.json` 首次读取自动迁移。
+- `src/core/config.mjs` 改为委托 global 模块；`src/core/ui-memory.mjs` 并入 global 并删除。
+- 状态接口的外观字段改为以全局配置为准；宿主主题/背景路由复用 global 模块。
+- 外观页文案标注「全局设置（不随工作区变化）」；DESIGN §5.1 增加「全局 vs 工作区」归属表；AGENTS 增加「全局配置只有一类」规则。
+### 测试
+- 新增 `test/global.test.mjs`（5 例，含迁移与背景往返）；全量 81 例通过。
+
 ## [0.4.3-rc.36] — 2026-12-10
 ### 修复
 - 状态接口的外观字段改为**以全局 `shared.json` 为准**合并（此前工作区 store 打开后缓存了旧值，点主题后一刷新就回到旧主题）；背景图也改为读全局 `~/.continue-learning/background.*`。

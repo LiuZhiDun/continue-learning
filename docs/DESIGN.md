@@ -1,6 +1,6 @@
 # continue-learning · 方案设计
 
-> 版本 0.4.3-rc.36 · 2026-12-10 · 状态：评审稿（待评审）
+> 版本 0.4.3-rc.37 · 2026-12-10 · 状态：评审稿（待评审）
 > 版本约定：文档与项目**共用同一个版本号**（npm semver：`MAJOR.MINOR.PATCH`，预发布 `-rc.N`）；发布时同步更新全部文档头，文档不单独递增。0.x 阶段 minor 视为不兼容变更，patch 为修订；评审通过并冻结 M0 基线后进入 1.0.0。详见 §17.3。
 > 界面级设计见 [ui-design.md](ui-design.md)；开发与版本规范见 [CONVENTIONS.md](CONVENTIONS.md)。本文是唯一设计主文档，其他文档以本文为准。
 
@@ -305,7 +305,16 @@ Page = 一篇可通读的主题页；是知识组织单元，不是课程、不�
 1. `CONTINUE_LEARNING_STATE_DIR`（或插件配置 `stateDir`）；
 2. 工作区内的目录标记 `.continue-learning/`——该目录**本身就是状态目录**：卡片、日志、页面、设置都在里面，学习产物在其 `learning/` 子目录。
 
-没有工作区标记且没有显式配置时**不在加载/安装时创建目录**：第一次真正调用学习工具（`cl_*`）才在该工作区根初始化 `.continue-learning/`，只建一次、不覆盖；`cl_reminder` 这类被动提醒不初始化。停用插件再启用，目录仍在磁盘，直接续用。无工作区的会话使用全局 `~/.continue-learning/`（首次真正使用才创建）；全局库里的项目固定为「未配置项目」（`default`），不按目录名派生，保证工作区之间互不串味。
+没有工作区标记且没有显式配置时**不在加载/安装时创建目录**：第一次真正调用学习工具（`cl_*`）才在该工作区根初始化 `.continue-learning/`，只建一次、不覆盖；`cl_reminder` 这类被动提醒不初始化。停用插件再启用，目录仍在磁盘，直接续用。
+
+**全局 vs 工作区（一类配置一个地方）**
+
+| 归属 | 内容 | 位置 | 说明 |
+|---|---|---|---|
+| 全局（插件系统级） | 外观主题/深浅/自定义配色/遮罩/填充方式、界面语言、背景图、调试开关、最近项目（仅展示兜底） | `~/.continue-learning/`：`global.json` + `background.bin`/`background.json` | 不随工作区隔离；换工作区、换会话都不变；`cl_settings_set` 写 `ui.*` 时落到这里 |
+| 工作区 | 卡片、复习、页面、会话绑定、活动提示、目标、提醒开关、`project.*`、`readOnly`、FSRS 参数 | `<工作区>/.continue-learning/`：`config.json` + `*.jsonl` + `pages/` + `learning/` | 一库一世界，不串味 |
+
+无工作区的会话也能读外观（全局）；但学习数据必须先有工作区：拿不到时 UI 只显示引导，不建目录、不落数据。
 
 规则：
 - 判据是**进程所在操作系统**，不是 DSH 装在哪台机器。Windows 上用 `C:\Users\<user>\.continue-learning\`；WSL 用 `/home/<user>/.continue-learning/`（不自动桥接，避免 9P 性能与权限问题）。
@@ -760,7 +769,7 @@ M3 收敛建议：先做"今日 + 复习 + 收尾 + 设置"四屏 + 知识页审
 
 - `project` 优先**显式传入**；省略时按「本会话绑定 → 工作区目录名 → `config.project.default`」解析；空值 = 通用区。
 - 会话开始解析 project：显式 → 工作区目录名（如 `hot100`）→ `config.project.default` → 最近绑定；仍无法确定时 agent 必须问一句"这次在哪个项目"，不猜。
-- 全局界面记忆：`~/.continue-learning/ui-state.json` 只保存「最近使用的项目名」，用于侧栏在拿不到会话/工作区时的展示兜底；学习数据、配置、卡片一律不写这个目录。
+- 全局配置：`~/.continue-learning/global.json` 只保存插件系统级配置（外观、语言、背景、调试开关与「最近使用的项目名」展示兜底），实现集中在 `src/core/global.mjs`；旧版 `shared.json` / `ui-state.json` 在首次读取时自动迁移。学习数据、卡片、复习记录一律不写这个目录。
 - 学习目录：工作区有 `.continue-learning/` 标记时，产物位置由 `config.project.artifacts` 决定——`state`（默认，`<工作区>/.continue-learning/learning/`）、`workspace`（`<工作区>/learning/`）、`root`（`<工作区>/` 本身）；也可用 `config.project.artifactsDir` 指定绝对路径，或用 `cl_learning_home` 把项目绑定到独立学习目录（可另指 `source` 源码仓，两者分离）。
 - 学习目录分层：`00-index.md`（总索引）/ `10-knowledge/`（概念）/ `20-projects/`（项目理解）/ `30-problems/`（题目解法）/ `90-reviews/`（复盘）；脚手架只建缺失文件、不覆盖。
 - 今日页提供"最近项目"下拉（M1）；切换只影响新会话，不中途改本轮 project。

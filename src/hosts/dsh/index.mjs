@@ -6,9 +6,9 @@ import fs from "node:fs";
 import path from "node:path";
 import { defineTool } from "@deepseek-ai/dsh-tools";
 import { ClError, ERROR_CODES, normalizeProject } from "../../contracts.mjs";
-import { resolveStateDir, ensureStateDir, defaultArtifactsDir, setConfigValue, SETTINGS_SPEC, readSharedConfig, globalStateDir } from "../../core/config.mjs";
+import { resolveStateDir, ensureStateDir, defaultArtifactsDir, setConfigValue, SETTINGS_SPEC, readSharedConfig } from "../../core/config.mjs";
 import { openStore } from "../../core/store.mjs";
-import { lastProject, rememberProject } from "../../core/ui-memory.mjs";
+import { readLastProject, rememberLastProject, readGlobal, readGlobalBackground, saveGlobalBackground, clearGlobalBackground } from "../../core/config.mjs";
 import { addCards, rescheduleCards } from "../../core/cards.mjs";
 import { createScheduler } from "../../core/fsrs.mjs";
 import { exportState, importState } from "../../core/transfer.mjs";
@@ -106,7 +106,7 @@ function resolveProjectFor(store, exec, explicit) {
   }
   if (project) {
     store.recordActivity?.(project);
-    if (store.config?.readOnly !== true) rememberProject(project);
+    if (store.config?.readOnly !== true) rememberLastProject(project);
   }
   return project;
 }
@@ -1289,7 +1289,7 @@ function registerUiRoute(sctx, service) {
       }
       if (!project) {
         // 全局界面记忆：只用于展示兜底，不参与工具侧项目解析。
-        const remembered = lastProject();
+        const remembered = readLastProject();
         if (remembered) {
           project = normalizeProject(remembered);
           scopeSource = "last";
@@ -1376,42 +1376,12 @@ function registerUiRoute(sctx, service) {
   // 外观/语言等是全局共享配置：不依赖任何工作区状态目录（~/.continue-learning/shared.json + background.*）。
   const globalUiStore = {
     get config() {
-      return { ui: readSharedConfig().ui ?? {} };
+      return { ui: readGlobal().appearance };
     },
-    set config(_next) {
-      /* 共享配置由 shared.json 承载，这里不落地 */
-    },
-    saveBackground(buffer, mime) {
-      const dir = globalStateDir();
-      fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
-      fs.writeFileSync(path.join(dir, "background.bin"), buffer, { mode: 0o600 });
-      const savedAt = Date.now();
-      fs.writeFileSync(path.join(dir, "background.json"), JSON.stringify({ mime, savedAt }), { mode: 0o600 });
-      return { bytes: buffer.length, mime, savedAt };
-    },
-    readBackground() {
-      try {
-        const dir = globalStateDir();
-        const file = path.join(dir, "background.bin");
-        if (!fs.existsSync(file)) return null;
-        const metaFile = path.join(dir, "background.json");
-        const meta = fs.existsSync(metaFile) ? JSON.parse(fs.readFileSync(metaFile, "utf8")) : {};
-        return { buffer: fs.readFileSync(file), mime: meta.mime ?? "image/png", savedAt: meta.savedAt ?? 0 };
-      } catch {
-        return null;
-      }
-    },
-    clearBackground() {
-      const dir = globalStateDir();
-      for (const name of ["background.bin", "background.json"]) {
-        try {
-          const file = path.join(dir, name);
-          if (fs.existsSync(file)) fs.rmSync(file);
-        } catch {
-          /* 清不掉不算致命 */
-        }
-      }
-    },
+    set config(_next) {},
+    saveBackground: saveGlobalBackground,
+    readBackground: readGlobalBackground,
+    clearBackground: clearGlobalBackground,
   };
 
   const themeHandler = async (request) => {
