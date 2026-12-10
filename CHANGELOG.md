@@ -9,6 +9,11 @@
 
 暂无。
 
+## [0.4.3-rc.49] - 2026-12-10
+
+### 变更
+
+- 客户端诊断日志升级为「插件运行日志」：JSONL + 级别（debug/info/warn/error）、512KB 轮转、只保留最近 7 天，只写全局 `~/.continue-learning/ui-log.jsonl`；设置页提供「导出诊断日志」按钮，导出到 `~/.continue-learning/exports/`。
 ## [0.4.3-rc.48] - 2026-12-10
 
 ### 修复

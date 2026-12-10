@@ -8,7 +8,7 @@ import { defineTool } from "@deepseek-ai/dsh-tools";
 import { ClError, ERROR_CODES, normalizeProject } from "../../contracts.mjs";
 import { resolveStateDir, ensureStateDir, defaultArtifactsDir, setConfigValue, SETTINGS_SPEC } from "../../core/config.mjs";
 import { openStore } from "../../core/store.mjs";
-import { readLastProject, rememberLastProject, readGlobal, updateGlobal, readGlobalBackground, saveGlobalBackground, clearGlobalBackground, getWorkspaceEnabled, setWorkspaceEnabled } from "../../core/config.mjs";
+import { readLastProject, rememberLastProject, readGlobal, updateGlobal, readGlobalBackground, saveGlobalBackground, clearGlobalBackground, getWorkspaceEnabled, setWorkspaceEnabled, globalDir } from "../../core/config.mjs";
 import { addCards, rescheduleCards } from "../../core/cards.mjs";
 import { createScheduler } from "../../core/fsrs.mjs";
 import { exportState, importState } from "../../core/transfer.mjs";
@@ -1510,16 +1510,36 @@ function registerUiRoute(sctx, service) {
           fetch: async (request) => {
             try {
               const body = await request.json().catch(() => ({}));
-              const { store } = await service.readyWithCwd(body?.cwd);
-              const line = JSON.stringify({ at: new Date().toISOString(), ...body }) + "\n";
-              fs.appendFileSync(path.join(store.dir, "ui-log.jsonl"), line, { mode: 0o600 });
+              const level = LOG_LEVELS.has(body?.level) ? body.level : "info";
+              const event = typeof body?.event === "string" ? body.event.slice(0, 120) : "event";
+              const detail = body?.detail == null ? null : String(body.detail).slice(0, 2000);
+              appendRuntimeLog({ ts: new Date().toISOString(), level, event, detail });
             } catch {
               // 日志写失败不影响页面
             }
             return json({ ok: true });
           },
         }),
-        "continue-learning: ui log route",
+        "continue-learning: runtime log route",
+      );
+      const logExportRoute = scope.effect(
+        () => connection.fetch.register({
+          path: "/api/continue-learning/log-export",
+          methods: ["POST"],
+          requestBody: "buffered",
+          fetch: async () => {
+            const dir = globalDir();
+            const files = [RUNTIME_LOG_FILE, RUNTIME_LOG_BACKUP].map((name) => path.join(dir, name)).filter((file) => fs.existsSync(file));
+            const outDir = path.join(dir, "exports");
+            fs.mkdirSync(outDir, { recursive: true, mode: 0o700 });
+            const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+            const out = path.join(outDir, `plugin-log-${stamp}.jsonl`);
+            const parts = files.map((file) => fs.readFileSync(file, "utf8")).join("");
+            fs.writeFileSync(out, parts, { mode: 0o600 });
+            return json({ ok: true, value: { path: out, bytes: Buffer.byteLength(parts), entries: parts.split("\n").filter(Boolean).length } });
+          },
+        }),
+        "continue-learning: runtime log export route",
       );
       const themeRoute = scope.effect(
         () => connection.fetch.register({
@@ -1552,6 +1572,7 @@ function registerUiRoute(sctx, service) {
         registered?.();
         logRegistered?.();
         themeRoute?.();
+        logExportRoute?.();
         backgroundRoute?.();
         toggleRoute?.();
       };
@@ -1563,6 +1584,57 @@ function registerUiRoute(sctx, service) {
     };
   } catch {
     return () => {};
+  }
+}
+
+const RUNTIME_LOG_FILE = "ui-log.jsonl";
+const RUNTIME_LOG_BACKUP = "ui-log.1.jsonl";
+const RUNTIME_LOG_MAX_BYTES = 512 * 1024;
+const RUNTIME_LOG_KEEP_DAYS = 7;
+const LOG_LEVELS = new Set(["debug", "info", "warn", "error"]);
+
+function rotateRuntimeLog(dir) {
+  const file = path.join(dir, RUNTIME_LOG_FILE);
+  const backup = path.join(dir, RUNTIME_LOG_BACKUP);
+  try {
+    if (!fs.existsSync(file)) return;
+    if (fs.statSync(file).size < RUNTIME_LOG_MAX_BYTES) return;
+    fs.rmSync(backup, { force: true });
+    fs.renameSync(file, backup);
+  } catch {
+    /* 轮转失败不阻塞写日志 */
+  }
+}
+
+function pruneRuntimeLog(dir) {
+  const file = path.join(dir, RUNTIME_LOG_FILE);
+  try {
+    if (!fs.existsSync(file)) return;
+    if (fs.statSync(file).size < 256 * 1024) return;
+    const cutoff = Date.now() - RUNTIME_LOG_KEEP_DAYS * 86400000;
+    const lines = fs.readFileSync(file, "utf8").split("\n").filter(Boolean);
+    const kept = lines.filter((line) => {
+      try { return new Date(JSON.parse(line).ts ?? 0).getTime() >= cutoff; } catch { return true; }
+    });
+    if (kept.length !== lines.length) {
+      const tmp = `${file}.tmp`;
+      fs.writeFileSync(tmp, kept.join("\n") + (kept.length ? "\n" : ""), { mode: 0o600 });
+      fs.renameSync(tmp, file);
+    }
+  } catch {
+    /* 忽略 */
+  }
+}
+
+function appendRuntimeLog(entry) {
+  try {
+    const dir = globalDir();
+    fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+    rotateRuntimeLog(dir);
+    pruneRuntimeLog(dir);
+    fs.appendFileSync(path.join(dir, RUNTIME_LOG_FILE), JSON.stringify(entry) + "\n", { mode: 0o600 });
+  } catch {
+    /* 日志失败不影响页面 */
   }
 }
 

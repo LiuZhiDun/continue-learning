@@ -3,12 +3,12 @@
 // 右侧栏「学习」页 + 全屏「学习工作台」；数据来自宿主只读路由
 // POST /api/continue-learning/state（见 src/hosts/dsh/index.mjs）。
 
-function uiLog(event, detail) {
+function uiLog(event, detail, level) {
   try {
     fetch("/api/continue-learning/ui-log", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ event, detail: detail ?? null, href: location.href }),
+      body: JSON.stringify({ level: level ?? "info", event, detail: detail ?? null, href: location.href }),
       keepalive: true,
     }).catch(() => {});
   } catch {}
@@ -19,13 +19,13 @@ function installErrorProbe() {
     window.addEventListener("error", (event) => {
       const error = event?.error;
       try {
-        uiLog("window-error", String(error?.stack || event?.message || error));
+        uiLog("window-error", String(error?.stack || event?.message || error), "error");
       } catch {}
     });
     window.addEventListener("unhandledrejection", (event) => {
       const reason = event?.reason;
       try {
-        uiLog("unhandled-rejection", String(reason?.stack || reason));
+        uiLog("unhandled-rejection", String(reason?.stack || reason), "error");
       } catch {}
     });
   } catch {}
@@ -211,8 +211,11 @@ const EN = {
   "已复制，粘贴到对话里即可": "Copied — paste it into the chat",
   "复制失败，请手动输入": "Copy failed — type it manually",
   "这个工作区还没有开始": "This workspace has not started yet",
-  "调试与记忆": "Debugging & memory",
-  "记录客户端诊断日志": "Write client diagnostic logs",
+  "插件运行日志": "Plugin runtime log",
+  "开启插件运行日志（排障用）": "Enable plugin runtime log (troubleshooting)",
+  "写到 ~/.continue-learning/ui-log.jsonl（JSONL，512KB 轮转，保留最近 7 天）；不含对话与卡片内容。": "Writes to ~/.continue-learning/ui-log.jsonl (JSONL, rotates at 512KB, keeps 7 days); never includes conversation or card content.",
+  "导出诊断日志": "Export diagnostic log",
+  "已导出到 {0}": "Exported to {0}",
   "写到 ~/.continue-learning/ui-log.jsonl，只用于排障，不含对话内容。": "Writes to ~/.continue-learning/ui-log.jsonl for troubleshooting only; never conversation content.",
   "最近项目记忆": "Last project memory",
   "清除": "Clear",
@@ -1269,13 +1272,30 @@ window.__ModuleLoader__.load({
             t("语言是全局设置，切换后整个插件界面立即生效。")),
         ),
         h("div", { style: { marginTop: 14, borderTop: "1px solid var(--cl-border)", paddingTop: 12 } },
-          h(Kicker, null, t("调试与记忆")),
+          h(Kicker, null, t("插件运行日志")),
           h("label", { style: { display: "flex", alignItems: "flex-start", gap: 8, marginTop: 6, fontSize: 12, cursor: "pointer" } },
             h("input", { type: "checkbox", checked: ui.debugUiLog !== false, disabled: saving, onChange: (event) => save({ debugUiLog: event.target.checked }), style: { marginTop: 2 } }),
             h("span", null,
-              t("记录客户端诊断日志"),
-              h("span", { className: "cl-faint", style: { display: "block", fontSize: 11 } }, t("写到 ~/.continue-learning/ui-log.jsonl，只用于排障，不含对话内容。"))),
+              t("开启插件运行日志（排障用）"),
+              h("span", { className: "cl-faint", style: { display: "block", fontSize: 11 } }, t("写到 ~/.continue-learning/ui-log.jsonl（JSONL，512KB 轮转，保留最近 7 天）；不含对话与卡片内容。"))),
           ),
+          h("div", { className: "cl-row", style: { marginTop: 8 } },
+            h(Btn, {
+              disabled: saving,
+              onClick: async () => {
+                try {
+                  const res = await fetch("/api/continue-learning/log-export", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
+                  const body = await res.json();
+                  const file = body?.value?.path;
+                  if (body?.ok && file) setToast(t("已导出到 {0}", [file]));
+                  else setToast(t("导出失败"));
+                } catch {
+                  setToast(t("导出失败"));
+                } finally {
+                  setTimeout(() => setToast(""), 4000);
+                }
+              },
+            }, t("导出诊断日志"))),
           h("div", { style: { display: "flex", alignItems: "center", gap: 8, marginTop: 10 } },
             h("span", { className: "cl-faint", style: { fontSize: 12 } }, t("最近项目记忆") + "：" + (ui.lastProject ?? t("无"))),
             ui.lastProject
