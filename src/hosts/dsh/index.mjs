@@ -1221,7 +1221,10 @@ function registerUiRoute(sctx, service) {
       const cwdFromClient = typeof body?.cwd === "string" && body.cwd.trim() !== "" ? body.cwd.trim() : null;
       try {
         // 客户端拿不到工作区时，用本进程最近一次工具调用解析到的工作区（不是全局最近项目）。
-        ({ store, sessions } = await service.readyWithCwd(cwdFromClient ?? service.lastWorkspaceCwd()));
+        // 侧栏只读：不创建目录，没有工作区就返回初始化提示。
+        const entry = await service.readyWithCwd(cwdFromClient ?? service.lastWorkspaceCwd(), { init: false });
+        if (!entry) return json({ ok: true, value: { initialized: false, message: INIT_HINT } });
+        ({ store, sessions } = entry);
       } catch (error) {
         // 没有工作区时不要抛「参数不合法」，改成可操作的初始化提示。
         if (error?.code === ERROR_CODES.VALIDATE) {
@@ -1342,7 +1345,9 @@ function registerUiRoute(sctx, service) {
   const themeHandler = async (request) => {
     try {
       const body = await request.json().catch(() => ({}));
-      const { store } = await service.readyWithCwd(body?.cwd);
+      const entry = await service.readyWithCwd(body?.cwd, { init: true });
+      if (!entry) throw new ClError(ERROR_CODES.VALIDATE, "还没有找到工作区状态目录，请先在工作区里开始学习一次");
+      const { store } = entry;
       if (body?.clearBackground === true) store.clearBackground();
       let background = null;
       if (typeof body?.backgroundDataUrl === "string" && body.backgroundDataUrl !== "") {
@@ -1365,7 +1370,9 @@ function registerUiRoute(sctx, service) {
 
   const backgroundHandler = async () => {
     try {
-      const { store } = await service.readyWithCwd(null);
+      const entry = await service.readyWithCwd(null, { init: false });
+      if (!entry) return json({ ok: true, value: { data: null, savedAt: 0 } });
+      const { store } = entry;
       const image = store.readBackground();
       if (!image) return json({ ok: true, value: { data: null, savedAt: 0 } });
       return json({
