@@ -1,3 +1,4 @@
+(function () {
 // continue-learning — 浏览器侧 UI。
 // 右侧栏「学习」页 + 全屏「学习工作台」；数据来自宿主只读路由
 // POST /api/continue-learning/state（见 src/hosts/dsh/index.mjs）。
@@ -479,12 +480,13 @@ window.__ModuleLoader__.load({
     }
 
     function ProjectPicker({ data, project, onChange }) {
-      const options = data?.projects ?? [];
-      const list = options.length ? options : [project || "default"];
+      const raw = data?.projects ?? [];
+      const current = project || "default";
+      const list = raw.includes(current) ? raw : [current, ...raw];
       return h(
         "select",
-        { className: "cl-select", value: project || list[0], onChange: (event) => onChange(event.target.value) },
-        list.map((item) => h("option", { key: item, value: item }, item)),
+        { className: "cl-select", value: current, onChange: (event) => onChange(event.target.value) },
+        list.map((item) => h("option", { key: item, value: item }, item === "default" ? t("默认项目") : item)),
       );
     }
 
@@ -767,6 +769,13 @@ window.__ModuleLoader__.load({
         setState((prev) => ({ ...prev, loading: true, error: null }));
         try {
           const session = readSession();
+          uiLog("session", JSON.stringify(session) + " keys=" + Object.keys(sessionsService ?? {}).join(","));
+          if (!session.sessionId) {
+            try {
+              const snap = sessionsService?.list?.getSnapshot?.();
+              uiLog("session-snap", JSON.stringify(snap && Object.keys(snap)));
+            } catch {}
+          }
           const sessionId = typeof explicitSessionId === "string" && explicitSessionId !== ""
             ? explicitSessionId
             : session.sessionId;
@@ -1019,3 +1028,5 @@ window.__ModuleLoader__.load({
     };
   },
 });
+
+})();
