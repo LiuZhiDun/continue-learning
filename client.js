@@ -870,8 +870,8 @@ window.__ModuleLoader__.load({
       ["pages", "知识页", "book"],
       ["errors", "错题", "alert"],
       ["trends", "趋势", "chart"],
-      ["settings", "工作区设置", "sliders"],
       ["finish", "收尾", "flag"],
+      ["settings", "工作区设置", "sliders"],
     ];
 
     function ScreenPages({ data, onCopy }) {
