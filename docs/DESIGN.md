@@ -1,6 +1,6 @@
 # continue-learning · 方案设计
 
-> 版本 0.1.0-rc.1 · 2026-12-10 · 状态：评审稿（待评审）
+> 版本 0.2.0-rc.1 · 2026-12-10 · 状态：评审稿（待评审）
 > 版本约定：文档与项目**共用同一个版本号**（npm semver：`MAJOR.MINOR.PATCH`，预发布 `-rc.N`）；发布时同步更新全部文档头，文档不单独递增。0.x 阶段 minor 视为不兼容变更，patch 为修订；评审通过并冻结 M0 基线后进入 1.0.0。详见 §17.3。
 > 界面级设计见 [ui-design.md](ui-design.md)；开发与版本规范见 [CONVENTIONS.md](CONVENTIONS.md)。本文是唯一设计主文档，其他文档以本文为准。
 
@@ -315,6 +315,7 @@ Page = 一篇可通读的主题页；是知识组织单元，不是课程、不�
 ├── candidates.json        # 候选卡（可整写，量小）
 ├── pages.jsonl            # 页面修订日志（draft/publish/merge/delete）
 ├── scope.jsonl            # 会话 → 项目绑定（M3 起；侧栏按会话展示用）
+├── workspaces.jsonl       # 项目 → 工作区目录（M3 起；学习产物默认落点）
 ├── projects.json          # 项目注册表（M3）
 ├── learning_notes.md      # 教练笔记（人可读，agent 可读）
 ├── backups/               # 导入前自动备份
@@ -489,7 +490,7 @@ S' = S + (S'f - S)·(I/S) 或 S + (S'r - S)·(I/S)
 
 v1 实现前 8 个；M2 加设置/改期/列表/检索/导出/导入/拟合/来源检测；M3 加 5 个页面工具；M4/M5 加周摘要/错题视图/合并候选/页面导出/图谱/Obsidian 导入。
 
-UI 辅助作用域（M3 起，只读展示，不写卡）：侧栏/会话视图请求 `/api/continue-learning/state` 时携带 `sessionId` 与 `cwd`；插件按「用户显式点选 → 本会话最近绑定（`scope.jsonl`）→ cwd 目录名 → `config.project.default`」解析展示项目。`cl_start_session` / `cl_add_cards` 成功时把「当前会话 → 项目」写入绑定；工具参数里的 `project` 仍必须显式传入，两条路径互不替代。改卡与删卡不新增工具，复用 `cl_add_cards` 的 `mode`；页面删除复用 `cl_page_review` 的 `delete`（写 tombstone）。工具只经插件持久化，不直接读写文件。
+项目解析（M3 起）：工具参数省略 `project` 时，按「显式参数 → 本会话绑定（`scope.jsonl`）→ 工作区目录名 → `config.project.default`」解析；`cl_start_session` / `cl_add_cards` / `cl_review_queue` 会把「当前会话 → 项目」「项目 → 工作区目录」写入绑定。侧栏/会话视图请求 `/api/continue-learning/state` 时携带 `sessionId` 与 `cwd`，展示解析同上；无会话信息时回退「最近绑定」。绑定只影响默认值与展示，不替代显式参数——传了 `project` 一律以参数为准。改卡与删卡不新增工具，复用 `cl_add_cards` 的 `mode`；页面删除复用 `cl_page_review` 的 `delete`（写 tombstone）。工具只经插件持久化，不直接读写文件。
 
 ### 7.2 参数与返回（摘要）
 
@@ -724,8 +725,9 @@ M3 收敛建议：先做"今日 + 复习 + 收尾 + 设置"四屏 + 知识页审
 
 ## 11. 项目隔离与工作区
 
-- `project` 必须**显式传入**，不自动推断；空值 = 通用区。
-- 会话开始解析 project：`config.project.default` → 最近项目（M1，记录最近 5 个）→ `default`（M0 单项目）；仍无法确定时 agent 必须问一句"这次在哪个项目"，不猜。
+- `project` 优先**显式传入**；省略时按「本会话绑定 → 工作区目录名 → `config.project.default`」解析；空值 = 通用区。
+- 会话开始解析 project：显式 → 工作区目录名（如 `hot100`）→ `config.project.default` → 最近绑定；仍无法确定时 agent 必须问一句"这次在哪个项目"，不猜。
+- 工作区学习产物：项目首次绑定时记录工作区目录（`workspaces.jsonl`）；导出页面默认写到 `<工作区>/<project.subdir>/`（默认 `.learning/`），不动仓库已有内容。
 - 今日页提供"最近项目"下拉（M1）；切换只影响新会话，不中途改本轮 project。
 - 项目名出现在 tags（`project/<name>`）与 `project` 字段，二者必须一致；不一致时以字段为准并警告。
 - 队列默认只返回当前 project + 通用区；`allProjects: true` 才合并（M2）。
@@ -746,6 +748,7 @@ M3 收敛建议：先做"今日 + 复习 + 收尾 + 设置"四屏 + 知识页审
 | 知识文档 | 用户项目工作区（git） | 用户/agent | 插件不写、不扫、不索引 |
 | 会话 digest | 可选 `sessions/`（M3） | 插件 | 默认不落盘 |
 | 知识页 | 状态目录 `pages.jsonl`（canonical） | 插件存储；正文由 agent/用户写 | 可显式导出到工作区；不扫描、不自动同步外部编辑 |
+| 学习产物（代码仓） | `<工作区>/<project.subdir>/`（默认 `.learning/`） | 插件导出/用户 | 与仓库已有内容隔离；插件不扫仓库 |
 | 导出包 | 用户指定路径 | 插件 | 只含状态，不含对话原文 |
 | 无项目场景 | `~/continue-learning-notes/` | 插件 | 无项目时的知识文档落点 |
 
@@ -913,7 +916,7 @@ M3 收敛建议：先做"今日 + 复习 + 收尾 + 设置"四屏 + 知识页审
 
 | 版本 | 日期 | 变更 |
 |---|---|---|
-| 0.1.0-rc.1 | 2026-12-10 | 会话/工作区跟随：侧栏按「会话绑定 → cwd → 默认」解析展示项目，新增 `scope.jsonl` 与 `/state` 的 `sessionId`/`cwd` 参数 |
+| 0.2.0-rc.1 | 2026-12-10 | 多工作区学习：工具省略 `project` 时按「会话绑定 → 工作区目录名 → 默认」解析；新增 `workspaces.jsonl`、`project.subdir`（默认 `.learning/`）与页面导出默认落点 |
 | 0.0.1-rc.1 | 2026-12-09 | 首版完整方案（18 节）：架构、领域模型、FSRS、工具契约、会话协议、页面层（LLM-wiki，含设计依据，5 个页面工具）、教学法菜单、掌握度/错题本/置信度（派生视图）、学习目标与计划、统计与预测、串讲协议、心理学/哲学方法论、§18 功能边界决议；另加 §17.4 讨论结论对照；路线图、验收与 UI 同步 |
 
 ---
@@ -956,7 +959,7 @@ M3 收敛建议：先做"今日 + 复习 + 收尾 + 设置"四屏 + 知识页审
 - **决议**：`project` 始终由 agent 显式传入。会话开始按 `config.project.default` → 最近项目 → `default`（M0 单项目）解析；仍不确定时 agent 问一句"这次在哪个项目"；今日页提供"最近项目"下拉（M1），切换只影响新会话。
 - **落地**：§7.1 `cl_start_session.project`、§11、ui-design §3。
 - **验收**：同目录新会话带出正确 project；不传 project 时行为符合默认；中途切换不影响本轮。
-- **会话跟随（M3 起）**：工具在 `exec.agent.session.id` 存在时自动记录会话绑定；侧栏面板优先显示本会话绑定的项目，其次是工作区目录名，最后是默认项目。不同会话/工作区互不串味。
+- **会话/工作区跟随（M3 起）**：工具在 `exec.agent.session.id` / `exec.agent.session.header.cwd` 存在时自动记录会话→项目、项目→工作区绑定；省略 `project` 时按「会话绑定 → 工作区目录名 → 默认」解析。不同会话/工作区互不串味；显式参数永远优先。
 
 ### 18.3 改卡与删卡
 

@@ -32,8 +32,9 @@ const PROMPT_TEXT = `学习协议（continue-learning）：
 - 评分：cl_record_review rating 0–5（四键=1/2/3/4；0/5 由你判定，并在当次说清「这次按 0/5 记」）。给一句判分理由，不展示 stability/difficulty。
 - 跳过/重出：cl_next_card({skip:true}) / ({retry:true})；不评分、不追问、不落日志，连续两次重出后按跳过。
 - 收尾：cl_finish_session；说清「今天串起了什么」+ seed + 下次时间，不展示分数。
-- 项目：project 必须显式传入。会话开始按配置默认 → 最近项目（cl_review_queue.recentProjects）→ default 解析；不确定就问一句「这次在哪个项目」。本轮不切换。
-- 会话与项目：一个会话默认只学一个 project；建议用工作区目录名（如 AgentKnowledgesTestCL），同一工作区多主题用「工作区/主题」。cl_start_session 时传 project，侧栏会自动跟随本会话最近一次绑定的项目。
+- 项目：project 优先显式传入；省略时按「本会话已绑定项目 → 工作区目录名（如 hot100）→ 配置默认」解析。cl_start_session / cl_add_cards / cl_review_queue 会自动记住会话与工作区的绑定；一个会话默认只学一个项目。
+- 会话与项目：一个会话默认只学一个 project；建议用工作区目录名（如 AgentKnowledgesTestCL），同一工作区多主题用「工作区/主题」。省略 project 时自动取工作区目录名，侧栏跟随本会话最近一次绑定的项目。
+- 学习产物：代码仓里的学习产物默认写到工作区内的 project.subdir 子目录（默认 .learning/），不污染仓库；cl_page_export 省略 dir 时落到 工作区/.learning/pages。
 - 建卡：用户确认后才调 cl_add_cards；一卡一题、必须带 source（无来源 kind=self）；一次 ≤10 张；建完邀请复习。
 - 话术：不出现「考试 / 得分 / 正确率 / 及格 / 排名」；说「过一遍 / 聊一轮 / 回顾」；断档不施压，用户回来第一句是「回来就好」。
 - 目标：config.goals 存在时队列会返回 goal 进度；可展示倒计时，但目标不改变到期口径。
@@ -59,6 +60,49 @@ function bindSessionProject(store, exec, project) {
     store.bindScope({ sessionId, project: normalizeProject(project) });
   } catch {
     // 绑定失败不影响开课/建卡。
+  }
+}
+
+/** 工具调用时宿主给出的工作区目录（不同版本字段可能不同，按候选顺序取第一个）。 */
+function sessionCwd(exec) {
+  const candidates = [
+    exec?.agent?.session?.header?.cwd,
+    exec?.agent?.session?.cwd,
+    exec?.agent?.workspace,
+    exec?.cwd,
+  ];
+  for (const value of candidates) {
+    if (typeof value === "string" && value.trim() !== "") return value;
+  }
+  return null;
+}
+
+/** 项目解析：显式参数 → 本会话绑定 → 工作区目录名 → 配置默认。都不命中返回 null（通用区）。 */
+function resolveProjectFor(store, exec, explicit) {
+  if (typeof explicit === "string" && explicit.trim() !== "") return normalizeProject(explicit);
+  const sessionId = exec?.agent?.session?.id;
+  const bound = store.scopeProject(sessionId);
+  if (typeof bound === "string" && bound !== "") return bound;
+  const cwd = sessionCwd(exec);
+  if (cwd) {
+    const name = path.basename(cwd).trim();
+    if (name !== "") return normalizeProject(name);
+  }
+  const fallback = store.config?.project?.default;
+  if (typeof fallback === "string" && fallback.trim() !== "") return normalizeProject(fallback);
+  return null;
+}
+
+/** 绑定会话→项目、项目→工作区；失败静默。 */
+function bindContext(store, exec, project) {
+  bindSessionProject(store, exec, project);
+  const cwd = sessionCwd(exec);
+  if (cwd && typeof project === "string" && project !== "") {
+    try {
+      store.bindWorkspace({ project, dir: cwd });
+    } catch {
+      // 工作区绑定失败不影响学习。
+    }
   }
 }
 
@@ -170,12 +214,14 @@ function registerTools(sctx, service) {
         project: { type: "string", description: "项目名；空字符串表示通用区。由调用方显式传入，不自动推断。" },
       },
       output: { schema: { type: "object", additionalProperties: true }, render: renderQueue },
-      async execute(args) {
+      async execute(args, exec) {
         try {
           const { store } = await service.ready();
-          const status = reviewStatus(store, { now: new Date(), project: args.project ?? null });
+          const project = resolveProjectFor(store, exec, args.project);
+          bindContext(store, exec, project);
+          const status = reviewStatus(store, { now: new Date(), project });
           const now = new Date();
-          const queue = buildQueue(store, { now, project: args.project ?? null, mode: "standard" });
+          const queue = buildQueue(store, { now, project, mode: "standard" });
           const recentProjects = store
             .listProjects({ limit: 5 })
             .map((entry) => ({ ...entry, project: entry.project ?? "default" }));
@@ -183,6 +229,7 @@ function registerTools(sctx, service) {
             ...status,
             recentProjects,
             goal: goalStatus(store, { now }),
+            project,
             recommend: queue.items.length === 0 ? "当前没有可取的卡" : `${queue.items.length} 张可开始`,
             nextDue: status.nextDueAt ? relativeDue(status.nextDueAt) : null,
           };
@@ -205,13 +252,14 @@ function registerTools(sctx, service) {
       async execute(args, exec) {
         try {
           const { sessions, store } = await service.ready();
+          const project = resolveProjectFor(store, exec, args.project);
           const created = sessions.create({
             mode: args.mode ?? "standard",
             limit: args.limit,
-            project: args.project ?? null,
+            project,
             method: args.method,
           });
-          bindSessionProject(store, exec, created.project);
+          bindContext(store, exec, created.project ?? project);
           return created;
         } catch (error) {
           throw toolError(error);
@@ -756,7 +804,16 @@ function registerTools(sctx, service) {
       async execute(args) {
         try {
           const { store } = await service.ready();
-          return exportPages(store, { dir: args.dir, project: args.project });
+          let dir = typeof args.dir === "string" && args.dir.trim() !== "" ? args.dir : null;
+          if (!dir && typeof args.project === "string" && args.project !== "") {
+            const workspace = store.workspaceFor(args.project);
+            if (workspace) {
+              const subdir = store.config.project?.subdir ?? ".learning";
+              dir = path.join(workspace, subdir, "pages");
+            }
+          }
+          if (!dir) throw new ClError("E_VALIDATE", "缺少 dir：先让本会话绑定工作区（开始学习/建卡会自动绑定），或显式传 dir");
+          return exportPages(store, { dir, project: args.project });
         } catch (error) {
           throw toolError(error);
         }
@@ -866,10 +923,11 @@ function registerTools(sctx, service) {
       async execute(args, exec) {
         try {
           const { store } = await service.ready();
+          const project = resolveProjectFor(store, exec, args.project);
           const result = addCards(store, {
             cards: args.cards,
             mode: args.mode ?? "create",
-            project: args.project ?? null,
+            project,
             sessionId: args.sessionId,
             confirm: args.confirm === true,
           });
@@ -926,8 +984,9 @@ function registerUiRoute(sctx, service) {
       const cwdBase = typeof body?.cwd === "string" && body.cwd.trim() !== ""
         ? normalizeProject(path.basename(body.cwd.trim().replace(/[\\/]+$/, "")))
         : null;
-      const project = explicit ?? bound ?? cwdBase ?? store.config.project?.default ?? "default";
-      const scopeSource = explicit ? "explicit" : bound ? "session" : cwdBase ? "cwd" : "default";
+      const recent = store.recentProject();
+      const project = explicit ?? bound ?? cwdBase ?? recent ?? store.config.project?.default ?? "default";
+      const scopeSource = explicit ? "explicit" : bound ? "session" : cwdBase ? "cwd" : recent ? "recent" : "default";
       const queue = buildQueue(store, { now, project, limit: 20 });
       const pages = listPages(store, { project, status: "published", limit: 20 });
       const drafts = listPages(store, { project, status: "draft", limit: 1 });

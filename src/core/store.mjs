@@ -15,6 +15,7 @@ export const NOTES_FILE = "learning_notes.md";
 export const PAGES_FILE = "pages.jsonl";
 export const REMINDERS_FILE = "reminders.jsonl";
 export const SCOPE_FILE = "scope.jsonl";
+export const WORKSPACES_FILE = "workspaces.jsonl";
 export const BACKUPS_DIR = "backups";
 export const SCHEMA_VERSION = 2;
 
@@ -45,6 +46,8 @@ export class Store {
     this.applied = new Set(); // 幂等：type|id|at
     /** @type {Map<string, string>} 会话 id → 项目名（侧栏展示用，不参与调度） */
     this.scopes = new Map();
+    /** @type {Map<string, string>} 项目名 → 工作区目录（学习产物默认位置） */
+    this.workspaces = new Map();
     this.initialized = false;
   }
 
@@ -58,6 +61,7 @@ export class Store {
     this.#replayReviews();
     this.#replayPages();
     this.#replayScopes();
+    this.#replayWorkspaces();
     this.#loadCandidates();
     this.initialized = true;
     return this;
@@ -128,6 +132,35 @@ export class Store {
     return typeof sessionId === "string" && sessionId !== "" ? (this.scopes.get(sessionId) ?? null) : null;
   }
 
+  get workspacePath() {
+    return path.join(this.dir, WORKSPACES_FILE);
+  }
+
+  /** 记录「项目 → 工作区目录」，供学习产物（导出页面等）默认落地。 */
+  bindWorkspace({ project, dir }) {
+    if (typeof project !== "string" || project === "") return;
+    if (typeof dir !== "string" || dir === "") return;
+    if (this.workspaces.get(project) === dir) return;
+    this.workspaces.set(project, dir);
+    this.#appendLine(this.workspacePath, {
+      v: SCHEMA_VERSION,
+      type: "workspace_bound",
+      at: localIso(this.now()),
+      data: { project, dir },
+    });
+  }
+
+  /** 项目最近一次绑定的工作区目录；无绑定返回 null。 */
+  workspaceFor(project) {
+    return typeof project === "string" && project !== "" ? (this.workspaces.get(project) ?? null) : null;
+  }
+
+  /** 最近一次被绑定的项目（用于侧栏回退）。 */
+  recentProject() {
+    const entries = [...this.scopes.entries()];
+    return entries.length === 0 ? null : entries[entries.length - 1][1];
+  }
+
   /**
    * 追加一个页面事件（M3）：drafted/published/rejected/merged/deleted。
    * @param {string} type
@@ -194,6 +227,14 @@ export class Store {
       const list = this.reviewsByCard.get(log.cardId) ?? [];
       list.push(log);
       this.reviewsByCard.set(log.cardId, list);
+    }
+  }
+
+#replayWorkspaces() {
+    for (const event of this.#readJsonl(this.workspacePath)) {
+      if (event?.type !== "workspace_bound") continue;
+      const { project, dir } = event.data ?? {};
+      if (typeof project === "string" && typeof dir === "string") this.workspaces.set(project, dir);
     }
   }
 

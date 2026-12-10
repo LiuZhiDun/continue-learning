@@ -9,6 +9,16 @@
 
 暂无。
 
+## [0.2.0-rc.1] - 2026-12-10
+
+### Added
+- 多工作区学习：工具省略 `project` 时按「本会话绑定 → 工作区目录名 → `config.project.default`」解析，`cl_start_session` / `cl_add_cards` / `cl_review_queue` 自动绑定会话与工作区
+- `workspaces.jsonl`（项目 → 工作区目录）与 `project.subdir` 配置（默认 `.learning/`）；`cl_page_export` 省略 `dir` 时默认导出到 `<工作区>/.learning/pages`
+- 侧栏项目解析回退「最近绑定」，不同会话/工作区互不串味
+
+### Changed
+- 学习协议更新：项目按工作区自动解析；代码仓学习产物写入工作区子目录
+
 ## [0.1.0-rc.1] - 2026-12-10
 
 ### Added

@@ -14,7 +14,7 @@ export const DEFAULT_CONFIG = Object.freeze({
   requestRetention: 0.9,
   fsrsParams: null,
   readOnly: false,
-  project: { default: null, autoTag: "project/" },
+  project: { default: null, autoTag: "project/", subdir: ".learning" },
   reminder: { enabled: true, time: "09:00", maxPerDay: 1 },
   pages: { enabled: true, exportDir: null },
   goals: null,
@@ -116,6 +116,7 @@ export const SETTINGS_SPEC = Object.freeze({
   newPerDay: { kind: "int", min: 0, max: 100 },
   requestRetention: { kind: "number", min: 0.7, max: 0.97 },
   "project.default": { kind: "project" },
+  "project.subdir": { kind: "string", min: 1, max: 64 },
   "reminder.enabled": { kind: "boolean" },
   goals: { kind: "goals" },
 });
@@ -139,6 +140,14 @@ function validateSetting(key, value, spec) {
         throw invalid(`必须是 ${spec.min}–${spec.max} 之间的数字`);
       }
       return value;
+    case "string": {
+      const textValue = String(value ?? "").trim();
+      if (!textValue || textValue.length > (spec.max ?? 64)) throw invalid("必须是 1–64 字符的字符串");
+      if (textValue.includes("/") || textValue.includes("\\") || textValue === "." || textValue === "..") {
+        throw invalid("不能包含路径分隔符");
+      }
+      return textValue;
+    }
     case "project":
       if (value === null) return null;
       if (typeof value !== "string" || !value.trim() || value.length > 64) {
@@ -186,6 +195,8 @@ export function setConfigValue(store, { key, value, confirm = false }) {
   const next = structuredClone(store.config);
   if (key === "project.default") {
     next.project = { ...next.project, default: parsed };
+  } else if (key === "project.subdir") {
+    next.project = { ...next.project, subdir: parsed };
   } else if (key === "reminder.enabled") {
     next.reminder = { ...next.reminder, enabled: parsed };
   } else {
