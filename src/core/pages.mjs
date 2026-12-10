@@ -328,38 +328,57 @@ export function mergeCandidates(store, { project, minScore = 0.5, limit = 5 } = 
  * 页面导出到工作区（M4）：Markdown 快照 + frontmatter + 关联卡摘要；只读导出，不回写。
  * 目标目录必须为空或不存在。
  */
-export function exportPages(store, { dir, project } = {}) {
+/** 页面导出到目录（只读快照）。split=true 时按 10-knowledge/20-projects/30-problems 分桶。 */
+export function exportPages(store, { dir, project, split = false, merge = false } = {}) {
   if (!dir) fail(ERROR_CODES.VALIDATE, "dir 必填（导出到哪个目录）");
   const target = path.resolve(dir);
-  if (fs.existsSync(target) && fs.readdirSync(target).length > 0) {
-    fail(ERROR_CODES.VALIDATE, "目标目录必须为空或不存在，避免覆盖已有文件");
+  if (!merge && fs.existsSync(target) && fs.readdirSync(target).length > 0) {
+    fail(ERROR_CODES.VALIDATE, "目标目录必须为空或不存在，避免覆盖已有文件；学习目录请用 merge 模式");
   }
   const pages = [...store.publishedPages.values()].filter(
     (page) => project === undefined || (page.project ?? null) === (project ?? null),
   );
   fs.mkdirSync(target, { recursive: true, mode: 0o700 });
   const written = [];
+  const skipped = [];
   for (const page of pages) {
     const related = (page.cardIds ?? [])
       .map((id) => store.getCard(id))
       .filter(Boolean)
       .map((card) => `- ${card.front}`);
+    const tags = page.tags ?? [];
+    const bucket = split
+      ? tags.some((tag) => tag === "problem" || (typeof tag === "string" && tag.startsWith("problem/")))
+        ? "30-problems"
+        : page.kind === "index" || page.kind === "moc" ? "00-index" : "10-knowledge"
+      : null;
+    const dirPath = bucket ? path.join(target, bucket) : target;
+    fs.mkdirSync(dirPath, { recursive: true, mode: 0o700 });
+    const file = path.join(dirPath, `${page.slug}.md`);
+    if (fs.existsSync(file)) {
+      skipped.push(page.slug);
+      continue;
+    }
     const frontmatter = [
       "---",
       `id: ${page.id}`,
       `title: ${JSON.stringify(page.title)}`,
       `kind: ${page.kind}`,
       `project: ${page.project ?? "null"}`,
-      `tags: [${(page.tags ?? []).map((tag) => JSON.stringify(tag)).join(", ")}]`,
+      `tags: [${tags.map((tag) => JSON.stringify(tag)).join(", ")}]`,
       "---",
       "",
     ].join("\n");
     const body = `${frontmatter}${page.body}\n${related.length ? `\n## 关联卡\n\n${related.join("\n")}\n` : ""}`;
-    const file = path.join(target, `${page.slug}.md`);
     fs.writeFileSync(file, body, { mode: 0o600 });
     written.push({ slug: page.slug, file });
   }
-  return { dir: target, pages: written.length, files: written.map((item) => item.slug) };
+  return {
+    dir: target,
+    pages: written.length,
+    files: written.map((item) => item.slug),
+    skipped,
+  };
 }
 
 /** 知识图谱（M5，只读）：Mermaid flowchart，由页面链接派生。 */

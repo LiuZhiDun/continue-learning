@@ -34,7 +34,9 @@ const PROMPT_TEXT = `学习协议（continue-learning）：
 - 收尾：cl_finish_session；说清「今天串起了什么」+ seed + 下次时间，不展示分数。
 - 项目：project 优先显式传入；省略时按「本会话已绑定项目 → 工作区目录名（如 hot100）→ 配置默认」解析。cl_start_session / cl_add_cards / cl_review_queue 会自动记住会话与工作区的绑定；一个会话默认只学一个项目。
 - 会话与项目：一个会话默认只学一个 project；建议用工作区目录名（如 AgentKnowledgesTestCL），同一工作区多主题用「工作区/主题」。省略 project 时自动取工作区目录名，侧栏跟随本会话最近一次绑定的项目。
-- 学习产物：代码仓里的学习产物默认写到工作区内的 project.subdir 子目录（默认 .learning/），不污染仓库；cl_page_export 省略 dir 时落到 工作区/.learning/pages。
+- 学习目录：cl_learning_home 把项目绑定到独立学习目录（可同时指定 source 源码仓）；学习产物按 00-index / 10-knowledge / 20-projects / 30-problems / 90-reviews 分层，插件只建缺失文件、不覆盖。
+- 代码地图：项目理解先用 cl_code_map（只读：目录树/语言/入口/顶层符号），再 cl_page_upsert 起草 overview 页；path 省略时用绑定的 source。
+- 导出：cl_page_export 省略 dir 时导出到学习目录并按桶分文件（已存在的文件跳过）。
 - 建卡：用户确认后才调 cl_add_cards；一卡一题、必须带 source（无来源 kind=self）；一次 ≤10 张；建完邀请复习。
 - 话术：不出现「考试 / 得分 / 正确率 / 及格 / 排名」；说「过一遍 / 聊一轮 / 回顾」；断档不施压，用户回来第一句是「回来就好」。
 - 目标：config.goals 存在时队列会返回 goal 进度；可展示倒计时，但目标不改变到期口径。
@@ -113,6 +115,22 @@ function renderJson(args, value) {
 }
 
 /** 会话内卡片：今日队列摘要（M3 轻 UI）。 */
+function renderCodeMap(args, value) {
+  const lines = [`## 代码地图：${value.root}`];
+  lines.push(`- 文件 ${value.stats.files} · 目录 ${value.stats.dirs} · 约 ${(value.stats.bytes / 1024).toFixed(0)} KB${value.truncated ? "（树已截断）" : ""}`);
+  if (value.languages?.length) lines.push(`- 语言：${value.languages.map(([name, count]) => `${name}(${count})`).join(" · ")}`);
+  if (value.entries?.length) lines.push(`- 入口候选：${value.entries.join("、")}`);
+  lines.push("", "```", ...value.tree, "```");
+  if (value.symbols?.length) {
+    lines.push("", "## 顶层符号（每文件前 10 条）");
+    for (const item of value.symbols.slice(0, 40)) {
+      lines.push(`- **${item.file}**：${item.hits.join(" / ")}`);
+    }
+  }
+  lines.push("", "> 只读地图，不读对话、不修改仓库。可据此用 cl_page_upsert 起草 overview.md，或 cl_add_cards 建「模块职责」卡。");
+  return [{ type: "text", text: lines.join("\n") }];
+}
+
 function renderQueue(args, value) {
   const due = value.due ?? {};
   const fresh = value.new ?? {};
@@ -198,6 +216,121 @@ function createService(config = {}) {
 }
 
 /** @param {object} sctx @param {ReturnType<typeof createService>} service */
+/** 学习目录的分层脚手架（只建缺失文件，不覆盖已有内容）。 */
+function scaffoldLearningDir(dir) {
+  const created = [];
+  const writeIfMissing = (relative, content) => {
+    const file = path.join(dir, relative);
+    if (fs.existsSync(file)) return;
+    fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
+    fs.writeFileSync(file, content, { mode: 0o600 });
+    created.push(relative);
+  };
+  const readme = (title, body) => `# ${title}\n\n${body}\n`;
+  writeIfMissing(
+    "README.md",
+    readme("学习目录", "本目录由 continue-learning 维护学习产物：\n\n- `00-index.md`：总索引（先看这里）\n- `10-knowledge/`：概念与知识域\n- `20-projects/`：项目/代码仓理解\n- `30-problems/`：题目与解法\n- `90-reviews/`：周报、复盘\n\n规则：一页一概念；卡片必须能指回页面或来源。")
+  );
+  writeIfMissing("00-index.md", "# 总索引\n\n> 按域列出入口；复习在对话里进行，这里只放理解。\n");
+  writeIfMissing("10-knowledge/README.md", readme("知识域", "按主题分目录：一个主题一个文件夹，概念页放其中。"));
+  writeIfMissing("20-projects/README.md", readme("项目理解", "一个代码仓一个子目录：overview.md 讲地图，modules/ 讲模块职责与调用关系。"));
+  writeIfMissing("30-problems/README.md", readme("题目与解法", "一题一页：题意、关键步骤、易错点、可迁移模式。"));
+  writeIfMissing("90-reviews/README.md", readme("复盘", "周报与阶段性复盘快照，由 cl_weekly / cl_page_export 写入。"));
+  return created;
+}
+
+const CODE_MAP_SKIP = new Set([
+  "node_modules", ".git", ".next", "dist", "build", "out", "coverage", "vendor",
+  "target", "__pycache__", ".venv", "venv", ".learning", ".idea", ".vscode",
+]);
+const CODE_MAP_EXTS = new Map([
+  [".js", "JavaScript"], [".mjs", "JavaScript"], [".cjs", "JavaScript"], [".ts", "TypeScript"],
+  [".tsx", "TypeScript"], [".jsx", "JavaScript"], [".py", "Python"], [".go", "Go"], [".rs", "Rust"],
+  [".java", "Java"], [".kt", "Kotlin"], [".rb", "Ruby"], [".php", "PHP"], [".cs", "C#"], [".c", "C"],
+  [".h", "C/C++"], [".cc", "C/C++"], [".cpp", "C/C++"], [".hpp", "C/C++"], [".swift", "Swift"],
+  [".vue", "Vue"], [".md", "Markdown"], [".json", "JSON"], [".yml", "YAML"], [".yaml", "YAML"],
+]);
+const CODE_MAP_ENTRY = [
+  "README.md", "README", "package.json", "pyproject.toml", "setup.py", "Cargo.toml", "go.mod",
+  "pom.xml", "build.gradle", "Makefile", "docker-compose.yml", "Dockerfile",
+];
+const CODE_MAP_SYMBOL = /^\s*(export\s+(async\s+)?(function|class|const|interface|type|enum)\s+|def\s+|class\s+|func\s+|pub\s+(fn|struct|enum|trait)\s+|fn\s+|public\s+(class|interface|void|static)|async\s+function\s+|function\s+)/;
+
+/** 只读代码地图：目录树 + 语言分布 + 入口文件 + 顶层符号（供 agent 起草项目理解页）。 */
+function codeMap(root, { depth = 2, symbols = false } = {}) {
+  const target = path.resolve(root);
+  const stats = fs.statSync(target);
+  if (!stats.isDirectory()) throw new ClError("E_VALIDATE", "path 必须是目录");
+  const tree = [];
+  const languages = new Map();
+  const entries = [];
+  const symbolLines = [];
+  let files = 0;
+  let dirs = 0;
+  let bytes = 0;
+  let symbolFiles = 0;
+
+  const walk = (current, level) => {
+    let names = [];
+    try {
+      names = fs.readdirSync(current, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    names.sort((a, b) => a.name.localeCompare(b.name));
+    for (const item of names) {
+      if (item.name.startsWith(".") && !CODE_MAP_ENTRY.includes(item.name)) continue;
+      if (CODE_MAP_SKIP.has(item.name)) continue;
+      const full = path.join(current, item.name);
+      if (item.isDirectory()) {
+        dirs += 1;
+        if (level < depth && tree.length < 200) tree.push(`${"  ".repeat(level)}${item.name}/`);
+        walk(full, level + 1);
+        continue;
+      }
+      if (!item.isFile()) continue;
+      files += 1;
+      try {
+        const info = fs.statSync(full);
+        bytes += info.size;
+      } catch {
+        // 单个文件不可读不影响整体。
+      }
+      if (level < depth && tree.length < 200) tree.push(`${"  ".repeat(level)}${item.name}`);
+      const ext = path.extname(item.name).toLowerCase();
+      if (CODE_MAP_EXTS.has(ext)) languages.set(CODE_MAP_EXTS.get(ext), (languages.get(CODE_MAP_EXTS.get(ext)) ?? 0) + 1);
+      if (level <= 1 && CODE_MAP_ENTRY.includes(item.name)) entries.push(path.relative(target, full));
+      if (symbols && symbolFiles < 200 && CODE_MAP_EXTS.has(ext)) {
+        symbolFiles += 1;
+        let text = "";
+        try {
+          text = fs.readFileSync(full, "utf8");
+        } catch {
+          continue;
+        }
+        const hits = [];
+        for (const line of text.split(/\r?\n/)) {
+          if (CODE_MAP_SYMBOL.test(line)) hits.push(line.trim().slice(0, 120));
+          if (hits.length >= 10) break;
+        }
+        if (hits.length) symbolLines.push({ file: path.relative(target, full), hits });
+      }
+    }
+  };
+  walk(target, 0);
+
+  const langList = [...languages.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8);
+  return {
+    root: target,
+    stats: { files, dirs, bytes, symbolFiles },
+    tree: tree.slice(0, 120),
+    languages: langList,
+    entries,
+    symbols: symbols ? symbolLines : null,
+    truncated: tree.length >= 120,
+  };
+}
+
 function registerTools(sctx, service) {
   const disposers = [];
   const register = (definition) => {
@@ -804,16 +937,70 @@ function registerTools(sctx, service) {
       async execute(args) {
         try {
           const { store } = await service.ready();
-          let dir = typeof args.dir === "string" && args.dir.trim() !== "" ? args.dir : null;
-          if (!dir && typeof args.project === "string" && args.project !== "") {
-            const workspace = store.workspaceFor(args.project);
-            if (workspace) {
-              const subdir = store.config.project?.subdir ?? ".learning";
-              dir = path.join(workspace, subdir, "pages");
-            }
+          const explicitDir = typeof args.dir === "string" && args.dir.trim() !== "" ? args.dir : null;
+          if (explicitDir) return exportPages(store, { dir: explicitDir, project: args.project });
+          const project = args.project ?? store.recentProject() ?? store.config.project?.default ?? null;
+          const entry = project ? store.workspaceEntry(project) : null;
+          if (entry?.dir) {
+            const result = exportPages(store, { dir: entry.dir, project, merge: true, split: true });
+            return { ...result, learningDir: entry.dir, source: entry.source ?? null };
           }
-          if (!dir) throw new ClError("E_VALIDATE", "缺少 dir：先让本会话绑定工作区（开始学习/建卡会自动绑定），或显式传 dir");
-          return exportPages(store, { dir, project: args.project });
+          throw new ClError("E_VALIDATE", "还没有学习目录：先用 cl_learning_home 绑定，或显式传 dir");
+        } catch (error) {
+          throw toolError(error);
+        }
+      },
+    });
+
+    register({
+      name: "cl_learning_home",
+      description: "学习目录工作区（M3）：把项目绑定到一个专门的学习目录（可与源码仓分离），并搭建分层结构（00-index / 10-knowledge / 20-projects / 30-problems / 90-reviews）。只建缺失文件，不覆盖已有内容。",
+      parameters: {
+        project: { type: "string", description: "项目名；省略=按会话/工作区解析" },
+        dir: { type: "string", description: "学习目录（可不存在，会自动创建）" },
+        source: { type: "string", description: "可选：源码仓路径，供 cl_code_map 与来源引用使用" },
+        scaffold: { type: "boolean", description: "是否搭建分层结构，默认 true" },
+      },
+      output: { schema: { type: "object", additionalProperties: true }, render: renderJson },
+      async execute(args) {
+        try {
+          const { store } = await service.ready();
+          const dir = typeof args.dir === "string" && args.dir.trim() !== "" ? path.resolve(args.dir.trim()) : null;
+          if (!dir) throw new ClError("E_VALIDATE", "dir 必填：学习目录的绝对路径");
+          const project = resolveProjectFor(store, null, args.project) ?? "default";
+          let source = typeof args.source === "string" && args.source.trim() !== "" ? path.resolve(args.source.trim()) : null;
+          if (source && !fs.existsSync(source)) throw new ClError("E_VALIDATE", "source 不存在：" + source);
+          fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+          const created = args.scaffold === false ? [] : scaffoldLearningDir(dir);
+          store.bindWorkspace({ project, dir, source });
+          return { project, dir, source, created };
+        } catch (error) {
+          throw toolError(error);
+        }
+      },
+    });
+
+    register({
+      name: "cl_code_map",
+      description: "代码地图（M3，只读）：对显式目录做结构梳理——目录树、语言分布、入口文件、顶层符号；用于项目理解页与模块职责卡。不读对话、不修改仓库。",
+      parameters: {
+        path: { type: "string", description: "代码目录；省略=用项目绑定的 source" },
+        project: { type: "string", description: "项目名；省略=按会话/工作区解析" },
+        depth: { type: "number", description: "目录树深度 1–4，默认 2" },
+        symbols: { type: "boolean", description: "是否扫描顶层符号（会读文件内容，可选），默认 false" },
+      },
+      output: { schema: { type: "object", additionalProperties: true }, render: renderCodeMap },
+      async execute(args) {
+        try {
+          const { store } = await service.ready();
+          let root = typeof args.path === "string" && args.path.trim() !== "" ? args.path.trim() : null;
+          if (!root) {
+            const project = resolveProjectFor(store, null, args.project) ?? "default";
+            root = store.workspaceEntry(project)?.source ?? null;
+          }
+          if (!root) throw new ClError("E_VALIDATE", "没有可分析的路径：传 path，或先用 cl_learning_home 绑定 source");
+          const depth = Math.max(1, Math.min(4, Number(args.depth ?? 2) || 2));
+          return codeMap(root, { depth, symbols: args.symbols === true });
         } catch (error) {
           throw toolError(error);
         }

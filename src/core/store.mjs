@@ -47,7 +47,7 @@ export class Store {
     /** @type {Map<string, string>} 会话 id → 项目名（侧栏展示用，不参与调度） */
     this.scopes = new Map();
     /** @type {Map<string, string>} 项目名 → 工作区目录（学习产物默认位置） */
-    this.workspaces = new Map();
+    this.workspaces = new Map(); // project → { dir, source }
     this.initialized = false;
   }
 
@@ -136,23 +136,32 @@ export class Store {
     return path.join(this.dir, WORKSPACES_FILE);
   }
 
-  /** 记录「项目 → 工作区目录」，供学习产物（导出页面等）默认落地。 */
-  bindWorkspace({ project, dir }) {
+  /** 记录「项目 → 学习目录 + 源码目录」，供学习产物落地与来源引用。 */
+  bindWorkspace({ project, dir, source = null }) {
     if (typeof project !== "string" || project === "") return;
     if (typeof dir !== "string" || dir === "") return;
-    if (this.workspaces.get(project) === dir) return;
-    this.workspaces.set(project, dir);
+    const normalizedSource = typeof source === "string" && source !== "" ? source : null;
+    const current = this.workspaces.get(project);
+    if (current && current.dir === dir && current.source === normalizedSource) return;
+    this.workspaces.set(project, { dir, source: normalizedSource });
     this.#appendLine(this.workspacePath, {
       v: SCHEMA_VERSION,
       type: "workspace_bound",
       at: localIso(this.now()),
-      data: { project, dir },
+      data: { project, dir, source: normalizedSource },
     });
   }
 
-  /** 项目最近一次绑定的工作区目录；无绑定返回 null。 */
+  /** 项目最近一次绑定的学习目录；无绑定返回 null。 */
   workspaceFor(project) {
-    return typeof project === "string" && project !== "" ? (this.workspaces.get(project) ?? null) : null;
+    const entry = this.workspaceEntry(project);
+    return entry ? entry.dir : null;
+  }
+
+  /** 项目的学习目录与源码目录（源码可空）。 */
+  workspaceEntry(project) {
+    if (typeof project !== "string" || project === "") return null;
+    return this.workspaces.get(project) ?? null;
   }
 
   /** 最近一次被绑定的项目（用于侧栏回退）。 */
@@ -233,8 +242,9 @@ export class Store {
 #replayWorkspaces() {
     for (const event of this.#readJsonl(this.workspacePath)) {
       if (event?.type !== "workspace_bound") continue;
-      const { project, dir } = event.data ?? {};
-      if (typeof project === "string" && typeof dir === "string") this.workspaces.set(project, dir);
+      const { project, dir, source } = event.data ?? {};
+      if (typeof project !== "string" || typeof dir !== "string") continue;
+      this.workspaces.set(project, { dir, source: typeof source === "string" && source !== "" ? source : null });
     }
   }
 

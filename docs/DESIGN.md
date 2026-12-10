@@ -1,6 +1,6 @@
 # continue-learning · 方案设计
 
-> 版本 0.2.1-rc.1 · 2026-12-10 · 状态：评审稿（待评审）
+> 版本 0.3.0-rc.1 · 2026-12-10 · 状态：评审稿（待评审）
 > 版本约定：文档与项目**共用同一个版本号**（npm semver：`MAJOR.MINOR.PATCH`，预发布 `-rc.N`）；发布时同步更新全部文档头，文档不单独递增。0.x 阶段 minor 视为不兼容变更，patch 为修订；评审通过并冻结 M0 基线后进入 1.0.0。详见 §17.3。
 > 界面级设计见 [ui-design.md](ui-design.md)；开发与版本规范见 [CONVENTIONS.md](CONVENTIONS.md)。本文是唯一设计主文档，其他文档以本文为准。
 
@@ -315,7 +315,7 @@ Page = 一篇可通读的主题页；是知识组织单元，不是课程、不�
 ├── candidates.json        # 候选卡（可整写，量小）
 ├── pages.jsonl            # 页面修订日志（draft/publish/merge/delete）
 ├── scope.jsonl            # 会话 → 项目绑定（M3 起；侧栏按会话展示用）
-├── workspaces.jsonl       # 项目 → 工作区目录（M3 起；学习产物默认落点）
+├── workspaces.jsonl       # 项目 → 学习目录 + 源码目录（M3 起；学习产物与代码地图）
 ├── projects.json          # 项目注册表（M3）
 ├── learning_notes.md      # 教练笔记（人可读，agent 可读）
 ├── backups/               # 导入前自动备份
@@ -477,6 +477,8 @@ S' = S + (S'f - S)·(I/S) 或 S + (S'r - S)·(I/S)
 | `cl_reminder` | M4 | 每日提醒：至多一次/天、可静音、空库不打扰（投递写 `reminders.jsonl`） | `project?` |
 | `cl_merge_candidates` | M4 | 同项目标题相似的合并候选（只读） | `project?` `limit?` |
 | `cl_page_export` | M4 | 页面导出到工作区（只读快照，目录必须为空） | `dir` `project?` |
+| `cl_learning_home` | M3 | 绑定学习目录 + 源码仓，搭分层脚手架（只建缺失） | `project?` `dir` `source?` `scaffold?` |
+| `cl_code_map` | M3 | 代码地图：目录树/语言/入口/顶层符号（只读） | `path?` `project?` `depth?` `symbols?` |
 | `cl_graph` | M5 | 页面链接派生 Mermaid 图谱（只读） | `project?` |
 | `cl_import_obsidian` | M5 | 解析 Obsidian `问题::答案`/`#flashcard` 为候选卡（只读） | `dir` `limit?` |
 | `cl_reschedule` | M2 | 改期 | `cardIds[]` `due?` `skipLearning?` |
@@ -727,7 +729,8 @@ M3 收敛建议：先做"今日 + 复习 + 收尾 + 设置"四屏 + 知识页审
 
 - `project` 优先**显式传入**；省略时按「本会话绑定 → 工作区目录名 → `config.project.default`」解析；空值 = 通用区。
 - 会话开始解析 project：显式 → 工作区目录名（如 `hot100`）→ `config.project.default` → 最近绑定；仍无法确定时 agent 必须问一句"这次在哪个项目"，不猜。
-- 工作区学习产物：项目首次绑定时记录工作区目录（`workspaces.jsonl`）；导出页面默认写到 `<工作区>/<project.subdir>/`（默认 `.learning/`），不动仓库已有内容。
+- 学习目录：`cl_learning_home` 把项目绑定到独立学习目录（可另指 `source` 源码仓，两者分离）；未绑定时才回退工作区 `.learning/`。
+- 学习目录分层：`00-index.md`（总索引）/ `10-knowledge/`（概念）/ `20-projects/`（项目理解）/ `30-problems/`（题目解法）/ `90-reviews/`（复盘）；脚手架只建缺失文件、不覆盖。
 - 今日页提供"最近项目"下拉（M1）；切换只影响新会话，不中途改本轮 project。
 - 项目名出现在 tags（`project/<name>`）与 `project` 字段，二者必须一致；不一致时以字段为准并警告。
 - 队列默认只返回当前 project + 通用区；`allProjects: true` 才合并（M2）。
@@ -748,7 +751,8 @@ M3 收敛建议：先做"今日 + 复习 + 收尾 + 设置"四屏 + 知识页审
 | 知识文档 | 用户项目工作区（git） | 用户/agent | 插件不写、不扫、不索引 |
 | 会话 digest | 可选 `sessions/`（M3） | 插件 | 默认不落盘 |
 | 知识页 | 状态目录 `pages.jsonl`（canonical） | 插件存储；正文由 agent/用户写 | 可显式导出到工作区；不扫描、不自动同步外部编辑 |
-| 学习产物（代码仓） | `<工作区>/<project.subdir>/`（默认 `.learning/`） | 插件导出/用户 | 与仓库已有内容隔离；插件不扫仓库 |
+| 学习产物（代码仓） | `<学习目录>/`（`cl_learning_home` 绑定，默认分层） | 插件导出/用户 | 与源码仓分离；插件不扫仓库 |
+| 代码地图 | 只读输出（不落盘） | agent | `cl_code_map` 只对显式路径/绑定的 source 做结构梳理 |
 | 导出包 | 用户指定路径 | 插件 | 只含状态，不含对话原文 |
 | 无项目场景 | `~/continue-learning-notes/` | 插件 | 无项目时的知识文档落点 |
 
@@ -916,6 +920,7 @@ M3 收敛建议：先做"今日 + 复习 + 收尾 + 设置"四屏 + 知识页审
 
 | 版本 | 日期 | 变更 |
 |---|---|---|
+| 0.3.0-rc.1 | 2026-12-10 | 学习目录工作区（`cl_learning_home` + 分层脚手架）、代码地图（`cl_code_map`）、导出分桶 |
 | 0.2.1-rc.1 | 2026-12-10 | 工作台今日/目标按项目过滤；学习入口接受任意"想学"说法 |
 | 0.2.0-rc.1 | 2026-12-10 | 多工作区学习：工具省略 `project` 时按「会话绑定 → 工作区目录名 → 默认」解析；新增 `workspaces.jsonl`、`project.subdir`（默认 `.learning/`）与页面导出默认落点 |
 | 0.0.1-rc.1 | 2026-12-09 | 首版完整方案（18 节）：架构、领域模型、FSRS、工具契约、会话协议、页面层（LLM-wiki，含设计依据，5 个页面工具）、教学法菜单、掌握度/错题本/置信度（派生视图）、学习目标与计划、统计与预测、串讲协议、心理学/哲学方法论、§18 功能边界决议；另加 §17.4 讨论结论对照；路线图、验收与 UI 同步 |

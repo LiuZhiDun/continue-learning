@@ -29,3 +29,29 @@ test("会话绑定与最近项目回退", async () => {
   assert.equal(store.scopeProject("s1"), "hot100");
   assert.equal(store.recentProject(), "cognition-unlimited");
 });
+
+test("workspace 绑定可带源码目录", async () => {
+  const { dir, store } = await tempStore();
+  store.bindWorkspace({ project: "hot100", dir: "E:\\learn\\hot100", source: "E:\\projects\\hot100" });
+  const entry = store.workspaceEntry("hot100");
+  assert.equal(entry.dir, "E:\\learn\\hot100");
+  assert.equal(entry.source, "E:\\projects\\hot100");
+  const reloaded = await openStore(dir, { fsync: false });
+  assert.deepEqual(reloaded.workspaceEntry("hot100"), { dir: "E:\\learn\\hot100", source: "E:\\projects\\hot100" });
+});
+
+test("页面按桶导出（split + merge 跳过已存在）", async () => {
+  const { store } = await tempStore();
+  const { draftPage, reviewPage, exportPages } = await import("../src/core/pages.mjs");
+  const page = draftPage(store, { title: "RAG 检索", project: "p1", body: "离线建库" });
+  reviewPage(store, { id: page.id, action: "publish", confirm: true });
+  const target = await import("node:fs").then((m) => m.mkdtempSync("/tmp/cl-export-"));
+  const first = exportPages(store, { dir: target, project: "p1", split: true, merge: true });
+  assert.equal(first.pages, 1);
+  assert.ok(first.files[0]);
+  const { existsSync } = await import("node:fs");
+  assert.ok(existsSync(`${target}/10-knowledge/${page.slug}.md`));
+  const second = exportPages(store, { dir: target, project: "p1", split: true, merge: true });
+  assert.equal(second.pages, 0);
+  assert.equal(second.skipped.length, 1);
+});
