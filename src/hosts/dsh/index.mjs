@@ -35,6 +35,7 @@ const PROMPT_TEXT = `学习协议（continue-learning）：
 - 项目：project 优先显式传入；省略时按「本会话已绑定项目 → 工作区目录名（如 hot100）→ 配置默认」解析。cl_start_session / cl_add_cards / cl_review_queue 会自动记住会话与工作区的绑定；一个会话默认只学一个项目。
 - 会话与项目：一个会话默认只学一个 project；建议用工作区目录名（如 AgentKnowledgesTestCL），同一工作区多主题用「工作区/主题」。省略 project 时自动取工作区目录名，侧栏跟随本会话最近一次绑定的项目。
 - 学习目录：cl_learning_home 把项目绑定到独立学习目录（可同时指定 source 源码仓）；学习产物按 00-index / 10-knowledge / 20-projects / 30-problems / 90-reviews 分层，插件只建缺失文件、不覆盖。
+- 代码仓学习意图：用户表达"想学/理解/梳理某个代码仓"时，先说明两种放置方式并给建议，再等用户选：①仓内子目录 <repo>/.learning/（就近、随仓管理、适合个人临时学习，推荐默认）；②独立学习目录（如 ~/learn/<repo>，干净、可统一管理多仓与笔记、适合长期知识库，仓库要提交/分享时推荐）。不要自行创建目录，也不要假设用户已选。
 - 代码地图：项目理解先用 cl_code_map（只读：目录树/语言/入口/顶层符号），再 cl_page_upsert 起草 overview 页；path 省略时用绑定的 source。
 - 导出：cl_page_export 省略 dir 时导出到学习目录并按桶分文件（已存在的文件跳过）。
 - 建卡：用户确认后才调 cl_add_cards；一卡一题、必须带 source（无来源 kind=self）；一次 ≤10 张；建完邀请复习。
