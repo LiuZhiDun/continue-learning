@@ -1301,13 +1301,6 @@ window.__ModuleLoader__.load({
                 }
               },
             }, t("导出运行日志"))),
-          h("div", { style: { display: "flex", alignItems: "center", gap: 8, marginTop: 10 } },
-            h("span", { className: "cl-faint", style: { fontSize: 12 } }, t("最近项目记忆") + "：" + (ui.lastProject ?? t("无"))),
-            ui.lastProject
-              ? h(Btn, { disabled: saving, onClick: () => save({ clearDisplayMemory: true }) }, t("清除"))
-              : null),
-          h("p", { className: "cl-faint", style: { fontSize: 11, marginTop: 4 } },
-            t("最近项目只用于侧栏展示兜底（保留 30 天），不影响学习数据。")),
         ),
         toast ? h("div", { className: "cl-toast" }, toast) : null,
       );
