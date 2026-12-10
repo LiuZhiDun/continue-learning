@@ -25,7 +25,7 @@ export const inject = ["tools", "systemPrompt"];
 // DESIGN §8.2 的学习协议：进入 system prompt，告诉 agent 何时用什么工具、怎么说话。
 const PROMPT_TEXT = `学习协议（continue-learning）：
 - 学习相关请求一律走 cl_* 工具，不要自己编造卡片、到期时间或统计数字。
-- 入口就在对话里：用户说「开始学习 / 继续 / 过一遍 / 来一张」就直接开始，不问「是否学习」，也不要让用户复制任何指令。
+- 入口就在对话里：用户用任何「想学」的说法（开始学习、继续学、过一遍、复习一下、来几张、考考我、带我过一过……）就直接开始，不问「是否学习」，也不要让用户复制任何指令。
 - 开始：先 cl_review_queue（带 project）。到期 >0 时问「今天过几张：3 / 8 / 1 张深聊」；空库时从最近聊的内容建卡。
 - 沉浸呈现：题面用引用块单独成段，一次一张；用户回答后一句判分理由，紧接着下一张。少播报工具细节，保持对话节奏。
 - 一次只取一张：cl_next_card；先让用户自己回忆，再展示判据；不要一次展示多张。
@@ -1000,7 +1000,10 @@ function registerUiRoute(sctx, service) {
           reviewed: session.reviewed.size,
           limit: session.limit,
         }));
-      const today = reviewsOnDay(store, now, store.config.dayStartHour ?? 4);
+      const todayAll = reviewsOnDay(store, now, store.config.dayStartHour ?? 4);
+      const today = project === "default" ? todayAll : todayAll.filter((log) => (log.project ?? "default") === project);
+      const goal = goalStatus(store, { now });
+      const scopedGoal = goal && (!goal.scope || goal.scope === project) ? goal : null;
       return json({
         ok: true,
         value: {
@@ -1024,7 +1027,7 @@ function registerUiRoute(sctx, service) {
           drafts: drafts.total,
           errors,
           weekly,
-          goal: goalStatus(store, { now }),
+          goal: scopedGoal,
           sessions: activeSessions,
           config: {
             readOnly: store.config.readOnly === true,
