@@ -1456,7 +1456,7 @@ window.__ModuleLoader__.load({
                 h(Btn, { variant: "ghost", icon: "spark", onClick: () => setScreen("look") }, t("全局设置")),
               ),
             ),
-            data?.initialized === false && screen !== "appearance"
+            data?.initialized === false && screen !== "look"
               ? data?.enabled === false
                 ? h(
                     Card,

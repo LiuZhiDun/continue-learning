@@ -50,6 +50,8 @@ export {
   clearGlobalBackground,
   readLastProject,
   rememberLastProject,
+  getWorkspaceEnabled,
+  setWorkspaceEnabled,
 } from "./global.mjs";
 import {
   LEGACY_SHARED_FILE,
