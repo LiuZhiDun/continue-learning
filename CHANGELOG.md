@@ -9,7 +9,13 @@
 
 暂无。
 
-## [0.4.3-rc.20] - 2026-12-10
+## [0.4.3-rc.21] - 2026-12-10
+### 新增
+- 学习产物位置可选：`project.artifacts` = `state`（默认，`.continue-learning/learning/`）/ `workspace`（`<工作区>/learning/`）/ `root`（工作区根）；`project.artifactsDir` 可指定绝对路径。
+### 变更
+- `cl_learning_home`、`cl_page_export`、`cl_code_map` 与学习协议里的默认目录改为读取上述配置。
+
+## [0.4.3-rc.21] - 2026-12-10
 
 ### 变更
 - 学习协议同步：产物固定落 `<工作区>/.continue-learning/learning/`，不再建议 `<repo>/.learning/` 或全局目录；只有用户明确要求独立学习目录时才用 `cl_learning_home` 绑定。

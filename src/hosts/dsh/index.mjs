@@ -35,7 +35,7 @@ const PROMPT_TEXT = `学习协议（continue-learning）：
 - 收尾：cl_finish_session；说清「今天串起了什么」+ seed + 下次时间，不展示分数。
 - 项目：project 优先显式传入；省略时按「本会话已绑定项目 → 工作区目录名（如 hot100）→ 配置默认」解析。cl_start_session / cl_add_cards / cl_review_queue 会自动记住会话与工作区的绑定；一个会话默认只学一个项目。
 - 会话与项目：一个会话默认只学一个 project；建议用工作区目录名（如 AgentKnowledgesTestCL），同一工作区多主题用「工作区/主题」。省略 project 时自动取工作区目录名，侧栏跟随本会话最近一次绑定的项目。
-- 学习目录：状态与学习产物完全跟随工作区——第一次真正用到学习功能时，才在 <工作区>/.continue-learning/ 初始化（只建一次），产物在其 learning/ 子目录；不回退全局目录，也不默认建别的目录。cl_learning_home 可把项目绑定到独立学习目录（可同时指定 source 源码仓）；产物按 00-index / 10-knowledge / 20-projects / 30-problems / 90-reviews 分层，插件只建缺失文件、不覆盖。
+- 学习目录：状态与学习产物完全跟随工作区——第一次真正用到学习功能时，才在 <工作区>/.continue-learning/ 初始化（只建一次）；不回退全局目录。产物位置由 config.project.artifacts 决定：state（默认，.continue-learning/learning/）、workspace（<工作区>/learning/）、root（<工作区>/ 本身）；也可用 project.artifactsDir 指定绝对路径，或用 cl_learning_home 绑定独立目录。cl_learning_home 可把项目绑定到独立学习目录（可同时指定 source 源码仓）；产物按 00-index / 10-knowledge / 20-projects / 30-problems / 90-reviews 分层，插件只建缺失文件、不覆盖。
 - 代码仓学习意图：用户表达"想学/理解/梳理某个代码仓"时，产物直接落 <工作区>/.continue-learning/learning/（随工作区隔离）；除非用户明确要独立学习目录，才用 cl_learning_home 绑定，不要自行另建目录或假设用户已选。
 - 代码地图：项目理解先用 cl_code_map（只读：目录树/语言/入口/顶层符号），再 cl_page_upsert 起草 overview 页；path 省略时用绑定的 source。
 - 导出：cl_page_export 省略 dir 时导出到学习目录并按桶分文件（已存在的文件跳过）。
@@ -974,7 +974,7 @@ function registerTools(sctx, service) {
           if (explicitDir) return exportPages(store, { dir: explicitDir, project: args.project });
           const project = args.project ?? store.recentProject() ?? store.config.project?.default ?? null;
           const entry = project ? store.workspaceEntry(project) : null;
-          const dir = entry?.dir ?? defaultArtifactsDir(store.dir);
+          const dir = entry?.dir ?? defaultArtifactsDir(store.dir, store.config);
           if (dir) {
             const result = exportPages(store, { dir, project, merge: true, split: true });
             return { ...result, learningDir: dir, source: entry?.source ?? null };
@@ -1000,7 +1000,7 @@ function registerTools(sctx, service) {
         try {
           const { store } = await service.ready(exec);
           const explicitDir = typeof args.dir === "string" && args.dir.trim() !== "" ? path.resolve(args.dir.trim()) : null;
-          const dir = explicitDir ?? defaultArtifactsDir(store.dir);
+          const dir = explicitDir ?? defaultArtifactsDir(store.dir, store.config);
           if (!dir) throw new ClError("E_VALIDATE", "dir 必填：学习目录的绝对路径（或在工作区放 .continue-learning/ 标记后省略）");
           const project = resolveProjectFor(store, null, args.project) ?? "default";
           let source = typeof args.source === "string" && args.source.trim() !== "" ? path.resolve(args.source.trim()) : null;

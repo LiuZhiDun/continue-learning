@@ -48,3 +48,12 @@ test("首次使用时初始化且只建一次", () => {
   assert.equal(again, dir);
   assert.equal(resolveStateDir({ cwd, env: {} }), dir);
 });
+
+test("学习产物位置可选", () => {
+  const cwd = tmp();
+  const state = ensureStateDir(cwd);
+  assert.equal(defaultArtifactsDir(state, {}), path.join(state, "learning"));
+  assert.equal(defaultArtifactsDir(state, { project: { artifacts: "workspace" } }), path.join(cwd, "learning"));
+  assert.equal(defaultArtifactsDir(state, { project: { artifacts: "root" } }), cwd);
+  assert.equal(defaultArtifactsDir(state, { project: { artifactsDir: "~/learn/demo" } }), path.join(os.homedir(), "learn/demo"));
+});

@@ -14,7 +14,7 @@ export const DEFAULT_CONFIG = Object.freeze({
   requestRetention: 0.9,
   fsrsParams: null,
   readOnly: false,
-  project: { default: null, autoTag: "project/", subdir: ".learning" },
+  project: { default: null, autoTag: "project/", subdir: ".learning", artifacts: "state", artifactsDir: null },
   reminder: { enabled: true, time: "09:00", maxPerDay: 1 },
   pages: { enabled: true, exportDir: null },
   goals: null,
@@ -94,10 +94,16 @@ export function ensureStateDir(cwd) {
  * 产物落在其下 learning/；否则返回 null（沿用绑定或 <工作区>/.learning）。
  * @param {string} stateDir
  */
-export function defaultArtifactsDir(stateDir) {
+export function defaultArtifactsDir(stateDir, config = {}) {
   const resolved = path.resolve(stateDir);
-  if (path.basename(resolved) === MARKER) return path.join(resolved, ARTIFACTS_SUBDIR);
-  return null;
+  const explicit = config?.project?.artifactsDir;
+  if (explicit && String(explicit).trim()) return path.resolve(expandHome(String(explicit).trim()));
+  if (path.basename(resolved) !== MARKER) return null;
+  const workspace = path.dirname(resolved);
+  const mode = config?.project?.artifacts ?? "state";
+  if (mode === "workspace") return path.join(workspace, ARTIFACTS_SUBDIR);
+  if (mode === "root") return workspace;
+  return path.join(resolved, ARTIFACTS_SUBDIR);
 }
 
 /** @param {string} dir */
@@ -160,6 +166,8 @@ export const SETTINGS_SPEC = Object.freeze({
   requestRetention: { kind: "number", min: 0.7, max: 0.97 },
   "project.default": { kind: "project" },
   "project.subdir": { kind: "string", min: 1, max: 64 },
+  "project.artifacts": { kind: "enum", values: ["state", "workspace", "root"] },
+  "project.artifactsDir": { kind: "string", min: 1, max: 400 },
   "reminder.enabled": { kind: "boolean" },
   "ui.theme": { kind: "enum", values: THEME_NAMES },
   "ui.mode": { kind: "enum", values: ["auto", "light", "dark"] },
@@ -264,6 +272,10 @@ export function setConfigValue(store, { key, value, confirm = false }) {
     next.project = { ...next.project, default: parsed };
   } else if (key === "project.subdir") {
     next.project = { ...next.project, subdir: parsed };
+  } else if (key === "project.artifacts") {
+    next.project = { ...next.project, artifacts: parsed };
+  } else if (key === "project.artifactsDir") {
+    next.project = { ...next.project, artifactsDir: parsed === null || parsed === "" ? null : String(parsed).trim() };
   } else if (key === "reminder.enabled") {
     next.reminder = { ...next.reminder, enabled: parsed };
   } else if (key.startsWith("ui.")) {
