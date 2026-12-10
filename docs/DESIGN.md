@@ -311,10 +311,12 @@ Page = 一篇可通读的主题页；是知识组织单元，不是课程、不�
 
 | 归属 | 内容 | 位置 | 说明 |
 |---|---|---|---|
-| 全局（插件系统级） | 外观主题/深浅/自定义配色/遮罩/填充方式、界面语言、背景图、调试开关、最近项目（仅展示兜底） | `~/.continue-learning/`：`global.json` + `background.bin`/`background.json` | 不随工作区隔离；换工作区、换会话都不变；`cl_settings_set` 写 `ui.*` 时落到这里 |
+| 全局（插件系统级） | 外观主题/深浅/自定义配色/遮罩/填充方式、界面语言、背景图、调试开关与运行日志（`log.jsonl`、`exports/`）、工作区启停登记（`workspaces`）、最近项目（仅展示兜底） | `~/.continue-learning/`：`global.json` + `background.bin`/`background.json` + `log.jsonl` + `exports/` | 不随工作区隔离；换工作区、换会话都不变；无任何工作区时也须可用；`cl_settings_set` 写 `ui.*` 时落到这里 |
 | 工作区 | 卡片、复习、页面、会话绑定、活动提示、目标、提醒开关、`project.*`、`readOnly`、FSRS 参数 | `<工作区>/.continue-learning/`：`config.json` + `*.jsonl` + `pages/` + `learning/` | 一库一世界，不串味 |
 
 无工作区的会话也能读外观（全局）；但学习数据必须先有工作区：拿不到时 UI 只显示引导，不建目录、不落数据。
+
+新增功能或数据文件时先判定归属：不确定按工作区级处理；全局级要写进上表并说明理由，工作区级要补一条“跨工作区不串”的测试。
 
 规则：
 - 判据是**进程所在操作系统**，不是 DSH 装在哪台机器。Windows 上用 `C:\Users\<user>\.continue-learning\`；WSL 用 `/home/<user>/.continue-learning/`（不自动桥接，避免 9P 性能与权限问题）。
