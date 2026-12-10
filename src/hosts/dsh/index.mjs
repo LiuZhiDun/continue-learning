@@ -6,7 +6,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { defineTool } from "@deepseek-ai/dsh-tools";
 import { ClError, ERROR_CODES, normalizeProject } from "../../contracts.mjs";
-import { resolveStateDir, ensureStateDir, defaultArtifactsDir, setConfigValue, SETTINGS_SPEC, readSharedConfig } from "../../core/config.mjs";
+import { resolveStateDir, ensureStateDir, defaultArtifactsDir, setConfigValue, SETTINGS_SPEC } from "../../core/config.mjs";
 import { openStore } from "../../core/store.mjs";
 import { readLastProject, rememberLastProject, readGlobal, updateGlobal, readGlobalBackground, saveGlobalBackground, clearGlobalBackground, getWorkspaceEnabled, setWorkspaceEnabled } from "../../core/config.mjs";
 import { addCards, rescheduleCards } from "../../core/cards.mjs";
@@ -1253,9 +1253,13 @@ function registerUiRoute(sctx, service) {
       enabled: enabled === true,
       initialized: false,
       message: INIT_HINT,
-      ui: readGlobal().appearance,
-      background: Boolean(bg),
-      backgroundSavedAt: bg?.savedAt ?? 0,
+      // 未启用/未初始化时也返回全局外观，主题与背景不依赖工作区。
+      ui: {
+        ...readGlobal().appearance,
+        background: Boolean(bg),
+        backgroundSavedAt: bg?.savedAt ?? 0,
+        language: readGlobal().language ?? null,
+      },
     };
   };
 
@@ -1373,10 +1377,10 @@ function registerUiRoute(sctx, service) {
           goal: scopedGoal,
           sessions: activeSessions,
           ui: {
-            // 外观是全局共享配置：以 global.json 为准，避免工作区 store 打开后读到旧值。
-            ...(store.config.ui ?? {}),
-            ...(readSharedConfig().ui ?? {}),
+            // 外观是全局共享配置：只以 global.json 为准，不读工作区 store，也不读旧 shared.json。
+            ...readGlobal().appearance,
             debugUiLog: readGlobal().debug.uiLog !== false,
+            language: readGlobal().language ?? null,
             lastProject: readGlobal().display.lastProject ?? null,
             background: Boolean(bg),
             backgroundSavedAt: bg?.savedAt ?? 0,
@@ -1425,6 +1429,7 @@ function registerUiRoute(sctx, service) {
       if (body && "custom" in body) setConfigValue(store, { key: "ui.custom", value: body.custom ?? null });
       if (body && "veil" in body) setConfigValue(store, { key: "ui.veil", value: body.veil });
       if (typeof body?.backgroundFit === "string") setConfigValue(store, { key: "ui.backgroundFit", value: body.backgroundFit });
+      if (body?.language === "zh" || body?.language === "en") updateGlobal({ language: body.language });
       if (typeof body?.debugUiLog === "boolean") updateGlobal({ debug: { uiLog: body.debugUiLog } });
       if (body?.clearDisplayMemory === true) updateGlobal({ display: { lastProject: null, lastProjectAt: null } });
       return json({

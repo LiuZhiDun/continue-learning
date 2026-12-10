@@ -19,7 +19,8 @@ test("外观配置写进全局 global.json，不写工作区 config.json", async
   assert.equal(readGlobal().appearance.theme, "bluehour");
   assert.ok(fs.existsSync(path.join(globalDir(), GLOBAL_CONFIG_FILE)));
   const b = await openStore(tmp());
-  assert.equal(b.config.ui.theme, "bluehour", "另一个工作区应读到同一份外观");
+  assert.equal(readGlobal().appearance.theme, "bluehour", "全局文件是唯一来源");
+  assert.equal(b.config.ui.theme ?? "auto", "auto", "工作区 config 不携带外观");
   assert.equal(b.config.readOnly, false);
 });
 

@@ -165,10 +165,7 @@ export function loadConfig(dir) {
       warnings.push(`config.schemaVersion=${parsed.schemaVersion} 与当前实现不一致，按默认值继续`);
     }
   }
-  const shared = readSharedConfig();
-  if (shared?.ui && typeof shared.ui === "object") {
-    config.ui = { ...(config.ui ?? {}), ...shared.ui };
-  }
+  // 外观只从 global.json 读取（见 global.mjs），工作区配置里不再合并全局外观。
   return { config, warnings, exists: parsed !== null };
 }
 
@@ -313,9 +310,8 @@ export function setConfigValue(store, { key, value, confirm = false }) {
     throw new ClError(ERROR_CODES.VALIDATE, `${key}=true 是敏感项，需要 confirm: true`);
   }
   if (SHARED_KEYS.has(key)) {
-    writeSharedConfig({ ui: { ...(readSharedConfig().ui ?? {}), ...uiPatch(key, parsed) } });
-    const merged = { ...(store.config.ui ?? {}), ...uiPatch(key, parsed) };
-    store.config = { ...store.config, ui: merged };
+    // 外观/语言是全局配置：只写 ~/.continue-learning/global.json，绝不再落工作区 store。
+    updateGlobal({ appearance: uiPatch(key, parsed) });
     return { ok: true, key, value: parsed };
   }
   const next = structuredClone(store.config);

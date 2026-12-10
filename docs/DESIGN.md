@@ -1,6 +1,6 @@
 # continue-learning · 方案设计
 
-> 版本 0.4.3-rc.37 · 2026-12-10 · 状态：评审稿（待评审）
+> 版本 0.4.3-rc.47 · 2026-12-10 · 状态：评审稿（待评审）
 > 版本约定：文档与项目**共用同一个版本号**（npm semver：`MAJOR.MINOR.PATCH`，预发布 `-rc.N`）；发布时同步更新全部文档头，文档不单独递增。0.x 阶段 minor 视为不兼容变更，patch 为修订；评审通过并冻结 M0 基线后进入 1.0.0。详见 §17.3。
 > 界面级设计见 [ui-design.md](ui-design.md)；开发与版本规范见 [CONVENTIONS.md](CONVENTIONS.md)。本文是唯一设计主文档，其他文档以本文为准。
 
@@ -759,7 +759,7 @@ M3 收敛建议：先做"今日 + 复习 + 收尾 + 设置"四屏 + 知识页审
 
 - 内置：`auto`（跟随 DSH 深浅）、`dsh`、`glass`、`nightgold`、`paper`、`bluehour`、`snow`、`autumn`，各含浅/深两套；
 - 自定义：`ui.custom` 存 `{bg, surface, text, accent}` 四个 `#rrggbb`，自动推导强调色上的文字色；
-- 背景图：由工作台「外观」页上传（PNG/JPEG/WebP，≤4MB），存状态目录 `background.bin`，不进 config、不进仓库；渲染时叠一层压暗层保证文字可读；
+- 背景图：由工作台「外观」页上传（PNG/JPEG/WebP，≤4MB），存全局 `~/.continue-learning/background.bin`（外观是全局设置），不进 config、不进工作区、不进仓库；渲染时叠一层压暗层保证文字可读；未启用/未初始化的工作区同样生效。
 - 持久化：`ui.theme` / `ui.mode` / `ui.custom` 走 `config.json`；切主题立即生效、不重启；
 - 接口：`POST /api/continue-learning/theme`（保存）、`GET /api/continue-learning/background`（读图）；主题不是工具，不做成 `cl_*` 工具。
 

@@ -249,10 +249,20 @@ function t(key, vars) {
   }
   return text;
 }
-function setLang(next) {
+function setLang(next, opts = {}) {
   if (next !== "zh" && next !== "en") return;
   LANG = next;
   try { localStorage.setItem(LANG_KEY, next); } catch {}
+  if (opts.persist !== false) {
+    // 语言是全局配置：写入 global.json，其他会话/浏览器保持一致。
+    try {
+      fetch("/api/continue-learning/theme", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ language: next }),
+      }).catch(() => {});
+    } catch { /* 忽略 */ }
+  }
   for (const fn of langListeners) { try { fn(); } catch {} }
 }
 
@@ -1306,6 +1316,10 @@ window.__ModuleLoader__.load({
       const [screen, setScreen] = useState("today");
       const [bgTick, setBgTick] = useState(0);
       const data = state.data;
+      useEffect(() => {
+        const next = data?.ui?.language;
+        if ((next === "zh" || next === "en") && next !== LANG) setLang(next, { persist: false });
+      }, [data?.ui?.language]);
       const rootRef = useRef(null);
       useEffect(() => {
         const want = Boolean(data?.ui?.background);
