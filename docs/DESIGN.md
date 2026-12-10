@@ -1,6 +1,6 @@
 # continue-learning · 方案设计
 
-> 版本 0.4.1-rc.1 · 2026-12-10 · 状态：评审稿（待评审）
+> 版本 0.4.2-rc.1 · 2026-12-10 · 状态：评审稿（待评审）
 > 版本约定：文档与项目**共用同一个版本号**（npm semver：`MAJOR.MINOR.PATCH`，预发布 `-rc.N`）；发布时同步更新全部文档头，文档不单独递增。0.x 阶段 minor 视为不兼容变更，patch 为修订；评审通过并冻结 M0 基线后进入 1.0.0。详见 §17.3。
 > 界面级设计见 [ui-design.md](ui-design.md)；开发与版本规范见 [CONVENTIONS.md](CONVENTIONS.md)。本文是唯一设计主文档，其他文档以本文为准。
 
@@ -484,7 +484,7 @@ S' = S + (S'f - S)·(I/S) 或 S + (S'r - S)·(I/S)
 | `cl_merge_candidates` | M4 | 同项目标题相似的合并候选（只读） | `project?` `limit?` |
 | `cl_page_export` | M4 | 页面导出到工作区（只读快照，目录必须为空） | `dir` `project?` |
 | `cl_learning_home` | M3 | 绑定学习目录 + 源码仓，搭分层脚手架（只建缺失） | `project?` `dir` `source?` `scaffold?` |
-| `cl_code_map` | M3 | 代码地图：目录树/语言/入口/顶层符号（只读） | `path?` `project?` `depth?` `symbols?` |
+| `cl_code_map` | M3 | 代码地图：目录树/语言/入口/顶层符号（只读；可按语言过滤、符号带行号） | `path?` `project?` `depth?` `symbols?` `lang?` |
 | `cl_graph` | M5 | 页面链接派生 Mermaid 图谱（只读） | `project?` |
 | `cl_page_health` | M5 | 知识健康（只读）：孤儿页/断链/久未更新/孤儿卡/草稿 | `project?` `staleDays?` `limit?` |
 | `cl_reading_add` | M5 | 增量阅读：摘录追加到页面草稿（新建或修订） | `excerpt` `id?`/`slug?` `source?` `project?` |
@@ -940,6 +940,7 @@ M3 收敛建议：先做"今日 + 复习 + 收尾 + 设置"四屏 + 知识页审
 | 版本 | 日期 | 变更 |
 |---|---|---|
 | 0.4.1-rc.1 | 2026-12-10 | 工作台知识页显示健康计数 |
+| 0.4.2-rc.1 | 2026-12-10 | 代码地图按语言过滤、符号带行号；文档补「代码图 MCP」可选方案 |
 | 0.4.0-rc.1 | 2026-12-10 | 知识健康（`cl_page_health`）、周报待整理、增量阅读（`cl_reading_add`） |
 | 0.3.1-rc.1 | 2026-12-10 | 代码仓学习意图：先给两种目录放置方式并建议，等用户选择 |
 | 0.3.0-rc.1 | 2026-12-10 | 学习目录工作区（`cl_learning_home` + 分层脚手架）、代码地图（`cl_code_map`）、导出分桶 |

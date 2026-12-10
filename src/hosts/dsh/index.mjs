@@ -19,6 +19,7 @@ import { addReading, backlinks as pageBacklinks, cardsChangedSince, draftPage, e
 import { parseObsidianFlashcards } from "../../core/obsidian.mjs";
 import { weeklySummary } from "../../core/status.mjs";
 import { localIso, relativeDue } from "../../core/time.mjs";
+import { codeMap } from "../../core/code-map.mjs";
 
 export const inject = ["tools", "systemPrompt"];
 
@@ -124,10 +125,12 @@ function renderCodeMap(args, value) {
   if (value.languages?.length) lines.push(`- 语言：${value.languages.map(([name, count]) => `${name}(${count})`).join(" · ")}`);
   if (value.entries?.length) lines.push(`- 入口候选：${value.entries.join("、")}`);
   lines.push("", "```", ...value.tree, "```");
+  if (value.lang) lines.push(`- 符号语言过滤：${value.lang}`);
   if (value.symbols?.length) {
-    lines.push("", "## 顶层符号（每文件前 10 条）");
+    lines.push("", "## 顶层符号（每文件前 12 条，带行号）");
     for (const item of value.symbols.slice(0, 40)) {
-      lines.push(`- **${item.file}**：${item.hits.join(" / ")}`);
+      const names = item.hits.map((hit) => `${hit.line}: ${hit.name || hit.text}`).join(" / ");
+      lines.push(`- **${item.file}**（${item.language}）：${names}`);
     }
   }
   lines.push("", "> 只读地图，不读对话、不修改仓库。可据此用 cl_page_upsert 起草 overview.md，或 cl_add_cards 建「模块职责」卡。");
@@ -273,97 +276,6 @@ function scaffoldLearningDir(dir) {
   return created;
 }
 
-const CODE_MAP_SKIP = new Set([
-  "node_modules", ".git", ".next", "dist", "build", "out", "coverage", "vendor",
-  "target", "__pycache__", ".venv", "venv", ".learning", ".idea", ".vscode",
-]);
-const CODE_MAP_EXTS = new Map([
-  [".js", "JavaScript"], [".mjs", "JavaScript"], [".cjs", "JavaScript"], [".ts", "TypeScript"],
-  [".tsx", "TypeScript"], [".jsx", "JavaScript"], [".py", "Python"], [".go", "Go"], [".rs", "Rust"],
-  [".java", "Java"], [".kt", "Kotlin"], [".rb", "Ruby"], [".php", "PHP"], [".cs", "C#"], [".c", "C"],
-  [".h", "C/C++"], [".cc", "C/C++"], [".cpp", "C/C++"], [".hpp", "C/C++"], [".swift", "Swift"],
-  [".vue", "Vue"], [".md", "Markdown"], [".json", "JSON"], [".yml", "YAML"], [".yaml", "YAML"],
-]);
-const CODE_MAP_ENTRY = [
-  "README.md", "README", "package.json", "pyproject.toml", "setup.py", "Cargo.toml", "go.mod",
-  "pom.xml", "build.gradle", "Makefile", "docker-compose.yml", "Dockerfile",
-];
-const CODE_MAP_SYMBOL = /^\s*(export\s+(async\s+)?(function|class|const|interface|type|enum)\s+|def\s+|class\s+|func\s+|pub\s+(fn|struct|enum|trait)\s+|fn\s+|public\s+(class|interface|void|static)|async\s+function\s+|function\s+)/;
-
-/** 只读代码地图：目录树 + 语言分布 + 入口文件 + 顶层符号（供 agent 起草项目理解页）。 */
-function codeMap(root, { depth = 2, symbols = false } = {}) {
-  const target = path.resolve(root);
-  const stats = fs.statSync(target);
-  if (!stats.isDirectory()) throw new ClError("E_VALIDATE", "path 必须是目录");
-  const tree = [];
-  const languages = new Map();
-  const entries = [];
-  const symbolLines = [];
-  let files = 0;
-  let dirs = 0;
-  let bytes = 0;
-  let symbolFiles = 0;
-
-  const walk = (current, level) => {
-    let names = [];
-    try {
-      names = fs.readdirSync(current, { withFileTypes: true });
-    } catch {
-      return;
-    }
-    names.sort((a, b) => a.name.localeCompare(b.name));
-    for (const item of names) {
-      if (item.name.startsWith(".") && !CODE_MAP_ENTRY.includes(item.name)) continue;
-      if (CODE_MAP_SKIP.has(item.name)) continue;
-      const full = path.join(current, item.name);
-      if (item.isDirectory()) {
-        dirs += 1;
-        if (level < depth && tree.length < 200) tree.push(`${"  ".repeat(level)}${item.name}/`);
-        walk(full, level + 1);
-        continue;
-      }
-      if (!item.isFile()) continue;
-      files += 1;
-      try {
-        const info = fs.statSync(full);
-        bytes += info.size;
-      } catch {
-        // 单个文件不可读不影响整体。
-      }
-      if (level < depth && tree.length < 200) tree.push(`${"  ".repeat(level)}${item.name}`);
-      const ext = path.extname(item.name).toLowerCase();
-      if (CODE_MAP_EXTS.has(ext)) languages.set(CODE_MAP_EXTS.get(ext), (languages.get(CODE_MAP_EXTS.get(ext)) ?? 0) + 1);
-      if (level <= 1 && CODE_MAP_ENTRY.includes(item.name)) entries.push(path.relative(target, full));
-      if (symbols && symbolFiles < 200 && CODE_MAP_EXTS.has(ext)) {
-        symbolFiles += 1;
-        let text = "";
-        try {
-          text = fs.readFileSync(full, "utf8");
-        } catch {
-          continue;
-        }
-        const hits = [];
-        for (const line of text.split(/\r?\n/)) {
-          if (CODE_MAP_SYMBOL.test(line)) hits.push(line.trim().slice(0, 120));
-          if (hits.length >= 10) break;
-        }
-        if (hits.length) symbolLines.push({ file: path.relative(target, full), hits });
-      }
-    }
-  };
-  walk(target, 0);
-
-  const langList = [...languages.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8);
-  return {
-    root: target,
-    stats: { files, dirs, bytes, symbolFiles },
-    tree: tree.slice(0, 120),
-    languages: langList,
-    entries,
-    symbols: symbols ? symbolLines : null,
-    truncated: tree.length >= 120,
-  };
-}
 
 function registerTools(sctx, service) {
   const disposers = [];
@@ -1072,12 +984,13 @@ function registerTools(sctx, service) {
 
     register({
       name: "cl_code_map",
-      description: "代码地图（M3，只读）：对显式目录做结构梳理——目录树、语言分布、入口文件、顶层符号；用于项目理解页与模块职责卡。不读对话、不修改仓库。",
+      description: "代码地图（M3，只读）：对显式目录做结构梳理——目录树、语言分布、入口文件、顶层符号（可按语言过滤、带行号）；用于项目理解页与模块职责卡。不读对话、不修改仓库。需要跨文件调用链时建议搭配代码图 MCP（见 README「代码图 MCP」）。",
       parameters: {
         path: { type: "string", description: "代码目录；省略=用项目绑定的 source" },
         project: { type: "string", description: "项目名；省略=按会话/工作区解析" },
         depth: { type: "number", description: "目录树深度 1–4，默认 2" },
         symbols: { type: "boolean", description: "是否扫描顶层符号（会读文件内容，可选），默认 false" },
+        lang: { type: "string", description: "只扫描该语言的符号，如 TypeScript / Python / Go / Rust / Java / js / ts / py（可选）" },
       },
       output: { schema: { type: "object", additionalProperties: true }, render: renderCodeMap },
       async execute(args) {
@@ -1090,7 +1003,7 @@ function registerTools(sctx, service) {
           }
           if (!root) throw new ClError("E_VALIDATE", "没有可分析的路径：传 path，或先用 cl_learning_home 绑定 source");
           const depth = Math.max(1, Math.min(4, Number(args.depth ?? 2) || 2));
-          return codeMap(root, { depth, symbols: args.symbols === true });
+          return codeMap(root, { depth, symbols: args.symbols === true, lang: typeof args.lang === "string" && args.lang.trim() !== "" ? args.lang : null });
         } catch (error) {
           throw toolError(error);
         }

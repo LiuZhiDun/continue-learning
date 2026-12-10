@@ -9,6 +9,11 @@
 
 暂无。
 
+## [0.4.2-rc.1] - 2026-12-10
+
+- `cl_code_map` 升级：按语言过滤（`lang`），符号按语言规则提取并带行号（JS/TS/Python/Go/Rust/Java/Kotlin/Ruby/PHP/C#/C·C++/Swift/Vue）；实现移到 `src/core/code-map.mjs`，宿主只做渲染与注册。
+- 文档：README 新增「代码图 MCP（可选）」，推荐 CodeGraph MCP 做跨文件调用链；DESIGN 工具表同步 `lang`。
+
 ## [0.4.1-rc.1] - 2026-12-10
 
 ### Added
