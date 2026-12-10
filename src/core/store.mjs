@@ -158,6 +158,35 @@ export class Store {
     return entry ? entry.dir : null;
   }
 
+  /**
+   * 记录最近一次工具活动。UI 侧栏/视图拿不到会话 id 时，可用它做 15 分钟内的短时跟随，
+   * 避免把别的会话的项目带进来；不写台账、不参与调度。
+   */
+  recordActivity(project) {
+    if (this.config?.readOnly) return;
+    if (typeof project !== "string" || project === "" || project === "default") return;
+    try {
+      fs.writeFileSync(this.activityPath, JSON.stringify({ at: localIso(this.now()), project }) + "\n", { mode: 0o600 });
+    } catch {
+      // 提示性文件，失败可忽略。
+    }
+  }
+
+  /** @returns {{at: string, project: string} | null} */
+  readActivity() {
+    try {
+      const raw = JSON.parse(fs.readFileSync(this.activityPath, "utf8"));
+      if (typeof raw?.at === "string" && typeof raw?.project === "string") return { at: raw.at, project: raw.project };
+      return null;
+    } catch {
+      return null;
+    }
+  }
+
+  get activityPath() {
+    return path.join(this.dir, "activity.json");
+  }
+
   /** 项目的学习目录与源码目录（源码可空）。 */
   workspaceEntry(project) {
     if (typeof project !== "string" || project === "") return null;

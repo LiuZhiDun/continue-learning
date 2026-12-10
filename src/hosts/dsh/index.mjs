@@ -85,18 +85,26 @@ function sessionCwd(exec) {
 
 /** 项目解析：显式参数 → 本会话绑定 → 工作区目录名 → 配置默认。都不命中返回 null（通用区）。 */
 function resolveProjectFor(store, exec, explicit) {
-  if (typeof explicit === "string" && explicit.trim() !== "") return normalizeProject(explicit);
+  let project = null;
+  if (typeof explicit === "string" && explicit.trim() !== "") project = normalizeProject(explicit);
   const sessionId = exec?.agent?.session?.id;
-  const bound = store.scopeProject(sessionId);
-  if (typeof bound === "string" && bound !== "") return bound;
-  const cwd = sessionCwd(exec);
-  if (cwd) {
-    const name = path.basename(cwd).trim();
-    if (name !== "") return normalizeProject(name);
+  if (!project) {
+    const bound = store.scopeProject(sessionId);
+    if (typeof bound === "string" && bound !== "") project = bound;
   }
-  const fallback = store.config?.project?.default;
-  if (typeof fallback === "string" && fallback.trim() !== "") return normalizeProject(fallback);
-  return null;
+  if (!project) {
+    const cwd = sessionCwd(exec);
+    if (cwd) {
+      const name = path.basename(cwd).trim();
+      if (name !== "") project = normalizeProject(name);
+    }
+  }
+  if (!project) {
+    const fallback = store.config?.project?.default;
+    if (typeof fallback === "string" && fallback.trim() !== "") project = normalizeProject(fallback);
+  }
+  if (project) store.recordActivity?.(project);
+  return project;
 }
 
 /** 绑定会话→项目、项目→工作区；失败静默。 */
@@ -1221,7 +1229,17 @@ function registerUiRoute(sctx, service) {
         ? normalizeProject(path.basename(body.cwd.trim().replace(/[\\/]+$/, "")))
         : null;
       // 不跨工作区兜底：不认识的会话不拿「最近项目」冒充，否则会把别的工作区的项目带过来。
-      const project = explicit ?? bound ?? cwdBase ?? store.config.project?.default ?? null;
+      let project = explicit ?? bound ?? cwdBase ?? store.config.project?.default ?? null;
+      let scopeSource = explicit ? "explicit" : bound ? "session" : cwdBase ? "cwd" : "default";
+      if (!project) {
+        // UI 拿不到会话 id/工作区时，允许跟随 15 分钟内刚发生的工具活动（非全局最近项目）。
+        const hint = store.readActivity?.();
+        const age = hint ? Date.now() - Date.parse(hint.at) : Number.POSITIVE_INFINITY;
+        if (hint && age >= 0 && age <= 15 * 60 * 1000) {
+          project = normalizeProject(hint.project);
+          scopeSource = "activity";
+        }
+      }
       if (!project) {
         return json({
           ok: true,
@@ -1231,7 +1249,6 @@ function registerUiRoute(sctx, service) {
           },
         });
       }
-      const scopeSource = explicit ? "explicit" : bound ? "session" : cwdBase ? "cwd" : "default";
       const queue = buildQueue(store, { now, project, limit: 20 });
       const pages = listPages(store, { project, status: "published", limit: 20 });
       const drafts = listPages(store, { project, status: "draft", limit: 1 });

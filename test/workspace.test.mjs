@@ -55,3 +55,16 @@ test("页面按桶导出（split + merge 跳过已存在）", async () => {
   assert.equal(second.pages, 0);
   assert.equal(second.skipped.length, 1);
 });
+
+test("最近活动提示只写一次、可读回、readOnly 不写", async () => {
+  const { store } = await tempStore();
+  store.recordActivity("hot100");
+  const hint = store.readActivity();
+  assert.equal(hint.project, "hot100");
+  assert.ok(typeof hint.at === "string" && hint.at.length >= 10);
+  store.recordActivity("default");
+  assert.equal(store.readActivity().project, "hot100");
+  store.config.readOnly = true;
+  store.recordActivity("other");
+  assert.equal(store.readActivity().project, "hot100");
+});
