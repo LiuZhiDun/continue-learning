@@ -17,7 +17,8 @@ test("icon.svg 是透明底的渐变箭头", () => {
   const svg = readFileSync(join(root, "icon.svg"), "utf8");
   assert.match(svg, /<linearGradient/);
   assert.match(svg, /stroke="url\(#clfg\)"/);
-  assert.match(svg, /fill="#f6e9d3"/);
+  assert.equal((svg.match(/stroke="url\(#clfg\)"/g) || []).length, 2);
+  assert.doesNotMatch(svg, /fill="#f6e9d3"/);
   assert.doesNotMatch(svg, /<rect/);
   for (const c of ["#e9a86b", "#3f4462", "#6f8fd4", "#f6e9d3"]) assert.ok(svg.includes(c), c);
 });

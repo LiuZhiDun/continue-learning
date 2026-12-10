@@ -29,15 +29,15 @@ function wavePoints() {
   return pts;
 }
 
+// 箭头与波纹同一笔：在终点沿切线画一个 V 形箭头，不另起填充三角形。
 function arrow(p1, p2) {
   const dx = p2[0] - p1[0], dy = p2[1] - p1[1];
   const L = Math.hypot(dx, dy); const ux = dx / L, uy = dy / L;
   const px = -uy, py = ux;
-  const apex = [p2[0] + 0.9 * ux, p2[1] + 0.9 * uy];
-  const base = [apex[0] - 4.6 * ux, apex[1] - 4.6 * uy];
-  const legA = [base[0] + 2.3 * px, base[1] + 2.3 * py];
-  const legB = [base[0] - 2.3 * px, base[1] - 2.3 * py];
-  return `M${f(apex)} L${f(legA)} L${f(legB)} Z`;
+  const tip = [p2[0] + 1.6 * ux, p2[1] + 1.6 * uy];
+  const legA = [tip[0] - 3.7 * ux + 2.6 * px, tip[1] - 3.7 * uy + 2.6 * py];
+  const legB = [tip[0] - 3.7 * ux - 2.6 * px, tip[1] - 3.7 * uy - 2.6 * py];
+  return `M${f(legA)} L${f(tip)} L${f(legB)}`;
 }
 const f = ([x, y]) => `${x.toFixed(2)} ${y.toFixed(2)}`;
 
@@ -53,7 +53,7 @@ const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${W}" rol
     </linearGradient>
   </defs>
   <path d="${d}" fill="none" stroke="url(#clfg)" stroke-width="3.1" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="${arrowD}" fill="#f6e9d3" stroke="#2e3247" stroke-width="0.8"/>
+  <path d="${arrowD}" fill="none" stroke="url(#clfg)" stroke-width="3.1" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>
 `;
 writeFileSync(join(ROOT, "icon.svg"), svg);
