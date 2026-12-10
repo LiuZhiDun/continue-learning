@@ -247,7 +247,6 @@ const INIT_HINT =
 function createService(config = {}) {
   const now = () => new Date();
   const entries = new Map();
-  let last = null;
 
   function missingDir() {
     return new ClError(
@@ -265,7 +264,6 @@ function createService(config = {}) {
       entry = { store, sessions: new Sessions({ store, now, scheduler }) };
       entries.set(dir, entry);
     }
-    last = entry;
     return entry;
   }
 
@@ -279,10 +277,8 @@ function createService(config = {}) {
   }
 
   async function readyWithCwd(cwd) {
-    if (!cwd) {
-      if (last) return last;
-      throw missingDir();
-    }
+    // 路由拿不到工作区时不得回退到「最近一次用过的目录」，否则会把别的工作区的项目带过来。
+    if (!cwd) throw missingDir();
     const dir = resolveStateDir({ pluginConfig: config, cwd }) ?? ensureStateDir(cwd);
     return openAt(dir);
   }
