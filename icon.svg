@@ -1,8 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Continue Learning">
-  <rect width="128" height="128" rx="28" fill="#1f2937"/>
-  <rect x="24" y="34" width="56" height="42" rx="8" fill="#f9fafb"/>
-  <rect x="32" y="44" width="40" height="5" rx="2.5" fill="#9ca3af"/>
-  <rect x="32" y="55" width="28" height="5" rx="2.5" fill="#9ca3af"/>
-  <path d="M78 74a20 20 0 1 1 12 26" fill="none" stroke="#f59e0b" stroke-width="9" stroke-linecap="round"/>
-  <path d="M88 96l4 12 12-4" fill="none" stroke="#f59e0b" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="持续学习 continue-learning">
+  <rect width="32" height="32" rx="7" fill="#0d1a16"/>
+  <g fill="none" stroke-linecap="round">
+    <path d="M16 27.5 A11 11 0 1 1 27 16.5 A7.6 7.6 0 1 0 19.4 8.9 A4.4 4.4 0 1 1 16 4.9" stroke="#6fd6ab" stroke-width="1.8"/>
+    <path d="M13.3 7.2 L16 4.2 L18.7 7.2" stroke="#f2f7f4" stroke-width="2.1" stroke-linejoin="round"/>
+  </g>
 </svg>

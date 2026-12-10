@@ -13,6 +13,7 @@
 
 ### Added
 
+- 品牌统一：中文名「持续学习」，左栏入口 / 会话顶部视图 / 右栏 tab 三处同名；logo 改为「螺旋上升 + 向上箭头」（否定之否定、反者道之动），`icon.svg` 与界面内联图形同源。
 - 会话/工作区跟随（M3 UI）：新增 `scope.jsonl` 记录「会话 → 项目」绑定（`cl_start_session`/`cl_add_cards` 成功时自动写）；`POST /api/continue-learning/state` 接受 `sessionId`/`cwd`，按「显式选择 → 会话绑定 → cwd 目录名 → 默认」解析展示项目；工作台三个入口默认跟随当前会话，不同会话/工作区互不串味；`schemaVersion` 升 2（additive，旧版本忽略新文件）。
 
 - M4 提醒落地：`cl_reminder`（每天至多一次、可静音、空库不打扰；投递日志 `reminders.jsonl`）+ 协议提醒行；`source.kind` 增 `skill`/`preset`（M5 复习路径），协议补「引用→批判→应用」提问方式；新增 `test/reminder.test.mjs`。

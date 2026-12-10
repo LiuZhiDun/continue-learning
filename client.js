@@ -260,15 +260,33 @@ window.__ModuleLoader__.load({
       );
     }
 
+    // logo：螺旋上升——绕回原点却更高一层（否定之否定）；箭头朝上（反者道之动）。
+    function Mark({ size = 28 }) {
+      return h("svg", {
+        width: size, height: size, viewBox: "0 0 32 32",
+        className: "cl-mark", "aria-hidden": "true", focusable: "false",
+      },
+        h("path", {
+          d: "M16 29 A11.5 11.5 0 1 1 27.5 17.5 A8 8 0 1 0 19.5 9.5 A4.6 4.6 0 1 1 16 5.4",
+          fill: "none", stroke: "currentColor",
+          strokeWidth: 1.9, strokeLinecap: "round",
+        }),
+        h("path", {
+          d: "M13.1 7.6 L16 4.6 L18.9 7.6",
+          fill: "none", stroke: "currentColor",
+          strokeWidth: 2.2, strokeLinecap: "round", strokeLinejoin: "round",
+        }));
+    }
+
     function Lockup({ big }) {
       return h(
         "div",
         { className: "cl-brand" },
-        h("div", { className: "cl-logo" + (big ? " big" : "") }, "CL"),
+        h("div", { className: "cl-logo" + (big ? " big" : "") }, h(Mark, { size: big ? 21 : 17 })),
         h(
           "div",
           { style: { minWidth: 0 } },
-          h("div", { className: "cl-name" }, "继续学习"),
+          h("div", { className: "cl-name" }, "持续学习"),
           h("div", { className: "cl-caption" }, "continue-learning"),
         ),
       );
@@ -747,7 +765,7 @@ window.__ModuleLoader__.load({
         name: "conversation.view",
         id: "continue-learning",
         order: 40,
-        label: () => "学习",
+        label: () => "持续学习",
       }, (props) => h(Workbench, {
         openView: props?.openView,
         sessionId: typeof props?.sessionId === "string" && props.sessionId !== "" ? props.sessionId : null,
@@ -763,13 +781,13 @@ window.__ModuleLoader__.load({
         disposers.push(tabs.register({
           id: "continue-learning",
           kind: "continue-learning",
-          title: () => "学习",
+          title: () => "持续学习",
           guide: [{
             id: "continue-learning",
             order: 25,
-            title: () => "学习",
-            description: () => "学习工作台：今天到期、目标进度、知识页与趋势。",
-            icon: () => h(Icon, { name: "book", size: 18 }),
+            title: () => "持续学习",
+            description: () => "持续学习工作台：今天到期、目标进度、知识页与趋势。",
+            icon: () => h(Mark, { size: 18 }),
           }],
         }));
         disposers.push(scope.slots.inject("sidebar.right.pane.tab", () => scope.slots.register({
@@ -779,7 +797,7 @@ window.__ModuleLoader__.load({
         disposers.push(scope.slots.inject("sidebar.right.pane.tab.title", () => scope.slots.register({
           name: "sidebar.right.pane.tab.title",
           key: "continue-learning",
-        }, () => h("span", null, "学习"))));
+        }, () => h("span", null, "持续学习"))));
         uiLog("seat-ok", "sidebar-tab");
         return () => { for (const dispose of disposers) { try { dispose?.(); } catch {} } };
       }));
@@ -788,8 +806,8 @@ window.__ModuleLoader__.load({
         name: "sidebar.panellist",
         id: "continue-learning",
         order: 31,
-        label: () => "学习",
-      }, () => h(Icon, { name: "book", size: 18 }))));
+        label: () => "持续学习",
+      }, () => h(Mark, { size: 18 }))));
       openWorkbench = () => {
         try {
           ctx.get("layout")?.selectPanel?.("continue-learning");
@@ -809,7 +827,7 @@ window.__ModuleLoader__.load({
         }
         scope.effect(() => command.register({
           name: "continue-learning",
-          description: () => "打开学习工作台",
+          description: () => "打开持续学习工作台",
           available: () => true,
           ui: { kind: "action", run: () => openWorkbench() },
         }), "continue-learning: workbench command");
