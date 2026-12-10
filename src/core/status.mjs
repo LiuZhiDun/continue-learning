@@ -1,6 +1,7 @@
 // 教练状态（只读派生）：盲区、首轮通过率、错题类型、掌握度、按天趋势。
 // 全部由 cards + reviews 聚合，不落新表（DESIGN §9.1）。
 
+import { pageHealth } from "./pages.mjs";
 import { cardInProject } from "./queue.mjs";
 import { dayKey, localIso, startOfToday, toDate } from "./time.mjs";
 
@@ -229,10 +230,21 @@ export function weeklySummary(store, opts = {}) {
   else if ([...weakTags.values()].some((count) => count >= 2)) {
     recommendations.push(`弱项集中在「${[...weakTags.entries()].sort((a, b) => b[1] - a[1])[0][0]}」，下周优先复习。`);
   } else recommendations.push("这周比较均匀；保持节奏即可。");
+  const health = pageHealth(store, {
+    project: project === undefined ? undefined : project,
+    now,
+  });
   return {
     since: localIso(new Date(since)),
     days,
     totals: { reviews: reviews.length, cards: total, newCards, weakReviews: reviews.filter((log) => log.rating <= 2).length },
+    maintenance: {
+      orphanPages: health.totals.orphanPages,
+      brokenLinks: health.totals.brokenLinks,
+      stalePages: health.totals.stalePages,
+      orphanCards: health.totals.orphanCards,
+      drafts: health.totals.drafts,
+    },
     weakTags: [...weakTags.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([tag, count]) => ({ tag, count })),
     recommendations,
   };

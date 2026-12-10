@@ -328,6 +328,109 @@ export function mergeCandidates(store, { project, minScore = 0.5, limit = 5 } = 
  * 页面导出到工作区（M4）：Markdown 快照 + frontmatter + 关联卡摘要；只读导出，不回写。
  * 目标目录必须为空或不存在。
  */
+/**
+ * 页面健康检查（只读，M5）：孤儿页、断链、长期未更新页、孤儿卡。
+ * @param {import("./store.mjs").Store} store
+ * @param {{project?: string|null, staleDays?: number, now?: Date, limit?: number}} [opts]
+ */
+export function pageHealth(store, opts = {}) {
+  const project = opts.project === undefined ? undefined : opts.project ?? null;
+  const staleDays = Math.max(1, opts.staleDays ?? 30);
+  const now = opts.now ?? store.now();
+  const limit = Math.min(100, Math.max(1, opts.limit ?? 20));
+  const inScope = (page) => project === undefined || (page.project ?? null) === project;
+  const pages = [...store.publishedPages.values()].filter(inScope);
+  const refCount = new Map();
+  for (const page of pages) {
+    for (const slug of parseLinks(page.body)) refCount.set(slug, (refCount.get(slug) ?? 0) + 1);
+  }
+  const orphans = [];
+  const stale = [];
+  const broken = new Map();
+  for (const page of pages) {
+    if (!(page.cardIds ?? []).length && !refCount.has(page.slug)) {
+      orphans.push({ id: page.id, slug: page.slug, title: page.title, updatedAt: page.updatedAt });
+    }
+    for (const link of resolveLinks(store, page)) {
+      if (link.pageId) continue;
+      const key = `${page.id}:${link.slug}`;
+      if (!broken.has(key)) {
+        broken.set(key, { from: { id: page.id, slug: page.slug, title: page.title }, slug: link.slug });
+      }
+    }
+    if (now.getTime() - new Date(page.updatedAt ?? 0).getTime() > staleDays * 86400000) {
+      stale.push({ id: page.id, slug: page.slug, title: page.title, updatedAt: page.updatedAt });
+    }
+  }
+  const referenced = new Set(pages.flatMap((page) => page.cardIds ?? []));
+  const orphanCards = store
+    .listCards()
+    .filter((card) => project === undefined || (card.project ?? null) === project)
+    .filter((card) => !referenced.has(card.id))
+    .map((card) => ({ id: card.id, front: String(card.front ?? "").slice(0, 60), project: card.project, state: card.state }));
+  const drafts = [...store.draftPages.values()].filter(inScope).length;
+  const brokenList = [...broken.values()];
+  return {
+    totals: {
+      pages: pages.length,
+      orphanPages: orphans.length,
+      brokenLinks: brokenList.length,
+      stalePages: stale.length,
+      orphanCards: orphanCards.length,
+      drafts,
+    },
+    orphanPages: orphans.slice(0, limit),
+    brokenLinks: brokenList.slice(0, limit),
+    stalePages: stale.slice(0, limit),
+    orphanCards: orphanCards.slice(0, limit),
+    truncated: [orphans, brokenList, stale, orphanCards].some((list) => list.length > limit),
+  };
+}
+
+/**
+ * 增量阅读（M5，写草稿）：把一段摘录追加到页面的最新草稿修订。
+ * 页面不存在时新建草稿；只追加、不改已发布版本；发布仍走 cl_page_review。
+ * @param {import("./store.mjs").Store} store
+ * @param {{id?: string, slug?: string, title?: string, project?: string|null, excerpt: string, source?: string, tags?: string[]}} input
+ */
+export function addReading(store, input = {}) {
+  if (store.config.readOnly) fail(ERROR_CODES.READ_ONLY, "当前是只读模式，未追加摘录");
+  const excerpt = assertText(input.excerpt, "excerpt", 20000);
+  const source = input.source ? String(input.source).slice(0, 300) : null;
+  let page = null;
+  try {
+    if (input.id) page = getPage(store, { id: input.id });
+    else if (input.slug) page = getPage(store, { slug: input.slug, project: input.project ?? undefined });
+  } catch (error) {
+    if (error?.code !== ERROR_CODES.NOT_FOUND) throw error;
+  }
+  const project = input.project === undefined ? (page?.project ?? null) : (input.project ?? null);
+  const quoted = excerpt.trim().split("\n").map((line) => `> ${line}`).join("\n");
+  const block = source ? `${quoted}\n\n— 摘录自：${source}` : quoted;
+  const body = [page?.body ?? "", block].filter(Boolean).join("\n\n");
+  const fallbackSlug = `reading-${Date.now().toString(36).slice(-6)}`;
+  const saved = draftPage(store, {
+    id: page?.id,
+    slug: page?.slug ?? input.slug ?? (!slugify(input.title ?? "") ? fallbackSlug : undefined),
+    title: page?.title ?? input.title ?? "阅读笔记",
+    kind: page?.kind ?? "concept",
+    body,
+    project,
+    tags: page?.tags ?? input.tags ?? [],
+    cardIds: page?.cardIds,
+    sources: page?.sources,
+  });
+  return {
+    id: saved.id,
+    slug: saved.slug,
+    title: saved.title,
+    status: "draft",
+    revision: saved.revision,
+    source,
+    excerptChars: excerpt.length,
+  };
+}
+
 /** 页面导出到目录（只读快照）。split=true 时按 10-knowledge/20-projects/30-problems 分桶。 */
 export function exportPages(store, { dir, project, split = false, merge = false } = {}) {
   if (!dir) fail(ERROR_CODES.VALIDATE, "dir 必填（导出到哪个目录）");

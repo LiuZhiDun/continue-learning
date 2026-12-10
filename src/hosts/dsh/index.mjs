@@ -15,7 +15,7 @@ import { fitStabilityScale } from "../../core/optimize.mjs";
 import { buildQueue, reviewsOnDay, reviewStatus } from "../../core/queue.mjs";
 import { Sessions } from "../../core/sessions.mjs";
 import { coachStatus, errorView, goalStatus, reminderCheck } from "../../core/status.mjs";
-import { backlinks as pageBacklinks, cardsChangedSince, draftPage, exportPages, getPage, graphMermaid, listPages, mergeCandidates, mergePages, resolveLinks, reviewPage } from "../../core/pages.mjs";
+import { addReading, backlinks as pageBacklinks, cardsChangedSince, draftPage, exportPages, getPage, graphMermaid, listPages, mergeCandidates, mergePages, pageHealth, resolveLinks, reviewPage } from "../../core/pages.mjs";
 import { parseObsidianFlashcards } from "../../core/obsidian.mjs";
 import { weeklySummary } from "../../core/status.mjs";
 import { localIso, relativeDue } from "../../core/time.mjs";
@@ -46,6 +46,8 @@ const PROMPT_TEXT = `学习协议（continue-learning）：
 - 页面（M3 起）：只在用户明确要求整理时用 cl_page_* 起草；草稿先给用户看，发布/合并必须经用户确认。
 - 设置：只经 cl_settings_set 写配置；readOnly=true 需用户确认。
 - 周报/趋势：用户问「这周怎么样」用 cl_weekly；口径与 cl_coach_status 一致，不展示分数。
+- 每周维护：周报出现「待整理」时先跑 cl_page_health 列清单（孤儿页/断链/久未更新/孤儿卡），问用户整理哪一类，不擅自批量改页；整理稿先给用户看。
+- 增量阅读：用户边读边说「记一段 / 摘录一下 / 加进笔记」时，用 cl_reading_add 追加到草稿并带来源；发布前先给用户看。
 - 错题视图：用户问「总在哪些地方卡住」用 cl_errors；按错因/标签说，不展示分数。
 - 合并与导出：相似页先用 cl_merge_candidates 给候选，cl_page_merge 必须用户确认；cl_page_export 只导出到空目录，不回写。
 - 图谱与导入：cl_graph 只读派生 Mermaid；cl_import_obsidian 只产候选，确认后用 cl_add_cards 写入。
@@ -170,7 +172,38 @@ function renderWeekly(args, value) {
   const days = (value.days ?? []).map((day) => `${day.date.slice(5)} ${day.reviewed}`).join(" · ");
   const weak = value.weakTags?.length ? `\n弱项：${value.weakTags.map((item) => `${item.tag}×${item.count}`).join("、")}` : "";
   const rec = value.recommendations?.length ? `\n\n${value.recommendations.join("\n")}` : "";
-  return text(`## 这一周\n复习 **${totals.cards ?? 0}** 张 · 新增 **${totals.newCards ?? 0}** 张 · 没想起来 ${totals.weakReviews ?? 0} 次\n${days}${weak}${rec}`);
+  const m = value.maintenance ?? {};
+  const pending = [
+    m.orphanPages ? `孤儿页 ${m.orphanPages}` : "",
+    m.brokenLinks ? `断链 ${m.brokenLinks}` : "",
+    m.stalePages ? `久未更新 ${m.stalePages}` : "",
+    m.orphanCards ? `没挂页的卡 ${m.orphanCards}` : "",
+    m.drafts ? `待审草稿 ${m.drafts}` : "",
+  ].filter(Boolean);
+  const maintain = pending.length ? `\n\n待整理：${pending.join(" · ")}（要整理就说一声，我先跑 cl_page_health 列出清单）` : "";
+  return text(`## 这一周\n复习 **${totals.cards ?? 0}** 张 · 新增 **${totals.newCards ?? 0}** 张 · 没想起来 ${totals.weakReviews ?? 0} 次\n${days}${weak}${rec}${maintain}`);
+}
+
+/** 会话内卡片：知识健康（M5，只读）。 */
+function renderHealth(args, value) {
+  const t = value.totals ?? {};
+  const lines = [
+    `## 知识健康${args.project ? `（${args.project}）` : ""}`,
+    `页面 ${t.pages ?? 0} · 孤儿页 ${t.orphanPages ?? 0} · 断链 ${t.brokenLinks ?? 0} · 久未更新 ${t.stalePages ?? 0} · 没挂页的卡 ${t.orphanCards ?? 0} · 待审草稿 ${t.drafts ?? 0}`,
+  ];
+  const show = (label, list, fmt) => {
+    if (!list?.length) return;
+    lines.push("", `**${label}**`);
+    for (const item of list.slice(0, 5)) lines.push(`- ${fmt(item)}`);
+    if (list.length > 5) lines.push(`- …共 ${list.length} 条`);
+  };
+  show("孤儿页", value.orphanPages, (p) => `《${p.title}》\`${p.slug}\``);
+  show("断链", value.brokenLinks, (b) => `《${b.from.title}》→ \`[[${b.slug}]]\``);
+  show("久未更新", value.stalePages, (p) => `《${p.title}》${String(p.updatedAt ?? "").slice(0, 10)}`);
+  show("没挂页的卡", value.orphanCards, (c) => `${c.front}${c.project ? `（${c.project}）` : ""}`);
+  if (!lines.length) lines.push("很干净，没有需要整理的。");
+  else lines.push("", "要整理哪一类，告诉我范围，我来起草修订。");
+  return text(lines.join("\n"));
 }
 
 /** 会话内卡片：图谱预览（M5）。 */
@@ -921,6 +954,62 @@ function registerTools(sctx, service) {
           const { store } = await service.ready();
           const pairs = mergeCandidates(store, { project: args.project, limit: Math.min(10, Math.max(1, args.limit ?? 5)) });
           return { pairs };
+        } catch (error) {
+          throw toolError(error);
+        }
+      },
+    });
+
+    register({
+      name: "cl_page_health",
+      description: "知识健康检查（M5，只读）：孤儿页、断链、久未更新的页、没挂页的卡、待审草稿；用于整理知识库。",
+      parameters: {
+        project: { type: "string", description: "项目名；空字符串=通用区；省略=全部" },
+        staleDays: { type: "number", description: "多少天未更新算久未更新，默认 30" },
+        limit: { type: "number", description: "每类最多返回条数，默认 20" },
+      },
+      output: { schema: { type: "object", additionalProperties: true }, render: renderHealth },
+      async execute(args) {
+        try {
+          const { store } = await service.ready();
+          return pageHealth(store, {
+            project: args.project,
+            staleDays: args.staleDays,
+            limit: args.limit,
+            now: store.now(),
+          });
+        } catch (error) {
+          throw toolError(error);
+        }
+      },
+    });
+
+    register({
+      name: "cl_reading_add",
+      description:
+        "增量阅读（M5，写草稿）：把一段摘录追加到页面的最新草稿；页面不存在时新建草稿。只追加不发布，发布仍要 cl_page_review 确认。",
+      parameters: {
+        id: { type: "string", description: "已有页面 id（可选）" },
+        slug: { type: "string", description: "按 slug 定位页面（可选，配 project）" },
+        title: { type: "string", description: "新页面的标题（可选，默认「阅读笔记」）" },
+        project: { type: "string", description: "项目名；空字符串=通用区" },
+        excerpt: { type: "string", description: "本次摘录的原文/要点（必填）" },
+        source: { type: "string", description: "来源（文件/页码/URL/章节，可选）" },
+        tags: { type: "array", items: { type: "string" }, description: "标签（仅新建页面时用）" },
+      },
+      output: { schema: { type: "object", additionalProperties: true }, render: renderJson },
+      async execute(args) {
+        try {
+          const { store } = await service.ready();
+          return addReading(store, {
+            id: args.id,
+            slug: args.slug,
+            title: args.title,
+            project: args.project,
+            excerpt: args.excerpt,
+            source: args.source,
+            tags: args.tags,
+          });
         } catch (error) {
           throw toolError(error);
         }
