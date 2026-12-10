@@ -48,7 +48,7 @@ const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${W}" rol
       <stop offset="100%" stop-color="#7a4a33"/>
     </linearGradient>
   </defs>
-  <rect width="${W}" height="${W}" rx="8" fill="url(#clbg)"/>
+  <rect width="${W}" height="${W}" rx="0" fill="url(#clbg)"/>
   <path d="${d}" fill="none" stroke="#6fd6ab" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
   <path d="${arrowD}" fill="#fdf7ec" stroke="none"/>
 </svg>
