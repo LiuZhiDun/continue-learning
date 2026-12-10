@@ -8,6 +8,7 @@ import { defineTool } from "@deepseek-ai/dsh-tools";
 import { ClError, ERROR_CODES, normalizeProject } from "../../contracts.mjs";
 import { resolveStateDir, ensureStateDir, defaultArtifactsDir, setConfigValue, SETTINGS_SPEC } from "../../core/config.mjs";
 import { openStore } from "../../core/store.mjs";
+import { lastProject, rememberProject } from "../../core/ui-memory.mjs";
 import { addCards, rescheduleCards } from "../../core/cards.mjs";
 import { createScheduler } from "../../core/fsrs.mjs";
 import { exportState, importState } from "../../core/transfer.mjs";
@@ -103,7 +104,10 @@ function resolveProjectFor(store, exec, explicit) {
     const fallback = store.config?.project?.default;
     if (typeof fallback === "string" && fallback.trim() !== "") project = normalizeProject(fallback);
   }
-  if (project) store.recordActivity?.(project);
+  if (project) {
+    store.recordActivity?.(project);
+    if (store.config?.readOnly !== true) rememberProject(project);
+  }
   return project;
 }
 
@@ -1245,11 +1249,19 @@ function registerUiRoute(sctx, service) {
         }
       }
       if (!project) {
+        // 全局界面记忆：只用于展示兜底，不参与工具侧项目解析。
+        const remembered = lastProject();
+        if (remembered) {
+          project = normalizeProject(remembered);
+          scopeSource = "last";
+        }
+      }
+      if (!project) {
         return json({
           ok: true,
           value: {
             initialized: false,
-            message: "当前会话还没有学习记录，也不确定所在工作区。在这个会话里说一句「开始学习」，就会绑定到本工作区；或用上方下拉框选一个项目。",
+            message: "还没确定项目。回到对话里说一句「开始学习」即可绑定当前工作区；也可以在右上角选一个项目。",
           },
         });
       }
