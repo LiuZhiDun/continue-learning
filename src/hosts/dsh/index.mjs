@@ -6,7 +6,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { defineTool } from "@deepseek-ai/dsh-tools";
 import { ClError, ERROR_CODES, normalizeProject } from "../../contracts.mjs";
-import { resolveStateDir, ensureStateDir, defaultArtifactsDir, setConfigValue, SETTINGS_SPEC } from "../../core/config.mjs";
+import { resolveStateDir, ensureStateDir, defaultArtifactsDir, setConfigValue, SETTINGS_SPEC, readSharedConfig, globalStateDir } from "../../core/config.mjs";
 import { openStore } from "../../core/store.mjs";
 import { lastProject, rememberProject } from "../../core/ui-memory.mjs";
 import { addCards, rescheduleCards } from "../../core/cards.mjs";
@@ -296,7 +296,12 @@ function createService(config = {}) {
     return lastCwd;
   }
 
-  return { ready, readyWithCwd, lastWorkspaceCwd };
+  function stores() {
+    // 已打开的状态目录（按会话/工作区惰性打开），供 UI 路由在没有 cwd 时按 sessionId 反查。
+    return entries;
+  }
+
+  return { ready, readyWithCwd, lastWorkspaceCwd, stores };
 }
 
 /** @param {object} sctx @param {ReturnType<typeof createService>} service */
@@ -1213,6 +1218,34 @@ function registerTools(sctx, service) {
  */
 function registerUiRoute(sctx, service) {
   const json = (value) => Response.json(value, { headers: { "cache-control": "no-store" } });
+    // 路由侧解析：优先客户端给的 cwd；没有 cwd 时，只在「已知绑定过该会话」的状态目录里找，
+    // 绝不跨工作区兜底，避免新会话显示上一个工作区的项目。
+    const resolveEntry = async ({ cwd = null, sessionId = null, init = false }) => {
+      if (cwd) {
+        try {
+          const entry = await service.readyWithCwd(cwd, { init: false });
+          if (entry) return entry;
+        } catch {
+          /* 目录不存在时按无工作区处理 */
+        }
+      }
+      if (sessionId) {
+        for (const entry of service.stores().values()) {
+          try {
+            if (entry.store.scopeProject(sessionId)) return entry;
+          } catch {
+            /* 单个目录读失败不影响其它候选 */
+          }
+        }
+      }
+      if (!init) return null;
+      try {
+        return await service.readyWithCwd(cwd, { init: true });
+      } catch {
+        return null;
+      }
+    };
+
   const handler = async (request) => {
     try {
       const body = await request.json().catch(() => ({}));
@@ -1220,10 +1253,9 @@ function registerUiRoute(sctx, service) {
       let sessions;
       const cwdFromClient = typeof body?.cwd === "string" && body.cwd.trim() !== "" ? body.cwd.trim() : null;
       try {
-        // 客户端拿不到工作区时，用本进程最近一次工具调用解析到的工作区（不是全局最近项目）。
-        // 侧栏只读：不创建目录，没有工作区就返回初始化提示。
-        // 不用宿主级「最近工作区」兜底：那会把上一个工作区的项目带到新会话里。
-        const entry = await service.readyWithCwd(cwdFromClient, { init: false });
+        // 只用客户端给的 cwd，或「确实绑定过本会话」的状态目录；不做宿主级最近工作区兜底。
+        const sessionIdFromClient = typeof body?.sessionId === "string" && body.sessionId !== "" ? body.sessionId : null;
+        const entry = await resolveEntry({ cwd: cwdFromClient, sessionId: sessionIdFromClient, init: false });
         if (!entry) return json({ ok: true, value: { initialized: false, message: INIT_HINT } });
         ({ store, sessions } = entry);
       } catch (error) {
@@ -1343,12 +1375,51 @@ function registerUiRoute(sctx, service) {
     }
   };
 
+  // 外观/语言等是全局共享配置：不依赖任何工作区状态目录（~/.continue-learning/shared.json + background.*）。
+  const globalUiStore = {
+    get config() {
+      return { ui: readSharedConfig().ui ?? {} };
+    },
+    set config(_next) {
+      /* 共享配置由 shared.json 承载，这里不落地 */
+    },
+    saveBackground(buffer, mime) {
+      const dir = globalStateDir();
+      fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+      fs.writeFileSync(path.join(dir, "background.bin"), buffer, { mode: 0o600 });
+      const savedAt = Date.now();
+      fs.writeFileSync(path.join(dir, "background.json"), JSON.stringify({ mime, savedAt }), { mode: 0o600 });
+      return { bytes: buffer.length, mime, savedAt };
+    },
+    readBackground() {
+      try {
+        const dir = globalStateDir();
+        const file = path.join(dir, "background.bin");
+        if (!fs.existsSync(file)) return null;
+        const metaFile = path.join(dir, "background.json");
+        const meta = fs.existsSync(metaFile) ? JSON.parse(fs.readFileSync(metaFile, "utf8")) : {};
+        return { buffer: fs.readFileSync(file), mime: meta.mime ?? "image/png", savedAt: meta.savedAt ?? 0 };
+      } catch {
+        return null;
+      }
+    },
+    clearBackground() {
+      const dir = globalStateDir();
+      for (const name of ["background.bin", "background.json"]) {
+        try {
+          const file = path.join(dir, name);
+          if (fs.existsSync(file)) fs.rmSync(file);
+        } catch {
+          /* 清不掉不算致命 */
+        }
+      }
+    },
+  };
+
   const themeHandler = async (request) => {
     try {
       const body = await request.json().catch(() => ({}));
-      const entry = await service.readyWithCwd(body?.cwd, { init: true });
-      if (!entry) throw new ClError(ERROR_CODES.VALIDATE, "还没有找到工作区状态目录，请先在工作区里开始学习一次");
-      const { store } = entry;
+      const store = globalUiStore;
       if (body?.clearBackground === true) store.clearBackground();
       let background = null;
       if (typeof body?.backgroundDataUrl === "string" && body.backgroundDataUrl !== "") {
@@ -1371,9 +1442,7 @@ function registerUiRoute(sctx, service) {
 
   const backgroundHandler = async () => {
     try {
-      const entry = await service.readyWithCwd(null, { init: false });
-      if (!entry) return json({ ok: true, value: { data: null, savedAt: 0 } });
-      const { store } = entry;
+      const store = globalUiStore;
       const image = store.readBackground();
       if (!image) return json({ ok: true, value: { data: null, savedAt: 0 } });
       return json({
