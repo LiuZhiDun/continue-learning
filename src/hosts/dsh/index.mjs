@@ -1319,7 +1319,7 @@ function registerUiRoute(sctx, service) {
         }));
       const todayAll = reviewsOnDay(store, now, store.config.dayStartHour ?? 4);
       const today = project === "default" ? todayAll : todayAll.filter((log) => (log.project ?? "default") === project);
-      const bg = store.readBackground();
+      const bg = globalUiStore.readBackground();
       const goal = goalStatus(store, { now });
       const scopedGoal = goal && (!goal.scope || goal.scope === project) ? goal : null;
       return json({
@@ -1352,11 +1352,9 @@ function registerUiRoute(sctx, service) {
           goal: scopedGoal,
           sessions: activeSessions,
           ui: {
-            theme: store.config.ui?.theme ?? "auto",
-            mode: store.config.ui?.mode ?? "auto",
-            custom: store.config.ui?.custom ?? null,
-            veil: store.config.ui?.veil ?? 45,
-            backgroundFit: store.config.ui?.backgroundFit ?? "cover",
+            // 外观是全局共享配置：以 shared.json 为准，避免工作区 store 打开后读到旧值。
+            ...(store.config.ui ?? {}),
+            ...(readSharedConfig().ui ?? {}),
             background: Boolean(bg),
             backgroundSavedAt: bg?.savedAt ?? 0,
           },
