@@ -26,7 +26,7 @@
 
 ## 可自检的完成条件
 
-每一步都有可核对的数据面：目标→`config.goals`；诊断→`plan.diagnosis`；计划→`plan.nodes`；学/复习→`cards.jsonl` + `reviews.jsonl`；收尾→`config.loop.lastFinishAt`；沉淀→页面/想法；阶段回顾→`config.loop.lastStageAt`；维护→`config.loop.lastMaintainAt`。`cl_loop_check` 会按这九步回读并给出「下一步」，agent 跑完一轮可以自己核对缺哪步。
+每一步都有可核对的数据面：目标→`config.goals`；诊断→`plan.diagnosis`；计划→`plan.nodes`；学/复习→`cards.jsonl` + `reviews.jsonl`；收尾→`config.loop.lastFinishAt`；沉淀→页面/想法；阶段回顾→`config.loop.lastStageAt`；维护→`config.loop.lastMaintainAt`。`cl_loop_check` 会按这九步回读并给出「下一步」，agent 跑完一轮可以自己核对缺哪步。仓库里另有 `npm run loop`（`scripts/selftest-loop.mjs`），不经过宿主、在临时目录把九步完整跑一遍，改完后可当回归用。
 
 ## 提示与打扰
 
