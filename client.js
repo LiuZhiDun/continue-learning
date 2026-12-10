@@ -499,6 +499,11 @@ window.__ModuleLoader__.load({
       .cl-wb-narrow .cl-main-inner { max-width: none; padding: 14px 14px 24px; }
       .cl-main { flex: 1; min-width: 0; overflow-y: auto; padding: 22px 30px 40px; }
       .cl-main-inner { max-width: 760px; }
+      /* 会话顶部 tab 里占满整块会话区（与 对话/编队 等原生视图一致）。 */
+      .cl-wb-wide { height: 100%; }
+      .cl-wb-wide .cl-main { padding: 26px 38px 48px; }
+      .cl-wb-wide .cl-main-inner { max-width: none; }
+      .cl-wb-wide .cl-hero { max-width: none; }
       .cl-header { display: flex; align-items: flex-end; justify-content: space-between; gap: 14px; margin-bottom: 18px; }
       .cl-header .cl-sub { font-size: 12px; color: var(--cl-muted); margin-top: 4px; }
       .cl-controls { display: flex; align-items: center; gap: 8px; flex: none; }
@@ -1268,7 +1273,7 @@ window.__ModuleLoader__.load({
       };
       return h(
         "div",
-        { className: "cl-root cl-workbench" + (narrow ? " cl-wb-narrow" : ""), ref: rootRef, ...themeProps(data?.ui, bgBlobUrl).attrs, style: themeProps(data?.ui, bgBlobUrl).style },
+        { className: "cl-root cl-workbench" + (narrow ? " cl-wb-narrow" : " cl-wb-wide"), ref: rootRef, ...themeProps(data?.ui, bgBlobUrl).attrs, style: themeProps(data?.ui, bgBlobUrl).style },
         h("style", null, CSS),
         narrow
           ? h("div", { className: "cl-wb-top" },
