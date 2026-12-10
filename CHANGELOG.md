@@ -9,6 +9,13 @@
 
 暂无。
 
+## [0.4.3-rc.18] - 2026-12-10
+
+### 变更（破坏性）
+- 取消 `~/.continue-learning` 全局回退：状态目录只来自 `CONTINUE_LEARNING_STATE_DIR` / 插件配置 `stateDir` / 工作区 `.continue-learning/`；都没有时 `cl_*` 工具返回 `E_VALIDATE` 并提示放标记或配环境变量。
+- 状态目录按会话工作区解析（`exec.agent.session.header.cwd`），同一进程内多个工作区各用一个状态目录、内存缓存；UI 路由用请求体 `cwd`，无 `cwd` 时退回最近一次用过的目录。
+- 设计文档同步：DESIGN §5.1/§17.2、DETAIL、README。
+
 ## [0.4.3-rc.17] - 2026-12-10
 
 ### 新增

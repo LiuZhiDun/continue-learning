@@ -34,7 +34,7 @@
 
 ## 状态与隐私
 
-- 状态目录：`~/.continue-learning/`（可通过 `CONTINUE_LEARNING_STATE_DIR` 或插件配置覆盖；项目根有 `.continue-learning` 时优先用项目根）。
+- 状态目录：`<工作区>/.continue-learning/`（放一个空目录即本地化）；可用 `CONTINUE_LEARNING_STATE_DIR` 或插件配置 `stateDir` 覆盖；没有标记时工具报 E_VALIDATE，不回退全局目录。
 - 只写本地文件：`cards.jsonl`、`reviews.jsonl`、`candidates.jsonl`、`learning_notes.md`、`config.json`。
 - 不读会话转录、编辑器内容、工作区文件内容；不联网；不保存对话原文。
 - `readOnly: true` 时不写盘。
@@ -45,7 +45,7 @@
 - 建卡直接入队，无候选页。
 - 无系统提示词注入、无卡片 UI（M1/M3）。
 - 调度版本：ts-fsrs 4.7.1（FSRS-4.5）；首次评分 3 会进入 10 分钟学习步进，属正常。
-- 会话工作区目录探测在 M0 未接入，状态默认落 `~/.continue-learning/`；可用插件配置 `stateDir` 或环境变量 `CONTINUE_LEARNING_STATE_DIR` 指定。
+- 会话工作区目录已接入：按 `exec.agent.session.header.cwd` 解析，每个工作区一个状态目录；UI 路由用请求体里的 `cwd`，互不可见。
 
 ## 路线
 

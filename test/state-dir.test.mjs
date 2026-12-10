@@ -11,32 +11,29 @@ function tmp() {
 
 test("工作区标记目录即状态目录", () => {
   const cwd = tmp();
-  const home = tmp();
   fs.mkdirSync(path.join(cwd, MARKER));
-  const dir = resolveStateDir({ cwd, homedir: home, env: {} });
+  const dir = resolveStateDir({ cwd, env: {} });
   assert.equal(dir, path.join(cwd, MARKER));
 });
 
-test("无标记时回退全局目录", () => {
+test("无标记时不回退全局目录", () => {
   const cwd = tmp();
-  const home = tmp();
-  const dir = resolveStateDir({ cwd, homedir: home, env: {} });
-  assert.equal(dir, path.join(home, ".continue-learning"));
+  const dir = resolveStateDir({ cwd, env: {} });
+  assert.equal(dir, null);
 });
 
 test("显式 stateDir 优先于标记", () => {
   const cwd = tmp();
-  const home = tmp();
   const explicit = tmp();
   fs.mkdirSync(path.join(cwd, MARKER));
-  const dir = resolveStateDir({ cwd, homedir: home, env: { CONTINUE_LEARNING_STATE_DIR: explicit } });
+  const dir = resolveStateDir({ cwd, env: { CONTINUE_LEARNING_STATE_DIR: explicit } });
   assert.equal(dir, explicit);
 });
 
 test("本地化时学习产物在状态目录的 learning/ 下", () => {
   const cwd = tmp();
   fs.mkdirSync(path.join(cwd, MARKER));
-  const dir = resolveStateDir({ cwd, homedir: tmp(), env: {} });
+  const dir = resolveStateDir({ cwd, env: {} });
   assert.equal(defaultArtifactsDir(dir), path.join(dir, "learning"));
   assert.equal(defaultArtifactsDir(path.join(tmp(), ".continue-learning-global")), null);
 });

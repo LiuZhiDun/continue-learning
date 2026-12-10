@@ -50,13 +50,13 @@ export function expandHome(value) {
 }
 
 /**
- * 状态目录三级解析：插件配置/环境变量 → 项目内标记 → ~/.continue-learning。
- * @param {{env?: Record<string,string|undefined>, pluginConfig?: {stateDir?: string}, cwd?: string, homedir?: string}} [opts]
+ * 状态目录解析：插件配置/环境变量 → 工作区内的 `.continue-learning/` 目录本身。
+ * 不再回退全局 `~/.continue-learning`：没有工作区标记时返回 null，由调用方报错。
+ * @param {{env?: Record<string,string|undefined>, pluginConfig?: {stateDir?: string}, cwd?: string}} [opts]
  */
 export function resolveStateDir(opts = {}) {
   const env = opts.env ?? process.env;
   const cwd = opts.cwd ?? process.cwd();
-  const home = opts.homedir ?? os.homedir();
 
   const explicit = env[STATE_DIR_ENV] || opts.pluginConfig?.stateDir;
   if (explicit && String(explicit).trim()) return path.resolve(expandHome(String(explicit).trim()));
@@ -69,9 +69,9 @@ export function resolveStateDir(opts = {}) {
       return marker;
     }
   } catch {
-    // 标记存在但不可用：退回默认目录。
+    // 标记不可用：视为未本地化。
   }
-  return path.join(home, ".continue-learning");
+  return null;
 }
 
 /**

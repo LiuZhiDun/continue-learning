@@ -234,22 +234,47 @@ function toolError(error) {
 
 /** @param {object|undefined} config */
 function createService(config = {}) {
-  const stateDir = resolveStateDir({ pluginConfig: config });
   const now = () => new Date();
-  let store = null;
-  let sessions = null;
+  const entries = new Map();
+  let last = null;
 
-  async function ready() {
-    if (!store) {
-      store = await openStore(stateDir, { now });
-      const scheduler = createScheduler({ requestRetention: store.config.requestRetention ?? 0.9 });
-      scheduler.scale = store.config.fsrsParams?.stabilityScale ?? 1;
-      sessions = new Sessions({ store, now, scheduler });
-    }
-    return { store, sessions };
+  function missingDir() {
+    return new ClError(
+      ERROR_CODES.VALIDATE,
+      "没有工作区状态目录：在工作区根建一个 .continue-learning/ 目录即可本地化；也可设置环境变量 CONTINUE_LEARNING_STATE_DIR 或插件配置 stateDir。",
+    );
   }
 
-  return { stateDir, ready };
+  async function openAt(dir) {
+    let entry = entries.get(dir);
+    if (!entry) {
+      const store = await openStore(dir, { now });
+      const scheduler = createScheduler({ requestRetention: store.config.requestRetention ?? 0.9 });
+      scheduler.scale = store.config.fsrsParams?.stabilityScale ?? 1;
+      entry = { store, sessions: new Sessions({ store, now, scheduler }) };
+      entries.set(dir, entry);
+    }
+    last = entry;
+    return entry;
+  }
+
+  async function ready(exec) {
+    const cwd = sessionCwd(exec) || process.cwd();
+    const dir = resolveStateDir({ pluginConfig: config, cwd });
+    if (!dir) throw missingDir();
+    return openAt(dir);
+  }
+
+  async function readyWithCwd(cwd) {
+    const dir = resolveStateDir({ pluginConfig: config, cwd: cwd || process.cwd() });
+    if (!dir) {
+      if (last) return last;
+      throw missingDir();
+    }
+    return openAt(dir);
+  }
+
+  return { ready, readyWithCwd };
 }
 
 /** @param {object} sctx @param {ReturnType<typeof createService>} service */
@@ -295,7 +320,7 @@ function registerTools(sctx, service) {
       output: { schema: { type: "object", additionalProperties: true }, render: renderQueue },
       async execute(args, exec) {
         try {
-          const { store } = await service.ready();
+          const { store } = await service.ready(exec);
           const project = resolveProjectFor(store, exec, args.project);
           bindContext(store, exec, project);
           const status = reviewStatus(store, { now: new Date(), project });
@@ -330,7 +355,7 @@ function registerTools(sctx, service) {
       output: { schema: { type: "object", additionalProperties: true }, render: renderJson },
       async execute(args, exec) {
         try {
-          const { sessions, store } = await service.ready();
+          const { sessions, store } = await service.ready(exec);
           const project = resolveProjectFor(store, exec, args.project);
           const created = sessions.create({
             mode: args.mode ?? "standard",
@@ -356,9 +381,9 @@ function registerTools(sctx, service) {
         retry: { type: "boolean", description: "重出当前卡（不评分）" },
       },
       output: { schema: { type: "object", additionalProperties: true }, render: renderCard },
-      async execute(args) {
+      async execute(args, exec) {
         try {
-          const { sessions } = await service.ready();
+          const { sessions } = await service.ready(exec);
           return sessions.next({ sessionId: args.sessionId, skip: args.skip === true, retry: args.retry === true });
         } catch (error) {
           throw toolError(error);
@@ -386,9 +411,9 @@ function registerTools(sctx, service) {
         },
       },
       output: { schema: { type: "object", additionalProperties: true }, render: renderJson },
-      async execute(args) {
+      async execute(args, exec) {
         try {
-          const { sessions } = await service.ready();
+          const { sessions } = await service.ready(exec);
           return sessions.review({
             sessionId: args.sessionId,
             cardId: args.cardId,
@@ -414,9 +439,9 @@ function registerTools(sctx, service) {
         abandoned: { type: "boolean", description: "用户主动结束（不惩罚、不补卡）" },
       },
       output: { schema: { type: "object", additionalProperties: true }, render: renderFinish },
-      async execute(args) {
+      async execute(args, exec) {
         try {
-          const { sessions } = await service.ready();
+          const { sessions } = await service.ready(exec);
           return sessions.finish({ sessionId: args.sessionId, abandoned: args.abandoned === true });
         } catch (error) {
           throw toolError(error);
@@ -432,9 +457,9 @@ function registerTools(sctx, service) {
         project: { type: "string", description: "项目名；空字符串=通用区" },
       },
       output: { schema: { type: "object", additionalProperties: true }, render: renderJson },
-      async execute(args) {
+      async execute(args, exec) {
         try {
-          const { store } = await service.ready();
+          const { store } = await service.ready(exec);
           return coachStatus(store, {
             now: new Date(),
             windowDays: args.windowDays ?? 30,
@@ -466,9 +491,9 @@ function registerTools(sctx, service) {
           return [{ type: "text", text: lines.join("\n") }];
         },
       },
-      async execute(args) {
+      async execute(args, exec) {
         try {
-          const { store } = await service.ready();
+          const { store } = await service.ready(exec);
           return errorView(store, {
             now: new Date(),
             windowDays: args.windowDays ?? 30,
@@ -489,9 +514,9 @@ function registerTools(sctx, service) {
         project: { type: "string", description: "项目名（可选，仅用于记录）" },
       },
       output: { schema: { type: "object", additionalProperties: true }, render: renderJson },
-      async execute(args) {
+      async execute(args, exec) {
         try {
-          const { store } = await service.ready();
+          const { store } = await service.ready(exec);
           if (store.config.readOnly) throw new ClError("E_READ_ONLY", "当前是只读模式，未写入笔记");
           const value = String(args.text ?? "").trim();
           if (!value) throw new ClError("E_VALIDATE", "text 不能为空");
@@ -515,9 +540,9 @@ function registerTools(sctx, service) {
         offset: { type: "number", description: "跳过条数，默认 0" },
       },
       output: { schema: { type: "object", additionalProperties: true }, render: renderJson },
-      async execute(args) {
+      async execute(args, exec) {
         try {
-          const { store } = await service.ready();
+          const { store } = await service.ready(exec);
           const limit = Math.min(200, Math.max(1, args.limit ?? 20));
           const offset = Math.max(0, args.offset ?? 0);
           const all = store
@@ -550,9 +575,9 @@ function registerTools(sctx, service) {
         limit: { type: "number", description: "1–50，默认 20" },
       },
       output: { schema: { type: "object", additionalProperties: true }, render: renderJson },
-      async execute(args) {
+      async execute(args, exec) {
         try {
-          const { store } = await service.ready();
+          const { store } = await service.ready(exec);
           const project = args.project === undefined ? undefined : args.project || null;
           const items = store.searchCards(args.query, { project, limit: Math.min(50, args.limit ?? 20) });
           return {
@@ -575,9 +600,9 @@ function registerTools(sctx, service) {
         skipLearning: { type: "boolean", description: "今天先不学，推到下一个 dayStartHour" },
       },
       output: { schema: { type: "object", additionalProperties: true }, render: renderJson },
-      async execute(args) {
+      async execute(args, exec) {
         try {
-          const { store } = await service.ready();
+          const { store } = await service.ready(exec);
           return rescheduleCards(store, { cardIds: args.cardIds ?? [], due: args.due, skipLearning: args.skipLearning === true });
         } catch (error) {
           throw toolError(error);
@@ -590,9 +615,9 @@ function registerTools(sctx, service) {
       description: "导出状态到空目录（M2）：manifest.json + cards/reviews/config/notes 等，可用 cl_import 导入。",
       parameters: { dir: { type: "string", description: "目标目录（必须为空或不存在）" } },
       output: { schema: { type: "object", additionalProperties: true }, render: renderJson },
-      async execute(args) {
+      async execute(args, exec) {
         try {
-          const { store } = await service.ready();
+          const { store } = await service.ready(exec);
           return exportState(store, args.dir);
         } catch (error) {
           throw toolError(error);
@@ -609,9 +634,9 @@ function registerTools(sctx, service) {
         confirm: { type: "boolean", description: "dryRun:false 时必须为 true" },
       },
       output: { schema: { type: "object", additionalProperties: true }, render: renderJson },
-      async execute(args) {
+      async execute(args, exec) {
         try {
-          const { store } = await service.ready();
+          const { store } = await service.ready(exec);
           return importState(store, args.dir, { dryRun: args.dryRun !== false, confirm: args.confirm === true });
         } catch (error) {
           throw toolError(error);
@@ -624,9 +649,9 @@ function registerTools(sctx, service) {
       description: "参数拟合（M2）：用 ≥20 条带 stabilityBefore 的复习记录拟合 stability 缩放系数并写回 config.fsrsParams；样本不足会返回 E_VALIDATE。",
       parameters: {},
       output: { schema: { type: "object", additionalProperties: true }, render: renderJson },
-      async execute() {
+      async execute(_args, exec) {
         try {
-          const { store } = await service.ready();
+          const { store } = await service.ready(exec);
           const fit = fitStabilityScale(store.reviews);
           const next = { ...store.config, fsrsParams: { ...(store.config.fsrsParams ?? {}), stabilityScale: fit.bestScale } };
           store.config = next;
@@ -647,9 +672,9 @@ function registerTools(sctx, service) {
         limit: { type: "number", description: "最多检查 200 张，默认 100" },
       },
       output: { schema: { type: "object", additionalProperties: true }, render: renderJson },
-      async execute(args) {
+      async execute(args, exec) {
         try {
-          const { store } = await service.ready();
+          const { store } = await service.ready(exec);
           const root = args.root ? path.resolve(args.root) : null;
           const limit = Math.min(200, Math.max(1, args.limit ?? 100));
           const cards = store
@@ -703,9 +728,9 @@ function registerTools(sctx, service) {
         sources: { type: "array", items: { type: "object", additionalProperties: false }, description: "页面来源（结构同卡片的 source）" },
       },
       output: { schema: { type: "object", additionalProperties: true }, render: renderJson },
-      async execute(args) {
+      async execute(args, exec) {
         try {
-          const { store } = await service.ready();
+          const { store } = await service.ready(exec);
           const page = draftPage(store, {
             id: args.id,
             title: args.title,
@@ -733,9 +758,9 @@ function registerTools(sctx, service) {
         project: { type: "string", description: "项目名；空字符串=通用区" },
       },
       output: { schema: { type: "object", additionalProperties: true }, render: renderJson },
-      async execute(args) {
+      async execute(args, exec) {
         try {
-          const { store } = await service.ready();
+          const { store } = await service.ready(exec);
           const page = getPage(store, { id: args.id, slug: args.slug, project: args.project });
           return {
             page,
@@ -761,9 +786,9 @@ function registerTools(sctx, service) {
         offset: { type: "number", description: "跳过条数" },
       },
       output: { schema: { type: "object", additionalProperties: true }, render: renderJson },
-      async execute(args) {
+      async execute(args, exec) {
         try {
-          const { store } = await service.ready();
+          const { store } = await service.ready(exec);
           return listPages(store, {
             query: args.query,
             project: args.project,
@@ -788,9 +813,9 @@ function registerTools(sctx, service) {
         confirm: { type: "boolean", description: "必须为 true（用户确认后）" },
       },
       output: { schema: { type: "object", additionalProperties: true }, render: renderJson },
-      async execute(args) {
+      async execute(args, exec) {
         try {
-          const { store } = await service.ready();
+          const { store } = await service.ready(exec);
           return reviewPage(store, { id: args.id, action: args.action, confirm: args.confirm === true });
         } catch (error) {
           throw toolError(error);
@@ -808,9 +833,9 @@ function registerTools(sctx, service) {
         confirm: { type: "boolean", description: "必须为 true（用户确认后）" },
       },
       output: { schema: { type: "object", additionalProperties: true }, render: renderJson },
-      async execute(args) {
+      async execute(args, exec) {
         try {
-          const { store } = await service.ready();
+          const { store } = await service.ready(exec);
           return mergePages(store, { fromId: args.fromId, intoId: args.intoId, confirm: args.confirm === true });
         } catch (error) {
           throw toolError(error);
@@ -826,9 +851,9 @@ function registerTools(sctx, service) {
         project: { type: "string", description: "项目名；空字符串=通用区；省略=全部" },
       },
       output: { schema: { type: "object", additionalProperties: true }, render: renderReminder },
-      async execute(args) {
+      async execute(args, exec) {
         try {
-          const { store } = await service.ready();
+          const { store } = await service.ready(exec);
           return reminderCheck(store, { now: new Date(), project: args.project });
         } catch (error) {
           throw toolError(error);
@@ -843,9 +868,9 @@ function registerTools(sctx, service) {
         project: { type: "string", description: "项目名；空字符串=通用区；省略=全部" },
       },
       output: { schema: { type: "object", additionalProperties: true }, render: renderWeekly },
-      async execute(args) {
+      async execute(args, exec) {
         try {
-          const { store } = await service.ready();
+          const { store } = await service.ready(exec);
           return weeklySummary(store, { now: new Date(), project: args.project });
         } catch (error) {
           throw toolError(error);
@@ -861,9 +886,9 @@ function registerTools(sctx, service) {
         limit: { type: "number", description: "最多 5 对，默认 5" },
       },
       output: { schema: { type: "object", additionalProperties: true }, render: renderJson },
-      async execute(args) {
+      async execute(args, exec) {
         try {
-          const { store } = await service.ready();
+          const { store } = await service.ready(exec);
           const pairs = mergeCandidates(store, { project: args.project, limit: Math.min(10, Math.max(1, args.limit ?? 5)) });
           return { pairs };
         } catch (error) {
@@ -881,9 +906,9 @@ function registerTools(sctx, service) {
         limit: { type: "number", description: "每类最多返回条数，默认 20" },
       },
       output: { schema: { type: "object", additionalProperties: true }, render: renderHealth },
-      async execute(args) {
+      async execute(args, exec) {
         try {
-          const { store } = await service.ready();
+          const { store } = await service.ready(exec);
           return pageHealth(store, {
             project: args.project,
             staleDays: args.staleDays,
@@ -910,9 +935,9 @@ function registerTools(sctx, service) {
         tags: { type: "array", items: { type: "string" }, description: "标签（仅新建页面时用）" },
       },
       output: { schema: { type: "object", additionalProperties: true }, render: renderJson },
-      async execute(args) {
+      async execute(args, exec) {
         try {
-          const { store } = await service.ready();
+          const { store } = await service.ready(exec);
           return addReading(store, {
             id: args.id,
             slug: args.slug,
@@ -936,9 +961,9 @@ function registerTools(sctx, service) {
         project: { type: "string", description: "项目名；省略=全部" },
       },
       output: { schema: { type: "object", additionalProperties: true }, render: renderJson },
-      async execute(args) {
+      async execute(args, exec) {
         try {
-          const { store } = await service.ready();
+          const { store } = await service.ready(exec);
           const explicitDir = typeof args.dir === "string" && args.dir.trim() !== "" ? args.dir : null;
           if (explicitDir) return exportPages(store, { dir: explicitDir, project: args.project });
           const project = args.project ?? store.recentProject() ?? store.config.project?.default ?? null;
@@ -965,9 +990,9 @@ function registerTools(sctx, service) {
         scaffold: { type: "boolean", description: "是否搭建分层结构，默认 true" },
       },
       output: { schema: { type: "object", additionalProperties: true }, render: renderJson },
-      async execute(args) {
+      async execute(args, exec) {
         try {
-          const { store } = await service.ready();
+          const { store } = await service.ready(exec);
           const explicitDir = typeof args.dir === "string" && args.dir.trim() !== "" ? path.resolve(args.dir.trim()) : null;
           const dir = explicitDir ?? defaultArtifactsDir(store.dir);
           if (!dir) throw new ClError("E_VALIDATE", "dir 必填：学习目录的绝对路径（或在工作区放 .continue-learning/ 标记后省略）");
@@ -995,9 +1020,9 @@ function registerTools(sctx, service) {
         lang: { type: "string", description: "只扫描该语言的符号，如 TypeScript / Python / Go / Rust / Java / js / ts / py（可选）" },
       },
       output: { schema: { type: "object", additionalProperties: true }, render: renderCodeMap },
-      async execute(args) {
+      async execute(args, exec) {
         try {
-          const { store } = await service.ready();
+          const { store } = await service.ready(exec);
           let root = typeof args.path === "string" && args.path.trim() !== "" ? args.path.trim() : null;
           if (!root) {
             const project = resolveProjectFor(store, null, args.project) ?? "default";
@@ -1019,9 +1044,9 @@ function registerTools(sctx, service) {
         project: { type: "string", description: "项目名；省略=全部" },
       },
       output: { schema: { type: "object", additionalProperties: true }, render: renderGraph },
-      async execute(args) {
+      async execute(args, exec) {
         try {
-          const { store } = await service.ready();
+          const { store } = await service.ready(exec);
           return graphMermaid(store, { project: args.project });
         } catch (error) {
           throw toolError(error);
@@ -1037,7 +1062,7 @@ function registerTools(sctx, service) {
         limit: { type: "number", description: "最多 200 张，默认 200" },
       },
       output: { schema: { type: "object", additionalProperties: true }, render: renderJson },
-      async execute(args) {
+      async execute(args, exec) {
         try {
           return parseObsidianFlashcards({ dir: args.dir, limit: args.limit });
         } catch (error) {
@@ -1056,9 +1081,9 @@ function registerTools(sctx, service) {
         confirm: { type: "boolean", description: "敏感项确认（readOnly=true 需要）" },
       },
       output: { schema: { type: "object", additionalProperties: true }, render: renderJson },
-      async execute(args) {
+      async execute(args, exec) {
         try {
-          const { store } = await service.ready();
+          const { store } = await service.ready(exec);
           let parsed = args.value;
           try {
             parsed = JSON.parse(args.value);
@@ -1114,7 +1139,7 @@ function registerTools(sctx, service) {
       output: { schema: { type: "object", additionalProperties: true }, render: renderJson },
       async execute(args, exec) {
         try {
-          const { store } = await service.ready();
+          const { store } = await service.ready(exec);
           const project = resolveProjectFor(store, exec, args.project);
           const result = addCards(store, {
             cards: args.cards,
@@ -1165,7 +1190,7 @@ function registerUiRoute(sctx, service) {
   const handler = async (request) => {
     try {
       const body = await request.json().catch(() => ({}));
-      const { store, sessions } = await service.ready();
+      const { store, sessions } = await service.readyWithCwd(body?.cwd);
       const now = new Date();
       const explicit = typeof body?.project === "string" && body.project.trim() !== ""
         ? normalizeProject(body.project.trim())
@@ -1253,7 +1278,7 @@ function registerUiRoute(sctx, service) {
   const themeHandler = async (request) => {
     try {
       const body = await request.json().catch(() => ({}));
-      const { store } = await service.ready();
+      const { store } = await service.readyWithCwd(body?.cwd);
       if (body?.clearBackground === true) store.clearBackground();
       let background = null;
       if (typeof body?.backgroundDataUrl === "string" && body.backgroundDataUrl !== "") {
@@ -1276,7 +1301,7 @@ function registerUiRoute(sctx, service) {
 
   const backgroundHandler = async () => {
     try {
-      const { store } = await service.ready();
+      const { store } = await service.readyWithCwd(null);
       const image = store.readBackground();
       if (!image) return json({ ok: true, value: { data: null, savedAt: 0 } });
       return json({
@@ -1316,7 +1341,7 @@ function registerUiRoute(sctx, service) {
           fetch: async (request) => {
             try {
               const body = await request.json().catch(() => ({}));
-              const { store } = await service.ready();
+              const { store } = await service.readyWithCwd(body?.cwd);
               const line = JSON.stringify({ at: new Date().toISOString(), ...body }) + "\n";
               fs.appendFileSync(path.join(store.dir, "ui-log.jsonl"), line, { mode: 0o600 });
             } catch {
