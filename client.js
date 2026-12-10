@@ -774,6 +774,25 @@ window.__ModuleLoader__.load({
                 t("本周已过 {0} 张 · 范围内到期 {1} 张", [goal.doneThisWeek ?? 0, goal.dueInScope ?? 0])),
             )
           : null,
+        data.plan && data.plan.nodes.length === 0
+          ? h(
+              Card,
+              null,
+              Kicker({ children: t("开课向导") }),
+              h("div", { className: "cl-h2", style: { fontSize: 14, marginTop: 3 } },
+                t("你在哪个阶段？起点不同，路径不同")),
+              h("div", { style: { display: "grid", gap: 8, marginTop: 10 } },
+                [
+                  ["从零开始", "beginner", "先帮我诊断一下：我想从零开始学"],
+                  ["有点基础", "some", "先帮我诊断一下：我有点基础，跳过入门"],
+                  ["直接验证", "solid", "先帮我诊断一下：我已经会一些，想直接测"],
+                ].map(([label, phase, text]) =>
+                  h(Btn, { key: phase, size: "sm", variant: phase === "beginner" ? "primary" : "ghost", onClick: () => onCopy(t("{0}。我想学：", [text]), "wizard") }, t(label)))),
+              h("div", { className: "cl-faint", style: { marginTop: 8, fontSize: 11.5 } },
+                t("选完把指令粘贴给 agent，它会用 cl_diagnose 给出一条路径。")),
+            )
+          : null,
+
         data.plan && data.plan.nodes.length
           ? h(
               Card,

@@ -16,6 +16,7 @@ import { fitStabilityScale } from "../../core/optimize.mjs";
 import { buildQueue, reviewsOnDay, reviewStatus } from "../../core/queue.mjs";
 import { buildToday } from "../../core/today.mjs";
 import { planView, updatePlan, nodeTagFilter } from "../../core/plan.mjs";
+import { buildDiagnosis, readDiagnosis } from "../../core/diagnose.mjs";
 import { Sessions } from "../../core/sessions.mjs";
 import { coachStatus, errorView, goalStatus, reminderCheck } from "../../core/status.mjs";
 import { addReading, backlinks as pageBacklinks, cardsChangedSince, draftPage, exportPages, getPage, graphMermaid, listPages, mergeCandidates, mergePages, pageHealth, resolveLinks, reviewPage } from "../../core/pages.mjs";
@@ -31,6 +32,7 @@ const PROMPT_TEXT = `学习协议（continue-learning）：
 - 学习相关请求一律走 cl_* 工具，不要自己编造卡片、到期时间或统计数字。
 - 入口就在对话里：用户用任何「想学」的说法（开始学习、继续学、过一遍、复习一下、来几张、考考我、带我过一过……）就直接开始，不问「是否学习」，也不要让用户复制任何指令。
 - 开场：先 cl_today（带 project）看今日安排（到期/新卡/预算/分钟/连续天数），再按它的建议开始；没有目标且用户说「想学 X」时，先用 cl_goal 问三句：学什么、想达到什么效果、每周能投入多少分钟。
+- 开课：路径还空且用户要学新主题时，先 cl_diagnose 问「现在到哪一步」（从零 / 有点基础 / 直接验证），再按它给的建议路径用 cl_plan 落成单元；用户不想建计划就直接开一轮。
 - 开始：cl_today 后按建议出卡。到期 >0 时问「今天过几张：3 / 8 / 1 张深聊」；空库时从最近聊的内容建卡。
 - 判分姿态：先复述用户的意思（「你说的 X 是…吗」）再给差距；定义不清就追问定义；不确定就说不确定，不编造「你应该记得」。
 - 收尾补一句费曼式总结：用一句最朴素的话说明今天到底弄懂了什么；并按「峰终定律」留一句「今天最值得记住的一件事」+「明天第一件事」。
@@ -582,6 +584,30 @@ function registerTools(sctx, service) {
           const project = resolveProjectFor(store, exec, args.project);
           bindContext(store, exec, project);
           return { ok: true, ...buildToday(store, { project, now: new Date() }) };
+        } catch (error) {
+          throw toolError(error);
+        }
+      },
+    });
+
+    register({
+      name: "cl_diagnose",
+      description:
+        "开课诊断：记录用户现在到哪一步（beginner/some/solid）与关注点，并给出建议路径；用 cl_plan 采纳建议。",
+      parameters: {
+        phase: { type: "string", enum: ["beginner", "some", "solid"], description: "现在到哪一步：beginner=从零、some=有点基础、solid=想先验证" },
+        focus: { type: "string", description: "这次想学什么（一句话，≤80 字）" },
+        target: { type: "string", description: "想达到什么效果（可选，≤120 字）" },
+        project: { type: "string", description: "项目名；省略时按会话/工作区解析。" },
+      },
+      output: { schema: { type: "object", additionalProperties: true }, render: renderJson },
+      async execute(args, exec) {
+        try {
+          const { store } = await service.ready(exec);
+          const project = resolveProjectFor(store, exec, args.project);
+          assertWritable(store.config);
+          const result = buildDiagnosis(store, { phase: args.phase, focus: args.focus, target: args.target });
+          return { ok: true, ...result, project };
         } catch (error) {
           throw toolError(error);
         }
@@ -1509,6 +1535,7 @@ function registerUiRoute(sctx, service) {
           today: { reviews: today.length },
           todayPlan: buildToday(store, { project, now }),
           plan: planView(store),
+          diagnosis: readDiagnosis(store),
           pages: pages.items.map((page) => ({ slug: page.slug, title: page.title, kind: page.kind, updatedAt: page.updatedAt })),
           drafts: drafts.total,
           health: (() => {
