@@ -329,10 +329,51 @@ function scaffoldLearningDir(dir) {
 }
 
 
+function withRouteLog(name, fn) {
+  return async (request) => {
+    if (readGlobal().debug?.uiLog !== true) return fn(request);
+    const started = Date.now();
+    try {
+      const response = await fn(request);
+      appendRuntimeLog({ ts: new Date().toISOString(), level: response?.status >= 400 ? "warn" : "info", scope: "route", event: name, detail: `${Date.now() - started}ms status=${response?.status ?? "?"}` });
+      return response;
+    } catch (error) {
+      appendRuntimeLog({ ts: new Date().toISOString(), level: "error", scope: "route", event: name, detail: `${Date.now() - started}ms ${error?.message ?? error}` });
+      throw error;
+    }
+  };
+}
+
 function registerTools(sctx, service) {
   const disposers = [];
   const register = (definition) => {
-    const dispose = sctx.tools.register(defineTool(definition));
+    const wrapped = { ...definition };
+    if (typeof definition.execute === "function") {
+      wrapped.execute = async (args, exec) => {
+        const started = Date.now();
+        try {
+          const result = await definition.execute(args, exec);
+          appendRuntimeLog({
+            ts: new Date().toISOString(),
+            level: "info",
+            scope: "tool",
+            event: definition.name,
+            detail: `${Date.now() - started}ms args=${JSON.stringify(args ?? {}).slice(0, 400)}`,
+          });
+          return result;
+        } catch (error) {
+          appendRuntimeLog({
+            ts: new Date().toISOString(),
+            level: "error",
+            scope: "tool",
+            event: definition.name,
+            detail: `${Date.now() - started}ms ${error?.code ?? ""} ${error?.message ?? error}`,
+          });
+          throw error;
+        }
+      };
+    }
+    const dispose = sctx.tools.register(defineTool(wrapped));
     disposers.push(() => dispose?.());
   };
 
@@ -1379,7 +1420,7 @@ function registerUiRoute(sctx, service) {
           ui: {
             // 外观是全局共享配置：只以 global.json 为准，不读工作区 store，也不读旧 shared.json。
             ...readGlobal().appearance,
-            debugUiLog: readGlobal().debug.uiLog !== false,
+            debugUiLog: readGlobal().debug.uiLog === true,
             language: readGlobal().language ?? null,
             lastProject: readGlobal().display.lastProject ?? null,
             background: Boolean(bg),
@@ -1435,10 +1476,10 @@ function registerUiRoute(sctx, service) {
       return json({
         ok: true,
         value: {
-          ui: store.config.ui,
+          ui: { ...store.config.ui, debugUiLog: readGlobal().debug.uiLog === true },
           background: Boolean(store.readBackground()),
           saved: background,
-          debugUiLog: readGlobal().debug.uiLog !== false,
+          debugUiLog: readGlobal().debug.uiLog === true,
           lastProject: readGlobal().display.lastProject ?? null,
         },
       });
@@ -1498,7 +1539,7 @@ function registerUiRoute(sctx, service) {
           path: "/api/continue-learning/state",
           methods: ["POST"],
           requestBody: "buffered",
-          fetch: handler,
+          fetch: withRouteLog("state", handler),
         }),
         "continue-learning: sidebar state route",
       );
@@ -1510,6 +1551,7 @@ function registerUiRoute(sctx, service) {
           fetch: async (request) => {
             try {
               const body = await request.json().catch(() => ({}));
+              if (readGlobal().debug?.uiLog !== true) return json({ ok: true, skipped: true });
               const level = LOG_LEVELS.has(body?.level) ? body.level : "info";
               const event = typeof body?.event === "string" ? body.event.slice(0, 120) : "event";
               const detail = body?.detail == null ? null : String(body.detail).slice(0, 2000);
@@ -1533,7 +1575,7 @@ function registerUiRoute(sctx, service) {
             const outDir = path.join(dir, "exports");
             fs.mkdirSync(outDir, { recursive: true, mode: 0o700 });
             const stamp = new Date().toISOString().replace(/[:.]/g, "-");
-            const out = path.join(outDir, `plugin-log-${stamp}.jsonl`);
+            const out = path.join(outDir, `log-${stamp}.jsonl`);
             const parts = files.map((file) => fs.readFileSync(file, "utf8")).join("");
             fs.writeFileSync(out, parts, { mode: 0o600 });
             return json({ ok: true, value: { path: out, bytes: Buffer.byteLength(parts), entries: parts.split("\n").filter(Boolean).length } });
@@ -1546,7 +1588,7 @@ function registerUiRoute(sctx, service) {
           path: "/api/continue-learning/theme",
           methods: ["POST"],
           requestBody: "buffered",
-          fetch: themeHandler,
+          fetch: withRouteLog("theme", themeHandler),
         }),
         "continue-learning: theme route",
       );
@@ -1554,7 +1596,7 @@ function registerUiRoute(sctx, service) {
         () => connection.fetch.register({
           path: "/api/continue-learning/background",
           methods: ["POST"],
-          fetch: backgroundHandler,
+          fetch: withRouteLog("background", backgroundHandler),
         }),
         "continue-learning: background route",
       );
@@ -1587,8 +1629,8 @@ function registerUiRoute(sctx, service) {
   }
 }
 
-const RUNTIME_LOG_FILE = "ui-log.jsonl";
-const RUNTIME_LOG_BACKUP = "ui-log.1.jsonl";
+const RUNTIME_LOG_FILE = "log.jsonl";
+const RUNTIME_LOG_BACKUP = "log.1.jsonl";
 const RUNTIME_LOG_MAX_BYTES = 512 * 1024;
 const RUNTIME_LOG_KEEP_DAYS = 7;
 const LOG_LEVELS = new Set(["debug", "info", "warn", "error"]);
@@ -1628,6 +1670,7 @@ function pruneRuntimeLog(dir) {
 
 function appendRuntimeLog(entry) {
   try {
+    if (readGlobal().debug?.uiLog !== true) return;
     const dir = globalStateDir();
     fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
     rotateRuntimeLog(dir);

@@ -29,7 +29,7 @@ export const DEFAULT_GLOBAL = Object.freeze({
   appearance: DEFAULT_APPEARANCE,
   language: "zh",
   display: { lastProject: null, lastProjectAt: null },
-  debug: { uiLog: true },
+  debug: { uiLog: false },
   workspaces: {},
 });
 
