@@ -68,7 +68,11 @@ export function buildQueue(store, opts) {
   const limit = opts.limit ?? MODE_LIMITS[mode] ?? 8;
   const exclude = new Set(opts.excludeIds ?? []);
 
-  const cards = store.listCards().filter((card) => cardInProject(card, opts.project));
+  const tagFilter = Array.isArray(opts.tags) && opts.tags.length ? new Set(opts.tags) : null;
+  const cards = store
+    .listCards()
+    .filter((card) => cardInProject(card, opts.project))
+    .filter((card) => !tagFilter || (card.tags ?? []).some((tag) => tagFilter.has(tag)));
   const active = cards.filter((card) => !exclude.has(card.id));
   const dueAll = active
     .filter((card) => card.state !== "new" && toDate(card.due) <= now)

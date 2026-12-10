@@ -295,6 +295,11 @@ function validateSetting(key, value, spec) {
         }
         goal.weeklyMinutes = weekly;
       }
+      if (value.when != null) {
+        const when = String(value.when).trim();
+        if (!when || when.length > 40) throw invalid("when 必须是 1–40 字（例如「工作日晚 8 点」）");
+        goal.when = when;
+      }
       if (value.graceDays != null) {
         const grace = Number(value.graceDays);
         if (!Number.isInteger(grace) || grace < 0 || grace > 7) {

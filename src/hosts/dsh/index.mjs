@@ -15,6 +15,7 @@ import { exportState, importState } from "../../core/transfer.mjs";
 import { fitStabilityScale } from "../../core/optimize.mjs";
 import { buildQueue, reviewsOnDay, reviewStatus } from "../../core/queue.mjs";
 import { buildToday } from "../../core/today.mjs";
+import { planView, updatePlan, nodeTagFilter } from "../../core/plan.mjs";
 import { Sessions } from "../../core/sessions.mjs";
 import { coachStatus, errorView, goalStatus, reminderCheck } from "../../core/status.mjs";
 import { addReading, backlinks as pageBacklinks, cardsChangedSince, draftPage, exportPages, getPage, graphMermaid, listPages, mergeCandidates, mergePages, pageHealth, resolveLinks, reviewPage } from "../../core/pages.mjs";
@@ -32,7 +33,9 @@ const PROMPT_TEXT = `学习协议（continue-learning）：
 - 开场：先 cl_today（带 project）看今日安排（到期/新卡/预算/分钟/连续天数），再按它的建议开始；没有目标且用户说「想学 X」时，先用 cl_goal 问三句：学什么、想达到什么效果、每周能投入多少分钟。
 - 开始：cl_today 后按建议出卡。到期 >0 时问「今天过几张：3 / 8 / 1 张深聊」；空库时从最近聊的内容建卡。
 - 判分姿态：先复述用户的意思（「你说的 X 是…吗」）再给差距；定义不清就追问定义；不确定就说不确定，不编造「你应该记得」。
-- 收尾补一句费曼式总结：用一句最朴素的话说明今天到底弄懂了什么。
+- 收尾补一句费曼式总结：用一句最朴素的话说明今天到底弄懂了什么；并按「峰终定律」留一句「今天最值得记住的一件事」+「明天第一件事」。
+- 自主：用户说累/不想学/想休息时，不劝、不催，直接收尾或说「今天就这样，随时回来」；连续天数断了不说教。
+- 实施意图：设目标时顺口问一句「你一般什么时候学」，写进 cl_goal 的 when（如「工作日晚 8 点」），提示比决心更管用。
 - 沉浸呈现：题面用引用块单独成段，一次一张；用户回答后一句判分理由，紧接着下一张。少播报工具细节，保持对话节奏。
 - 一次只取一张：cl_next_card；先让用户自己回忆，再展示判据；不要一次展示多张。
 - 评分：cl_record_review rating 0–5（四键=1/2/3/4；0/5 由你判定，并在当次说清「这次按 0/5 记」）。给一句判分理由，不展示 stability/difficulty。
@@ -423,17 +426,20 @@ function registerTools(sctx, service) {
         limit: { type: "number", description: "本轮最多几张，1–50；缺省按模式" },
         project: { type: "string", description: "项目名；空字符串=通用区" },
         method: { type: "string", description: "本轮想用的教学法（可选，只记录，不参与调度）" },
+        nodeId: { type: "string", description: "计划节点 id（可选）：只在这一单元里出卡" },
       },
       output: { schema: { type: "object", additionalProperties: true }, render: renderJson },
       async execute(args, exec) {
         try {
           const { sessions, store } = await service.ready(exec);
           const project = resolveProjectFor(store, exec, args.project);
+          const tags = args.nodeId ? nodeTagFilter(store, args.nodeId) : null;
           const created = sessions.create({
             mode: args.mode ?? "standard",
             limit: args.limit,
             project,
             method: args.method,
+            tags,
           });
           bindContext(store, exec, created.project ?? project);
           return created;
@@ -531,6 +537,7 @@ function registerTools(sctx, service) {
         target: { type: "string", description: "截止日期 YYYY-MM-DD，可省略。" },
         weeklyMinutes: { type: "number", description: "每周可用分钟（15–1400），决定每日预算，可省略。" },
         graceDays: { type: "number", description: "断签宽限天数 0–7，默认 1。" },
+        when: { type: "string", description: "实施意图：一般什么时候学，例如「工作日晚 8 点」，≤40 字。" },
         project: { type: "string", description: "项目名；省略时按会话/工作区解析。" },
       },
       output: { schema: { type: "object", additionalProperties: true }, render: renderQueue },
@@ -550,6 +557,7 @@ function registerTools(sctx, service) {
             ...(args.target !== undefined ? { target: args.target } : {}),
             ...(args.weeklyMinutes !== undefined ? { weeklyMinutes: args.weeklyMinutes } : {}),
             ...(args.graceDays !== undefined ? { graceDays: args.graceDays } : {}),
+            ...(args.when !== undefined ? { when: args.when } : {}),
             ...(project ? { scope: project } : {}),
           };
           setConfigValue(store, { key: "goals", value: next });
@@ -574,6 +582,33 @@ function registerTools(sctx, service) {
           const project = resolveProjectFor(store, exec, args.project);
           bindContext(store, exec, project);
           return { ok: true, ...buildToday(store, { project, now: new Date() }) };
+        } catch (error) {
+          throw toolError(error);
+        }
+      },
+    });
+
+    register({
+      name: "cl_plan",
+      description:
+        "学习计划：查看路径，或按节点修订（标题/类型/概述/依赖/关联标签/卡片预算/状态）。节点按 id upsert，不物理删除。",
+      parameters: {
+        nodeId: { type: "string", description: "要改状态的节点 id（与 status 同时用）" },
+        status: { type: "string", enum: ["todo", "active", "done", "archived"], description: "节点状态" },
+        nodes: { type: "array", description: "要新建或修改的节点数组", items: { type: "object", additionalProperties: true } },
+        goal: { type: "object", description: "写入计划里的目标（可选，通常与 cl_goal 一致）" },
+        project: { type: "string", description: "项目名；省略时按会话/工作区解析。" },
+      },
+      output: { schema: { type: "object", additionalProperties: true }, render: renderJson },
+      async execute(args, exec) {
+        try {
+          const { store } = await service.ready(exec);
+          const project = resolveProjectFor(store, exec, args.project);
+          if (args.nodeId || args.nodes || args.goal !== undefined) {
+            assertWritable(store.config);
+            updatePlan(store, { nodeId: args.nodeId, status: args.status, nodes: args.nodes, goal: args.goal });
+          }
+          return { ok: true, ...planView(store), project };
         } catch (error) {
           throw toolError(error);
         }
@@ -1473,6 +1508,7 @@ function registerUiRoute(sctx, service) {
           },
           today: { reviews: today.length },
           todayPlan: buildToday(store, { project, now }),
+          plan: planView(store),
           pages: pages.items.map((page) => ({ slug: page.slug, title: page.title, kind: page.kind, updatedAt: page.updatedAt })),
           drafts: drafts.total,
           health: (() => {

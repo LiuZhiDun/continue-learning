@@ -774,6 +774,35 @@ window.__ModuleLoader__.load({
                 t("本周已过 {0} 张 · 范围内到期 {1} 张", [goal.doneThisWeek ?? 0, goal.dueInScope ?? 0])),
             )
           : null,
+        data.plan && data.plan.nodes.length
+          ? h(
+              Card,
+              null,
+              h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 10 } },
+                h("div", null,
+                  Kicker({ children: t("学习路径") }),
+                  h("div", { className: "cl-h2", style: { fontSize: 14, marginTop: 3 } },
+                    data.plan.activeNode ? data.plan.activeNode.title : t("当前没有进行中的单元"))),
+                h(Chip, { tone: "muted" }, t("{0}/{1} 单元", [data.plan.progress.done, data.plan.progress.total]))),
+              h("div", { className: "cl-bar", style: { marginTop: 10 } }, h("i", { style: { width: data.plan.progress.percent + "%" } })),
+              h("div", { style: { display: "grid", gap: 6, marginTop: 10 } },
+                data.plan.nodes.slice(0, 4).map((node) =>
+                  h("div", { key: node.id, style: { display: "flex", alignItems: "center", gap: 8, fontSize: 12.5, opacity: node.status === "done" ? 0.6 : 1 } },
+                    h("span", {
+                      style: {
+                        width: 6, height: 6, borderRadius: 999, flex: "none",
+                        background: node.status === "done" ? "var(--cl-accent)" : node.status === "active" ? "var(--cl-accent-2)" : "var(--cl-faint)",
+                      },
+                    }),
+                    h("span", { style: { flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, node.title),
+                    node.status === "active" && node.id === data.plan.activeNode?.id
+                      ? h(Btn, { size: "sm", onClick: () => onCopy(t("开始学习，先学「{0}」这一单元", [node.title]), "node") }, t("开始"))
+                      : null)),
+              ),
+              h("div", { className: "cl-faint", style: { marginTop: 8, fontSize: 11.5 } },
+                t("路径由 cl_plan 维护；单元完成度会随复习自动更新。")),
+            )
+          : null,
         h(
           Card,
           null,

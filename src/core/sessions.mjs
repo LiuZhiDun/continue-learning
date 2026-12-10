@@ -30,7 +30,7 @@ export class Sessions {
     this.sessions = new Map();
   }
 
-  create({ mode = "standard", limit, project, method } = {}) {
+  create({ mode = "standard", limit, project, method, tags = null } = {}) {
     if (!MODES.includes(mode)) fail(ERROR_CODES.VALIDATE, `mode 必须是 ${MODES.join("/")}`);
     const resolvedLimit = limit ?? MODE_LIMITS[mode];
     if (!Number.isInteger(resolvedLimit) || resolvedLimit < 1 || resolvedLimit > 50) {
@@ -42,6 +42,7 @@ export class Sessions {
       limit: resolvedLimit,
       project: normalizeProject(project),
       method: method ? assertString(method, "method", { max: 40 }) : undefined,
+      tags: Array.isArray(tags) && tags.length ? tags.map(String) : null,
       startedAt: localIso(this.now()),
       state: "active",
       seen: new Set(),
@@ -100,6 +101,7 @@ export class Sessions {
       mode: session.mode,
       limit: session.limit - session.reviewed.size,
       excludeIds: new Set([...session.seen, ...session.reviewed]),
+      tags: session.tags,
     });
     const card = queue.items[0];
     if (!card) {
