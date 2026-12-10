@@ -128,6 +128,8 @@ const EN = {
   "知识页": "Notes",
   "拖到这里": "Drop here",
   "修订历史": "Revision history",
+  "还没有修订记录。": "No revisions yet.",
+  "对比：所选版本 → 当前": "Diff: selected revision → current",
   "复制恢复指令": "Copy restore prompt",
   "修订 {0}": "Rev {0}",
   "第 {0} 版 · {1}": "Rev {0} · {1}",
@@ -589,6 +591,14 @@ window.__ModuleLoader__.load({
       .cl-idea-t { font-size: 12.5px; font-weight: 560; line-height: 1.45; }
       .cl-idea-b { font-size: 11.5px; color: var(--cl-muted); margin-top: 3px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
       .cl-lane-empty { border: 1px dashed var(--cl-border); border-radius: 9px; padding: 8px; font-size: 11px; color: var(--cl-faint); text-align: center; }
+      .cl-diff { margin-top: 8px; border: 1px solid var(--cl-border); border-radius: 9px; padding: 6px 0; max-height: 240px; overflow: auto; background: var(--cl-surface); }
+      .cl-diff-line { display: flex; gap: 8px; font: 11px/1.6 var(--cl-mono, ui-monospace, monospace); padding: 0 9px; white-space: pre-wrap; word-break: break-word; }
+      .cl-diff-line.add { background: color-mix(in srgb, var(--cl-accent) 16%, transparent); }
+      .cl-diff-line.del { background: color-mix(in srgb, var(--cl-warm, #e9a86b) 14%, transparent); color: var(--cl-muted); }
+      .cl-diff-mark { width: 10px; flex: none; opacity: .65; }
+      .cl-rev-row { cursor: pointer; border-radius: 6px; padding: 3px 6px; }
+      .cl-rev-row:hover { background: var(--cl-surface2); }
+      .cl-rev-row.is-on { background: var(--cl-surface2); }
       @media (max-width: 940px) { .cl-kanban { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
       .cl-bars { display: flex; align-items: flex-end; gap: 10px; height: 108px; margin: 6px 0 2px; }
       .cl-bars > div { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 5px; min-width: 0; }
@@ -986,6 +996,35 @@ window.__ModuleLoader__.load({
       ["settings", "工作区设置", "sliders"],
     ];
 
+    // 行级 diff：页面修订对比用；行数过大时退化为整段展示，避免卡死。
+    function diffLines(previous, next) {
+      const a = String(previous ?? "").split("\n");
+      const b = String(next ?? "").split("\n");
+      if (a.length * b.length > 250000) {
+        return [
+          ...a.map((line) => ({ kind: "-", text: line })),
+          ...b.map((line) => ({ kind: "+", text: line })),
+        ];
+      }
+      const dp = Array.from({ length: a.length + 1 }, () => new Array(b.length + 1).fill(0));
+      for (let i = a.length - 1; i >= 0; i -= 1) {
+        for (let j = b.length - 1; j >= 0; j -= 1) {
+          dp[i][j] = a[i] === b[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+        }
+      }
+      const rows = [];
+      let i = 0;
+      let j = 0;
+      while (i < a.length && j < b.length) {
+        if (a[i] === b[j]) { rows.push({ kind: " ", text: a[i] }); i += 1; j += 1; }
+        else if (dp[i + 1][j] >= dp[i][j + 1]) { rows.push({ kind: "-", text: a[i] }); i += 1; }
+        else { rows.push({ kind: "+", text: b[j] }); j += 1; }
+      }
+      while (i < a.length) { rows.push({ kind: "-", text: a[i] }); i += 1; }
+      while (j < b.length) { rows.push({ kind: "+", text: b[j] }); j += 1; }
+      return rows;
+    }
+
     const IDEA_COLUMNS = [
       ["open", "待验证"],
       ["verified", "已证实"],
@@ -1068,7 +1107,23 @@ window.__ModuleLoader__.load({
       const health = data.health ?? null;
       const healthTotals = health?.totals ?? null;
       const [expanded, setExpanded] = useState(null);
+      const [detail, setDetail] = useState({});
+      const [picked, setPicked] = useState({});
       const healthPrompt = t("跑一下知识健康检查（cl_page_health），列出孤儿页、断链、久未更新页、没挂页的卡和待审草稿，先问我整理哪一类。");
+      const openPage = async (slug) => {
+        if (expanded === slug) { setExpanded(null); return; }
+        setExpanded(slug);
+        if (detail[slug]) return;
+        const session = readSession();
+        const res = await fetch("/api/continue-learning/page-detail", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ cwd: session.cwd, sessionId: session.sessionId, slug }),
+        });
+        const payload = await res.json().catch(() => null);
+        if (!res.ok || payload?.ok !== true) return;
+        setDetail((prev) => ({ ...prev, [slug]: payload.value }));
+      };
       return h(
         Card,
         null,
@@ -1085,7 +1140,7 @@ window.__ModuleLoader__.load({
                   h("div", {
                     className: "cl-row",
                     style: { justifyContent: "space-between", gap: 10, alignItems: "baseline", cursor: revisions.length ? "pointer" : "default" },
-                    onClick: () => revisions.length && setExpanded(isOpen ? null : page.slug),
+                    onClick: () => revisions.length && openPage(page.slug),
                   },
                     h("span", { style: { fontSize: 13 } }, page.title),
                     h("div", { style: { display: "flex", gap: 6, alignItems: "center" } },
@@ -1094,17 +1149,39 @@ window.__ModuleLoader__.load({
                   h("div", { className: "cl-faint", style: { fontSize: 11, marginTop: 2 } },
                     page.slug + (page.updatedAt ? " · " + String(page.updatedAt).slice(0, 10) : "")),
                   isOpen
-                    ? h("div", { className: "cl-inset", style: { marginTop: 8 } },
-                        h(Kicker, null, t("修订历史")),
-                        revisions.map((entry) =>
-                          h("div", { key: entry.at, style: { display: "flex", justifyContent: "space-between", gap: 8, fontSize: 12, padding: "3px 0" } },
-                            h("span", null, t("第 {0} 版 · {1}", [entry.revision ?? "?", String(entry.at ?? "").slice(0, 10)])),
-                            h("span", { className: "cl-faint" }, entry.title ?? ""))),
-                        h("div", { className: "cl-row", style: { marginTop: 8, gap: 8 } },
-                          h("button", {
-                            className: "cl-btn ghost",
-                            onClick: () => onCopy?.(t("把「{0}」的第 {1} 版恢复成草稿：用 cl_capture 更新这页，标题和正文用修订里的内容。", [page.slug, revisions[0]?.revision ?? "?"]), "revision"),
-                          }, t("复制恢复指令"))))
+                    ? (() => {
+                        const info = detail[page.slug];
+                        const rows = info?.revisions ?? [];
+                        const chosen = picked[page.slug] ?? rows[0]?.revision ?? null;
+                        const old = rows.find((row) => row.revision === chosen) ?? rows[0] ?? null;
+                        const diff = old ? diffLines(old.body, info?.page?.body ?? "") : [];
+                        return h("div", { className: "cl-inset", style: { marginTop: 8 } },
+                          h(Kicker, null, t("修订历史")),
+                          rows.length === 0
+                            ? h("div", { className: "cl-faint", style: { fontSize: 11.5 } }, t("还没有修订记录。"))
+                            : h("div", { style: { marginTop: 4 } },
+                                rows.map((entry) =>
+                                  h("div", {
+                                    key: entry.at,
+                                    className: "cl-rev-row" + (entry.revision === chosen ? " is-on" : ""),
+                                    onClick: () => setPicked((prev) => ({ ...prev, [page.slug]: entry.revision })),
+                                  },
+                                    h("div", { style: { display: "flex", justifyContent: "space-between", gap: 8, fontSize: 12 } },
+                                      h("span", null, t("第 {0} 版 · {1}", [entry.revision ?? "?", String(entry.at ?? "").slice(0, 10)])),
+                                      h("span", { className: "cl-faint" }, entry.title ?? "")),
+                                    entry.revision === chosen && diff.length
+                                      ? h("div", { className: "cl-diff" }, diff.map((line, index) =>
+                                          h("div", { key: index, className: "cl-diff-line " + (line.kind === "+" ? "add" : line.kind === "-" ? "del" : "") },
+                                            h("span", { className: "cl-diff-mark" }, line.kind === " " ? "" : line.kind),
+                                            h("span", null, line.text || " "))))
+                                      : null))),
+                          h("div", { className: "cl-row", style: { marginTop: 8, gap: 8, alignItems: "center" } },
+                            h("span", { className: "cl-faint", style: { fontSize: 11 } }, t("对比：所选版本 → 当前")),
+                            h("button", {
+                              className: "cl-btn ghost",
+                              onClick: () => onCopy?.(t("把「{0}」的第 {1} 版恢复成草稿：用 cl_capture 更新这页，标题和正文用修订里的内容。", [page.slug, chosen ?? "?"]), "revision"),
+                            }, t("复制恢复指令"))));
+                      })()
                     : null);
               })),
         healthTotals

@@ -1773,6 +1773,36 @@ function registerUiRoute(sctx, service) {
     }
   };
 
+  const pageDetailHandler = async (request) => {
+    try {
+      const body = await request.json().catch(() => ({}));
+      const cwd = typeof body?.cwd === "string" && body.cwd.trim() !== "" ? body.cwd.trim() : null;
+      const slug = typeof body?.slug === "string" && body.slug.trim() !== "" ? body.slug.trim() : null;
+      if (!cwd || !slug) {
+        return json({ ok: false, error: { code: ERROR_CODES.VALIDATE, message: "缺少工作区目录或页面 slug，无法读取修订" } });
+      }
+      const entry = await service.readyWithCwd(cwd, { init: false });
+      const page = getPage(entry.store, { slug });
+      if (!page) throw new ClError(ERROR_CODES.NOT_FOUND, `页面 ${slug} 不存在`);
+      const revisions = pageRevisions(entry.store, page.id, 10);
+      return json({
+        ok: true,
+        value: {
+          page: { slug: page.slug, title: page.title, body: page.body ?? "", revision: page.revision ?? 1, kind: page.kind },
+          revisions: revisions.map((row) => ({
+            revision: row.revision,
+            at: row.at,
+            title: row.title,
+            body: row.body ?? "",
+            status: row.status ?? null,
+          })),
+        },
+      });
+    } catch (error) {
+      return json({ ok: false, error: { code: error?.code ?? "E_INTERNAL", message: error?.message ?? "修订读取失败" } });
+    }
+  };
+
   const ideaStatusHandler = async (request) => {
     try {
       const body = await request.json().catch(() => ({}));
@@ -1902,6 +1932,15 @@ function registerUiRoute(sctx, service) {
         }),
         "continue-learning: idea status route",
       );
+      const pageDetailRoute = scope.effect(
+        () => connection.fetch.register({
+          path: "/api/continue-learning/page-detail",
+          methods: ["POST"],
+          requestBody: "buffered",
+          fetch: withRouteLog("page-detail", pageDetailHandler),
+        }),
+        "continue-learning: page detail route",
+      );
       sctx.logger?.info?.("continue-learning: sidebar state route registered");
       dispose = () => {
         registered?.();
@@ -1911,6 +1950,7 @@ function registerUiRoute(sctx, service) {
         backgroundRoute?.();
         toggleRoute?.();
         ideaStatusRoute?.();
+        pageDetailRoute?.();
       };
       return () => dispose?.();
     });
