@@ -7,7 +7,7 @@ TMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TMP_DIR"' EXIT
 export CONTINUE_LEARNING_STATE_DIR="$TMP_DIR/state"
 
-node --test test/contracts.test.mjs test/fsrs.test.mjs test/store.test.mjs test/queue.test.mjs test/sessions.test.mjs test/status.test.mjs test/e2e.test.mjs
+node --test test/contracts.test.mjs test/fsrs.test.mjs test/store.test.mjs test/queue.test.mjs test/sessions.test.mjs test/status.test.mjs test/e2e.test.mjs test/today.test.mjs test/plan.test.mjs test/diagnose.test.mjs test/ideas.test.mjs
 
 node --input-type=module -e '
 import assert from "node:assert/strict";
