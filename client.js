@@ -214,7 +214,7 @@ const EN = {
   "插件运行日志": "Plugin runtime log",
   "开启插件运行日志（排障用）": "Enable plugin runtime log (troubleshooting)",
   "写到 ~/.continue-learning/log.jsonl（JSONL，512KB 轮转，保留最近 7 天）；记录工具调用、接口访问与客户端事件，不含对话原文。": "Writes to ~/.continue-learning/log.jsonl (JSONL, rotates at 512KB, keeps 7 days); records tool calls, route hits and client events, never conversation text.",
-  "导出诊断日志": "Export diagnostic log",
+  "导出运行日志": "Export runtime log",
   "已导出到 {0}": "Exported to {0}",
   "写到 ~/.continue-learning/log.jsonl，只用于排障，不含对话原文。": "Writes to ~/.continue-learning/log.jsonl for troubleshooting only; never conversation text.",
   "最近项目记忆": "Last project memory",
@@ -1295,7 +1295,7 @@ window.__ModuleLoader__.load({
                   setTimeout(() => setToast(""), 4000);
                 }
               },
-            }, t("导出诊断日志"))),
+            }, t("导出运行日志"))),
           h("div", { style: { display: "flex", alignItems: "center", gap: 8, marginTop: 10 } },
             h("span", { className: "cl-faint", style: { fontSize: 12 } }, t("最近项目记忆") + "：" + (ui.lastProject ?? t("无"))),
             ui.lastProject
