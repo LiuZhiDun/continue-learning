@@ -8,7 +8,7 @@ import { defineTool } from "@deepseek-ai/dsh-tools";
 import { ClError, ERROR_CODES, normalizeProject } from "../../contracts.mjs";
 import { resolveStateDir, ensureStateDir, defaultArtifactsDir, setConfigValue, SETTINGS_SPEC, readSharedConfig } from "../../core/config.mjs";
 import { openStore } from "../../core/store.mjs";
-import { readLastProject, rememberLastProject, readGlobal, readGlobalBackground, saveGlobalBackground, clearGlobalBackground } from "../../core/config.mjs";
+import { readLastProject, rememberLastProject, readGlobal, updateGlobal, readGlobalBackground, saveGlobalBackground, clearGlobalBackground } from "../../core/config.mjs";
 import { addCards, rescheduleCards } from "../../core/cards.mjs";
 import { createScheduler } from "../../core/fsrs.mjs";
 import { exportState, importState } from "../../core/transfer.mjs";
@@ -1364,9 +1364,11 @@ function registerUiRoute(sctx, service) {
           goal: scopedGoal,
           sessions: activeSessions,
           ui: {
-            // 外观是全局共享配置：以 shared.json 为准，避免工作区 store 打开后读到旧值。
+            // 外观是全局共享配置：以 global.json 为准，避免工作区 store 打开后读到旧值。
             ...(store.config.ui ?? {}),
             ...(readSharedConfig().ui ?? {}),
+            debugUiLog: readGlobal().debug.uiLog !== false,
+            lastProject: readGlobal().display.lastProject ?? null,
             background: Boolean(bg),
             backgroundSavedAt: bg?.savedAt ?? 0,
           },
@@ -1414,7 +1416,18 @@ function registerUiRoute(sctx, service) {
       if (body && "custom" in body) setConfigValue(store, { key: "ui.custom", value: body.custom ?? null });
       if (body && "veil" in body) setConfigValue(store, { key: "ui.veil", value: body.veil });
       if (typeof body?.backgroundFit === "string") setConfigValue(store, { key: "ui.backgroundFit", value: body.backgroundFit });
-      return json({ ok: true, value: { ui: store.config.ui, background: Boolean(store.readBackground()), saved: background } });
+      if (typeof body?.debugUiLog === "boolean") updateGlobal({ debug: { uiLog: body.debugUiLog } });
+      if (body?.clearDisplayMemory === true) updateGlobal({ display: { lastProject: null, lastProjectAt: null } });
+      return json({
+        ok: true,
+        value: {
+          ui: store.config.ui,
+          background: Boolean(store.readBackground()),
+          saved: background,
+          debugUiLog: readGlobal().debug.uiLog !== false,
+          lastProject: readGlobal().display.lastProject ?? null,
+        },
+      });
     } catch (error) {
       return json({ ok: false, error: { code: error?.code ?? "E_INTERNAL", message: error?.message ?? "主题保存失败" } });
     }

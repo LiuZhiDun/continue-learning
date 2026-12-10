@@ -204,6 +204,13 @@ const EN = {
   "已复制，粘贴到对话里即可": "Copied — paste it into the chat",
   "复制失败，请手动输入": "Copy failed — type it manually",
   "这个工作区还没有开始": "This workspace has not started yet",
+  "调试与记忆": "Debugging & memory",
+  "记录客户端诊断日志": "Write client diagnostic logs",
+  "写到 ~/.continue-learning/ui-log.jsonl，只用于排障，不含对话内容。": "Writes to ~/.continue-learning/ui-log.jsonl for troubleshooting only; never conversation content.",
+  "最近项目记忆": "Last project memory",
+  "清除": "Clear",
+  "最近项目只用于侧栏展示兜底（保留 30 天），不影响学习数据。": "Last-project memory only backs the sidebar display (kept 30 days); it never affects learning data.",
+  "无": "None",
   "回到对话说「开始学习」，第一次使用时会自动创建学习目录（只建一次）。": "Say “start learning” in the chat — the first use creates the learning folder (once).",
   "打开对话开始": "Back to chat",
   "背景图读取失败": "Could not load the image",
@@ -1236,6 +1243,22 @@ window.__ModuleLoader__.load({
                   }),
                   h("span", { className: "cl-faint", style: { fontSize: 12, width: 34, textAlign: "right" } }, veil + "%")))
             : null),
+        h("div", { style: { marginTop: 14, borderTop: "1px solid var(--cl-border)", paddingTop: 12 } },
+          h(Kicker, null, t("调试与记忆")),
+          h("label", { style: { display: "flex", alignItems: "flex-start", gap: 8, marginTop: 6, fontSize: 12, cursor: "pointer" } },
+            h("input", { type: "checkbox", checked: ui.debugUiLog !== false, disabled: saving, onChange: (event) => save({ debugUiLog: event.target.checked }), style: { marginTop: 2 } }),
+            h("span", null,
+              t("记录客户端诊断日志"),
+              h("span", { className: "cl-faint", style: { display: "block", fontSize: 11 } }, t("写到 ~/.continue-learning/ui-log.jsonl，只用于排障，不含对话内容。"))),
+          ),
+          h("div", { style: { display: "flex", alignItems: "center", gap: 8, marginTop: 10 } },
+            h("span", { className: "cl-faint", style: { fontSize: 12 } }, t("最近项目记忆") + "：" + (ui.lastProject ?? t("无"))),
+            ui.lastProject
+              ? h(Btn, { disabled: saving, onClick: () => save({ clearDisplayMemory: true }) }, t("清除"))
+              : null),
+          h("p", { className: "cl-faint", style: { fontSize: 11, marginTop: 4 } },
+            t("最近项目只用于侧栏展示兜底（保留 30 天），不影响学习数据。")),
+        ),
         toast ? h("div", { className: "cl-toast" }, toast) : null,
       );
     }
