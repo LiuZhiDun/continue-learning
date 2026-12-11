@@ -7,7 +7,7 @@
 - 调度交给 FSRS：下次什么时候该复习，由间隔重复算法决定；
 - 不联网、不上传、不读对话正文。
 
-> 状态：`0.4.3-rc.80`（功能冻结，进入真实使用与打磨）。40 个工具、8 个屏、3 个入口；106 条本地测试通过。
+> 状态：`0.4.3-rc.81`（功能冻结，进入真实使用与打磨）。40 个工具、8 个屏、3 个入口；112 条本地测试通过。
 
 ## 30 秒上手
 
@@ -83,7 +83,7 @@ flowchart LR
 ## 开发
 
 ```bash
-npm test          # node --test（106 条）
+npm test          # node --test（112 条）
 npm run lint      # eslint
 bash scripts/acceptance.sh   # 冒烟验收
 npm run loop      # 九步闭环自检
