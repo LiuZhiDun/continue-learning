@@ -1211,6 +1211,16 @@ window.__ModuleLoader__.load({
       return payload.value;
     }
 
+    function arrayBufferToBase64(buffer) {
+      const bytes = new Uint8Array(buffer);
+      let binary = "";
+      const chunk = 0x8000;
+      for (let i = 0; i < bytes.length; i += chunk) {
+        binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+      }
+      return btoa(binary);
+    }
+
     function downloadText(filename, text, mime) {
       try {
         const blob = new Blob([text], { type: mime + ";charset=utf-8" });
@@ -1319,7 +1329,22 @@ window.__ModuleLoader__.load({
             format,
             html,
           });
-          downloadText(value.filename, value.content, value.mime);
+          if (value.data) {
+            const binary = atob(value.data);
+            const bytes = new Uint8Array(binary.length);
+            for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+            const blob = new Blob([bytes], { type: value.mime });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = value.filename;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+          } else {
+            downloadText(value.filename, value.content, value.mime);
+          }
           mark(slug, t("已导出 {0}（同时写入工作区）", [value.filename]));
         } catch (error) {
           mark(slug, String(error?.message ?? error));
@@ -1327,12 +1352,48 @@ window.__ModuleLoader__.load({
           setBusy((prev) => ({ ...prev, [slug]: "" }));
         }
       };
+      const [importing, setImporting] = useState(false);
+      const pickImport = () => {
+        if (importing) return;
+        const input = document.createElement("input");
+        input.type = "file";
+        input.accept = ".md,.markdown,.txt,.html,.htm,.docx,.png,.jpg,.jpeg,.webp,.gif,.svg";
+        input.multiple = true;
+        input.onchange = async () => {
+          const files = Array.from(input.files ?? []);
+          if (!files.length) return;
+          const session = readSession();
+          setImporting(true);
+          const results = [];
+          for (const file of files) {
+            try {
+              const buffer = await file.arrayBuffer();
+              const value = await postJson("/api/continue-learning/page-import", {
+                cwd: session.cwd,
+                sessionId: session.sessionId,
+                project: data.project ?? null,
+                fileName: file.name,
+                dataBase64: arrayBufferToBase64(buffer),
+              });
+              results.push(t("《{0}》已导入", [value.page.title]));
+            } catch (error) {
+              results.push(t("{0} 导入失败：{1}", [file.name, String(error?.message ?? error)]));
+            }
+          }
+          setImporting(false);
+          onToast?.(results.join("；"));
+          onReload?.();
+        };
+        input.click();
+      };
       return h(
         Card,
         null,
         h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "baseline" } },
           h(Kicker, null, t("知识页")),
-          h("span", { className: "cl-faint", style: { fontSize: 11 } }, t("{0} 页", [pages.length]) + (data.drafts ? t(" · {0} 草稿", [data.drafts]) : ""))),
+          h("div", { className: "cl-row", style: { gap: 8, alignItems: "center" } },
+            h("span", { className: "cl-faint", style: { fontSize: 11 } }, t("{0} 页", [pages.length]) + (data.drafts ? t(" · {0} 草稿", [data.drafts]) : "")),
+            h(Btn, { size: "sm", variant: "ghost", onClick: pickImport, disabled: importing }, importing ? t("导入中…") : t("导入文档")))),
         pages.length === 0
           ? h("div", { className: "cl-empty" }, t("还没有页面。让 agent 整理一段内容时会先起草，你确认后再发布。"))
           : h("ul", { className: "cl-list" },
@@ -1387,7 +1448,7 @@ window.__ModuleLoader__.load({
                           h("div", { className: "cl-row", style: { gap: 6, marginTop: 8, flexWrap: "wrap" } },
                             h(Btn, { size: "sm", variant: "ghost", onClick: () => exportPage(page.slug, "md"), disabled: busy[page.slug] === "export-md" }, t("导出 MD")),
                             h(Btn, { size: "sm", variant: "ghost", onClick: () => exportPage(page.slug, "html"), disabled: busy[page.slug] === "export-html" }, t("导出 HTML")),
-                            h(Btn, { size: "sm", variant: "ghost", onClick: () => exportPage(page.slug, "doc"), disabled: busy[page.slug] === "export-doc" }, t("导出 Word"))),
+                            h(Btn, { size: "sm", variant: "ghost", onClick: () => exportPage(page.slug, "docx"), disabled: busy[page.slug] === "export-docx" }, t("导出 Word"))),
                           h(Kicker, null, t("修订历史")),
                           rows.length === 0
                             ? h("div", { className: "cl-faint", style: { fontSize: 11.5 } }, t("还没有修订记录。"))

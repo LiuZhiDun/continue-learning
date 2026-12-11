@@ -23,6 +23,8 @@ import { buildDiagnosis, readDiagnosis } from "../../core/diagnose.mjs";
 import { addIdea, listIdeas, updateIdea } from "../../core/ideas.mjs";
 import { Sessions } from "../../core/sessions.mjs";
 import { coachStatus, errorView, goalStatus, reminderCheck } from "../../core/status.mjs";
+import { importDocument } from "../../core/doc-import.mjs";
+import { buildDocx } from "../../core/doc-export.mjs";
 import { addReading, backlinks as pageBacklinks, cardsChangedSince, draftPage, exportPages, getPage, graphMermaid, listPages, mergeCandidates, mergePages, pageHealth, pageMarkdown, pageRevisions, resolveLinks, reviewPage, slugify } from "../../core/pages.mjs";
 import { parseObsidianFlashcards } from "../../core/obsidian.mjs";
 import { weeklySummary } from "../../core/status.mjs";
@@ -1969,7 +1971,7 @@ function registerUiRoute(sctx, service) {
       const body = await request.json().catch(() => ({}));
       const cwd = typeof body?.cwd === "string" && body.cwd.trim() !== "" ? body.cwd.trim() : null;
       const id = typeof body?.id === "string" && body.id.trim() !== "" ? body.id.trim() : null;
-      const format = body?.format === "html" || body?.format === "doc" ? body.format : "md";
+      const format = body?.format === "html" || body?.format === "docx" || body?.format === "doc" ? body.format : "md";
       if (!cwd || !id) return json({ ok: false, error: { code: ERROR_CODES.VALIDATE, message: "缺少工作区目录或页面 id，无法导出" } });
       const entry = await service.readyWithCwd(cwd, { init: true });
       const page = getPage(entry.store, { id });
@@ -1980,7 +1982,14 @@ function registerUiRoute(sctx, service) {
       let filename;
       let content;
       let mime;
-      if (format === "html" || format === "doc") {
+      let data = null;
+      if (format === "docx") {
+        const buffer = buildDocx({ title: page.title, markdown: page.body ?? "" });
+        filename = `${base}.docx`;
+        mime = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+        content = buffer;
+        data = buffer.toString("base64");
+      } else if (format === "html" || format === "doc") {
         const inner = typeof body?.html === "string" && body.html.trim() !== "" ? body.html : `<p>${escapeHtmlForDoc(page.body ?? "")}</p>`;
         content = renderPageDocument(page, inner, format);
         filename = `${base}.${format === "doc" ? "doc" : "html"}`;
@@ -1991,11 +2000,51 @@ function registerUiRoute(sctx, service) {
         mime = "text/markdown";
       }
       const file = path.join(dir, filename);
-      fs.writeFileSync(file, content, "utf8");
+      fs.writeFileSync(file, content);
       appendRuntimeLog({ ts: new Date().toISOString(), level: "info", scope: "tool", event: "page-export", detail: `${filename} ${content.length}B` });
-      return json({ ok: true, value: { filename, path: file, content, mime } });
+      return json({ ok: true, value: { filename, path: file, content: data ? null : content, data, mime } });
     } catch (error) {
       return json({ ok: false, error: { code: error?.code ?? "E_INTERNAL", message: error?.message ?? "页面导出失败" } });
+    }
+  };
+
+  const pageImportHandler = async (request) => {
+    try {
+      const body = await request.json().catch(() => ({}));
+      const cwd = typeof body?.cwd === "string" && body.cwd.trim() !== "" ? body.cwd.trim() : null;
+      const fileName = typeof body?.fileName === "string" ? body.fileName.trim() : "";
+      const data = typeof body?.dataBase64 === "string" ? body.dataBase64 : "";
+      const project = typeof body?.project === "string" && body.project.trim() !== "" ? body.project.trim() : null;
+      if (!cwd) return json({ ok: false, error: { code: ERROR_CODES.VALIDATE, message: "缺少工作区目录，无法导入文档" } });
+      if (!fileName || !data) return json({ ok: false, error: { code: ERROR_CODES.VALIDATE, message: "缺少文件名或文件内容" } });
+      const buffer = Buffer.from(data, "base64");
+      if (buffer.length > 8 * 1024 * 1024) return json({ ok: false, error: { code: ERROR_CODES.VALIDATE, message: "文件超过 8MB，请拆分后再导入" } });
+      const entry = await service.readyWithCwd(cwd, { init: true });
+      const ext = (fileName.split(".").pop() ?? "").toLowerCase();
+      let parsed = null;
+      let imageBody = null;
+      if (["png", "jpg", "jpeg", "webp", "gif", "svg"].includes(ext)) {
+        const assetsDir = path.join(entry.store.dir, "learning", "assets");
+        fs.mkdirSync(assetsDir, { recursive: true });
+        const safeName = `${Date.now()}-${fileName.replace(/[^\w.-]+/g, "_")}`;
+        fs.writeFileSync(path.join(assetsDir, safeName), buffer);
+        const rel = ".continue-learning/learning/assets/" + safeName;
+        imageBody = `![${fileName}](${rel})`;
+        parsed = { format: "image", title: fileName.replace(/\.\w+$/, "") };
+      } else {
+        parsed = importDocument({ fileName, buffer, project });
+      }
+      const page = draftPage(entry.store, {
+        title: parsed.title || fileName,
+        body: imageBody ?? parsed.body,
+        project,
+        kind: "concept",
+        tags: ["import"],
+      });
+      appendRuntimeLog({ ts: new Date().toISOString(), level: "info", scope: "tool", event: "page-import", detail: `${fileName} -> ${page.slug}` });
+      return json({ ok: true, value: { page: { id: page.id, slug: page.slug, title: page.title }, format: parsed.format } });
+    } catch (error) {
+      return json({ ok: false, error: { code: error?.code ?? "E_INTERNAL", message: error?.message ?? "文档导入失败" } });
     }
   };
 
@@ -2197,6 +2246,15 @@ function registerUiRoute(sctx, service) {
         }),
         "continue-learning: asset route",
       );
+      const pageImportRoute = scope.effect(
+        () => connection.fetch.register({
+          path: "/api/continue-learning/page-import",
+          methods: ["POST"],
+          requestBody: "buffered",
+          fetch: withRouteLog("page-import", pageImportHandler),
+        }),
+        "continue-learning: page-import route",
+      );
       sctx.logger?.info?.("continue-learning: sidebar state route registered");
       dispose = () => {
         registered?.();
@@ -2211,6 +2269,7 @@ function registerUiRoute(sctx, service) {
         pagePublishRoute?.();
         pageExportRoute?.();
         assetRoute?.();
+        pageImportRoute?.();
       };
       return () => dispose?.();
     });
