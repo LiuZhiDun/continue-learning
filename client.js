@@ -1919,6 +1919,7 @@ window.__ModuleLoader__.load({
     let bgKey = 0;
     function Workbench({ openView, variant, sessionId }) {
       useLangTick();
+      const [width, setWidth] = useState(0);
       const sidebar = variant === "sidebar";
       const compact = sidebar || (width > 0 && width < 760);
       const mid = !compact && width > 0 && width < 1040;
@@ -1952,7 +1953,6 @@ window.__ModuleLoader__.load({
         if ((next === "zh" || next === "en") && next !== LANG) setLang(next, { persist: false });
       }, [data?.ui?.language]);
       const rootRef = useRef(null);
-      const [width, setWidth] = useState(0);
       useEffect(() => {
         const el = rootRef.current;
         if (!el || typeof ResizeObserver === "undefined") return undefined;
