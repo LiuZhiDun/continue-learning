@@ -1601,6 +1601,30 @@ function registerUiRoute(sctx, service) {
       }
     };
 
+  // 客户端拿不到 cwd/session（如右栏面板刚挂载）时，用「15 分钟内刚有学习活动」的已启用工作区兜底，避免把面板判成未初始化。
+  const recentWorkspaceByActivity = () => {
+    try {
+      const registry = readGlobal().workspaces ?? {};
+      let best = null;
+      for (const [dir, meta] of Object.entries(registry)) {
+        if (meta?.enabled !== true) continue;
+        try {
+          const raw = JSON.parse(fs.readFileSync(path.join(dir, ".continue-learning", "activity.json"), "utf8"));
+          const at = Date.parse(raw?.at);
+          if (!Number.isFinite(at)) continue;
+          const age = Date.now() - at;
+          if (age < 0 || age > 15 * 60 * 1000) continue;
+          if (!best || age < best.age) best = { dir, age };
+        } catch {
+          /* 单个工作区读不到不影响其它候选 */
+        }
+      }
+      return best?.dir ?? null;
+    } catch {
+      return null;
+    }
+  };
+
   // 工作区未初始化时，外观/语言仍应可用：把全局配置一并返回。
   const uninitializedView = (enabled = false) => {
     const bg = readGlobalBackground();
@@ -1633,7 +1657,9 @@ function registerUiRoute(sctx, service) {
         if (cwdFromClient && getWorkspaceEnabled(cwdFromClient) === false) {
           return json({ ok: true, value: uninitializedView(false) });
         }
-        const entry = await resolveEntry({ cwd: cwdFromClient, sessionId: sessionIdFromClient, init: false });
+        // 面板刚打开时可能既没有 cwd 也没有 sessionId：用刚活跃的已启用工作区兜底。
+        const fallbackCwd = !cwdFromClient && !sessionIdFromClient ? recentWorkspaceByActivity() : null;
+        const entry = await resolveEntry({ cwd: cwdFromClient ?? fallbackCwd, sessionId: sessionIdFromClient, init: false });
         if (!entry) {
           const enabled = cwdFromClient ? getWorkspaceEnabled(cwdFromClient) === true : false;
           return json({ ok: true, value: uninitializedView(enabled) });
