@@ -5,6 +5,12 @@
 格式基于 [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/)，
 版本号遵循 [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html)。
 
+## [Unreleased]
+
+### 修复
+- 学习开关与面板不一致（D33）：会话已绑定工作区时，状态接口以会话绑定为准，不再被宿主给出的其它 cwd 的关闭状态挡掉。
+- 客户端把状态目录（…/.continue-learning）当 cwd 上传时还原成工作区根，避免把状态目录登记成独立工作区并生成嵌套状态目录。
+
 ## [0.4.4] - 2026-12-11
 
 ### 新增

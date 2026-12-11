@@ -1651,7 +1651,15 @@ function registerUiRoute(sctx, service) {
   const json = (value) => Response.json(value, { headers: { "cache-control": "no-store" } });
     // 路由侧解析：优先客户端给的 cwd；没有 cwd 时，只在「已知绑定过该会话」的状态目录里找，
     // 绝不跨工作区兜底，避免新会话显示上一个工作区的项目。
+    // 客户端可能把状态目录（…/.continue-learning）当工作区 cwd 传上来：统一还原成工作区根，
+    // 否则会把状态目录登记成独立工作区，并生成嵌套的 .continue-learning。
+    const workspaceCwdOf = (dir) => {
+      const resolved = path.resolve(String(dir));
+      return path.basename(resolved) === ".continue-learning" ? path.dirname(resolved) : resolved;
+    };
+
     const resolveEntry = async ({ cwd = null, sessionId = null, init = false }) => {
+      if (cwd) cwd = workspaceCwdOf(cwd);
       if (cwd) {
         try {
           const entry = await service.readyWithCwd(cwd, { init: false });
@@ -1754,8 +1762,12 @@ function registerUiRoute(sctx, service) {
         // 只用客户端给的 cwd，或「确实绑定过本会话」的状态目录；不做宿主级最近工作区兜底。
         const sessionIdFromClient = typeof body?.sessionId === "string" && body.sessionId !== "" ? body.sessionId : null;
         // 用户显式关闭过这个工作区：直接返回未启用视图，不初始化、不提示「开始」。
+        // 但会话已绑定到别的工作区时以绑定为准（宿主可能给出别的 cwd，避免面板与开关显示不一致）。
         if (cwdFromClient && getWorkspaceEnabled(cwdFromClient) === false) {
-          return json({ ok: true, value: uninitializedView(false) });
+          const bound = sessionIdFromClient
+            ? await resolveEntry({ cwd: null, sessionId: sessionIdFromClient, init: false }).catch(() => null)
+            : null;
+          if (!bound) return json({ ok: true, value: uninitializedView(false) });
         }
         // 面板刚打开时可能既没有 cwd 也没有 sessionId：用刚活跃的已启用工作区兜底。
         const fallbackCwd = !cwdFromClient && !sessionIdFromClient ? recentWorkspaceByActivity() : null;
@@ -1955,6 +1967,7 @@ function registerUiRoute(sctx, service) {
       const body = await request.json().catch(() => ({}));
       let cwd = typeof body?.cwd === "string" && body.cwd.trim() !== "" ? body.cwd.trim() : null;
       const sessionId = typeof body?.sessionId === "string" && body.sessionId !== "" ? body.sessionId : null;
+      if (cwd) cwd = workspaceCwdOf(cwd);
       if (!cwd && sessionId) {
         // 宿主重启后客户端可能读不到会话 cwd：按 sessionId 反查已启用工作区，避免开关消失。
         const entry = await resolveEntry({ cwd: null, sessionId, init: false }).catch(() => null);

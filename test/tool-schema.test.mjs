@@ -136,6 +136,13 @@ test("工作区开关在客户端拿不到 cwd 时按会话反查（D25）", () 
   assert.match(src, /const entry = await resolveEntry\(\{ cwd: null, sessionId, init: false \}\)/, "宿主 toggle 应按 sessionId 反查工作区");
 });
 
+test("状态目录当 cwd 上传时还原成工作区，且会话绑定优先于 cwd（D33）", () => {
+  const src = fs.readFileSync(path.join(here, "..", "src", "hosts", "dsh", "index.mjs"), "utf8");
+  assert.ok(src.includes("const workspaceCwdOf = (dir) =>"), "宿主应把 …/.continue-learning 还原成工作区根");
+  assert.ok(src.includes("if (cwd) cwd = workspaceCwdOf(cwd);"), "入口与 toggle 都应归一化 cwd");
+  assert.ok(src.includes("const bound = sessionIdFromClient"), "会话已绑定时不应被 cwd 的关闭状态挡掉");
+});
+
 test("今天已完成读的是 buildToday 的 reviewedToday", () => {
   assert.ok(source.includes("今天已完成 ${value.reviewedToday ?? 0} 张"), "cl_today 渲染字段名与 buildToday 返回不一致");
 });
