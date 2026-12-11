@@ -1416,6 +1416,8 @@ window.__ModuleLoader__.load({
                         const chosen = picked[page.slug] ?? rows[0]?.revision ?? null;
                         const old = rows.find((row) => row.revision === chosen) ?? rows[0] ?? null;
                         const diff = old ? diffLines(old.body, info?.page?.body ?? "") : [];
+                        // 只把「真有增删」的对比画成差异；全是上下文行时说明两版一致。
+                        const diffChanged = diff.some((line) => line.kind === "+" || line.kind === "-");
                         const session = readSession();
                         const bodyNow = info?.page?.body ?? "";
                         const isEditing = editing[page.slug] === true;
@@ -1476,7 +1478,7 @@ window.__ModuleLoader__.load({
                                       h("span", null, t("第 {0} 版 · {1}", [entry.revision ?? "?", String(entry.at ?? "").slice(0, 10)])),
                                       h("span", { className: "cl-faint" }, entry.title ?? "")),
                                     entry.revision === chosen
-                                      ? diff.length
+                                      ? diffChanged
                                         ? h("div", { className: "cl-diff" }, diff.map((line, index) =>
                                             h("div", { key: index, className: "cl-diff-line " + (line.kind === "+" ? "add" : line.kind === "-" ? "del" : "") },
                                               h("span", { className: "cl-diff-mark" }, line.kind === " " ? "" : line.kind),

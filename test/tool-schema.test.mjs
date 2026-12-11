@@ -63,6 +63,12 @@ test("renderQueue 只用在对得上的工具上", () => {
   assert.deepEqual(users.sort(), ["cl_goal", "cl_review_queue", "cl_today"]);
 });
 
+test("修订对比只在真有增删时画差异，一致时给提示", () => {
+  const src = fs.readFileSync(path.join(here, "..", "client.js"), "utf8");
+  assert.match(src, /const diffChanged = diff\.some\(\(line\) => line\.kind === "\+" \|\| line\.kind === "-"\)/);
+  assert.match(src, /与当前版本一致，没有差异。/);
+});
+
 test("出题卡片把短复习标记渲染出来", () => {
   assert.ok(source.includes("这是刚才那张的短复习"), "renderCard 丢了 shortReview 标记");
 });
