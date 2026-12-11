@@ -2007,10 +2007,27 @@ window.__ModuleLoader__.load({
         const schedule = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; applySize(); }); };
         const ro = typeof ResizeObserver === "undefined" || !host ? null : new ResizeObserver(schedule);
         if (ro && host) ro.observe(host);
+        // 左右栏折叠/展开会改祖先容器的 class/style，但不一定触发 resize。
+        const watch = [];
+        let mo = null;
+        if (typeof MutationObserver === "function") {
+          mo = new MutationObserver(schedule);
+          let node = host;
+          while (node && node !== document.body) {
+            watch.push(node);
+            node = node.parentElement;
+          }
+          for (const target of watch) mo.observe(target, { attributes: true, attributeFilter: ["class", "style", "data-state", "data-collapsed"] });
+          mo.observe(document.documentElement, { attributes: true, attributeFilter: ["class", "style"] });
+          if (document.body) mo.observe(document.body, { attributes: true, attributeFilter: ["class", "style"] });
+        }
+        const timers = [setTimeout(schedule, 120), setTimeout(schedule, 400), setTimeout(schedule, 900)];
         uiLog("cover", JSON.stringify({ left, top, rightGap }));
         return () => {
+          for (const timer of timers) clearTimeout(timer);
           if (raf) cancelAnimationFrame(raf);
           if (ro) ro.disconnect();
+          if (mo) mo.disconnect();
           window.removeEventListener("resize", applySize);
           el.style.position = "";
           el.style.left = "";
