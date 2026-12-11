@@ -1251,30 +1251,37 @@ window.__ModuleLoader__.load({
       const promise = new Promise((resolve) => {
         const globalName = name === "markdown-it.min.js" ? "markdownit" : "mermaid";
         if (window[globalName]) { vendorState.ready = true; resolve(true); return; }
-        const src = "/api/continue-learning/vendor?name=" + encodeURIComponent(name);
-        // 先探一次可达性：拿不到时把状态写进面板日志，方便判断是路由问题还是注入问题。
-        const probe = typeof fetch === "function" ? fetch(src, { credentials: "same-origin" }).catch(() => null) : Promise.resolve(null);
-        probe.then((res) => {
-          if (res && !res.ok) {
-            vendorState.error = name + " HTTP " + res.status;
-            uiLog("md-vendor", vendorState.error);
+        // 优先用 DSH 的插件静态文件路由（exports 里已暴露 ./assets/*），
+        // 退路是插件自己的 /api 只读路由。
+        const candidates = [
+          "/plugins/continue-learning/assets/vendor/" + encodeURIComponent(name),
+          "/api/continue-learning/vendor?name=" + encodeURIComponent(name),
+        ];
+        const tryLoad = (index) => {
+          if (index >= candidates.length) { resolve(false); return; }
+          const src = candidates[index];
+          if (typeof fetch === "function") {
+            fetch(src, { credentials: "same-origin" })
+              .then((res) => { if (!res.ok) uiLog("md-vendor-probe", src + " HTTP " + res.status); })
+              .catch(() => {});
           }
-        });
-        const script = document.createElement("script");
-        script.src = src;
-        script.async = true;
-        script.onload = () => {
-          const ok = Boolean(window[globalName]);
-          if (ok) vendorState.ready = true;
-          else { vendorState.error = name + " 已加载但没有导出全局变量"; uiLog("md-vendor", vendorState.error); }
-          resolve(ok);
+          const script = document.createElement("script");
+          script.src = src;
+          script.async = true;
+          script.onload = () => {
+            const ok = Boolean(window[globalName]);
+            if (ok) { vendorState.ready = true; resolve(true); return; }
+            vendorState.error = name + " 已加载但没有导出全局变量";
+            uiLog("md-vendor", vendorState.error);
+            resolve(false);
+          };
+          script.onerror = () => {
+            uiLog("md-vendor-probe", src + " 脚本加载失败");
+            tryLoad(index + 1);
+          };
+          document.head.appendChild(script);
         };
-        script.onerror = () => {
-          vendorState.error = vendorState.error || (name + " 脚本加载失败");
-          uiLog("md-vendor", vendorState.error);
-          resolve(false);
-        };
-        document.head.appendChild(script);
+        tryLoad(0);
       });
       vendorPromises.set(name, promise);
       return promise;
