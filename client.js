@@ -557,6 +557,12 @@ window.__ModuleLoader__.load({
       /* 会话顶部 tab 里占满整块会话区（与 对话/编队 等原生视图一致）。 */
       .cl-wb-wide { height: 100%; }
       .cl-wb-wide .cl-main { padding: 26px 38px 48px; }
+      .cl-wb-mid .cl-rail { width: 178px; padding: 14px 10px 10px; }
+      .cl-wb-mid .cl-main { padding: 22px 24px 40px; }
+      .cl-wb-mid .cl-main-inner { max-width: none; }
+      .cl-wb-mid .cl-nav button { font-size: 12px; padding: 6px 8px; }
+      .cl-wb-mid .cl-header { flex-wrap: wrap; }
+      .cl-wb-wide .cl-header { flex-wrap: wrap; }
       .cl-wb-wide .cl-main-inner { max-width: none; }
       .cl-wb-wide .cl-hero { max-width: none; }
       .cl-composer-toggle { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--cl-line); background: transparent; color: var(--cl-ink-2); font-size: 12.5px; cursor: pointer; }
@@ -618,7 +624,15 @@ window.__ModuleLoader__.load({
       .cl-rev-row { cursor: pointer; border-radius: 6px; padding: 3px 6px; }
       .cl-rev-row:hover { background: var(--cl-surface2); }
       .cl-rev-row.is-on { background: var(--cl-surface2); }
-      @media (max-width: 940px) { .cl-kanban { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+      .cl-page-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; margin-top: 8px; align-items: start; }
+      .cl-page-split .cl-rev-editor { min-height: 320px; }
+      .cl-page-preview { max-height: 420px; overflow: auto; margin: 0; }
+      @container (max-width: 900px) { .cl-page-split { grid-template-columns: minmax(0, 1fr); } }
+      .cl-root { container-type: inline-size; }
+      @container (max-width: 900px) { .cl-kanban { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+      @container (max-width: 620px) { .cl-kanban { grid-template-columns: 1fr; } }
+      @container (max-width: 640px) { .cl-stat-row { grid-template-columns: 1fr; } }
+      @container (max-width: 640px) { .cl-h1 { font-size: 24px; } }
       .cl-bars { display: flex; align-items: flex-end; gap: 10px; height: 108px; margin: 6px 0 2px; }
       .cl-bars > div { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 5px; min-width: 0; }
       .cl-bars i {
@@ -1252,6 +1266,7 @@ window.__ModuleLoader__.load({
         setDetail((prev) => ({ ...prev, [slug]: payload.value }));
       };
       const [editing, setEditing] = useState({});
+      const [editMode, setEditMode] = useState({});
       const [draftText, setDraftText] = useState({});
       const [busy, setBusy] = useState({});
       const [note, setNote] = useState({});
@@ -1412,17 +1427,34 @@ window.__ModuleLoader__.load({
                               h(Chip, { tone: status === "published" ? null : "warm" }, status === "published" ? t("已发布") : t("草稿")),
                               h("span", { className: "cl-faint", style: { fontSize: 11 } }, info?.page?.slug ?? page.slug)),
                             h("div", { className: "cl-row", style: { gap: 6 } },
-                              h(Btn, { size: "sm", onClick: () => { setEditing((prev) => ({ ...prev, [page.slug]: !isEditing })); fill(page.slug, bodyNow); }, disabled: busy[page.slug] === "save" }, isEditing ? t("预览") : t("编辑")),
+                              h(Btn, { size: "sm", onClick: () => { setEditing((prev) => ({ ...prev, [page.slug]: !isEditing })); setEditMode((prev) => ({ ...prev, [page.slug]: prev[page.slug] ?? "split" })); fill(page.slug, bodyNow); }, disabled: busy[page.slug] === "save" }, isEditing ? t("完成") : t("编辑")),
                               isEditing ? h(Btn, { size: "sm", variant: "primary", onClick: () => savePage(page.slug), disabled: busy[page.slug] === "save" }, busy[page.slug] === "save" ? t("保存中…") : t("保存草稿")) : null,
                               status !== "published" ? h(Btn, { size: "sm", onClick: () => publishPage(page.slug), disabled: busy[page.slug] === "publish" }, busy[page.slug] === "publish" ? t("发布中…") : t("发布")) : null)),
                           note[page.slug] ? h("div", { className: "cl-faint", style: { fontSize: 11, marginTop: 4 } }, note[page.slug]) : null,
                           isEditing
-                            ? h("textarea", {
-                                className: "cl-rev-editor",
-                                value: draftText[page.slug] ?? bodyNow,
-                                onChange: (event) => fill(page.slug, event.target.value),
-                                rows: 14,
-                              })
+                            ? (() => {
+                                const mode = editMode[page.slug] ?? "split";
+                                const text = draftText[page.slug] ?? bodyNow;
+                                const mdPreview = h("div", {
+                                  className: "cl-md cl-page-preview",
+                                  dangerouslySetInnerHTML: { __html: mdHtml(text, session.cwd) },
+                                });
+                                const area = h("textarea", {
+                                  className: "cl-rev-editor",
+                                  value: text,
+                                  onChange: (event) => fill(page.slug, event.target.value),
+                                  rows: mode === "split" ? 16 : 18,
+                                });
+                                return h("div", null,
+                                  h("div", { className: "cl-seg", style: { marginTop: 8 } },
+                                    [["edit", t("编辑")], ["split", t("分屏")], ["preview", t("预览")]].map(([key, label]) =>
+                                      h("button", { key, type: "button", "data-on": mode === key ? "1" : "0", onClick: () => setEditMode((prev) => ({ ...prev, [page.slug]: key })) }, label))),
+                                  mode === "edit"
+                                    ? area
+                                    : mode === "preview"
+                                      ? mdPreview
+                                      : h("div", { className: "cl-page-split" }, area, mdPreview));
+                              })()
                             : h("div", {
                                 className: "cl-md",
                                 style: { marginTop: 8 },
@@ -1887,7 +1919,10 @@ window.__ModuleLoader__.load({
     let bgKey = 0;
     function Workbench({ openView, variant, sessionId }) {
       useLangTick();
-      const narrow = variant === "sidebar";
+      const sidebar = variant === "sidebar";
+      const compact = sidebar || (width > 0 && width < 760);
+      const mid = !compact && width > 0 && width < 1040;
+      const narrow = compact;
       const { project, following, state, toast, load, onCopy } = useLearningState(sessionId);
       const enableHere = async () => {
         const session = readSession();
@@ -1917,6 +1952,57 @@ window.__ModuleLoader__.load({
         if ((next === "zh" || next === "en") && next !== LANG) setLang(next, { persist: false });
       }, [data?.ui?.language]);
       const rootRef = useRef(null);
+      const [width, setWidth] = useState(0);
+      useEffect(() => {
+        const el = rootRef.current;
+        if (!el || typeof ResizeObserver === "undefined") return undefined;
+        const ro = new ResizeObserver((entries) => {
+          const w = entries[0]?.contentRect?.width ?? el.getBoundingClientRect().width;
+          setWidth((prev) => (Math.abs(prev - w) > 1 ? Math.round(w) : prev));
+        });
+        ro.observe(el);
+        setWidth(Math.round(el.getBoundingClientRect().width));
+        return () => ro.disconnect();
+      }, []);
+      // 视图铺满：跟随宿主容器（左栏折叠、右栏开合都会改变容器尺寸）。
+      useEffect(() => {
+        const el = rootRef.current;
+        if (!el) return undefined;
+        const host = el.parentElement;
+        if (!host) return undefined;
+        let raf = 0;
+        const apply = () => {
+          raf = 0;
+          const r = host.getBoundingClientRect();
+          if (!r.width || !r.height) return;
+          el.style.position = "fixed";
+          el.style.left = r.left + "px";
+          el.style.top = r.top + "px";
+          el.style.width = r.width + "px";
+          el.style.height = r.height + "px";
+          el.style.zIndex = "30";
+          el.style.borderRadius = "0";
+        };
+        const schedule = () => { if (!raf) raf = requestAnimationFrame(apply); };
+        apply();
+        const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(schedule);
+        ro?.observe(host);
+        window.addEventListener("resize", schedule);
+        window.addEventListener("scroll", schedule, true);
+        return () => {
+          if (raf) cancelAnimationFrame(raf);
+          ro?.disconnect();
+          window.removeEventListener("resize", schedule);
+          window.removeEventListener("scroll", schedule, true);
+          el.style.position = "";
+          el.style.left = "";
+          el.style.top = "";
+          el.style.width = "";
+          el.style.height = "";
+          el.style.zIndex = "";
+          el.style.borderRadius = "";
+        };
+      }, []);
       useEffect(() => {
         const want = Boolean(data?.ui?.background);
         const savedAt = Number(data?.ui?.backgroundSavedAt ?? 0);
@@ -1941,36 +2027,6 @@ window.__ModuleLoader__.load({
           })
           .catch((error) => uiLog("bg-fail", String(error && error.message ? error.message : error)));
       }, [data?.ui?.background, data?.ui?.backgroundSavedAt, bgTick]);
-      useEffect(() => {
-        const el = rootRef.current;
-        if (!el || narrow) return;
-        const r = el.getBoundingClientRect();
-        const left = r.left;
-        const top = r.top;
-        const rightGap = window.innerWidth - r.right;
-        const applySize = () => {
-          el.style.position = "fixed";
-          el.style.left = left + "px";
-          el.style.top = top + "px";
-          el.style.width = Math.max(320, window.innerWidth - left - rightGap) + "px";
-          el.style.height = Math.max(320, window.innerHeight - top) + "px";
-          el.style.zIndex = "30";
-          el.style.borderRadius = "0";
-        };
-        applySize();
-        window.addEventListener("resize", applySize);
-        uiLog("cover", JSON.stringify({ left, top, rightGap }));
-        return () => {
-          window.removeEventListener("resize", applySize);
-          el.style.position = "";
-          el.style.left = "";
-          el.style.top = "";
-          el.style.width = "";
-          el.style.height = "";
-          el.style.zIndex = "";
-          el.style.borderRadius = "";
-        };
-      }, [narrow]);
       useEffect(() => {
         const el = rootRef.current;
         if (!el) return;
@@ -1999,7 +2055,7 @@ window.__ModuleLoader__.load({
       };
       return h(
         "div",
-        { className: "cl-root cl-workbench" + (narrow ? " cl-wb-narrow" : " cl-wb-wide"), ref: rootRef, ...themeProps(data?.ui, bgBlobUrl).attrs, style: themeProps(data?.ui, bgBlobUrl).style },
+        { className: "cl-root cl-workbench" + (compact ? " cl-wb-narrow" : mid ? " cl-wb-mid" : " cl-wb-wide"), ref: rootRef, ...themeProps(data?.ui, bgBlobUrl).attrs, style: themeProps(data?.ui, bgBlobUrl).style },
         h("style", null, CSS),
         narrow
           ? h("div", { className: "cl-wb-top" },
