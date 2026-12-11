@@ -132,6 +132,7 @@ function resolveProjectFor(store, exec, explicit) {
 
 /** 绑定会话→项目、项目→工作区；失败静默。 */
 function bindContext(store, exec, project) {
+  if (store.config.readOnly) return;
   bindSessionProject(store, exec, project);
   const cwd = sessionCwd(exec);
   if (cwd && typeof project === "string" && project !== "") {
@@ -392,8 +393,19 @@ function registerTools(sctx, service) {
         }
       };
     }
-    const dispose = sctx.tools.register(defineTool(wrapped));
-    disposers.push(() => dispose?.());
+    try {
+      const dispose = sctx.tools.register(defineTool(wrapped));
+      disposers.push(() => dispose?.());
+    } catch (error) {
+      // 单个工具的 schema/注册失败不拖累其它工具；记录到运行日志，便于定位。
+      appendRuntimeLog({
+        ts: new Date().toISOString(),
+        level: "error",
+        scope: "tool-register",
+        event: definition.name ?? "unknown",
+        detail: `${error?.code ?? ""} ${error?.message ?? error}`,
+      });
+    }
   };
 
   try {
@@ -549,12 +561,16 @@ function registerTools(sctx, service) {
       output: { schema: { type: "object", additionalProperties: true }, render: renderQueue },
       async execute(args, exec) {
         try {
-          const { store, project } = await service.ready(exec);
-          const review = buildStageReview(store, { project: project ?? args.project ?? null });
-          try {
-            patchConfig(store, { loop: { ...(store.config.loop ?? {}), lastStageAt: localIso(new Date()) } });
-          } catch {
-            // 进度记录失败不影响本次回顾。
+          const { store } = await service.ready(exec);
+          const project = resolveProjectFor(store, exec, args.project);
+          const review = buildStageReview(store, { project });
+          // 只有真的回顾到内容、且不是只读模式时才记录时间；空数据不把阶段标成已完成。
+          if (!store.config.readOnly && review.reviewed > 0) {
+            try {
+              patchConfig(store, { loop: { ...(store.config.loop ?? {}), lastStageAt: localIso(new Date()) } });
+            } catch {
+              // 进度记录失败不影响本次回顾。
+            }
           }
           return { ...review, sentence: stageSentence(review) };
         } catch (error) {
@@ -573,8 +589,9 @@ function registerTools(sctx, service) {
       output: { schema: { type: "object", additionalProperties: true }, render: renderQueue },
       async execute(args, exec) {
         try {
-          const { store, project } = await service.ready(exec);
-          const progress = loopProgress(store, { project: project ?? args.project ?? null });
+          const { store } = await service.ready(exec);
+          const project = resolveProjectFor(store, exec, args.project);
+          const progress = loopProgress(store, { project });
           return { ...progress, sentence: loopSentence(progress) };
         } catch (error) {
           throw toolError(error);
@@ -742,7 +759,7 @@ function registerTools(sctx, service) {
         nodeId: { type: "string", description: "要改状态的节点 id（与 status 同时用）" },
         status: { type: "string", enum: ["todo", "active", "done", "archived"], description: "节点状态" },
         nodes: { type: "array", description: "要新建或修改的节点数组", items: { type: "object", additionalProperties: true } },
-        goal: { type: "object", description: "写入计划里的目标（可选，通常与 cl_goal 一致）" },
+        goal: { type: "object", additionalProperties: true, description: "写入计划里的目标（可选，通常与 cl_goal 一致）" },
         project: { type: "string", description: "项目名；省略时按会话/工作区解析。" },
       },
       output: { schema: { type: "object", additionalProperties: true }, render: renderJson },

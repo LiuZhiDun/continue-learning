@@ -1,0 +1,55 @@
+// 宿主工具 schema 守卫：DSH 要求每个 type:"object" 都显式声明 additionalProperties。
+// 这类问题只会让整批工具注册失败，之前 101 条测试覆盖不到宿主层，所以用一个静态守卫兜住。
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const sourcePath = path.join(here, "..", "src", "hosts", "dsh", "index.mjs");
+const source = fs.readFileSync(sourcePath, "utf8");
+
+function enclosingObject(text, typeIndex) {
+  const open = text.lastIndexOf("{", typeIndex);
+  assert.ok(open >= 0, "找不到 type:\"object\" 所属的对象");
+  let depth = 0;
+  let quote = null;
+  for (let i = open; i < text.length; i += 1) {
+    const ch = text[i];
+    if (quote) {
+      if (ch === "\\") i += 1;
+      else if (ch === quote) quote = null;
+      continue;
+    }
+    if (ch === '"' || ch === "'" || ch === "`") {
+      quote = ch;
+      continue;
+    }
+    if (ch === "{") depth += 1;
+    else if (ch === "}") {
+      depth -= 1;
+      if (depth === 0) return text.slice(open, i + 1);
+    }
+  }
+  return text.slice(open);
+}
+
+test("每个 type:\"object\" 都显式声明 additionalProperties", () => {
+  const pattern = /type:\s*["']object["']/g;
+  const failures = [];
+  let match;
+  while ((match = pattern.exec(source)) !== null) {
+    const block = enclosingObject(source, match.index);
+    if (!/additionalProperties\s*:/.test(block)) {
+      const line = source.slice(0, match.index).split("\n").length;
+      failures.push(`第 ${line} 行`);
+    }
+  }
+  assert.deepEqual(failures, [], `缺少 additionalProperties 的对象: ${failures.join("、")}`);
+});
+
+test("40 个 cl_* 工具都注册了", () => {
+  const names = new Set([...source.matchAll(/name:\s*"(cl_[a-z_]+)"/g)].map((m) => m[1]));
+  assert.equal(names.size, 40, `实际 ${names.size} 个：${[...names].join(",")}`);
+});
