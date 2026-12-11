@@ -23,7 +23,6 @@ import { buildDiagnosis, readDiagnosis } from "../../core/diagnose.mjs";
 import { addIdea, listIdeas, updateIdea } from "../../core/ideas.mjs";
 import { Sessions } from "../../core/sessions.mjs";
 import { coachStatus, errorView, goalStatus, reminderCheck } from "../../core/status.mjs";
-import { importDocument } from "../../core/doc-import.mjs";
 import { addReading, backlinks as pageBacklinks, cardsChangedSince, draftPage, exportPages, getPage, graphMermaid, listPages, mergeCandidates, mergePages, pageHealth, pageMarkdown, pageRevisions, resolveLinks, reviewPage, slugify } from "../../core/pages.mjs";
 import { parseObsidianFlashcards } from "../../core/obsidian.mjs";
 import { weeklySummary } from "../../core/status.mjs";
@@ -1983,17 +1982,28 @@ function registerUiRoute(sctx, service) {
       if (ext !== "md" && ext !== "markdown") {
         return json({ ok: false, error: { code: ERROR_CODES.VALIDATE, message: "目前只支持导入 Markdown（.md）文件；其他格式请先转成 Markdown" } });
       }
+      const text = buffer.toString("utf8");
+      const front = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?/.exec(text);
+      let mdTitle = fileName.replace(/\.md$/i, "");
+      if (front) {
+        const titleLine = /^title:\s*(.+)$/m.exec(front[1]);
+        if (titleLine) mdTitle = titleLine[1].trim().replace(/^["']|["']$/g, "");
+      }
+      let mdBody = front ? text.slice(front[0].length) : text;
+      mdBody = mdBody.replace(/^#\s+(.+)\r?\n?/, (match, heading) => {
+        if (!front) mdTitle = heading.trim();
+        return "";
+      }).trim();
       const entry = await service.readyWithCwd(cwd, { init: true });
-      const parsed = importDocument({ fileName, buffer, project });
       const page = draftPage(entry.store, {
-        title: parsed.title || fileName,
-        body: parsed.body,
+        title: mdTitle || fileName,
+        body: mdBody,
         project,
         kind: "concept",
         tags: ["import"],
       });
       appendRuntimeLog({ ts: new Date().toISOString(), level: "info", scope: "tool", event: "page-import", detail: `${fileName} -> ${page.slug}` });
-      return json({ ok: true, value: { page: { id: page.id, slug: page.slug, title: page.title }, format: parsed.format } });
+      return json({ ok: true, value: { page: { id: page.id, slug: page.slug, title: page.title }, format: "md" } });
     } catch (error) {
       return json({ ok: false, error: { code: error?.code ?? "E_INTERNAL", message: error?.message ?? "文档导入失败" } });
     }
