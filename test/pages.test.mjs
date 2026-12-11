@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { draftPage, findPageByContent, getPage, listPages, mergePages, reviewPage, backlinks, resolveLinks, pageMarkdown } from "../src/core/pages.mjs";
+import { draftPage, findPageByContent, getPage, listPages, mergePages, reviewPage, backlinks, resolveLinks, pageMarkdown, pageRevisions } from "../src/core/pages.mjs";
 import { tempStore } from "./helpers.mjs";
 
 test("起草 → 发布需确认 → 发布后可搜到", async () => {
@@ -29,16 +29,29 @@ test("中文标题需要显式 slug；重复 slug 冲突", async () => {
   draftPage(store, { title: "C", slug: "rag", project: "p2", body: "3" });
 });
 
+test("草稿每写一次修订号递增（D4）", async () => {
+  const { store } = await tempStore();
+  const first = draftPage(store, { title: "修订号递增", slug: "d4", body: "第一版正文", project: "p4" });
+  assert.equal(first.revision, 1);
+  const second = draftPage(store, { id: first.id, title: "修订号递增", body: "第二版正文多了几个字", project: "p4" });
+  assert.equal(second.revision, 2);
+  assert.deepEqual(pageRevisions(store, first.id, 10).map((row) => row.revision), [1]);
+  const third = draftPage(store, { id: first.id, title: "修订号递增", body: "第三版正文", project: "p4" });
+  assert.equal(third.revision, 3);
+  assert.deepEqual(pageRevisions(store, first.id, 10).map((row) => row.revision), [1, 2]);
+});
+
 test("修订草稿替换旧草稿、驳回后可再改", async () => {
   const { store } = await tempStore();
   const a = draftPage(store, { title: "A", slug: "a", project: "p1", body: "v1" });
   const b = draftPage(store, { id: a.id, title: "A", project: "p1", body: "v2" });
   assert.equal(getPage(store, { id: a.id }).body, "v2");
-  assert.equal(b.revision, 1);
+  assert.equal(b.revision, 2);
   reviewPage(store, { id: a.id, action: "reject", confirm: true });
   assert.equal(getPage(store, { id: a.id }).hasDraft, false);
+  // 驳回的草稿也占修订号：再起草接续递增，不回到 1（D4 口径）。
   const c = draftPage(store, { id: a.id, title: "A", project: "p1", body: "v3" });
-  assert.equal(c.revision, 1);
+  assert.equal(c.revision, 3);
 });
 
 test("合并页面：正文并入、mergedFrom 记血缘、原页保留", async () => {

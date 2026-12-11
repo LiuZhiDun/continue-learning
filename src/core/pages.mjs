@@ -116,7 +116,8 @@ export function draftPage(store, input) {
     cardIds: Array.isArray(input.cardIds) ? input.cardIds : previous?.cardIds ?? [],
     sources: Array.isArray(input.sources) ? input.sources : previous?.sources ?? [],
     status: "draft",
-    revision: (published.get(id)?.revision ?? 0) + 1,
+    // 草稿每写一次就递增修订号：没发布过的页原本一直停在 1（D4）。
+    revision: (previous?.revision ?? 0) + 1,
     createdAt: previous?.createdAt ?? now,
     updatedAt: now,
   };
