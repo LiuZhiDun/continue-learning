@@ -1364,6 +1364,19 @@ window.__ModuleLoader__.load({
       });
     }
 
+    // 时间展示统一到秒：有 ISO 原文就按原时区截取，避免本地化带来歧义。
+    function fmtTime(value) {
+      if (!value) return "";
+      const text = String(value);
+      const matched = text.match(/^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2}:\d{2})/);
+      if (matched) return matched[1] + " " + matched[2];
+      const date = new Date(text);
+      if (Number.isNaN(date.getTime())) return text;
+      const pad = (n) => String(n).padStart(2, "0");
+      return date.getFullYear() + "-" + pad(date.getMonth() + 1) + "-" + pad(date.getDate()) +
+        " " + pad(date.getHours()) + ":" + pad(date.getMinutes()) + ":" + pad(date.getSeconds());
+    }
+
     function downloadText(filename, text, mime) {
       try {
         const blob = new Blob([text], { type: mime + ";charset=utf-8" });
@@ -1551,7 +1564,7 @@ window.__ModuleLoader__.load({
                       revisions.length ? h("span", { className: "cl-faint", style: { fontSize: 11 } }, t("修订 {0}", [revisions.length])) : null,
                       h(Chip, null, page.kind ?? "concept"))),
                   h("div", { className: "cl-faint", style: { fontSize: 11, marginTop: 2 } },
-                    page.slug + (page.updatedAt ? " · " + String(page.updatedAt).slice(0, 10) : "")),
+                    page.slug + (page.updatedAt ? " · " + fmtTime(page.updatedAt) : "")),
                   isOpen
                     ? (() => {
                         const info = detail[page.slug];
@@ -1622,7 +1635,7 @@ window.__ModuleLoader__.load({
                                     onClick: () => setPicked((prev) => ({ ...prev, [page.slug]: entry.at })),
                                   },
                                     h("div", { style: { display: "flex", justifyContent: "space-between", gap: 8, fontSize: 12 } },
-                                      h("span", null, t("第 {0} 版 · {1}", [ordinalByAt.get(entry.at) ?? "?", String(entry.at ?? "").slice(0, 10)])),
+                                      h("span", null, t("第 {0} 版 · {1}", [ordinalByAt.get(entry.at) ?? "?", fmtTime(entry.at)])),
                                       h("span", { className: "cl-faint" }, entry.title ?? "")),
                                     entry.at === chosen
                                       ? diffChanged
