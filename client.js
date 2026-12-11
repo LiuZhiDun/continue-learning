@@ -609,6 +609,9 @@ window.__ModuleLoader__.load({
       .cl-md-quote { margin: 10px 0; padding: 6px 12px; border-left: 3px solid var(--cl-accent); background: var(--cl-inset); border-radius: 0 8px 8px 0; color: var(--cl-ink-2); }
       .cl-md-pre { margin: 10px 0; padding: 12px 14px; background: rgba(9, 13, 24, 0.55); border-radius: 10px; overflow: auto; font-size: 12px; line-height: 1.6; }
       .cl-md-hint { margin: 10px 0 4px; padding: 7px 11px; border-radius: 8px; background: var(--cl-inset); border: 1px dashed var(--cl-line); color: var(--cl-ink-2); font-size: 11.5px; }
+      .cl-mermaid { margin: 8px 0; }
+      .cl-mermaid svg { max-width: 100%; height: auto; }
+      .cl-md-task { list-style: none; }
       .cl-md { color-scheme: dark; }
       .cl-md img { max-width: 100%; border-radius: 10px; display: block; margin: 10px 0; }
       .cl-md-tablewrap { overflow-x: auto; margin: 12px 0; }
@@ -1238,6 +1241,129 @@ window.__ModuleLoader__.load({
       return html.join("");
     }
 
+    // —— Markdown / Mermaid：本地 vendor 渲染库（离线，不联网） ——
+    const vendorPromises = new Map();
+    function loadVendor(name) {
+      if (typeof window === "undefined") return Promise.resolve(false);
+      if (vendorPromises.has(name)) return vendorPromises.get(name);
+      const promise = new Promise((resolve) => {
+        const globalName = name === "markdown-it.min.js" ? "markdownit" : "mermaid";
+        if (window[globalName]) { resolve(true); return; }
+        const script = document.createElement("script");
+        script.src = "/api/continue-learning/vendor?name=" + encodeURIComponent(name);
+        script.async = true;
+        script.onload = () => resolve(Boolean(window[globalName]));
+        script.onerror = () => resolve(false);
+        document.head.appendChild(script);
+      });
+      vendorPromises.set(name, promise);
+      return promise;
+    }
+
+    let markdownIt = null;
+    let mdNotified = false;
+    const mdWaiters = new Set();
+    function notifyMdWaiters() {
+      if (mdNotified) return;
+      mdNotified = true;
+      mdWaiters.forEach((fn) => { try { fn(); } catch {} });
+    }
+    function whenMarkdownIt() {
+      return loadVendor("markdown-it.min.js").then((ok) => {
+        if (!ok || typeof window.markdownit !== "function") return null;
+        if (!markdownIt) {
+          const md = window.markdownit({ html: false, linkify: true, typographer: false, breaks: false });
+          md.renderer.rules.image = (tokens, idx, options, env, self) => {
+            const token = tokens[idx];
+            token.attrSet("src", assetUrl(env?.cwd, token.attrGet("src") ?? ""));
+            token.attrSet("loading", "lazy");
+            return self.renderToken(tokens, idx, options);
+          };
+          const baseLink = md.renderer.rules.link_open || ((tokens, idx, options, env, self) => self.renderToken(tokens, idx, options));
+          md.renderer.rules.link_open = (tokens, idx, options, env, self) => {
+            const href = tokens[idx].attrGet("href") ?? "";
+            if (/^https?:/i.test(href)) { tokens[idx].attrSet("target", "_blank"); tokens[idx].attrSet("rel", "noreferrer noopener"); }
+            return baseLink(tokens, idx, options, env, self);
+          };
+          md.renderer.rules.fence = (tokens, idx) => {
+            const token = tokens[idx];
+            const lang = (token.info || "").trim().split(/\s+/)[0].toLowerCase();
+            if (lang === "mermaid") {
+              return '<div class="cl-mermaid" data-code="' + encodeURIComponent(token.content) + '">' +
+                '<div class="cl-md-hint">' + escapeHtml(t("图渲染中…若一直不出现，说明该图语法暂不支持。")) + "</div></div>";
+            }
+            const cls = lang ? ' class="language-' + escapeHtml(lang) + '"' : "";
+            return '<pre class="cl-md-pre"><code' + cls + ">" + escapeHtml(token.content) + "</code></pre>";
+          };
+          markdownIt = md;
+        }
+        notifyMdWaiters();
+        return markdownIt;
+      });
+    }
+
+    function normalizeHeading(text) {
+      return String(text ?? "").replace(/\s+/g, "");
+    }
+
+    function renderMarkdown(text, cwd, title) {
+      const source = String(text ?? "").replace(/\r\n/g, "\n");
+      const md = markdownIt;
+      if (!md) return mdHtml(source, cwd);
+      const tokens = md.parse(source, { cwd });
+      if (title && tokens[0]?.type === "heading_open" && tokens[0].tag === "h1" &&
+          tokens[1]?.type === "inline" && normalizeHeading(tokens[1].content) === normalizeHeading(title)) {
+        tokens.splice(0, 3);
+      }
+      let html = md.renderer.render(tokens, md.options, { cwd });
+      html = html.replace(/<li>\[( |x|X)\]\s+/g, (m, flag) => '<li class="cl-md-task"><input type="checkbox" disabled' + (flag === " " ? "" : " checked") + "> ");
+      return html;
+    }
+
+    function paintMermaid(root) {
+      if (!root || typeof root.querySelectorAll !== "function") return;
+      const boxes = Array.from(root.querySelectorAll(".cl-mermaid[data-code]"));
+      if (!boxes.length) return;
+      loadVendor("mermaid.min.js").then((ok) => {
+        const mermaid = ok ? window.mermaid : null;
+        if (!mermaid) return;
+        const dark = root.closest?.(".cl-root")?.getAttribute("data-cl-mode") === "dark";
+        try {
+          mermaid.initialize({ startOnLoad: false, securityLevel: "strict", theme: dark ? "dark" : "default", fontFamily: "inherit" });
+        } catch {}
+        boxes.forEach((box, index) => {
+          const code = decodeURIComponent(box.getAttribute("data-code") ?? "");
+          const id = "cl-mermaid-" + Date.now() + "-" + index;
+          const fail = (error) => {
+            box.innerHTML = '<div class="cl-md-hint">' + escapeHtml(t("图渲染失败：{0}", [String(error?.message ?? error)])) + "</div>";
+          };
+          try {
+            Promise.resolve(mermaid.render(id, code)).then((result) => { box.innerHTML = result?.svg ?? ""; }).catch(fail);
+          } catch (error) {
+            fail(error);
+          }
+        });
+      });
+    }
+
+    function MdBody({ text, cwd, title, className, style }) {
+      const ref = React.useRef(null);
+      const [, bump] = React.useState(0);
+      React.useEffect(() => {
+        const wake = () => bump((value) => value + 1);
+        mdWaiters.add(wake);
+        whenMarkdownIt();
+        return () => { mdWaiters.delete(wake); };
+      }, []);
+      React.useEffect(() => { paintMermaid(ref.current); }, [text, markdownIt]);
+      return h("div", {
+        ref,
+        className: className ?? "cl-md",
+        style,
+        dangerouslySetInnerHTML: { __html: renderMarkdown(text, cwd, title) },
+      });
+    }
+
     function downloadText(filename, text, mime) {
       try {
         const blob = new Blob([text], { type: mime + ";charset=utf-8" });
@@ -1422,7 +1548,7 @@ window.__ModuleLoader__.load({
                   },
                     h("span", { style: { fontSize: 13 } }, page.title),
                     h("div", { style: { display: "flex", gap: 6, alignItems: "center" } },
-                      revisions.length ? h("span", { className: "cl-faint", style: { fontSize: 11 } }, t("修订 {0}", [revisions[0]?.revision ?? revisions.length])) : null,
+                      revisions.length ? h("span", { className: "cl-faint", style: { fontSize: 11 } }, t("修订 {0}", [revisions.length])) : null,
                       h(Chip, null, page.kind ?? "concept"))),
                   h("div", { className: "cl-faint", style: { fontSize: 11, marginTop: 2 } },
                     page.slug + (page.updatedAt ? " · " + String(page.updatedAt).slice(0, 10) : "")),
@@ -1430,8 +1556,9 @@ window.__ModuleLoader__.load({
                     ? (() => {
                         const info = detail[page.slug];
                         const rows = info?.revisions ?? [];
-                        const chosen = picked[page.slug] ?? rows[0]?.revision ?? null;
-                        const old = rows.find((row) => row.revision === chosen) ?? rows[0] ?? null;
+                        const ordinalByAt = new Map(rows.slice().sort((a, b) => String(a.at).localeCompare(String(b.at))).map((row, index) => [row.at, index + 1]));
+                        const chosen = picked[page.slug] ?? rows[0]?.at ?? null;
+                        const old = rows.find((row) => row.at === chosen) ?? rows[0] ?? null;
                         const diff = old ? diffLines(old.body, info?.page?.body ?? "") : [];
                         // 只把「真有增删」的对比画成差异；全是上下文行时说明两版一致。
                         const diffChanged = diff.some((line) => line.kind === "+" || line.kind === "-");
@@ -1442,7 +1569,7 @@ window.__ModuleLoader__.load({
                         return h("div", { className: "cl-inset", style: { marginTop: 8 } },
                           h("div", { className: "cl-row", style: { justifyContent: "space-between", alignItems: "center", gap: 8 } },
                             h("div", { className: "cl-row", style: { gap: 6, alignItems: "center" } },
-                              h(Chip, { tone: status === "published" ? null : "warm" }, status === "published" ? t("已发布") : t("草稿")),
+                              info?.page?.hasDraft ? null : h(Chip, { tone: status === "published" ? null : "warm" }, status === "published" ? t("已发布") : t("草稿")),
                               info?.page?.hasDraft
                                 ? h("div", { className: "cl-seg", style: { marginLeft: 4 } },
                                     [["published", t("已发布")], ["draft", t("草稿（新）")]].map(([key, label]) =>
@@ -1463,10 +1590,7 @@ window.__ModuleLoader__.load({
                             ? (() => {
                                 const mode = editMode[page.slug] ?? "split";
                                 const text = draftText[page.slug] ?? bodyNow;
-                                const mdPreview = h("div", {
-                                  className: "cl-md cl-page-preview",
-                                  dangerouslySetInnerHTML: { __html: mdHtml(text, session.cwd) },
-                                });
+                                const mdPreview = h(MdBody, { text, cwd: session.cwd, title: page.title, className: "cl-md cl-page-preview" });
                                 const area = h("textarea", {
                                   className: "cl-rev-editor",
                                   value: text,
@@ -1483,11 +1607,7 @@ window.__ModuleLoader__.load({
                                       ? mdPreview
                                       : h("div", { className: "cl-page-split" }, area, mdPreview));
                               })()
-                            : h("div", {
-                                className: "cl-md",
-                                style: { marginTop: 8 },
-                                dangerouslySetInnerHTML: { __html: mdHtml(bodyNow, session.cwd) },
-                              }),
+                            : h(MdBody, { text: bodyNow, cwd: session.cwd, title: page.title, style: { marginTop: 8 } }),
                           h("div", { className: "cl-row", style: { gap: 6, marginTop: 8, flexWrap: "wrap" } },
                             h(Btn, { size: "sm", variant: "ghost", onClick: () => exportPage(page.slug, "md"), disabled: busy[page.slug] === "export-md" }, t("导出 MD")),
                             h(Btn, { size: "sm", variant: "ghost", onClick: () => expandPage(page) }, t("扩写"))),
@@ -1498,13 +1618,13 @@ window.__ModuleLoader__.load({
                                 rows.map((entry) =>
                                   h("div", {
                                     key: entry.at,
-                                    className: "cl-rev-row" + (entry.revision === chosen ? " is-on" : ""),
-                                    onClick: () => setPicked((prev) => ({ ...prev, [page.slug]: entry.revision })),
+                                    className: "cl-rev-row" + (entry.at === chosen ? " is-on" : ""),
+                                    onClick: () => setPicked((prev) => ({ ...prev, [page.slug]: entry.at })),
                                   },
                                     h("div", { style: { display: "flex", justifyContent: "space-between", gap: 8, fontSize: 12 } },
-                                      h("span", null, t("第 {0} 版 · {1}", [entry.revision ?? "?", String(entry.at ?? "").slice(0, 10)])),
+                                      h("span", null, t("第 {0} 版 · {1}", [ordinalByAt.get(entry.at) ?? "?", String(entry.at ?? "").slice(0, 10)])),
                                       h("span", { className: "cl-faint" }, entry.title ?? "")),
-                                    entry.revision === chosen
+                                    entry.at === chosen
                                       ? diffChanged
                                         ? h("div", { className: "cl-diff" }, diff.map((line, index) =>
                                             h("div", { key: index, className: "cl-diff-line " + (line.kind === "+" ? "add" : line.kind === "-" ? "del" : "") },
@@ -1516,7 +1636,7 @@ window.__ModuleLoader__.load({
                             h("span", { className: "cl-faint", style: { fontSize: 11 } }, t("对比：所选版本 → 当前")),
                             h("button", {
                               className: "cl-btn ghost",
-                              onClick: () => onCopy?.(t("把「{0}」的第 {1} 版恢复成草稿：用 cl_capture 更新这页，标题和正文用修订里的内容。", [page.slug, chosen ?? "?"]), "revision"),
+                              onClick: () => onCopy?.(t("把「{0}」的第 {1} 版恢复成草稿：用 cl_capture 更新这页，标题和正文用修订里的内容。", [page.slug, ordinalByAt.get(chosen) ?? "?"]), "revision"),
                             }, t("复制恢复指令"))));
                       })()
                     : null);

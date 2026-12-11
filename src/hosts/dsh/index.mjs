@@ -2138,6 +2138,24 @@ function registerUiRoute(sctx, service) {
     }
   };
 
+  // GET /api/continue-learning/vendor?name=markdown-it.min.js|mermaid.min.js
+  // 前端渲染库随插件分发（本地 vendor，只读），运行时不联网。
+  const VENDOR_FILES = new Set(["markdown-it.min.js", "mermaid.min.js"]);
+  const vendorHandler = async (request) => {
+    try {
+      const url = new URL(request.url);
+      const name = url.searchParams.get("name") ?? "";
+      if (!VENDOR_FILES.has(name)) return new Response("not found", { status: 404 });
+      const target = new URL("../../../assets/vendor/" + name, import.meta.url);
+      if (!fs.existsSync(target)) return new Response("not found", { status: 404 });
+      return new Response(fs.readFileSync(target), {
+        headers: { "content-type": "text/javascript; charset=utf-8", "cache-control": "public, max-age=604800" },
+      });
+    } catch (error) {
+      return new Response(error?.message ?? "vendor read failed", { status: 500 });
+    }
+  };
+
   const ideaStatusHandler = async (request) => {
     try {
       const body = await request.json().catch(() => ({}));
@@ -2311,6 +2329,14 @@ function registerUiRoute(sctx, service) {
         }),
         "continue-learning: asset route",
       );
+      const vendorRoute = scope.effect(
+        () => connection.fetch.register({
+          path: "/api/continue-learning/vendor",
+          methods: ["GET"],
+          fetch: vendorHandler,
+        }),
+        "continue-learning: vendor route",
+      );
       const pageImportRoute = scope.effect(
         () => connection.fetch.register({
           path: "/api/continue-learning/page-import",
@@ -2334,6 +2360,7 @@ function registerUiRoute(sctx, service) {
         pagePublishRoute?.();
         pageExportRoute?.();
         assetRoute?.();
+        vendorRoute?.();
         pageImportRoute?.();
       };
       return () => dispose?.();
