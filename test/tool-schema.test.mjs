@@ -117,7 +117,8 @@ test("编辑页占满高度且保存/发布有 id 兜底（D21/D24）", () => {
   assert.match(client, /\.cl-page-editor \{ display: flex; flex-direction: column; gap: 8px; height: calc\(100vh - 160px\)/, "编辑页高度应确定，避免 textarea 被压成两行");
   assert.match(client, /\.cl-editor-body \{ display: flex; gap: 12px; flex: 1 1 auto; min-height: 0; \}/, "编辑页主体应可伸缩且不撑破");
   assert.match(client, /pages\.find\(\(item\) => item\.slug === slug\)\?\.id/, "保存/发布缺少列表 id 兜底");
-  assert.match(client, /\.cl-mermaid svg \{ max-width: 100%; height: auto; display: block; \}/, "Mermaid 图超出容器时应缩放");
+  assert.match(client, /\.cl-mermaid svg \{ width: auto !important; max-width: 100%; height: auto !important; display: block; \}/, "Mermaid 图应按自然尺寸显示且不超过容器");
+  assert.match(client, /flowchart: noMax/, "Mermaid 应关闭 useMaxWidth，避免图被拉满容器放大");
 });
 
 test("工作区开关在客户端拿不到 cwd 时按会话反查（D25）", () => {

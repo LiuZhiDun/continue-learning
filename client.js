@@ -617,8 +617,8 @@ window.__ModuleLoader__.load({
       .cl-md-quote { margin: 10px 0; padding: 6px 12px; border-left: 3px solid var(--cl-accent); background: var(--cl-inset); border-radius: 0 8px 8px 0; color: var(--cl-ink-2); }
       .cl-md-pre { margin: 10px 0; padding: 12px 14px; background: rgba(9, 13, 24, 0.55); border-radius: 10px; overflow: auto; font-size: 12px; line-height: 1.6; }
       .cl-md-hint { margin: 10px 0 4px; padding: 7px 11px; border-radius: 8px; background: var(--cl-inset); border: 1px dashed var(--cl-line); color: var(--cl-ink-2); font-size: 11.5px; }
-      .cl-mermaid { margin: 8px 0; }
-      .cl-mermaid svg { max-width: 100%; height: auto; }
+      .cl-mermaid { margin: 8px 0; overflow-x: auto; }
+      .cl-mermaid svg { width: auto !important; max-width: 100%; height: auto !important; display: block; }
       .cl-md-task { list-style: none; }
       .cl-md { color-scheme: dark; }
       .cl-md img { max-width: 100%; border-radius: 10px; display: block; margin: 10px 0; }
@@ -676,7 +676,7 @@ window.__ModuleLoader__.load({
       .cl-editor-body .cl-page-split { flex: 1 1 0; min-height: 0; max-width: none; margin-top: 0; }
       .cl-editor-body textarea.cl-rev-editor { height: 100%; margin-top: 0; resize: none; }
       .cl-editor-body .cl-md { overflow: auto; padding-right: 6px; }
-      .cl-editor-body .cl-md .cl-mermaid svg { max-width: 100%; height: auto; display: block; }
+      .cl-editor-body .cl-md .cl-mermaid svg { width: auto !important; max-width: 100%; height: auto !important; display: block; }
       .cl-pane { padding: 12px 14px 14px; height: 100%; overflow-y: auto; background: transparent; }
       .cl-pane ::-webkit-scrollbar, .cl-main ::-webkit-scrollbar { width: 8px; }
       .cl-pane ::-webkit-scrollbar-thumb, .cl-main ::-webkit-scrollbar-thumb { background: var(--cl-surface2); border-radius: 4px; }
@@ -1412,7 +1412,24 @@ window.__ModuleLoader__.load({
         if (!mermaid) return;
         const dark = root.closest?.(".cl-root")?.getAttribute("data-cl-mode") === "dark";
         try {
-          mermaid.initialize({ startOnLoad: false, securityLevel: "strict", theme: dark ? "dark" : "default", fontFamily: "inherit" });
+          const noMax = { useMaxWidth: false };
+          mermaid.initialize({
+            startOnLoad: false,
+            securityLevel: "strict",
+            theme: dark ? "dark" : "default",
+            fontFamily: "inherit",
+            // mermaid 默认 useMaxWidth:true 会把 SVG 拉满容器并等比放大文字；面板里改为自然尺寸，超宽时横向滚动。
+            flowchart: noMax,
+            sequence: noMax,
+            gantt: noMax,
+            class: noMax,
+            state: noMax,
+            er: noMax,
+            journey: noMax,
+            pie: noMax,
+            mindmap: noMax,
+            timeline: noMax,
+          });
         } catch {}
         boxes.forEach((box, index) => {
           const code = decodeURIComponent(box.getAttribute("data-code") ?? "");
