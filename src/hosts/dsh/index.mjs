@@ -1663,6 +1663,22 @@ function registerUiRoute(sctx, service) {
             /* 单个目录读失败不影响其它候选 */
           }
         }
+        // 宿主重启后内存里的 stores 是空的，但该会话可能早已绑定过某个工作区：
+        // 只在「已启用且有状态目录」的工作区里按会话绑定反查，不跨未绑定工作区兜底。
+        try {
+          const registry = readGlobal().workspaces ?? {};
+          for (const [dir, meta] of Object.entries(registry)) {
+            if (meta?.enabled !== true) continue;
+            try {
+              const entry = await service.readyWithCwd(dir, { init: false });
+              if (entry && entry.store.scopeProject(sessionId)) return entry;
+            } catch {
+              /* 单个工作区读不到不影响其它候选 */
+            }
+          }
+        } catch {
+          /* 全局登记读失败按无工作区处理 */
+        }
       }
       if (!init) return null;
       try {

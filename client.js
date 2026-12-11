@@ -318,10 +318,12 @@ window.__ModuleLoader__.load({
           ?? readStoredSessionId();
         const entry = id && byId && typeof byId === "object" ? byId[id] : null;
         const cwd = entry?.cwd ?? entry?.header?.cwd ?? entry?.workspace?.cwd ?? null;
-        return {
+        const resolved = {
           sessionId: id,
           cwd: typeof cwd === "string" && cwd !== "" ? cwd : null,
         };
+        if (!resolved.cwd) uiLog("session-cwd-missing", JSON.stringify({ id, hasBy: Boolean(byId), hasEntry: Boolean(entry) }));
+        return resolved;
       } catch {
         return { sessionId: readStoredSessionId(), cwd: null };
       }
