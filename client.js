@@ -1983,59 +1983,28 @@ window.__ModuleLoader__.load({
           })
           .catch((error) => uiLog("bg-fail", String(error && error.message ? error.message : error)));
       }, [data?.ui?.background, data?.ui?.backgroundSavedAt, bgTick]);
+      // 会话视图只占宿主给的那块区域：高度跟随容器，宽度交给 flex，不做全屏覆盖。
       useEffect(() => {
         const el = rootRef.current;
-        // 只有会话顶部 tab（传 openView）需要铺满；左侧主面板与右侧栏面板走各自容器的正常布局。
-        if (!el || narrow || !openView) return;
-        const r = el.getBoundingClientRect();
-        const left = r.left;
-        const top = r.top;
-        const rightGap = window.innerWidth - r.right;
-        const applySize = () => {
-          el.style.position = "fixed";
-          el.style.left = left + "px";
-          el.style.top = top + "px";
-          el.style.width = Math.max(320, window.innerWidth - left - rightGap) + "px";
-          el.style.height = Math.max(320, window.innerHeight - top) + "px";
-          el.style.zIndex = "30";
-          el.style.borderRadius = "0";
-        };
+        if (!el || narrow || !openView) return undefined;
         const host = el.parentElement;
-        applySize();
-        window.addEventListener("resize", applySize);
+        if (!host) return undefined;
         let raf = 0;
-        const schedule = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; applySize(); }); };
-        const ro = typeof ResizeObserver === "undefined" || !host ? null : new ResizeObserver(schedule);
-        if (ro && host) ro.observe(host);
-        // 左右栏折叠/展开会改祖先容器的 class/style，但不一定触发 resize。
-        const watch = [];
-        let mo = null;
-        if (typeof MutationObserver === "function") {
-          mo = new MutationObserver(schedule);
-          let node = host;
-          while (node && node !== document.body) {
-            watch.push(node);
-            node = node.parentElement;
-          }
-          for (const target of watch) mo.observe(target, { attributes: true, attributeFilter: ["class", "style", "data-state", "data-collapsed"] });
-          mo.observe(document.documentElement, { attributes: true, attributeFilter: ["class", "style"] });
-          if (document.body) mo.observe(document.body, { attributes: true, attributeFilter: ["class", "style"] });
-        }
-        const timers = [setTimeout(schedule, 120), setTimeout(schedule, 400), setTimeout(schedule, 900)];
-        uiLog("cover", JSON.stringify({ left, top, rightGap }));
+        const apply = () => {
+          raf = 0;
+          const h = host.getBoundingClientRect().height;
+          el.style.height = Math.max(240, h > 40 ? h : window.innerHeight) + "px";
+        };
+        const schedule = () => { if (!raf) raf = requestAnimationFrame(apply); };
+        apply();
+        const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(schedule);
+        if (ro) ro.observe(host);
+        window.addEventListener("resize", schedule);
         return () => {
-          for (const timer of timers) clearTimeout(timer);
           if (raf) cancelAnimationFrame(raf);
           if (ro) ro.disconnect();
-          if (mo) mo.disconnect();
-          window.removeEventListener("resize", applySize);
-          el.style.position = "";
-          el.style.left = "";
-          el.style.top = "";
-          el.style.width = "";
+          window.removeEventListener("resize", schedule);
           el.style.height = "";
-          el.style.zIndex = "";
-          el.style.borderRadius = "";
         };
       }, [narrow, openView]);
       useEffect(() => {
