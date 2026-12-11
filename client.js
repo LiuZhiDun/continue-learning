@@ -557,12 +557,6 @@ window.__ModuleLoader__.load({
       /* 会话顶部 tab 里占满整块会话区（与 对话/编队 等原生视图一致）。 */
       .cl-wb-wide { height: 100%; }
       .cl-wb-wide .cl-main { padding: 26px 38px 48px; }
-      .cl-wb-mid .cl-rail { width: 178px; padding: 14px 10px 10px; }
-      .cl-wb-mid .cl-main { padding: 22px 24px 40px; }
-      .cl-wb-mid .cl-main-inner { max-width: none; }
-      .cl-wb-mid .cl-nav button { font-size: 12px; padding: 6px 8px; }
-      .cl-wb-mid .cl-header { flex-wrap: wrap; }
-      .cl-wb-wide .cl-header { flex-wrap: wrap; }
       .cl-wb-wide .cl-main-inner { max-width: none; }
       .cl-wb-wide .cl-hero { max-width: none; }
       .cl-composer-toggle { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--cl-line); background: transparent; color: var(--cl-ink-2); font-size: 12.5px; cursor: pointer; }
@@ -627,12 +621,14 @@ window.__ModuleLoader__.load({
       .cl-page-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; margin-top: 8px; align-items: start; }
       .cl-page-split .cl-rev-editor { min-height: 320px; }
       .cl-page-preview { max-height: 420px; overflow: auto; margin: 0; }
-      @container (max-width: 900px) { .cl-page-split { grid-template-columns: minmax(0, 1fr); } }
-      .cl-root { container-type: inline-size; }
-      @container (max-width: 900px) { .cl-kanban { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-      @container (max-width: 620px) { .cl-kanban { grid-template-columns: 1fr; } }
-      @container (max-width: 640px) { .cl-stat-row { grid-template-columns: 1fr; } }
-      @container (max-width: 640px) { .cl-h1 { font-size: 24px; } }
+      .cl-wb-mid .cl-rail { width: 178px; padding: 14px 10px 10px; }
+      .cl-wb-mid .cl-main { padding: 22px 24px 40px; }
+      .cl-wb-mid .cl-main-inner { max-width: none; }
+      .cl-wb-mid .cl-nav button { font-size: 12px; padding: 6px 8px; }
+      .cl-wb-mid .cl-header { flex-wrap: wrap; }
+      .cl-wb-wide .cl-header { flex-wrap: wrap; }
+      @media (max-width: 940px) { .cl-kanban { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+      @media (max-width: 760px) { .cl-page-split { grid-template-columns: minmax(0, 1fr); } }
       .cl-bars { display: flex; align-items: flex-end; gap: 10px; height: 108px; margin: 6px 0 2px; }
       .cl-bars > div { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 5px; min-width: 0; }
       .cl-bars i {
@@ -1919,11 +1915,7 @@ window.__ModuleLoader__.load({
     let bgKey = 0;
     function Workbench({ openView, variant, sessionId }) {
       useLangTick();
-      const [width, setWidth] = useState(0);
-      const sidebar = variant === "sidebar";
-      const compact = sidebar || (width > 0 && width < 760);
-      const mid = !compact && width > 0 && width < 1040;
-      const narrow = compact;
+      const narrow = variant === "sidebar";
       const { project, following, state, toast, load, onCopy } = useLearningState(sessionId);
       const enableHere = async () => {
         const session = readSession();
@@ -1953,6 +1945,7 @@ window.__ModuleLoader__.load({
         if ((next === "zh" || next === "en") && next !== LANG) setLang(next, { persist: false });
       }, [data?.ui?.language]);
       const rootRef = useRef(null);
+      const [width, setWidth] = useState(0);
       useEffect(() => {
         const el = rootRef.current;
         if (!el || typeof ResizeObserver === "undefined") return undefined;
@@ -1964,46 +1957,8 @@ window.__ModuleLoader__.load({
         setWidth(Math.round(el.getBoundingClientRect().width));
         return () => ro.disconnect();
       }, []);
-      // 视图铺满：几何仍按视口推算（宿主的 view 容器可能是零高度），
-      // 但用 ResizeObserver 观察容器矩形，左栏折叠/右栏开合时立即重算。
-      useEffect(() => {
-        const el = rootRef.current;
-        if (!el || sidebar) return undefined;
-        const host = el.parentElement;
-        if (!host) return undefined;
-        let raf = 0;
-        const apply = () => {
-          raf = 0;
-          const r = host.getBoundingClientRect();
-          const left = Math.max(0, r.left);
-          const top = Math.max(0, r.top);
-          const rightGap = Math.max(0, window.innerWidth - Math.max(r.right, left));
-          el.style.position = "fixed";
-          el.style.left = left + "px";
-          el.style.top = top + "px";
-          el.style.width = Math.max(320, window.innerWidth - left - rightGap) + "px";
-          el.style.height = Math.max(320, window.innerHeight - top) + "px";
-          el.style.zIndex = "30";
-          el.style.borderRadius = "0";
-        };
-        const schedule = () => { if (!raf) raf = requestAnimationFrame(apply); };
-        apply();
-        const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(schedule);
-        ro?.observe(host);
-        window.addEventListener("resize", schedule);
-        return () => {
-          if (raf) cancelAnimationFrame(raf);
-          ro?.disconnect();
-          window.removeEventListener("resize", schedule);
-          el.style.position = "";
-          el.style.left = "";
-          el.style.top = "";
-          el.style.width = "";
-          el.style.height = "";
-          el.style.zIndex = "";
-          el.style.borderRadius = "";
-        };
-      }, []);
+      const compact = narrow || (width > 0 && width < 760);
+      const mid = !compact && width > 0 && width < 1040;
       useEffect(() => {
         const want = Boolean(data?.ui?.background);
         const savedAt = Number(data?.ui?.backgroundSavedAt ?? 0);
@@ -2028,6 +1983,44 @@ window.__ModuleLoader__.load({
           })
           .catch((error) => uiLog("bg-fail", String(error && error.message ? error.message : error)));
       }, [data?.ui?.background, data?.ui?.backgroundSavedAt, bgTick]);
+      useEffect(() => {
+        const el = rootRef.current;
+        // 只有会话顶部 tab（传 openView）需要铺满；左侧主面板与右侧栏面板走各自容器的正常布局。
+        if (!el || narrow || !openView) return;
+        const r = el.getBoundingClientRect();
+        const left = r.left;
+        const top = r.top;
+        const rightGap = window.innerWidth - r.right;
+        const applySize = () => {
+          el.style.position = "fixed";
+          el.style.left = left + "px";
+          el.style.top = top + "px";
+          el.style.width = Math.max(320, window.innerWidth - left - rightGap) + "px";
+          el.style.height = Math.max(320, window.innerHeight - top) + "px";
+          el.style.zIndex = "30";
+          el.style.borderRadius = "0";
+        };
+        const host = el.parentElement;
+        applySize();
+        window.addEventListener("resize", applySize);
+        let raf = 0;
+        const schedule = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; applySize(); }); };
+        const ro = typeof ResizeObserver === "undefined" || !host ? null : new ResizeObserver(schedule);
+        if (ro && host) ro.observe(host);
+        uiLog("cover", JSON.stringify({ left, top, rightGap }));
+        return () => {
+          if (raf) cancelAnimationFrame(raf);
+          if (ro) ro.disconnect();
+          window.removeEventListener("resize", applySize);
+          el.style.position = "";
+          el.style.left = "";
+          el.style.top = "";
+          el.style.width = "";
+          el.style.height = "";
+          el.style.zIndex = "";
+          el.style.borderRadius = "";
+        };
+      }, [narrow, openView]);
       useEffect(() => {
         const el = rootRef.current;
         if (!el) return;
@@ -2058,7 +2051,7 @@ window.__ModuleLoader__.load({
         "div",
         { className: "cl-root cl-workbench" + (compact ? " cl-wb-narrow" : mid ? " cl-wb-mid" : " cl-wb-wide"), ref: rootRef, ...themeProps(data?.ui, bgBlobUrl).attrs, style: themeProps(data?.ui, bgBlobUrl).style },
         h("style", null, CSS),
-        narrow
+        compact
           ? h("div", { className: "cl-wb-top" },
               h("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" } },
                 h(Lockup),
@@ -2104,7 +2097,7 @@ window.__ModuleLoader__.load({
           h(
             "div",
             { className: "cl-main-inner" },
-            narrow ? null : h(
+            compact ? null : h(
               "div",
               { className: "cl-header" },
               h("div", null,
