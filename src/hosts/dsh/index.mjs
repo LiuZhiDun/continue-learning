@@ -35,7 +35,7 @@ export const inject = ["tools", "systemPrompt"];
 const PROMPT_TEXT = `学习协议（continue-learning）：
 - 学习相关请求一律走 cl_* 工具，不要自己编造卡片、到期时间或统计数字。
 - 入口就在对话里：用户用任何「想学」的说法（开始学习、继续学、过一遍、复习一下、来几张、考考我、带我过一过……）就直接开始，不问「是否学习」，也不要让用户复制任何指令。
-- 开场：先 cl_today（带 project）看今日安排（到期/新卡/预算/分钟/连续天数），再按它的建议开始；没有目标且用户说「想学 X」时，先调 cl_goal（不带参数）拿到 ask.questions，用 ask_user_question 原样逐条问，不改写、不合并、不增减；拿到答案后把 title/outcome/weeklyMinutes/target/when 传给 cl_goal 落库；「现在到哪一步」单独用 cl_diagnose 问。
+- 开场：先 cl_today（带 project）看今日安排（到期/新卡/预算/分钟/连续天数），再按它的建议开始；没有目标且用户说「想学 X」时，先调 cl_goal（不带参数）拿到 ask.questions，用 ask_user_question 原样逐条问（question 与 options 照搬，允许用户自填），不改写、不合并、不增减；拿到答案后把 title/outcome/weeklyMinutes/target/when 传给 cl_goal 落库；「现在到哪一步」单独用 cl_diagnose 问。
 - 开课：路径还空且用户要学新主题时，先 cl_diagnose 问「现在到哪一步」（从零 / 有点基础 / 直接验证），再按它给的建议路径用 cl_plan 落成单元；用户不想建计划就直接开一轮。
 - 开始：cl_today 后按建议出卡。到期 >0 时问「今天过几张：3 / 8 / 1 张深聊」；空库时从最近聊的内容建卡。
 - 判分姿态：先复述用户的意思（「你说的 X 是…吗」）再给差距；定义不清就追问定义；不确定就说不确定，不编造「你应该记得」。
@@ -178,7 +178,9 @@ function renderQueue(args, value) {
   const freshQuota = fresh.quotaLeft ?? value.newQuota ?? 0;
   const streak = value.streak?.days ? `\n连续 ${value.streak.days} 天` : "";
   const ask = Array.isArray(value.ask?.questions) && value.ask.questions.length
-    ? `\n\n请按顺序原样提问：\n${value.ask.questions.map((item, index) => `${index + 1}. ${item.question}`).join("\n")}`
+    ? `\n\n请按顺序原样提问（可带选项，允许自填）：\n${value.ask.questions
+        .map((item, index) => `${index + 1}. ${item.question}${Array.isArray(item.options) && item.options.length ? `\n   选项：${item.options.join(" / ")}` : ""}`)
+        .join("\n")}`
     : "";
   return text(
     `## 今天\n到期 **${due.total ?? 0}** 张${due.overdue ? `（其中逾 ${due.overdue}）` : ""} · 还可学 **${freshQuota}** 张新卡\n今天已完成 ${value.todayDone ?? 0} 张${streak}${goal}${ask}`,
@@ -369,11 +371,38 @@ function withRouteLog(name, fn) {
 }
 
 const GOAL_QUESTIONS = [
-  { id: "title", question: "这次想学什么？说具体一点，比如「Agent 的基本概念与原理」。", required: true, maxLength: 80 },
-  { id: "outcome", question: "学完之后，你希望能做到什么？一句话就行。", required: true, maxLength: 200 },
-  { id: "target", question: "有没有截止时间？没有就说「没有」，例如 2026-03-01。", required: false },
-  { id: "weeklyMinutes", question: "每周大概能投入多少分钟？（15–1400，例如 180）", required: true },
-  { id: "when", question: "你一般什么时候学？例如「工作日晚 8 点」；不想说就跳过。", required: false },
+  {
+    id: "title",
+    question: "这次想学什么？说具体一点。",
+    required: true,
+    maxLength: 80,
+    options: ["Agent 的基本概念与原理", "用框架搭一个 Agent", "多智能体与工程化", "工作里用 Agent 提效"],
+  },
+  {
+    id: "outcome",
+    question: "学完之后，你希望能做到什么？",
+    required: true,
+    maxLength: 200,
+    options: ["能讲清楚核心概念", "能独立搭一个小 Agent", "能在工作里用起来", "能判断方案是否靠谱"],
+  },
+  {
+    id: "target",
+    question: "有没有截止时间？",
+    required: false,
+    options: ["没有截止", "1 个月内", "3 个月内", "半年内"],
+  },
+  {
+    id: "weeklyMinutes",
+    question: "每周大概能投入多少分钟？",
+    required: true,
+    options: ["约 60 分钟", "约 120 分钟", "约 300 分钟", "600 分钟以上"],
+  },
+  {
+    id: "when",
+    question: "你一般什么时候学？",
+    required: false,
+    options: ["工作日晚 8 点", "早上", "周末", "不确定"],
+  },
 ];
 
 function registerTools(sctx, service) {
