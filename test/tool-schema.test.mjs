@@ -132,3 +132,14 @@ test("独立编辑窗口与可收起侧栏（D21/D22）", () => {
   assert.match(client, /\.cl-rail-mini \{/, "缺少侧栏收起后的窄条样式");
   assert.match(client, /event\.key === "Escape"/, "独立窗口缺少 Esc 关闭");
 });
+
+test("独立窗口支持富文本编辑，随包 vendor 齐全（D23）", () => {
+  const client = fs.readFileSync(path.join(here, "..", "client.js"), "utf8");
+  assert.match(client, /function RichText\(/);
+  assert.match(client, /function RichToolbar\(/);
+  assert.match(client, /htmlToMarkdown/);
+  assert.match(client, /turndown-plugin-gfm\.js/);
+  assert.ok(source.includes('"turndown.js"'), "宿主 vendor 白名单缺少 turndown.js");
+  assert.ok(fs.existsSync(path.join(here, "..", "assets", "vendor", "turndown.js")), "缺少随包 turndown.js");
+  assert.ok(fs.existsSync(path.join(here, "..", "assets", "vendor", "turndown-plugin-gfm.js")), "缺少随包 GFM 插件");
+});

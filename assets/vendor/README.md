@@ -7,7 +7,11 @@
 | --- | --- | --- | --- |
 | `markdown-it.min.js` | 14.1.0 | MIT（见 `markdown-it.LICENSE`） | 123618 B |
 | `mermaid.min.js` | 10.9.1 | MIT（见 `mermaid.LICENSE`） | 3335717 B |
+| `turndown.js` | 7.2.0 | MIT（见 `turndown.LICENSE`） | 26759 B |
+| `turndown-plugin-gfm.js` | 1.0.2 | MIT（见 `turndown-plugin-gfm.LICENSE`） | 4191 B |
 
-升级方式：`npm i --registry=https://registry.npmmirror.com markdown-it@<ver> mermaid@<ver>`，
-把 `dist/markdown-it.min.js`、`dist/mermaid.min.js` 与各自 `LICENSE` 复制到本目录，更新本表与
-`docs/DESIGN.md` 的渲染说明。
+用途：`markdown-it` 负责 Markdown → HTML 渲染；`mermaid` 把 ` ```mermaid ` 画成 SVG；
+`turndown`（+ GFM 插件）负责富文本编辑器里的 HTML → Markdown 回写。
+
+升级方式：`npm i --registry=https://registry.npmmirror.com markdown-it@<ver> mermaid@<ver> turndown@<ver> turndown-plugin-gfm@<ver>`，
+把对应 `dist/*.js` 与各自 `LICENSE` 复制到本目录，更新本表与 `docs/DESIGN.md` 的渲染说明。
