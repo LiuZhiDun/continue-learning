@@ -1964,7 +1964,8 @@ window.__ModuleLoader__.load({
         setWidth(Math.round(el.getBoundingClientRect().width));
         return () => ro.disconnect();
       }, []);
-      // 视图铺满：跟随宿主容器（左栏折叠、右栏开合都会改变容器尺寸）。
+      // 视图铺满：几何仍按视口推算（宿主的 view 容器可能是零高度），
+      // 但用 ResizeObserver 观察容器矩形，左栏折叠/右栏开合时立即重算。
       useEffect(() => {
         const el = rootRef.current;
         if (!el || sidebar) return undefined;
@@ -1974,12 +1975,14 @@ window.__ModuleLoader__.load({
         const apply = () => {
           raf = 0;
           const r = host.getBoundingClientRect();
-          if (!r.width || !r.height) return;
+          const left = Math.max(0, r.left);
+          const top = Math.max(0, r.top);
+          const rightGap = Math.max(0, window.innerWidth - Math.max(r.right, left));
           el.style.position = "fixed";
-          el.style.left = r.left + "px";
-          el.style.top = r.top + "px";
-          el.style.width = r.width + "px";
-          el.style.height = r.height + "px";
+          el.style.left = left + "px";
+          el.style.top = top + "px";
+          el.style.width = Math.max(320, window.innerWidth - left - rightGap) + "px";
+          el.style.height = Math.max(320, window.innerHeight - top) + "px";
           el.style.zIndex = "30";
           el.style.borderRadius = "0";
         };
@@ -1988,12 +1991,10 @@ window.__ModuleLoader__.load({
         const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(schedule);
         ro?.observe(host);
         window.addEventListener("resize", schedule);
-        window.addEventListener("scroll", schedule, true);
         return () => {
           if (raf) cancelAnimationFrame(raf);
           ro?.disconnect();
           window.removeEventListener("resize", schedule);
-          window.removeEventListener("scroll", schedule, true);
           el.style.position = "";
           el.style.left = "";
           el.style.top = "";
