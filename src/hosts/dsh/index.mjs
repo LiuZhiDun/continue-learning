@@ -260,6 +260,38 @@ function renderFinish(args, value) {
   return text(`## 收尾\n这轮过了 **${value.reviewed}** 张${weak}\n\n${value.seed}${next}`);
 }
 
+/** 会话内卡片：阶段回顾（M5）。 */
+function renderStage(args, value) {
+  const streak = value.streak?.current ?? 0;
+  const lines = [`## 阶段回顾（近 ${value.windowDays ?? 14} 天）`];
+  lines.push(`- 复习 ${value.reviewed ?? 0} 张 · 连续 ${streak} 天`);
+  if (value.units?.total) lines.push(`- 单元进度 ${value.units.done ?? 0}/${value.units.total}`);
+  if (value.goal?.title) {
+    const left = value.goal.daysLeft != null ? `还剩 ${value.goal.daysLeft} 天` : "未设截止";
+    lines.push(`- 目标：**${value.goal.title}** · ${left}`);
+  }
+  if (value.weakest?.length) {
+    lines.push("", "**最常卡住的两个点**");
+    for (const item of value.weakest) {
+      const recalled = Math.round(((item.passRate ?? 0) * (item.tries ?? 0)) / 100);
+      lines.push(`- 《${item.front}》——${item.tries} 次里想起来了 ${recalled} 次`);
+    }
+  } else {
+    lines.push("", "最近没有反复卡住的卡。");
+  }
+  lines.push("", `下一步：${value.next ?? "过一遍到期卡"}`);
+  return text(lines.join("\n"));
+}
+
+/** 会话内卡片：自学闭环自检（M5）。 */
+function renderLoop(args, value) {
+  const lines = [value.complete ? "## 自学闭环：九步都走过了" : "## 自学闭环：还差几步"];
+  for (const stage of value.stages ?? []) lines.push(`- ${stage.done ? "✅" : "⬜"} ${stage.label}`);
+  const next = value.next ?? null;
+  lines.push("", next?.label ? `下一步：${next.label}——${next.hint ?? ""}` : "闭环九步都走过了，接下来按自己的节奏继续就行。");
+  return text(lines.join("\n"));
+}
+
 /** ctx.inject/effect 的返回值可能是单个 disposer 或数组，统一调用。 */
 function runDisposer(value) {
   if (typeof value === "function") value();
@@ -600,7 +632,7 @@ function registerTools(sctx, service) {
       parameters: {
         project: { type: "string", description: "项目名；省略时按会话/工作区解析。" },
       },
-      output: { schema: { type: "object", additionalProperties: true }, render: renderQueue },
+      output: { schema: { type: "object", additionalProperties: true }, render: renderStage },
       async execute(args, exec) {
         try {
           const { store } = await service.ready(exec);
@@ -628,7 +660,7 @@ function registerTools(sctx, service) {
       parameters: {
         project: { type: "string", description: "项目名；省略时按会话/工作区解析。" },
       },
-      output: { schema: { type: "object", additionalProperties: true }, render: renderQueue },
+      output: { schema: { type: "object", additionalProperties: true }, render: renderLoop },
       async execute(args, exec) {
         try {
           const { store } = await service.ready(exec);

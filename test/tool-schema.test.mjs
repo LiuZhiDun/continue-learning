@@ -53,3 +53,12 @@ test("40 个 cl_* 工具都注册了", () => {
   const names = new Set([...source.matchAll(/name:\s*"(cl_[a-z_]+)"/g)].map((m) => m[1]));
   assert.equal(names.size, 40, `实际 ${names.size} 个：${[...names].join(",")}`);
 });
+
+test("renderQueue 只用在对得上的工具上", () => {
+  const chunks = source.split(/name:\s*"(cl_[a-z_]+)"/);
+  const users = [];
+  for (let i = 1; i < chunks.length; i += 2) {
+    if (/render:\s*renderQueue/.test(chunks[i + 1] ?? "")) users.push(chunks[i]);
+  }
+  assert.deepEqual(users.sort(), ["cl_goal", "cl_review_queue", "cl_today"]);
+});
