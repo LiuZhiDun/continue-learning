@@ -77,13 +77,14 @@ export function buildToday(store, opts = {}) {
   const startToday = startOfDay(dayKey(now, dayStartHour), dayStartHour);
   const overdue = dueCards.filter((card) => toDate(card.due) < startToday).length;
   const newQuota = Math.max(0, newPerDay - introducedToday(store, now, dayStartHour));
+  const newAvailable = cards.filter((card) => card.state === "new").length;
   const reviewedToday = reviewsOnDay(store, now, dayStartHour).length;
   const remainingCap = Math.max(0, dailyCap - reviewedToday);
 
   const goal = store.config.goals ?? null;
   const weeklyMinutes = Number(goal?.weeklyMinutes ?? 0);
   const budgetMinutes = weeklyMinutes > 0 ? Math.max(5, Math.round(weeklyMinutes / 7)) : 15;
-  const planned = Math.min(dueCards.length + newQuota, remainingCap);
+  const planned = Math.min(dueCards.length + Math.min(newQuota, newAvailable), remainingCap);
   const minutes = planned === 0 ? 0 : Math.max(3, Math.min(budgetMinutes, planned * 2));
 
   const parts = [];
@@ -101,6 +102,7 @@ export function buildToday(store, opts = {}) {
   return {
     due: { total: dueCards.length, overdue },
     newQuota,
+    newAvailable,
     dailyCap,
     reviewedToday,
     planned,
