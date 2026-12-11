@@ -813,7 +813,7 @@ function registerTools(sctx, service) {
           }
           const page = draftPage(store, {
             title: args.title,
-            slug: slugify(args.title) || `capture-${Date.now().toString(36)}`,
+            slug: slugify(args.title),
             body: args.body ?? "",
             kind: "concept",
             project,
@@ -1133,6 +1133,7 @@ function registerTools(sctx, service) {
           const { store } = await service.ready(exec);
           const root = args.root ? path.resolve(args.root) : null;
           const limit = Math.min(200, Math.max(1, args.limit ?? 100));
+          const FILE_KINDS = new Set(["note", "loose", "problem"]);
           const cards = store
             .listCards()
             .filter((card) => (args.project === undefined ? true : (card.project ?? null) === (args.project || null)))
@@ -1141,6 +1142,10 @@ function registerTools(sctx, service) {
           const results = [];
           for (const card of cards) {
             const ref = String(card.source.ref);
+            if (!FILE_KINDS.has(card.source.kind)) {
+              results.push({ cardId: card.id, ref, kind: card.source.kind, status: "skipped", reason: "非文件来源，不做失效检查" });
+              continue;
+            }
             const file = path.isAbsolute(ref) ? ref : root ? path.resolve(root, ref) : null;
             if (!file) {
               results.push({ cardId: card.id, ref, status: "unresolved", reason: "相对路径需要 root" });

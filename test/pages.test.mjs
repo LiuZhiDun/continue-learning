@@ -16,9 +16,12 @@ test("起草 → 发布需确认 → 发布后可搜到", async () => {
   assert.equal(found.total, 1);
 });
 
-test("中文标题需要显式 slug；重复 slug 冲突", async () => {
+test("中文标题自动得到稳定 slug；重复 slug 冲突", async () => {
   const { store } = await tempStore();
-  assert.throws(() => draftPage(store, { title: "中文标题", project: "p1", body: "x" }), /E_VALIDATE/);
+  // 中文标题不再报错：ASCII 弱 slug 退化为稳定短哈希，同一标题永远同一个 slug。
+  const zh = draftPage(store, { title: "中文标题", project: "p1", body: "x" });
+  assert.match(zh.slug, /^p-[0-9a-f]{8}$/);
+  assert.throws(() => draftPage(store, { title: "中文标题", project: "p1", body: "y" }), /E_CONFLICT/);
   const a = draftPage(store, { title: "A", slug: "rag", project: "p1", body: "1" });
   reviewPage(store, { id: a.id, action: "publish", confirm: true });
   assert.throws(

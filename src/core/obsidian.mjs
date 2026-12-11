@@ -24,6 +24,14 @@ export function parseObsidianFlashcards({ dir, limit = MAX_CANDIDATES } = {}) {
     .filter((name) => name.toLowerCase().endsWith(".md"))
     .slice(0, 200);
   const candidates = [];
+  const usedLines = new Set();
+  const seen = new Set();
+  const push = (item) => {
+    const key = `${item.source.ref}|${item.front}|${item.back}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    candidates.push(item);
+  };
   for (const name of files) {
     const file = path.join(root, name);
     const title = name.replace(/\.md$/i, "");
@@ -33,8 +41,8 @@ export function parseObsidianFlashcards({ dir, limit = MAX_CANDIDATES } = {}) {
       const line = lines[i].trim();
       // 1) `问题::答案`
       const inline = line.match(/^(.{1,200}?)::(.{1,500})$/);
-      if (inline && !line.startsWith("http")) {
-        candidates.push({
+      if (inline && !line.startsWith("http") && !usedLines.has(i)) {
+        push({
           front: inline[1].trim(),
           back: inline[2].trim(),
           source: { kind: "note", ref: path.relative(root, file), title },
@@ -51,9 +59,12 @@ export function parseObsidianFlashcards({ dir, limit = MAX_CANDIDATES } = {}) {
           if (!next || next.startsWith("#") || /^https?:/.test(next)) break;
           rest.push(next);
         }
-        candidates.push({
-          front: front.trim(),
-          back: rest.join(" ").slice(0, 500),
+        const frontText = front.trim();
+        const split = frontText.match(/^(.{1,200}?)::(.{1,500})$/);
+        usedLines.add(start);
+        push({
+          front: split ? split[1].trim() : frontText,
+          back: (split ? split[2].trim() : rest.join(" ")).slice(0, 500),
           source: { kind: "note", ref: path.relative(root, file), title },
         });
       }

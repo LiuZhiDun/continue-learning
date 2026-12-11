@@ -16,11 +16,18 @@ const WIKILINK = /\[\[([^\]|#]{1,80})\]\]/g;
 
 /** @param {string} title */
 export function slugify(title) {
-  const slug = String(title ?? "")
+  const raw = String(title ?? "").trim();
+  const slug = raw
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "")
     .slice(0, 80);
+  // 中文/纯符号标题会只剩一两个字母（如「T 冒烟页一」→ t）：这种弱 slug 不承载信息，
+  // 改成稳定的短哈希，至少同一标题永远得到同一个 slug、且不会退化成单字母。
+  if (slug.length < 3) {
+    const digest = crypto.createHash("sha1").update(raw || "page").digest("hex").slice(0, 8);
+    return `p-${digest}`;
+  }
   return slug;
 }
 
@@ -643,6 +650,7 @@ export function graphMermaid(store, { project } = {}) {
   }
   for (const page of pages) {
     for (const link of resolveLinks(store, page)) {
+      if (link.slug === page.slug) continue;
       if (link.pageId) lines.push(`  ${nodeId(page.slug)} --> ${nodeId(link.slug)}`);
       else if (bySlug.has(link.slug)) lines.push(`  ${nodeId(page.slug)} --> ${nodeId(link.slug)}`);
       else lines.push(`  ${nodeId(page.slug)} -.-> ${nodeId(link.slug)}["${link.slug}（未解析）"]`);
