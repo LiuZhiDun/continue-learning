@@ -128,25 +128,27 @@ test("面板只读：编辑/保存/发布/导入端点都已移除（D21/D24）"
   assert.ok(!client.includes("全屏编辑"), "编辑入口应已移除");
 });
 
-test("工作区开关在客户端拿不到 cwd 时按会话反查（D25）", () => {
+test("工作区开关在客户端拿不到 cwd 时按会话反查（D25/D35）", () => {
   const client = fs.readFileSync(path.join(here, "..", "client.js"), "utf8");
   const src = fs.readFileSync(path.join(here, "..", "src", "hosts", "dsh", "index.mjs"), "utf8");
   assert.match(client, /JSON\.stringify\(\{ cwd, sessionId: sessionId \?\? null, enabled: next \}\)/, "开关请求应带 sessionId 兜底");
   assert.match(client, /if \(!cwdRef\.current && !sidRef\.current\) return null;/, "有 sessionId 时就应显示开关");
-  assert.match(src, /const entry = await resolveEntry\(\{ cwd: null, sessionId, init: false \}\)/, "宿主 toggle 应按 sessionId 反查工作区");
+  assert.match(src, /const context = await resolveContext\(body, \{ init: false, allowActivityFallback: true \}\)/, "宿主 toggle 应走唯一的 resolveContext");
 });
 
-test("状态目录当 cwd 上传时还原成工作区，且会话绑定优先于 cwd（D33）", () => {
+test("状态目录当 cwd 上传时还原成工作区，且会话绑定优先于 cwd（D33/D35）", () => {
   const src = fs.readFileSync(path.join(here, "..", "src", "hosts", "dsh", "index.mjs"), "utf8");
-  assert.ok(src.includes("const workspaceCwdOf = (dir) =>"), "宿主应把 …/.continue-learning 还原成工作区根");
-  assert.ok(src.includes("if (cwd) cwd = workspaceCwdOf(cwd);"), "入口与 toggle 都应归一化 cwd");
-  assert.ok(src.includes("const bound = sessionIdFromClient"), "会话已绑定时不应被 cwd 的关闭状态挡掉");
+  const core = fs.readFileSync(path.join(here, "..", "src", "core", "workspace-resolve.mjs"), "utf8");
+  assert.match(core, /export function normalizeWorkspaceCwd/, "单一判定里应把 …/.continue-learning 还原成工作区根");
+  assert.ok(src.includes("findBoundCwd"), "入口应能按会话绑定找到工作区");
+  assert.ok(src.includes("resolveWorkspaceTarget"), "入口应统一走 workspace-resolve 判定");
+  assert.match(src, /workspace: workspaceView/, "状态接口应回传判定结果，供客户端统一读取");
 });
 
 test("关闭工作区后面板回到默认布局（D34）", () => {
   const src = fs.readFileSync(path.join(here, "..", "src", "hosts", "dsh", "index.mjs"), "utf8");
   const client = fs.readFileSync(path.join(here, "..", "client.js"), "utf8");
-  assert.ok(src.includes("const sameAsClosed = boundDir !== null && boundDir === workspaceCwdOf(cwdFromClient);"), "关闭就是本会话绑定工作区时应以关闭为准");
+  assert.match(src, /target\.reason === "closed"/, "关闭时不应把工作区当成启用");
   assert.ok(client.includes("const fullView = variant === \"view\" && data?.enabled !== false;"), "未启用时不应占满会话视图");
 });
 

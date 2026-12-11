@@ -8,7 +8,8 @@ import { defineTool } from "@deepseek-ai/dsh-tools";
 import { ClError, ERROR_CODES, normalizeProject } from "../../contracts.mjs";
 import { resolveStateDir, ensureStateDir, defaultArtifactsDir, setConfigValue, SETTINGS_SPEC, assertWritable } from "../../core/config.mjs";
 import { openStore } from "../../core/store.mjs";
-import { readLastProject, rememberLastProject, readGlobal, updateGlobal, readGlobalBackground, saveGlobalBackground, clearGlobalBackground, getWorkspaceEnabled, setWorkspaceEnabled, globalStateDir } from "../../core/config.mjs";
+import { resolveWorkspaceTarget } from "../../core/workspace-resolve.mjs";
+import { readLastProject, rememberLastProject, readGlobal, updateGlobal, readGlobalBackground, saveGlobalBackground, clearGlobalBackground, setWorkspaceEnabled, globalStateDir } from "../../core/config.mjs";
 import { addCards, rescheduleCards } from "../../core/cards.mjs";
 import { createScheduler } from "../../core/fsrs.mjs";
 import { exportState, importState } from "../../core/transfer.mjs";
@@ -1653,52 +1654,55 @@ function registerUiRoute(sctx, service) {
     // 绝不跨工作区兜底，避免新会话显示上一个工作区的项目。
     // 客户端可能把状态目录（…/.continue-learning）当工作区 cwd 传上来：统一还原成工作区根，
     // 否则会把状态目录登记成独立工作区，并生成嵌套的 .continue-learning。
-    const workspaceCwdOf = (dir) => {
-      const resolved = path.resolve(String(dir));
-      return path.basename(resolved) === ".continue-learning" ? path.dirname(resolved) : resolved;
+    // 单一判定：所有「会话/工作区/启用状态」的决策都走 workspace-resolve，不在路由里各写一套。
+
+    const findBoundCwd = async (sessionId) => {
+      if (!sessionId) return null;
+      for (const entry of service.stores().values()) {
+        try {
+          if (entry.store.scopeProject(sessionId)) return path.resolve(entry.cwd ?? entry.store?.dir ?? "");
+        } catch {
+          /* 单个目录读失败不影响其它候选 */
+        }
+      }
+      // 宿主重启后内存 stores 为空：只在已启用工作区里按会话绑定反查。
+      try {
+        const registry = readGlobal().workspaces ?? {};
+        for (const [dir, meta] of Object.entries(registry)) {
+          if (meta?.enabled !== true) continue;
+          try {
+            const entry = await service.readyWithCwd(dir, { init: false });
+            if (entry && entry.store.scopeProject(sessionId)) return path.resolve(entry.cwd ?? entry.store?.dir ?? dir);
+          } catch {
+            /* 单个工作区读不到不影响其它候选 */
+          }
+        }
+      } catch {
+        /* 全局登记读失败按无绑定处理 */
+      }
+      return null;
     };
 
-    const resolveEntry = async ({ cwd = null, sessionId = null, init = false }) => {
-      if (cwd) cwd = workspaceCwdOf(cwd);
-      if (cwd) {
-        try {
-          const entry = await service.readyWithCwd(cwd, { init: false });
-          if (entry) return entry;
-        } catch {
-          /* 目录不存在时按无工作区处理 */
-        }
-      }
-      if (sessionId) {
-        for (const entry of service.stores().values()) {
-          try {
-            if (entry.store.scopeProject(sessionId)) return entry;
-          } catch {
-            /* 单个目录读失败不影响其它候选 */
-          }
-        }
-        // 宿主重启后内存里的 stores 是空的，但该会话可能早已绑定过某个工作区：
-        // 只在「已启用且有状态目录」的工作区里按会话绑定反查，不跨未绑定工作区兜底。
-        try {
-          const registry = readGlobal().workspaces ?? {};
-          for (const [dir, meta] of Object.entries(registry)) {
-            if (meta?.enabled !== true) continue;
-            try {
-              const entry = await service.readyWithCwd(dir, { init: false });
-              if (entry && entry.store.scopeProject(sessionId)) return entry;
-            } catch {
-              /* 单个工作区读不到不影响其它候选 */
-            }
-          }
-        } catch {
-          /* 全局登记读失败按无工作区处理 */
-        }
-      }
-      if (!init) return null;
+    /**
+     * 所有 UI 路由的唯一入口：返回 { dir, enabled, reason, entry }。
+     * @param {{cwd?: string|null, sessionId?: string|null, project?: string}} body
+     * @param {{init?: boolean, allowActivityFallback?: boolean}} [options]
+     */
+    const resolveContext = async (body, { init = false, allowActivityFallback = false } = {}) => {
+      let rawCwd = typeof body?.cwd === "string" && body.cwd.trim() !== "" ? body.cwd.trim() : null;
+      const sessionId = typeof body?.sessionId === "string" && body.sessionId !== "" ? body.sessionId : null;
+      if (!rawCwd && !sessionId && allowActivityFallback) rawCwd = recentWorkspaceByActivity();
+      const boundDir = await findBoundCwd(sessionId);
+      const target = resolveWorkspaceTarget({ rawCwd, boundDir, registry: readGlobal().workspaces ?? {} });
+      if (!target) return { dir: null, enabled: false, reason: "none", entry: null };
+      if (target.reason === "closed") return { ...target, entry: null };
+      let entry = null;
       try {
-        return await service.readyWithCwd(cwd, { init: true });
+        entry = await service.readyWithCwd(target.dir, { init });
       } catch {
-        return null;
+        entry = null;
       }
+      return { ...target, entry };
     };
 
   // 客户端拿不到 cwd/session（如右栏面板刚挂载）时，用「15 分钟内刚有学习活动」的已启用工作区兜底，避免把面板判成未初始化。
@@ -1728,9 +1732,8 @@ function registerUiRoute(sctx, service) {
   // 客户端会话 cwd 缺失（宿主重启后快照为空）时，按 sessionId 反查已登记工作区；
   // 只在「已启用且有状态目录」的工作区里找，不跨工作区兜底。
   const resolveBodyEntry = async (body, init = true) => {
-    const cwd = typeof body?.cwd === "string" && body.cwd.trim() !== "" ? body.cwd.trim() : null;
-    const sessionId = typeof body?.sessionId === "string" && body.sessionId !== "" ? body.sessionId : null;
-    return await resolveEntry({ cwd, sessionId, init });
+    const context = await resolveContext(body, { init });
+    return context.entry;
   };
 
   // 工作区未初始化时，外观/语言仍应可用：把全局配置一并返回。
@@ -1757,29 +1760,16 @@ function registerUiRoute(sctx, service) {
       const body = await request.json().catch(() => ({}));
       let store;
       let sessions;
-      const cwdFromClient = typeof body?.cwd === "string" && body.cwd.trim() !== "" ? body.cwd.trim() : null;
+      let workspaceView = null;
       try {
-        // 只用客户端给的 cwd，或「确实绑定过本会话」的状态目录；不做宿主级最近工作区兜底。
-        const sessionIdFromClient = typeof body?.sessionId === "string" && body.sessionId !== "" ? body.sessionId : null;
-        // 用户显式关闭过这个工作区：直接返回未启用视图，不初始化、不提示「开始」。
-        // 但会话已绑定到别的工作区时以绑定为准（宿主可能给出别的 cwd，避免面板与开关显示不一致）。
-        if (cwdFromClient && getWorkspaceEnabled(cwdFromClient) === false) {
-          const bound = sessionIdFromClient
-            ? await resolveEntry({ cwd: null, sessionId: sessionIdFromClient, init: false }).catch(() => null)
-            : null;
-          const boundDir = bound ? path.resolve(bound.cwd ?? bound.store?.dir ?? "") : null;
-          // 关闭的就是本会话绑定的那个工作区时以关闭为准；只有 cwd 指向别的工作区才让位给绑定。
-          const sameAsClosed = boundDir !== null && boundDir === workspaceCwdOf(cwdFromClient);
-          if (!bound || sameAsClosed) return json({ ok: true, value: uninitializedView(false) });
-        }
         // 面板刚打开时可能既没有 cwd 也没有 sessionId：用刚活跃的已启用工作区兜底。
-        const fallbackCwd = !cwdFromClient && !sessionIdFromClient ? recentWorkspaceByActivity() : null;
-        const entry = await resolveEntry({ cwd: cwdFromClient ?? fallbackCwd, sessionId: sessionIdFromClient, init: false });
-        if (!entry) {
-          const enabled = cwdFromClient ? getWorkspaceEnabled(cwdFromClient) === true : false;
-          return json({ ok: true, value: uninitializedView(enabled) });
+        const context = await resolveContext(body, { init: false, allowActivityFallback: true });
+        if (!context.dir) return json({ ok: true, value: uninitializedView(false) });
+        if (!context.entry || context.reason === "closed") {
+          return json({ ok: true, value: uninitializedView(context.enabled === true) });
         }
-        ({ store, sessions } = entry);
+        workspaceView = { dir: context.dir, enabled: true, reason: context.reason };
+        ({ store, sessions } = context.entry);
       } catch (error) {
         // 没有工作区时不要抛「参数不合法」，改成可操作的初始化提示。
         if (error?.code === ERROR_CODES.VALIDATE) {
@@ -1848,6 +1838,7 @@ function registerUiRoute(sctx, service) {
         ok: true,
         value: {
           enabled: true,
+          workspace: workspaceView,
           now: localIso(now),
           project,
           scope: { sessionId: typeof body?.sessionId === "string" ? body.sessionId : null, source: scopeSource },
@@ -1968,25 +1959,23 @@ function registerUiRoute(sctx, service) {
   const toggleHandler = async (request) => {
     try {
       const body = await request.json().catch(() => ({}));
-      let cwd = typeof body?.cwd === "string" && body.cwd.trim() !== "" ? body.cwd.trim() : null;
-      const sessionId = typeof body?.sessionId === "string" && body.sessionId !== "" ? body.sessionId : null;
-      if (cwd) cwd = workspaceCwdOf(cwd);
-      if (!cwd && sessionId) {
-        // 宿主重启后客户端可能读不到会话 cwd：按 sessionId 反查已启用工作区，避免开关消失。
-        const entry = await resolveEntry({ cwd: null, sessionId, init: false }).catch(() => null);
-        cwd = entry?.cwd ?? entry?.store?.dir ?? null;
-      }
-      if (!cwd) {
+      const enabled = body?.enabled === true;
+      // 与状态接口共用同一套判定：关的是「解析出来的那个工作区」，不再各自推导。
+      const context = await resolveContext(body, { init: false, allowActivityFallback: true });
+      appendRuntimeLog({ ts: new Date().toISOString(), level: "info", scope: "route", event: "toggle-args", detail: JSON.stringify({ rawCwd: body?.cwd ?? null, dir: context.dir, reason: context.reason, enabled }) });
+      if (!context.dir) {
+        appendRuntimeLog({ ts: new Date().toISOString(), level: "warn", scope: "route", event: "toggle-missing-cwd", detail: JSON.stringify({ hasCwd: !!body?.cwd, hasSession: !!body?.sessionId }) });
         return json({ ok: false, error: { code: ERROR_CODES.VALIDATE, message: "缺少工作区目录（cwd），无法启用或关闭持续学习" } });
       }
-      const enabled = body?.enabled === true;
       if (enabled) {
-        await service.readyWithCwd(cwd, { init: true });
-        setWorkspaceEnabled(cwd, true);
-      } else {
-        setWorkspaceEnabled(cwd, false);
+        try {
+          await service.readyWithCwd(context.dir, { init: true });
+        } catch {
+          /* 目录不可写时由 setWorkspaceEnabled 的统一错误处理兜底 */
+        }
       }
-      return json({ ok: true, value: { cwd, enabled } });
+      setWorkspaceEnabled(context.dir, enabled);
+      return json({ ok: true, value: { cwd: context.dir, enabled, reason: context.reason } });
     } catch (error) {
       return json({ ok: false, error: { code: error?.code ?? "E_INTERNAL", message: error?.message ?? "启停状态保存失败" } });
     }
@@ -2208,7 +2197,7 @@ function registerUiRoute(sctx, service) {
           path: "/api/continue-learning/toggle",
           methods: ["POST"],
           requestBody: "buffered",
-          fetch: toggleHandler,
+          fetch: withRouteLog("toggle", toggleHandler),
         }),
         "continue-learning: toggle route",
       );

@@ -2101,6 +2101,8 @@ window.__ModuleLoader__.load({
       const [busy, setBusy] = useState(false);
       const cwdRef = useRef(null);
       const sidRef = useRef(null);
+      // 状态接口回传的判定结果（D35）：开关点下去就作用在这个目录上，不再自己推导。
+      const dirRef = useRef(null);
       useEffect(() => {
         // 会话快照可能晚于按钮挂载：最多重试 10 次（约 4 秒），拿到 cwd/sessionId 为止。
         let tries = 0;
@@ -2121,7 +2123,10 @@ window.__ModuleLoader__.load({
             body: JSON.stringify({ cwd: session.cwd, sessionId: session.sessionId ?? null }),
           })
             .then((res) => res.json())
-            .then((body) => setEnabled(body?.value?.enabled !== false))
+            .then((body) => {
+              dirRef.current = body?.value?.workspace?.dir ?? null;
+              setEnabled(body?.value?.enabled !== false);
+            })
             .catch(() => setEnabled(false));
         };
         attempt();
@@ -2137,13 +2142,16 @@ window.__ModuleLoader__.load({
         return () => window.removeEventListener("cl-enabled-changed", onEnabled);
       }, []);
       const toggle = async () => {
+        uiLog("toggle-enter", JSON.stringify({ busy, enabled }));
         if (busy) return;
         const session = readSession();
-        const cwd = session.cwd ?? cwdRef.current;
+        const cwd = dirRef.current ?? session.cwd ?? cwdRef.current;
         const sessionId = session.sessionId ?? sidRef.current;
+        uiLog("toggle-resolve", JSON.stringify({ cwd: cwd ?? null, sessionId: sessionId ?? null }));
         if (!cwd && !sessionId) return;
         setBusy(true);
         const next = !enabled;
+        uiLog("toggle-click", JSON.stringify({ cwd: cwd ?? null, sessionId: sessionId ?? null, next }));
         try {
           const res = await fetch("/api/continue-learning/toggle", {
             method: "POST",
@@ -2157,9 +2165,11 @@ window.__ModuleLoader__.load({
             setEnabled(next);
             window.dispatchEvent(new CustomEvent("cl-enabled-changed", { detail: { cwd: resolvedCwd, enabled: next } }));
             window.dispatchEvent(new CustomEvent("cl-refresh"));
+          } else {
+            uiLog("toggle-fail", JSON.stringify({ status: res.status, code: body?.error?.code ?? null, message: body?.error?.message ?? null }));
           }
-        } catch {
-          /* 保持原状态 */
+        } catch (error) {
+          uiLog("toggle-error", String(error && error.message ? error.message : error));
         } finally {
           setBusy(false);
         }
