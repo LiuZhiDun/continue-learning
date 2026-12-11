@@ -605,6 +605,11 @@ window.__ModuleLoader__.load({
       .cl-md-pre { margin: 10px 0; padding: 12px 14px; background: rgba(9, 13, 24, 0.55); border-radius: 10px; overflow: auto; font-size: 12px; line-height: 1.6; }
       .cl-md { color-scheme: dark; }
       .cl-md img { max-width: 100%; border-radius: 10px; display: block; margin: 10px 0; }
+      .cl-md-tablewrap { overflow-x: auto; margin: 12px 0; }
+      .cl-md-table { width: 100%; border-collapse: collapse; font-size: 13px; line-height: 1.55; }
+      .cl-md-table th, .cl-md-table td { border: 1px solid var(--cl-line); padding: 7px 10px; text-align: left; vertical-align: top; }
+      .cl-md-table th { background: var(--cl-inset); font-weight: 600; color: var(--cl-ink); }
+      .cl-md-table tr:nth-child(even) td { background: color-mix(in srgb, var(--cl-inset) 55%, transparent); }
       .cl-md-link { color: var(--cl-accent); }
       .cl-md-wiki { color: var(--cl-accent-2, #9fb2cc); }
       .cl-md code { background: var(--cl-inset); border-radius: 4px; padding: 1px 5px; font-size: 0.92em; }
@@ -1137,6 +1142,10 @@ window.__ModuleLoader__.load({
       return out;
     }
 
+    function splitTableRow(line) {
+      return line.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map((cell) => cell.trim());
+    }
+
     function mdHtml(markdown, cwd) {
       const lines = String(markdown ?? "").replace(/\r\n/g, "\n").split("\n");
       const html = [];
@@ -1145,12 +1154,36 @@ window.__ModuleLoader__.load({
       const closeList = () => {
         if (list) { html.push(`</${list}>`); list = null; }
       };
-      for (const raw of lines) {
+      const isTableStart = (i) => {
+        if (!/^\s*\|/.test(lines[i] ?? "")) return false;
+        const next = (lines[i + 1] ?? "").trim();
+        return /^\|?[\s:|-]+\|?$/.test(next) && next.includes("-");
+      };
+      for (let i = 0; i < lines.length; i += 1) {
+        const raw = lines[i];
         if (inCode) {
           if (/^\s*```/.test(raw)) { html.push("</code></pre>"); inCode = false; } else { html.push(escapeHtml(raw) + "\n"); }
           continue;
         }
         const line = raw.replace(/\s+$/, "");
+        if (isTableStart(i)) {
+          closeList();
+          const header = splitTableRow(lines[i]);
+          i += 1;
+          const rows = [];
+          while (i + 1 < lines.length && /^\s*\|/.test(lines[i + 1])) {
+            rows.push(splitTableRow(lines[i + 1]));
+            i += 1;
+          }
+          html.push(
+            '<div class="cl-md-tablewrap"><table class="cl-md-table"><thead><tr>' +
+            header.map((cell) => `<th>${mdInline(cell, cwd)}</th>`).join("") +
+            '</tr></thead><tbody>' +
+            rows.map((row) => "<tr>" + header.map((_, idx) => `<td>${mdInline(row[idx] ?? "", cwd)}</td>`).join("") + "</tr>").join("") +
+            "</tbody></table></div>",
+          );
+          continue;
+        }
         if (/^\s*```/.test(line)) { closeList(); inCode = true; html.push('<pre class="cl-md-pre"><code>'); continue; }
         if (!line.trim()) { closeList(); continue; }
         const heading = /^(#{1,4})\s+(.*)$/.exec(line);
