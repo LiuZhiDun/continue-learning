@@ -129,6 +129,7 @@ const EN = {
   "拖到这里": "Drop here",
   "修订历史": "Revision history",
   "还没有修订记录。": "No revisions yet.",
+  "与当前版本一致，没有差异。": "No differences from the current version.",
   "对比：所选版本 → 当前": "Diff: selected revision → current",
   "复制恢复指令": "Copy restore prompt",
   "修订 {0}": "Rev {0}",
@@ -1472,11 +1473,13 @@ window.__ModuleLoader__.load({
                                     h("div", { style: { display: "flex", justifyContent: "space-between", gap: 8, fontSize: 12 } },
                                       h("span", null, t("第 {0} 版 · {1}", [entry.revision ?? "?", String(entry.at ?? "").slice(0, 10)])),
                                       h("span", { className: "cl-faint" }, entry.title ?? "")),
-                                    entry.revision === chosen && diff.length
-                                      ? h("div", { className: "cl-diff" }, diff.map((line, index) =>
-                                          h("div", { key: index, className: "cl-diff-line " + (line.kind === "+" ? "add" : line.kind === "-" ? "del" : "") },
-                                            h("span", { className: "cl-diff-mark" }, line.kind === " " ? "" : line.kind),
-                                            h("span", null, line.text || " "))))
+                                    entry.revision === chosen
+                                      ? diff.length
+                                        ? h("div", { className: "cl-diff" }, diff.map((line, index) =>
+                                            h("div", { key: index, className: "cl-diff-line " + (line.kind === "+" ? "add" : line.kind === "-" ? "del" : "") },
+                                              h("span", { className: "cl-diff-mark" }, line.kind === " " ? "" : line.kind),
+                                              h("span", null, line.text || " "))))
+                                        : h("div", { className: "cl-faint", style: { fontSize: 11.5, marginTop: 6 } }, t("与当前版本一致，没有差异。"))
                                       : null))),
                           h("div", { className: "cl-row", style: { marginTop: 8, gap: 8, alignItems: "center" } },
                             h("span", { className: "cl-faint", style: { fontSize: 11 } }, t("对比：所选版本 → 当前")),
