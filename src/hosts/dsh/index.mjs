@@ -1953,7 +1953,13 @@ function registerUiRoute(sctx, service) {
   const toggleHandler = async (request) => {
     try {
       const body = await request.json().catch(() => ({}));
-      const cwd = typeof body?.cwd === "string" && body.cwd.trim() !== "" ? body.cwd.trim() : null;
+      let cwd = typeof body?.cwd === "string" && body.cwd.trim() !== "" ? body.cwd.trim() : null;
+      const sessionId = typeof body?.sessionId === "string" && body.sessionId !== "" ? body.sessionId : null;
+      if (!cwd && sessionId) {
+        // 宿主重启后客户端可能读不到会话 cwd：按 sessionId 反查已启用工作区，避免开关消失。
+        const entry = await resolveEntry({ cwd: null, sessionId, init: false }).catch(() => null);
+        cwd = entry?.cwd ?? entry?.store?.dir ?? null;
+      }
       if (!cwd) {
         return json({ ok: false, error: { code: ERROR_CODES.VALIDATE, message: "缺少工作区目录（cwd），无法启用或关闭持续学习" } });
       }

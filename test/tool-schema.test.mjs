@@ -112,6 +112,22 @@ test("工具错误统一补「为什么/怎么办」提示表", () => {
   }
 });
 
+test("编辑页占满高度且保存/发布有 id 兜底（D21/D24）", () => {
+  const client = fs.readFileSync(path.join(here, "..", "client.js"), "utf8");
+  assert.match(client, /\.cl-page-editor \{ display: flex; flex-direction: column; gap: 8px; height: calc\(100vh - 160px\)/, "编辑页高度应确定，避免 textarea 被压成两行");
+  assert.match(client, /\.cl-editor-body \{ display: flex; gap: 12px; flex: 1 1 auto; min-height: 0; \}/, "编辑页主体应可伸缩且不撑破");
+  assert.match(client, /pages\.find\(\(item\) => item\.slug === slug\)\?\.id/, "保存/发布缺少列表 id 兜底");
+  assert.match(client, /\.cl-mermaid svg \{ max-width: 100%; height: auto; display: block; \}/, "Mermaid 图超出容器时应缩放");
+});
+
+test("工作区开关在客户端拿不到 cwd 时按会话反查（D25）", () => {
+  const client = fs.readFileSync(path.join(here, "..", "client.js"), "utf8");
+  const src = fs.readFileSync(path.join(here, "..", "src", "hosts", "dsh", "index.mjs"), "utf8");
+  assert.match(client, /JSON\.stringify\(\{ cwd, sessionId: sessionId \?\? null, enabled: next \}\)/, "开关请求应带 sessionId 兜底");
+  assert.match(client, /if \(!cwdRef\.current && !sidRef\.current\) return null;/, "有 sessionId 时就应显示开关");
+  assert.match(src, /const entry = await resolveEntry\(\{ cwd: null, sessionId, init: false \}\)/, "宿主 toggle 应按 sessionId 反查工作区");
+});
+
 test("今天已完成读的是 buildToday 的 reviewedToday", () => {
   assert.ok(source.includes("今天已完成 ${value.reviewedToday ?? 0} 张"), "cl_today 渲染字段名与 buildToday 返回不一致");
 });

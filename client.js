@@ -665,18 +665,18 @@ window.__ModuleLoader__.load({
       .cl-rail-mini .cl-rail-toggle { width: 26px; height: 26px; }
       /* 独立编辑窗口：覆盖整个面板的浮层，编辑区不被侧栏挤窄。 */
       /* 编辑页嵌在会话视图里：占满工作台宽度与高度，列表仍可返回。 */
-      .cl-page-editor { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+      .cl-page-editor { display: flex; flex-direction: column; gap: 8px; height: calc(100vh - 160px); min-height: 420px; }
       .cl-main-inner:has(.cl-page-editor) { max-width: none; }
       .cl-editor-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
       .cl-editor-title { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
       .cl-editor-name { font-size: 15px; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-      .cl-editor-body {
-        display: flex; gap: 12px; flex: 1; min-height: 0; min-height: 60vh; height: max(420px, calc(100vh - 280px));
-      }
-      .cl-editor-body > * { flex: 1; min-width: 0; min-height: 0; }
-      .cl-editor-body .cl-page-split { flex: 1; min-height: 0; max-width: none; }
-      .cl-editor-body textarea.cl-rev-editor { height: 100%; resize: none; }
+      .cl-page-editor .cl-seg { align-self: flex-start; }
+      .cl-editor-body { display: flex; gap: 12px; flex: 1 1 auto; min-height: 0; }
+      .cl-editor-body > * { flex: 1 1 0; min-width: 0; min-height: 0; }
+      .cl-editor-body .cl-page-split { flex: 1 1 0; min-height: 0; max-width: none; margin-top: 0; }
+      .cl-editor-body textarea.cl-rev-editor { height: 100%; margin-top: 0; resize: none; }
       .cl-editor-body .cl-md { overflow: auto; padding-right: 6px; }
+      .cl-editor-body .cl-md .cl-mermaid svg { max-width: 100%; height: auto; display: block; }
       .cl-pane { padding: 12px 14px 14px; height: 100%; overflow-y: auto; background: transparent; }
       .cl-pane ::-webkit-scrollbar, .cl-main ::-webkit-scrollbar { width: 8px; }
       .cl-pane ::-webkit-scrollbar-thumb, .cl-main ::-webkit-scrollbar-thumb { background: var(--cl-surface2); border-radius: 4px; }
@@ -1571,7 +1571,11 @@ window.__ModuleLoader__.load({
       };
       const savePage = async (slug) => {
         const info = detail[slug];
-        if (!info?.page?.id) return;
+        const id = info?.page?.id ?? pages.find((item) => item.slug === slug)?.id ?? null;
+        if (!id) {
+          mark(slug, t("正文还没加载完，稍等一下再点「保存草稿」。"));
+          return;
+        }
         const session = readSession();
         setBusy((prev) => ({ ...prev, [slug]: "save" }));
         try {
@@ -1579,10 +1583,10 @@ window.__ModuleLoader__.load({
             cwd: session.cwd,
             sessionId: session.sessionId,
             project: data.project ?? null,
-            id: info.page.id,
-            title: info.page.title,
-            kind: info.page.kind ?? "concept",
-            tags: info.page.tags ?? [],
+            id,
+            title: info?.page?.title ?? pages.find((item) => item.slug === slug)?.title ?? slug,
+            kind: info?.page?.kind ?? "concept",
+            tags: info?.page?.tags ?? [],
             body: draftText[slug] ?? info.page.body ?? "",
           });
           patchDetail(slug, { body: draftText[slug] ?? "", revision: value.page.revision, status: "draft" });
@@ -1598,8 +1602,9 @@ window.__ModuleLoader__.load({
       };
       const publishPage = async (slug) => {
         const info = detail[slug];
-        uiLog("publish-click", JSON.stringify({ slug, hasPage: Boolean(info?.page), id: info?.page?.id ?? null }));
-        if (!info?.page?.id) {
+        const id = info?.page?.id ?? pages.find((item) => item.slug === slug)?.id ?? null;
+        uiLog("publish-click", JSON.stringify({ slug, hasPage: Boolean(info?.page), id }));
+        if (!id) {
           uiLog("publish-no-page", JSON.stringify({ slug, loading: Boolean(info) }));
           mark(slug, t("正文还没加载完，稍等一下再点「发布」。"));
           return;
@@ -1610,7 +1615,7 @@ window.__ModuleLoader__.load({
           await postJson("/api/continue-learning/page-publish", {
             cwd: session.cwd,
             sessionId: session.sessionId,
-            id: info.page.id,
+            id,
           });
           patchDetail(slug, { status: "published" });
           mark(slug, t("已发布"));
@@ -2520,18 +2525,32 @@ window.__ModuleLoader__.load({
       const [enabled, setEnabled] = useState(null);
       const [busy, setBusy] = useState(false);
       const cwdRef = useRef(null);
+      const sidRef = useRef(null);
       useEffect(() => {
-        const session = readSession();
-        cwdRef.current = session.cwd;
-        if (!session.cwd) return;
-        fetch("/api/continue-learning/state", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ cwd: session.cwd, sessionId: session.sessionId ?? null }),
-        })
-          .then((res) => res.json())
-          .then((body) => setEnabled(body?.value?.enabled !== false))
-          .catch(() => setEnabled(false));
+        // 会话快照可能晚于按钮挂载：最多重试 10 次（约 4 秒），拿到 cwd/sessionId 为止。
+        let tries = 0;
+        let timer = null;
+        const attempt = () => {
+          const session = readSession();
+          cwdRef.current = session.cwd;
+          sidRef.current = session.sessionId;
+          if (!session.cwd && !session.sessionId && tries < 10) {
+            tries += 1;
+            timer = setTimeout(attempt, 400);
+            return;
+          }
+          if (!session.cwd && !session.sessionId) return;
+          fetch("/api/continue-learning/state", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ cwd: session.cwd, sessionId: session.sessionId ?? null }),
+          })
+            .then((res) => res.json())
+            .then((body) => setEnabled(body?.value?.enabled !== false))
+            .catch(() => setEnabled(false));
+        };
+        attempt();
+        return () => { if (timer) clearTimeout(timer); };
       }, []);
       useEffect(() => {
         const onEnabled = (event) => {
@@ -2543,25 +2562,34 @@ window.__ModuleLoader__.load({
         return () => window.removeEventListener("cl-enabled-changed", onEnabled);
       }, []);
       const toggle = async () => {
-        if (!cwdRef.current || busy) return;
+        if (busy) return;
+        const session = readSession();
+        const cwd = session.cwd ?? cwdRef.current;
+        const sessionId = session.sessionId ?? sidRef.current;
+        if (!cwd && !sessionId) return;
         setBusy(true);
         const next = !enabled;
         try {
-          await fetch("/api/continue-learning/toggle", {
+          const res = await fetch("/api/continue-learning/toggle", {
             method: "POST",
             headers: { "content-type": "application/json" },
-            body: JSON.stringify({ cwd: cwdRef.current, enabled: next }),
+            body: JSON.stringify({ cwd, sessionId: sessionId ?? null, enabled: next }),
           });
-          setEnabled(next);
-          window.dispatchEvent(new CustomEvent("cl-enabled-changed", { detail: { cwd: cwdRef.current, enabled: next } }));
-          window.dispatchEvent(new CustomEvent("cl-refresh"));
+          const body = await res.json().catch(() => null);
+          const resolvedCwd = body?.value?.cwd ?? cwd;
+          if (resolvedCwd) cwdRef.current = resolvedCwd;
+          if (body?.ok === true) {
+            setEnabled(next);
+            window.dispatchEvent(new CustomEvent("cl-enabled-changed", { detail: { cwd: resolvedCwd, enabled: next } }));
+            window.dispatchEvent(new CustomEvent("cl-refresh"));
+          }
         } catch {
           /* 保持原状态 */
         } finally {
           setBusy(false);
         }
       };
-      if (!cwdRef.current) return null;
+      if (!cwdRef.current && !sidRef.current) return null;
       return h(
         "button",
         {
