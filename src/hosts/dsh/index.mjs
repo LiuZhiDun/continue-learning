@@ -23,7 +23,7 @@ import { buildDiagnosis, readDiagnosis } from "../../core/diagnose.mjs";
 import { addIdea, listIdeas, updateIdea } from "../../core/ideas.mjs";
 import { Sessions } from "../../core/sessions.mjs";
 import { coachStatus, errorView, goalStatus, reminderCheck } from "../../core/status.mjs";
-import { addReading, backlinks as pageBacklinks, cardsChangedSince, draftPage, exportPages, getPage, graphMermaid, listPages, mergeCandidates, mergePages, pageHealth, pageRevisions, resolveLinks, reviewPage, slugify } from "../../core/pages.mjs";
+import { addReading, backlinks as pageBacklinks, cardsChangedSince, draftPage, exportPages, getPage, graphMermaid, listPages, mergeCandidates, mergePages, pageHealth, pageMarkdown, pageRevisions, resolveLinks, reviewPage, slugify } from "../../core/pages.mjs";
 import { parseObsidianFlashcards } from "../../core/obsidian.mjs";
 import { weeklySummary } from "../../core/status.mjs";
 import { localIso, relativeDue } from "../../core/time.mjs";
@@ -1885,7 +1885,7 @@ function registerUiRoute(sctx, service) {
       return json({
         ok: true,
         value: {
-          page: { slug: page.slug, title: page.title, body: page.body ?? "", revision: page.revision ?? 1, kind: page.kind },
+          page: { id: page.id, slug: page.slug, title: page.title, body: page.body ?? "", revision: page.revision ?? 1, kind: page.kind, status: page.status ?? null, tags: Array.isArray(page.tags) ? page.tags : [], updatedAt: page.updatedAt ?? null },
           revisions: revisions.map((row) => ({
             revision: row.revision,
             at: row.at,
@@ -1897,6 +1897,130 @@ function registerUiRoute(sctx, service) {
       });
     } catch (error) {
       return json({ ok: false, error: { code: error?.code ?? "E_INTERNAL", message: error?.message ?? "修订读取失败" } });
+    }
+  };
+
+  function escapeHtmlForDoc(text) {
+    return String(text ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  }
+
+  function renderPageDocument(page, innerHtml, format) {
+    const title = escapeHtmlForDoc(page.title ?? "未命名页面");
+    const updated = String(page.updatedAt ?? "").slice(0, 10);
+    const meta = [page.project ? `project: ${escapeHtmlForDoc(page.project)}` : "", updated ? `updated: ${updated}` : ""].filter(Boolean).join(" · ");
+    const css = [
+      "body{margin:0;background:#f7f5ef;color:#24211c;font:16px/1.75 -apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif}",
+      "article{max-width:760px;margin:0 auto;padding:56px 24px 80px}",
+      "h1{font-size:32px;line-height:1.25;margin:0 0 8px}",
+      ".meta{color:#8a8578;font-size:13px;margin-bottom:28px}",
+      "h2{font-size:22px;margin:32px 0 10px;border-bottom:1px solid #e2ddd1;padding-bottom:6px}h3{font-size:18px;margin:24px 0 8px}",
+      "p{margin:10px 0}ul,ol{margin:10px 0;padding-left:24px}li{margin:4px 0}",
+      "code{background:#ece8dc;border-radius:4px;padding:1px 5px;font-size:.92em}",
+      "pre{background:#1f2530;color:#e8edf6;border-radius:10px;padding:14px 16px;overflow:auto;font-size:13px;line-height:1.6}",
+      "blockquote{margin:14px 0;padding:8px 14px;border-left:3px solid #d9b46a;background:#f1ece0;color:#5e594d}",
+      "img{max-width:100%;border-radius:10px;display:block;margin:12px 0}",
+      "a{color:#b0702f}hr{border:none;border-top:1px solid #e2ddd1;margin:28px 0}",
+    ].join("");
+    const wrapper = `<!doctype html><html><head><meta charset="utf-8"><title>${title}</title><style>${css}</style></head><body><article><h1>${title}</h1><div class="meta">${meta}</div>${innerHtml}</article></body></html>`;
+    return format === "doc" ? `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><title>${title}</title><style>${css}</style></head><body>${wrapper}</body></html>` : wrapper;
+  }
+
+  const pageSaveHandler = async (request) => {
+    try {
+      const body = await request.json().catch(() => ({}));
+      const cwd = typeof body?.cwd === "string" && body.cwd.trim() !== "" ? body.cwd.trim() : null;
+      const title = typeof body?.title === "string" ? body.title.trim() : "";
+      const text = typeof body?.body === "string" ? body.body : "";
+      const id = typeof body?.id === "string" && body.id.trim() !== "" ? body.id.trim() : null;
+      const project = typeof body?.project === "string" && body.project.trim() !== "" ? body.project.trim() : null;
+      if (!cwd) return json({ ok: false, error: { code: ERROR_CODES.VALIDATE, message: "缺少工作区目录，无法保存页面" } });
+      if (!title) return json({ ok: false, error: { code: ERROR_CODES.VALIDATE, message: "页面标题不能为空" } });
+      const entry = await service.readyWithCwd(cwd, { init: true });
+      const page = draftPage(entry.store, {
+        id: id ?? undefined,
+        title,
+        body: text,
+        project,
+        kind: typeof body?.kind === "string" ? body.kind : "concept",
+        tags: Array.isArray(body?.tags) ? body.tags : [],
+      });
+      return json({ ok: true, value: { page: { id: page.id, slug: page.slug, title: page.title, revision: page.revision, status: page.status } } });
+    } catch (error) {
+      return json({ ok: false, error: { code: error?.code ?? "E_INTERNAL", message: error?.message ?? "页面保存失败" } });
+    }
+  };
+
+  const pagePublishHandler = async (request) => {
+    try {
+      const body = await request.json().catch(() => ({}));
+      const cwd = typeof body?.cwd === "string" && body.cwd.trim() !== "" ? body.cwd.trim() : null;
+      const id = typeof body?.id === "string" && body.id.trim() !== "" ? body.id.trim() : null;
+      if (!cwd || !id) return json({ ok: false, error: { code: ERROR_CODES.VALIDATE, message: "缺少工作区目录或页面 id，无法发布" } });
+      const entry = await service.readyWithCwd(cwd, { init: true });
+      const result = reviewPage(entry.store, { id, action: "publish", confirm: true });
+      return json({ ok: true, value: result });
+    } catch (error) {
+      return json({ ok: false, error: { code: error?.code ?? "E_INTERNAL", message: error?.message ?? "页面发布失败" } });
+    }
+  };
+
+  const pageExportHandler = async (request) => {
+    try {
+      const body = await request.json().catch(() => ({}));
+      const cwd = typeof body?.cwd === "string" && body.cwd.trim() !== "" ? body.cwd.trim() : null;
+      const id = typeof body?.id === "string" && body.id.trim() !== "" ? body.id.trim() : null;
+      const format = body?.format === "html" || body?.format === "doc" ? body.format : "md";
+      if (!cwd || !id) return json({ ok: false, error: { code: ERROR_CODES.VALIDATE, message: "缺少工作区目录或页面 id，无法导出" } });
+      const entry = await service.readyWithCwd(cwd, { init: true });
+      const page = getPage(entry.store, { id });
+      if (!page) return json({ ok: false, error: { code: ERROR_CODES.NOT_FOUND, message: "页面不存在，无法导出" } });
+      const dir = path.join(entry.store.dir, "learning", "pages");
+      fs.mkdirSync(dir, { recursive: true });
+      const base = (page.slug || page.id.slice(0, 8)).replace(/[^a-z0-9-_.]/gi, "-");
+      let filename;
+      let content;
+      let mime;
+      if (format === "html" || format === "doc") {
+        const inner = typeof body?.html === "string" && body.html.trim() !== "" ? body.html : `<p>${escapeHtmlForDoc(page.body ?? "")}</p>`;
+        content = renderPageDocument(page, inner, format);
+        filename = `${base}.${format === "doc" ? "doc" : "html"}`;
+        mime = format === "doc" ? "application/msword" : "text/html";
+      } else {
+        content = pageMarkdown(page);
+        filename = `${base}.md`;
+        mime = "text/markdown";
+      }
+      const file = path.join(dir, filename);
+      fs.writeFileSync(file, content, "utf8");
+      appendRuntimeLog({ ts: new Date().toISOString(), level: "info", scope: "tool", event: "page-export", detail: `${filename} ${content.length}B` });
+      return json({ ok: true, value: { filename, path: file, content, mime } });
+    } catch (error) {
+      return json({ ok: false, error: { code: error?.code ?? "E_INTERNAL", message: error?.message ?? "页面导出失败" } });
+    }
+  };
+
+  const assetHandler = async (request) => {
+    try {
+      const url = new URL(request.url);
+      const cwd = url.searchParams.get("cwd");
+      const rel = url.searchParams.get("path");
+      if (!cwd || !rel) return new Response("missing cwd/path", { status: 400 });
+      if (!/\.(png|jpe?g|webp|gif|svg)$/i.test(rel)) return new Response("unsupported image type", { status: 400 });
+      const entry = await service.readyWithCwd(cwd, { init: false });
+      const stateDir = entry.store.dir;
+      const target = path.isAbsolute(rel) ? path.resolve(rel) : path.resolve(cwd, rel);
+      const allowedRoots = [path.resolve(cwd), path.resolve(stateDir)];
+      if (!allowedRoots.some((root) => target === root || target.startsWith(root + path.sep))) {
+        return new Response("path outside workspace", { status: 400 });
+      }
+      if (!fs.existsSync(target)) return new Response("not found", { status: 404 });
+      const stat = fs.statSync(target);
+      if (stat.size > 8 * 1024 * 1024) return new Response("image too large", { status: 413 });
+      const ext = path.extname(target).toLowerCase();
+      const type = ext === ".svg" ? "image/svg+xml" : ext === ".png" ? "image/png" : ext === ".webp" ? "image/webp" : ext === ".gif" ? "image/gif" : "image/jpeg";
+      return new Response(fs.readFileSync(target), { headers: { "content-type": type, "cache-control": "no-cache" } });
+    } catch (error) {
+      return new Response(error?.message ?? "asset read failed", { status: 500 });
     }
   };
 
@@ -2036,7 +2160,42 @@ function registerUiRoute(sctx, service) {
           requestBody: "buffered",
           fetch: withRouteLog("page-detail", pageDetailHandler),
         }),
-        "continue-learning: page detail route",
+        "continue-learning: page-detail route",
+      );
+      const pageSaveRoute = scope.effect(
+        () => connection.fetch.register({
+          path: "/api/continue-learning/page-save",
+          methods: ["POST"],
+          requestBody: "buffered",
+          fetch: withRouteLog("page-save", pageSaveHandler),
+        }),
+        "continue-learning: page-save route",
+      );
+      const pagePublishRoute = scope.effect(
+        () => connection.fetch.register({
+          path: "/api/continue-learning/page-publish",
+          methods: ["POST"],
+          requestBody: "buffered",
+          fetch: withRouteLog("page-publish", pagePublishHandler),
+        }),
+        "continue-learning: page-publish route",
+      );
+      const pageExportRoute = scope.effect(
+        () => connection.fetch.register({
+          path: "/api/continue-learning/page-export",
+          methods: ["POST"],
+          requestBody: "buffered",
+          fetch: withRouteLog("page-export", pageExportHandler),
+        }),
+        "continue-learning: page-export route",
+      );
+      const assetRoute = scope.effect(
+        () => connection.fetch.register({
+          path: "/api/continue-learning/asset",
+          methods: ["GET"],
+          fetch: assetHandler,
+        }),
+        "continue-learning: asset route",
       );
       sctx.logger?.info?.("continue-learning: sidebar state route registered");
       dispose = () => {
@@ -2048,6 +2207,10 @@ function registerUiRoute(sctx, service) {
         toggleRoute?.();
         ideaStatusRoute?.();
         pageDetailRoute?.();
+        pageSaveRoute?.();
+        pagePublishRoute?.();
+        pageExportRoute?.();
+        assetRoute?.();
       };
       return () => dispose?.();
     });

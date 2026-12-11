@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { draftPage, getPage, listPages, mergePages, reviewPage, backlinks, resolveLinks } from "../src/core/pages.mjs";
+import { draftPage, getPage, listPages, mergePages, reviewPage, backlinks, resolveLinks, pageMarkdown } from "../src/core/pages.mjs";
 import { tempStore } from "./helpers.mjs";
 
 test("起草 → 发布需确认 → 发布后可搜到", async () => {
@@ -75,3 +75,19 @@ test("删除是墓碑：不再出现在发布列表", async () => {
   assert.equal(listPages(store, {}).total, 0);
   assert.throws(() => getPage(store, { id: a.id }), /E_NOT_FOUND/);
 }, );
+
+test("pageMarkdown 生成 Obsidian 兼容的 frontmatter 与正文", () => {
+  const md = pageMarkdown({
+    title: "Agent 是什么",
+    project: "AgentKnowledgesTestCL",
+    tags: ["概念", "agent"],
+    updatedAt: "2026-12-11T11:58:00+08:00",
+    body: "- 一句话：LLM + 工具 + 循环\n- 见 [[agent-loop]]",
+  });
+  assert.equal(md.split("\n")[0], "---");
+  assert.match(md, /^title: Agent 是什么$/m);
+  assert.match(md, /^project: AgentKnowledgesTestCL$/m);
+  assert.match(md, /^tags: \[概念, agent\]$/m);
+  assert.match(md, /^updated: 2026-12-11$/m);
+  assert.ok(md.includes("[[agent-loop]]"));
+});

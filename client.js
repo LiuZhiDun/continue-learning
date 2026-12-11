@@ -595,6 +595,20 @@ window.__ModuleLoader__.load({
       .cl-diff-line { display: flex; gap: 8px; font: 11px/1.6 var(--cl-mono, ui-monospace, monospace); padding: 0 9px; white-space: pre-wrap; word-break: break-word; }
       .cl-diff-line.add { background: color-mix(in srgb, var(--cl-accent) 16%, transparent); }
       .cl-diff-line.del { background: color-mix(in srgb, var(--cl-warm, #e9a86b) 14%, transparent); color: var(--cl-muted); }
+      .cl-btn.sm { padding: 5px 11px; font-size: 12px; border-radius: 8px; }
+      .cl-md { font-size: 13.5px; line-height: 1.75; color: var(--cl-ink); overflow-wrap: anywhere; }
+      .cl-md-p { margin: 8px 0; }
+      .cl-md-h { margin: 18px 0 8px; line-height: 1.35; }
+      .cl-md-list { margin: 8px 0; padding-left: 22px; }
+      .cl-md-list li { margin: 3px 0; }
+      .cl-md-quote { margin: 10px 0; padding: 6px 12px; border-left: 3px solid var(--cl-accent); background: var(--cl-inset); border-radius: 0 8px 8px 0; color: var(--cl-ink-2); }
+      .cl-md-pre { margin: 10px 0; padding: 12px 14px; background: rgba(9, 13, 24, 0.55); border-radius: 10px; overflow: auto; font-size: 12px; line-height: 1.6; }
+      .cl-md { color-scheme: dark; }
+      .cl-md img { max-width: 100%; border-radius: 10px; display: block; margin: 10px 0; }
+      .cl-md-link { color: var(--cl-accent); }
+      .cl-md-wiki { color: var(--cl-accent-2, #9fb2cc); }
+      .cl-md code { background: var(--cl-inset); border-radius: 4px; padding: 1px 5px; font-size: 0.92em; }
+      .cl-rev-editor { width: 100%; box-sizing: border-box; margin-top: 8px; background: var(--cl-inset); color: var(--cl-ink); border: 1px solid var(--cl-line); border-radius: 10px; padding: 10px 12px; font: 12.5px/1.7 ui-monospace, SFMono-Regular, Menlo, monospace; resize: vertical; }
       .cl-diff-mark { width: 10px; flex: none; opacity: .65; }
       .cl-rev-row { cursor: pointer; border-radius: 6px; padding: 3px 6px; }
       .cl-rev-row:hover { background: var(--cl-surface2); }
@@ -712,11 +726,11 @@ window.__ModuleLoader__.load({
       return h("div", { className: "cl-card" + (quiet ? " quiet" : "") }, children);
     }
 
-    function Btn({ children, onClick, variant, wide, icon }) {
-      const className = "cl-btn" + (variant ? " " + variant : "") + (wide ? " wide" : "");
+    function Btn({ children, onClick, variant, wide, icon, size, disabled, title }) {
+      const className = "cl-btn" + (variant ? " " + variant : "") + (wide ? " wide" : "") + (size ? " " + size : "");
       return h(
         "button",
-        { type: "button", className, onClick },
+        { type: "button", className, onClick, disabled: disabled === true, title: title ?? undefined },
         icon ? h(Icon, { name: icon }) : null,
         children,
       );
@@ -1102,7 +1116,118 @@ window.__ModuleLoader__.load({
       );
     }
 
-    function ScreenPages({ data, onCopy }) {
+    function escapeHtml(text) {
+      return String(text ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    }
+
+    function assetUrl(cwd, src) {
+      if (!src) return src;
+      if (/^(https?:|data:|blob:)/i.test(src)) return src;
+      if (!cwd) return src;
+      return "/api/continue-learning/asset?cwd=" + encodeURIComponent(cwd) + "&path=" + encodeURIComponent(src);
+    }
+
+    function mdInline(text, cwd) {
+      let out = escapeHtml(text);
+      out = out.replace(/`([^`]+)`/g, "<code>$1</code>");
+      out = out.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+      out = out.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (m, alt, src) => `<img alt="${alt}" src="${assetUrl(cwd, src)}" loading="lazy">`);
+      out = out.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (m, label, href) => (/^https?:/i.test(href) ? `<a href="${href}" target="_blank" rel="noreferrer">${label}</a>` : `<span class="cl-md-link">${label}</span>`));
+      out = out.replace(/\[\[([^\]]+)\]\]/g, '<span class="cl-md-wiki">[[$1]]</span>');
+      return out;
+    }
+
+    function mdHtml(markdown, cwd) {
+      const lines = String(markdown ?? "").replace(/\r\n/g, "\n").split("\n");
+      const html = [];
+      let list = null;
+      let inCode = false;
+      const closeList = () => {
+        if (list) { html.push(`</${list}>`); list = null; }
+      };
+      for (const raw of lines) {
+        if (inCode) {
+          if (/^\s*```/.test(raw)) { html.push("</code></pre>"); inCode = false; } else { html.push(escapeHtml(raw) + "\n"); }
+          continue;
+        }
+        const line = raw.replace(/\s+$/, "");
+        if (/^\s*```/.test(line)) { closeList(); inCode = true; html.push('<pre class="cl-md-pre"><code>'); continue; }
+        if (!line.trim()) { closeList(); continue; }
+        const heading = /^(#{1,4})\s+(.*)$/.exec(line);
+        if (heading) {
+          closeList();
+          const level = Math.min(3, heading[1].length) + 1;
+          html.push(`<h${level} class="cl-md-h">${mdInline(heading[2], cwd)}</h${level}>`);
+          continue;
+        }
+        if (/^>\s?/.test(line)) { closeList(); html.push(`<blockquote class="cl-md-quote">${mdInline(line.replace(/^>\s?/, ""), cwd)}</blockquote>`); continue; }
+        if (/^[-*]\s+/.test(line)) {
+          if (list !== "ul") { closeList(); html.push('<ul class="cl-md-list">'); list = "ul"; }
+          html.push(`<li>${mdInline(line.replace(/^[-*]\s+/, ""), cwd)}</li>`);
+          continue;
+        }
+        if (/^\d+[.)]\s+/.test(line)) {
+          if (list !== "ol") { closeList(); html.push('<ol class="cl-md-list">'); list = "ol"; }
+          html.push(`<li>${mdInline(line.replace(/^\d+[.)]\s+/, ""), cwd)}</li>`);
+          continue;
+        }
+        if (/^-{3,}\s*$/.test(line)) { closeList(); html.push('<hr class="cl-md-hr">'); continue; }
+        closeList();
+        html.push(`<p class="cl-md-p">${mdInline(line, cwd)}</p>`);
+      }
+      if (inCode) html.push("</code></pre>");
+      closeList();
+      return html.join("");
+    }
+
+    async function inlineAssets(html) {
+      let out = html;
+      const urls = Array.from(new Set(Array.from(html.matchAll(/src="([^"]*\/api\/continue-learning\/asset[^"]*)"/g)).map((m) => m[1])));
+      for (const url of urls) {
+        try {
+          const res = await fetch(url);
+          if (!res.ok) continue;
+          const blob = await res.blob();
+          const dataUrl = await new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(reader.result);
+            reader.onerror = reject;
+            reader.readAsDataURL(blob);
+          });
+          out = out.split(`src="${url}"`).join(`src="${dataUrl}"`);
+        } catch {
+          // 单张图片失败不影响其余内容。
+        }
+      }
+      return out;
+    }
+
+    async function postJson(url, body) {
+      const res = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+      const payload = await res.json().catch(() => null);
+      if (!res.ok || payload?.ok !== true) {
+        throw new Error(payload?.error?.message ?? `请求失败（${res.status}）`);
+      }
+      return payload.value;
+    }
+
+    function downloadText(filename, text, mime) {
+      try {
+        const blob = new Blob([text], { type: mime + ";charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      } catch {
+        // 浏览器阻止下载时，文件已写入工作区，可手动打开。
+      }
+    }
+
+    function ScreenPages({ data, onCopy, onReload, onToast }) {
       const pages = data.pages ?? [];
       const health = data.health ?? null;
       const healthTotals = health?.totals ?? null;
@@ -1124,6 +1249,84 @@ window.__ModuleLoader__.load({
         if (!res.ok || payload?.ok !== true) return;
         setDetail((prev) => ({ ...prev, [slug]: payload.value }));
       };
+      const [editing, setEditing] = useState({});
+      const [draftText, setDraftText] = useState({});
+      const [busy, setBusy] = useState({});
+      const [note, setNote] = useState({});
+      const fill = (slug, text) => setDraftText((prev) => ({ ...prev, [slug]: text }));
+      const mark = (slug, text) => { setNote((prev) => ({ ...prev, [slug]: text })); if (onToast) onToast(text); setTimeout(() => setNote((prev) => ({ ...prev, [slug]: "" })), 3000); };
+      const patchDetail = (slug, changes) => setDetail((prev) => ({ ...prev, [slug]: { ...(prev[slug] ?? {}), page: { ...(prev[slug]?.page ?? {}), ...changes } } }));
+      const savePage = async (slug) => {
+        const info = detail[slug];
+        if (!info?.page?.id) return;
+        const session = readSession();
+        setBusy((prev) => ({ ...prev, [slug]: "save" }));
+        try {
+          const value = await postJson("/api/continue-learning/page-save", {
+            cwd: session.cwd,
+            sessionId: session.sessionId,
+            project: data.project ?? null,
+            id: info.page.id,
+            title: info.page.title,
+            kind: info.page.kind ?? "concept",
+            tags: info.page.tags ?? [],
+            body: draftText[slug] ?? info.page.body ?? "",
+          });
+          patchDetail(slug, { body: draftText[slug] ?? "", revision: value.page.revision, status: "draft" });
+          setEditing((prev) => ({ ...prev, [slug]: false }));
+          mark(slug, t("已保存为草稿"));
+          onReload?.();
+        } catch (error) {
+          mark(slug, String(error?.message ?? error));
+        } finally {
+          setBusy((prev) => ({ ...prev, [slug]: "" }));
+        }
+      };
+      const publishPage = async (slug) => {
+        const info = detail[slug];
+        if (!info?.page?.id) return;
+        const session = readSession();
+        setBusy((prev) => ({ ...prev, [slug]: "publish" }));
+        try {
+          await postJson("/api/continue-learning/page-publish", {
+            cwd: session.cwd,
+            sessionId: session.sessionId,
+            id: info.page.id,
+          });
+          patchDetail(slug, { status: "published" });
+          mark(slug, t("已发布"));
+          onReload?.();
+        } catch (error) {
+          mark(slug, String(error?.message ?? error));
+        } finally {
+          setBusy((prev) => ({ ...prev, [slug]: "" }));
+        }
+      };
+      const exportPage = async (slug, format) => {
+        const info = detail[slug];
+        if (!info?.page?.id) return;
+        const session = readSession();
+        setBusy((prev) => ({ ...prev, [slug]: "export-" + format }));
+        try {
+          let html = "";
+          if (format !== "md") {
+            html = await inlineAssets(`<div>${mdHtml(info.page.body ?? "", session.cwd)}</div>`);
+          }
+          const value = await postJson("/api/continue-learning/page-export", {
+            cwd: session.cwd,
+            sessionId: session.sessionId,
+            id: info.page.id,
+            format,
+            html,
+          });
+          downloadText(value.filename, value.content, value.mime);
+          mark(slug, t("已导出 {0}（同时写入工作区）", [value.filename]));
+        } catch (error) {
+          mark(slug, String(error?.message ?? error));
+        } finally {
+          setBusy((prev) => ({ ...prev, [slug]: "" }));
+        }
+      };
       return h(
         Card,
         null,
@@ -1139,8 +1342,8 @@ window.__ModuleLoader__.load({
                 return h("li", { key: page.slug },
                   h("div", {
                     className: "cl-row",
-                    style: { justifyContent: "space-between", gap: 10, alignItems: "baseline", cursor: revisions.length ? "pointer" : "default" },
-                    onClick: () => revisions.length && openPage(page.slug),
+                    style: { justifyContent: "space-between", gap: 10, alignItems: "baseline", cursor: "pointer" },
+                    onClick: () => openPage(page.slug),
                   },
                     h("span", { style: { fontSize: 13 } }, page.title),
                     h("div", { style: { display: "flex", gap: 6, alignItems: "center" } },
@@ -1155,7 +1358,36 @@ window.__ModuleLoader__.load({
                         const chosen = picked[page.slug] ?? rows[0]?.revision ?? null;
                         const old = rows.find((row) => row.revision === chosen) ?? rows[0] ?? null;
                         const diff = old ? diffLines(old.body, info?.page?.body ?? "") : [];
+                        const session = readSession();
+                        const bodyNow = info?.page?.body ?? "";
+                        const isEditing = editing[page.slug] === true;
+                        const status = info?.page?.status ?? null;
                         return h("div", { className: "cl-inset", style: { marginTop: 8 } },
+                          h("div", { className: "cl-row", style: { justifyContent: "space-between", alignItems: "center", gap: 8 } },
+                            h("div", { className: "cl-row", style: { gap: 6, alignItems: "center" } },
+                              h(Chip, { tone: status === "published" ? null : "warm" }, status === "published" ? t("已发布") : t("草稿")),
+                              h("span", { className: "cl-faint", style: { fontSize: 11 } }, info?.page?.slug ?? page.slug)),
+                            h("div", { className: "cl-row", style: { gap: 6 } },
+                              h(Btn, { size: "sm", onClick: () => { setEditing((prev) => ({ ...prev, [page.slug]: !isEditing })); fill(page.slug, bodyNow); }, disabled: busy[page.slug] === "save" }, isEditing ? t("预览") : t("编辑")),
+                              isEditing ? h(Btn, { size: "sm", variant: "primary", onClick: () => savePage(page.slug), disabled: busy[page.slug] === "save" }, busy[page.slug] === "save" ? t("保存中…") : t("保存草稿")) : null,
+                              status !== "published" ? h(Btn, { size: "sm", onClick: () => publishPage(page.slug), disabled: busy[page.slug] === "publish" }, busy[page.slug] === "publish" ? t("发布中…") : t("发布")) : null)),
+                          note[page.slug] ? h("div", { className: "cl-faint", style: { fontSize: 11, marginTop: 4 } }, note[page.slug]) : null,
+                          isEditing
+                            ? h("textarea", {
+                                className: "cl-rev-editor",
+                                value: draftText[page.slug] ?? bodyNow,
+                                onChange: (event) => fill(page.slug, event.target.value),
+                                rows: 14,
+                              })
+                            : h("div", {
+                                className: "cl-md",
+                                style: { marginTop: 8 },
+                                dangerouslySetInnerHTML: { __html: mdHtml(bodyNow, session.cwd) },
+                              }),
+                          h("div", { className: "cl-row", style: { gap: 6, marginTop: 8, flexWrap: "wrap" } },
+                            h(Btn, { size: "sm", variant: "ghost", onClick: () => exportPage(page.slug, "md"), disabled: busy[page.slug] === "export-md" }, t("导出 MD")),
+                            h(Btn, { size: "sm", variant: "ghost", onClick: () => exportPage(page.slug, "html"), disabled: busy[page.slug] === "export-html" }, t("导出 HTML")),
+                            h(Btn, { size: "sm", variant: "ghost", onClick: () => exportPage(page.slug, "doc"), disabled: busy[page.slug] === "export-doc" }, t("导出 Word"))),
                           h(Kicker, null, t("修订历史")),
                           rows.length === 0
                             ? h("div", { className: "cl-faint", style: { fontSize: 11.5 } }, t("还没有修订记录。"))
@@ -1343,16 +1575,46 @@ window.__ModuleLoader__.load({
       }, [load]);
 
       const onCopy = useCallback(async (value) => {
-        try {
-          await navigator.clipboard.writeText(value);
-          setToast(t("已复制，粘贴到对话里即可"));
-        } catch {
-          setToast(t("复制失败，请手动输入"));
+        if (insertComposerText(value)) {
+          setToast(t("已放进输入框，检查后发送即可"));
+        } else {
+          try {
+            await navigator.clipboard.writeText(value);
+            setToast(t("已复制，粘贴到对话里即可"));
+          } catch {
+            setToast(t("复制失败，请手动输入"));
+          }
         }
         setTimeout(() => setToast(""), 2500);
       }, []);
 
       return { project, following, setProject, state, toast, load, onCopy };
+    }
+
+    // 输入框注入：优先用宿主的 inputActions.setDraft，其次模拟插入到 Lexical 编辑器。
+    let composerActions = null;
+    function insertComposerText(text) {
+      try {
+        if (composerActions && typeof composerActions.setDraft === "function") {
+          composerActions.setDraft(text);
+          composerActions.focus?.();
+          return true;
+        }
+      } catch {
+        // 宿主接口不可用时继续尝试 DOM 方式。
+      }
+      try {
+        const editor = document.querySelector("[data-composer-input]");
+        if (!editor) return false;
+        editor.focus();
+        if (document.execCommand("insertText", false, text)) return true;
+        const data = new DataTransfer();
+        data.setData("text/plain", text);
+        editor.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+        return true;
+      } catch {
+        return false;
+      }
     }
 
     const THEMES = [
@@ -1793,7 +2055,7 @@ window.__ModuleLoader__.load({
                       null,
                       screen === "today" ? h(ScreenToday, { data, onCopy, onChat: () => openView?.("chat") }) : null,
                       screen === "review" ? h(ScreenReview, { data, onCopy }) : null,
-                      screen === "pages" ? h(ScreenPages, { data, onCopy }) : null,
+                      screen === "pages" ? h(ScreenPages, { data, onCopy, onReload: () => load(""), onToast: (msg) => { setToast(msg); setTimeout(() => setToast(""), 3000); } }) : null,
                       screen === "ideas" ? h(ScreenIdeas, { data, onCopy, onReload: () => load(""), onToast: (msg) => { setToast(msg); setTimeout(() => setToast(""), 2500); } }) : null,
                       screen === "errors" ? h(ScreenErrors, { data }) : null,
                       screen === "trends" ? h(ScreenTrends, { data }) : null,
@@ -1893,10 +2155,13 @@ window.__ModuleLoader__.load({
         id: "continue-learning",
         order: 40,
         label: () => t("持续学习"),
-      }, (props) => h(Workbench, {
-        openView: props?.openView,
-        sessionId: typeof props?.sessionId === "string" && props.sessionId !== "" ? props.sessionId : null,
-      }))));
+      }, (props) => {
+        if (props?.inputActions) composerActions = props.inputActions;
+        return h(Workbench, {
+          openView: props?.openView,
+          sessionId: typeof props?.sessionId === "string" && props.sessionId !== "" ? props.sessionId : null,
+        });
+      })));
       // 右侧栏 tab：与「上下文」「文件」等并列，在侧边栏指南页里可选一个「学习」面板。
       attempt("sidebar-tab", () => ctx.inject(["sidebarRightTabs"], (scope) => {
         const tabs = typeof scope?.sidebarRightTabs === "object" ? scope.sidebarRightTabs : scope?.get?.("sidebarRightTabs");

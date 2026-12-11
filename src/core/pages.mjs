@@ -272,6 +272,24 @@ export function mergePages(store, { fromId, intoId, confirm } = {}) {
 }
 
 /** 正文里的 [[slug]]（去重，保持出现顺序）。 */
+/** 以 Obsidian 兼容的 Markdown 导出页面：frontmatter + 正文（保留 [[链接]]）。 */
+export function pageMarkdown(page) {
+  const tags = Array.isArray(page.tags) && page.tags.length ? `[${page.tags.join(", ")}]` : "[]";
+  const lines = [
+    "---",
+    `title: ${page.title}`,
+    `project: ${page.project ?? ""}`,
+    `tags: ${tags}`,
+    `updated: ${String(page.updatedAt ?? "").slice(0, 10)}`,
+    `source: continue-learning`,
+    "---",
+    "",
+    page.body ?? "",
+    "",
+  ];
+  return lines.join("\n");
+}
+
 export function parseLinks(body) {
   const out = [];
   for (const match of String(body ?? "").matchAll(WIKILINK)) {
