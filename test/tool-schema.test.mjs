@@ -124,11 +124,13 @@ test("vendor 加载链保留 /api/file 退路（D18）", () => {
   assert.match(client, /vendor-info/);
 });
 
-test("独立编辑窗口与可收起侧栏（D21/D22）", () => {
+test("编辑页嵌在会话视图里与可收起侧栏（D21/D22）", () => {
   const client = fs.readFileSync(path.join(here, "..", "client.js"), "utf8");
-  assert.match(client, /\.cl-overlay \{/, "缺少独立编辑窗口样式");
-  assert.match(client, /function EditorOverlay\(/, "缺少独立编辑窗口组件");
+  assert.match(client, /\.cl-page-editor \{/, "缺少嵌入会话视图的编辑页样式");
+  assert.match(client, /\.cl-main-inner:has\(\.cl-page-editor\)/, "编辑页没有放宽工作台宽度");
+  assert.match(client, /\.cl-editor-body \{/, "编辑页缺少可滚动的主体容器");
+  assert.doesNotMatch(client, /function EditorOverlay\(/, "旧浮层组件应已移除");
   assert.match(client, /localStorage\.setItem\("cl-nav"/, "侧栏开合状态没有持久化");
   assert.match(client, /\.cl-rail-mini \{/, "缺少侧栏收起后的窄条样式");
-  assert.match(client, /event\.key === "Escape"/, "独立窗口缺少 Esc 关闭");
+  assert.match(client, /event\.key === "Escape"/, "编辑页缺少 Esc 返回");
 });
