@@ -1,6 +1,6 @@
 # continue-learning · UI 设计（界面级）
 
-> 版本 0.4.3-rc.76 · 状态：评审稿 · 2026-12-11
+> 版本 0.4.3-rc.77 · 状态：评审稿 · 2026-12-11
 > 关系：`docs/DESIGN.md` §10 的界面级展开；M3 实施依据。
 > 目标：把「非应试 + 以人为本」落成具体屏幕与交互，而不是口号。
 
@@ -246,8 +246,9 @@
 - diff 数据按需拉取（`POST /api/continue-learning/page-detail`），列表本身不带正文；页面再多也只拉展开的那一页。
 - 仍「复制恢复指令」让 agent 用 `cl_capture` 恢复该版；UI 不直接写页。
 - 正文查看与编辑（rc.74）：点开任意页即渲染 Markdown（标题 / 列表 / 代码 / 引用 / 链接 / `[[wiki]]` / 图片）；「编辑」进入纯文本编辑区，保存后写入新草稿修订；草稿可「发布」。
-- 导入（rc.75）：支持 `.md` / `.txt` / `.html` / `.docx` 与图片（PNG/JPG/WebP/GIF/SVG）。文档转成页面草稿后进入列表；图片写入 `learning/assets/` 并以 `![alt](路径)` 引用。
-- 导出：Markdown（Obsidian frontmatter）、HTML（自包含，可打印成 PDF）、Word `.docx`（Word/WPS/Google Docs 可开，图片暂不内嵌）；文件同时落盘到 `learning/pages/` 并下载。
+- 导入（rc.77）：只支持 Markdown（`.md` / `.markdown`）。导入后变成页面草稿，可编辑、可发布；其它格式（txt/html/docx/图片）暂不支持。
+- 导出：只导出 Markdown（Obsidian frontmatter）；文件同时落盘到 `learning/pages/` 并下载。
+- 扩写：页面工具栏「扩写」一键把扩写指令放进输入框（保留原结构，补充定义/机制/例子/边界/误区，用 `cl_page_upsert` 写回草稿，用户确认后再发布）。
 
 ### 9.2 阅读页
 

@@ -24,7 +24,6 @@ import { addIdea, listIdeas, updateIdea } from "../../core/ideas.mjs";
 import { Sessions } from "../../core/sessions.mjs";
 import { coachStatus, errorView, goalStatus, reminderCheck } from "../../core/status.mjs";
 import { importDocument } from "../../core/doc-import.mjs";
-import { buildDocx } from "../../core/doc-export.mjs";
 import { addReading, backlinks as pageBacklinks, cardsChangedSince, draftPage, exportPages, getPage, graphMermaid, listPages, mergeCandidates, mergePages, pageHealth, pageMarkdown, pageRevisions, resolveLinks, reviewPage, slugify } from "../../core/pages.mjs";
 import { parseObsidianFlashcards } from "../../core/obsidian.mjs";
 import { weeklySummary } from "../../core/status.mjs";
@@ -1902,31 +1901,6 @@ function registerUiRoute(sctx, service) {
     }
   };
 
-  function escapeHtmlForDoc(text) {
-    return String(text ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-  }
-
-  function renderPageDocument(page, innerHtml, format) {
-    const title = escapeHtmlForDoc(page.title ?? "未命名页面");
-    const updated = String(page.updatedAt ?? "").slice(0, 10);
-    const meta = [page.project ? `project: ${escapeHtmlForDoc(page.project)}` : "", updated ? `updated: ${updated}` : ""].filter(Boolean).join(" · ");
-    const css = [
-      "body{margin:0;background:#f7f5ef;color:#24211c;font:16px/1.75 -apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif}",
-      "article{max-width:760px;margin:0 auto;padding:56px 24px 80px}",
-      "h1{font-size:32px;line-height:1.25;margin:0 0 8px}",
-      ".meta{color:#8a8578;font-size:13px;margin-bottom:28px}",
-      "h2{font-size:22px;margin:32px 0 10px;border-bottom:1px solid #e2ddd1;padding-bottom:6px}h3{font-size:18px;margin:24px 0 8px}",
-      "p{margin:10px 0}ul,ol{margin:10px 0;padding-left:24px}li{margin:4px 0}",
-      "code{background:#ece8dc;border-radius:4px;padding:1px 5px;font-size:.92em}",
-      "pre{background:#1f2530;color:#e8edf6;border-radius:10px;padding:14px 16px;overflow:auto;font-size:13px;line-height:1.6}",
-      "blockquote{margin:14px 0;padding:8px 14px;border-left:3px solid #d9b46a;background:#f1ece0;color:#5e594d}",
-      "img{max-width:100%;border-radius:10px;display:block;margin:12px 0}",
-      "a{color:#b0702f}hr{border:none;border-top:1px solid #e2ddd1;margin:28px 0}",
-    ].join("");
-    const wrapper = `<!doctype html><html><head><meta charset="utf-8"><title>${title}</title><style>${css}</style></head><body><article><h1>${title}</h1><div class="meta">${meta}</div>${innerHtml}</article></body></html>`;
-    return format === "doc" ? `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><title>${title}</title><style>${css}</style></head><body>${wrapper}</body></html>` : wrapper;
-  }
-
   const pageSaveHandler = async (request) => {
     try {
       const body = await request.json().catch(() => ({}));
@@ -1971,7 +1945,6 @@ function registerUiRoute(sctx, service) {
       const body = await request.json().catch(() => ({}));
       const cwd = typeof body?.cwd === "string" && body.cwd.trim() !== "" ? body.cwd.trim() : null;
       const id = typeof body?.id === "string" && body.id.trim() !== "" ? body.id.trim() : null;
-      const format = body?.format === "html" || body?.format === "docx" || body?.format === "doc" ? body.format : "md";
       if (!cwd || !id) return json({ ok: false, error: { code: ERROR_CODES.VALIDATE, message: "缺少工作区目录或页面 id，无法导出" } });
       const entry = await service.readyWithCwd(cwd, { init: true });
       const page = getPage(entry.store, { id });
@@ -1983,22 +1956,9 @@ function registerUiRoute(sctx, service) {
       let content;
       let mime;
       let data = null;
-      if (format === "docx") {
-        const buffer = buildDocx({ title: page.title, markdown: page.body ?? "" });
-        filename = `${base}.docx`;
-        mime = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
-        content = buffer;
-        data = buffer.toString("base64");
-      } else if (format === "html" || format === "doc") {
-        const inner = typeof body?.html === "string" && body.html.trim() !== "" ? body.html : `<p>${escapeHtmlForDoc(page.body ?? "")}</p>`;
-        content = renderPageDocument(page, inner, format);
-        filename = `${base}.${format === "doc" ? "doc" : "html"}`;
-        mime = format === "doc" ? "application/msword" : "text/html";
-      } else {
-        content = pageMarkdown(page);
-        filename = `${base}.md`;
-        mime = "text/markdown";
-      }
+      content = pageMarkdown(page);
+      filename = `${base}.md`;
+      mime = "text/markdown";
       const file = path.join(dir, filename);
       fs.writeFileSync(file, content);
       appendRuntimeLog({ ts: new Date().toISOString(), level: "info", scope: "tool", event: "page-export", detail: `${filename} ${content.length}B` });
@@ -2019,24 +1979,15 @@ function registerUiRoute(sctx, service) {
       if (!fileName || !data) return json({ ok: false, error: { code: ERROR_CODES.VALIDATE, message: "缺少文件名或文件内容" } });
       const buffer = Buffer.from(data, "base64");
       if (buffer.length > 8 * 1024 * 1024) return json({ ok: false, error: { code: ERROR_CODES.VALIDATE, message: "文件超过 8MB，请拆分后再导入" } });
-      const entry = await service.readyWithCwd(cwd, { init: true });
       const ext = (fileName.split(".").pop() ?? "").toLowerCase();
-      let parsed = null;
-      let imageBody = null;
-      if (["png", "jpg", "jpeg", "webp", "gif", "svg"].includes(ext)) {
-        const assetsDir = path.join(entry.store.dir, "learning", "assets");
-        fs.mkdirSync(assetsDir, { recursive: true });
-        const safeName = `${Date.now()}-${fileName.replace(/[^\w.-]+/g, "_")}`;
-        fs.writeFileSync(path.join(assetsDir, safeName), buffer);
-        const rel = ".continue-learning/learning/assets/" + safeName;
-        imageBody = `![${fileName}](${rel})`;
-        parsed = { format: "image", title: fileName.replace(/\.\w+$/, "") };
-      } else {
-        parsed = importDocument({ fileName, buffer, project });
+      if (ext !== "md" && ext !== "markdown") {
+        return json({ ok: false, error: { code: ERROR_CODES.VALIDATE, message: "目前只支持导入 Markdown（.md）文件；其他格式请先转成 Markdown" } });
       }
+      const entry = await service.readyWithCwd(cwd, { init: true });
+      const parsed = importDocument({ fileName, buffer, project });
       const page = draftPage(entry.store, {
         title: parsed.title || fileName,
-        body: imageBody ?? parsed.body,
+        body: parsed.body,
         project,
         kind: "concept",
         tags: ["import"],

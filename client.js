@@ -1213,47 +1213,6 @@ window.__ModuleLoader__.load({
       return html.join("");
     }
 
-    async function inlineAssets(html) {
-      let out = html;
-      const urls = Array.from(new Set(Array.from(html.matchAll(/src="([^"]*\/api\/continue-learning\/asset[^"]*)"/g)).map((m) => m[1])));
-      for (const url of urls) {
-        try {
-          const res = await fetch(url);
-          if (!res.ok) continue;
-          const blob = await res.blob();
-          const dataUrl = await new Promise((resolve, reject) => {
-            const reader = new FileReader();
-            reader.onload = () => resolve(reader.result);
-            reader.onerror = reject;
-            reader.readAsDataURL(blob);
-          });
-          out = out.split(`src="${url}"`).join(`src="${dataUrl}"`);
-        } catch {
-          // 单张图片失败不影响其余内容。
-        }
-      }
-      return out;
-    }
-
-    async function postJson(url, body) {
-      const res = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
-      const payload = await res.json().catch(() => null);
-      if (!res.ok || payload?.ok !== true) {
-        throw new Error(payload?.error?.message ?? `请求失败（${res.status}）`);
-      }
-      return payload.value;
-    }
-
-    function arrayBufferToBase64(buffer) {
-      const bytes = new Uint8Array(buffer);
-      let binary = "";
-      const chunk = 0x8000;
-      for (let i = 0; i < bytes.length; i += chunk) {
-        binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
-      }
-      return btoa(binary);
-    }
-
     function downloadText(filename, text, mime) {
       try {
         const blob = new Blob([text], { type: mime + ";charset=utf-8" });
@@ -1345,39 +1304,30 @@ window.__ModuleLoader__.load({
           setBusy((prev) => ({ ...prev, [slug]: "" }));
         }
       };
+      const expandPage = (page) => {
+        const prompt = t(
+          "把知识页《{0}》（slug：{1}，id：{2}）扩写成更完整的一页：保留现有结构与观点，补充定义、关键机制、一个具体例子、适用边界与常见误区；需要图示时可以引用工作区图片或用 [[相关页]] 连接。写回时用 cl_page_upsert 传 id={2}（只写草稿，等我确认再发布），完成前先说明改动分成哪几块。",
+          [page.title, page.slug, page.id],
+        );
+        const ok = insertComposerText(prompt);
+        if (!ok) onToast?.(t("扩写指令已复制：粘贴到对话框发我即可"));
+        else onToast?.(t("扩写指令已放进输入框，发送即可"));
+      };
+
       const exportPage = async (slug, format) => {
         const info = detail[slug];
         if (!info?.page?.id) return;
         const session = readSession();
         setBusy((prev) => ({ ...prev, [slug]: "export-" + format }));
         try {
-          let html = "";
-          if (format !== "md") {
-            html = await inlineAssets(`<div>${mdHtml(info.page.body ?? "", session.cwd)}</div>`);
-          }
           const value = await postJson("/api/continue-learning/page-export", {
             cwd: session.cwd,
             sessionId: session.sessionId,
             id: info.page.id,
             format,
-            html,
           });
-          if (value.data) {
-            const binary = atob(value.data);
-            const bytes = new Uint8Array(binary.length);
-            for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
-            const blob = new Blob([bytes], { type: value.mime });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement("a");
-            a.href = url;
-            a.download = value.filename;
-            document.body.appendChild(a);
-            a.click();
-            a.remove();
-            setTimeout(() => URL.revokeObjectURL(url), 1000);
-          } else {
-            downloadText(value.filename, value.content, value.mime);
-          }
+          downloadText(value.filename, value.content, value.mime);
+
           mark(slug, t("已导出 {0}（同时写入工作区）", [value.filename]));
         } catch (error) {
           mark(slug, String(error?.message ?? error));
@@ -1390,7 +1340,7 @@ window.__ModuleLoader__.load({
         if (importing) return;
         const input = document.createElement("input");
         input.type = "file";
-        input.accept = ".md,.markdown,.txt,.html,.htm,.docx,.png,.jpg,.jpeg,.webp,.gif,.svg";
+        input.accept = ".md,.markdown";
         input.multiple = true;
         input.onchange = async () => {
           const files = Array.from(input.files ?? []);
@@ -1480,8 +1430,7 @@ window.__ModuleLoader__.load({
                               }),
                           h("div", { className: "cl-row", style: { gap: 6, marginTop: 8, flexWrap: "wrap" } },
                             h(Btn, { size: "sm", variant: "ghost", onClick: () => exportPage(page.slug, "md"), disabled: busy[page.slug] === "export-md" }, t("导出 MD")),
-                            h(Btn, { size: "sm", variant: "ghost", onClick: () => exportPage(page.slug, "html"), disabled: busy[page.slug] === "export-html" }, t("导出 HTML")),
-                            h(Btn, { size: "sm", variant: "ghost", onClick: () => exportPage(page.slug, "docx"), disabled: busy[page.slug] === "export-docx" }, t("导出 Word"))),
+                            h(Btn, { size: "sm", variant: "ghost", onClick: () => expandPage(page) }, t("扩写"))),
                           h(Kicker, null, t("修订历史")),
                           rows.length === 0
                             ? h("div", { className: "cl-faint", style: { fontSize: 11.5 } }, t("还没有修订记录。"))
