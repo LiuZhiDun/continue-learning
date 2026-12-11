@@ -86,6 +86,13 @@ test("出题卡片把短复习标记渲染出来", () => {
   assert.ok(source.includes("这是刚才那张的短复习"), "renderCard 丢了 shortReview 标记");
 });
 
+test("页面详情等路由在会话 cwd 缺失时按 sessionId 反查（D17）", async () => {
+  const src = await fs.promises.readFile(sourcePath, "utf8");
+  assert.match(src, /const resolveBodyEntry = async \(body, init = true\)/);
+  assert.match(src, /const entry = await resolveBodyEntry\(body, false\);/); // 页面详情
+  assert.doesNotMatch(src, /缺少工作区目录或页面 slug/);
+});
+
 test("工具错误统一补「为什么/怎么办」提示表", () => {
   assert.ok(source.includes("ERROR_HINTS"), "缺少错误提示表");
   for (const code of ["E_VALIDATE", "E_NOT_FOUND", "E_STATE", "E_CONFLICT", "E_READ_ONLY", "E_STORE", "E_LIMIT", "E_INTERNAL"]) {

@@ -1208,7 +1208,8 @@ window.__ModuleLoader__.load({
           closeList();
           inCode = true;
           if ((fence[1] ?? "").toLowerCase() === "mermaid") {
-            html.push(`<div class="cl-md-hint">${escapeHtml(t("图（Mermaid 暂不支持在面板内渲染；可复制到支持 Mermaid 的工具查看）。"))}</div>`);
+            const why = vendorState.error ? "（" + vendorState.error + "）" : "";
+            html.push(`<div class="cl-md-hint">${escapeHtml(t("图（Mermaid 暂不支持在面板内渲染；可复制到支持 Mermaid 的工具查看）。") + why)}</div>`);
           }
           html.push('<pre class="cl-md-pre"><code>');
           continue;
@@ -1243,17 +1244,36 @@ window.__ModuleLoader__.load({
 
     // —— Markdown / Mermaid：本地 vendor 渲染库（离线，不联网） ——
     const vendorPromises = new Map();
+    const vendorState = { ready: false, error: "" };
     function loadVendor(name) {
       if (typeof window === "undefined") return Promise.resolve(false);
       if (vendorPromises.has(name)) return vendorPromises.get(name);
       const promise = new Promise((resolve) => {
         const globalName = name === "markdown-it.min.js" ? "markdownit" : "mermaid";
-        if (window[globalName]) { resolve(true); return; }
+        if (window[globalName]) { vendorState.ready = true; resolve(true); return; }
+        const src = "/api/continue-learning/vendor?name=" + encodeURIComponent(name);
+        // 先探一次可达性：拿不到时把状态写进面板日志，方便判断是路由问题还是注入问题。
+        const probe = typeof fetch === "function" ? fetch(src, { credentials: "same-origin" }).catch(() => null) : Promise.resolve(null);
+        probe.then((res) => {
+          if (res && !res.ok) {
+            vendorState.error = name + " HTTP " + res.status;
+            uiLog("md-vendor", vendorState.error);
+          }
+        });
         const script = document.createElement("script");
-        script.src = "/api/continue-learning/vendor?name=" + encodeURIComponent(name);
+        script.src = src;
         script.async = true;
-        script.onload = () => resolve(Boolean(window[globalName]));
-        script.onerror = () => resolve(false);
+        script.onload = () => {
+          const ok = Boolean(window[globalName]);
+          if (ok) vendorState.ready = true;
+          else { vendorState.error = name + " 已加载但没有导出全局变量"; uiLog("md-vendor", vendorState.error); }
+          resolve(ok);
+        };
+        script.onerror = () => {
+          vendorState.error = vendorState.error || (name + " 脚本加载失败");
+          uiLog("md-vendor", vendorState.error);
+          resolve(false);
+        };
         document.head.appendChild(script);
       });
       vendorPromises.set(name, promise);
@@ -1261,6 +1281,7 @@ window.__ModuleLoader__.load({
     }
 
     let markdownIt = null;
+    let mdWarned = false;
     let mdNotified = false;
     const mdWaiters = new Set();
     function notifyMdWaiters() {
@@ -1356,12 +1377,19 @@ window.__ModuleLoader__.load({
         return () => { mdWaiters.delete(wake); };
       }, []);
       React.useEffect(() => { paintMermaid(ref.current); }, [text, markdownIt]);
-      return h("div", {
-        ref,
-        className: className ?? "cl-md",
-        style,
-        dangerouslySetInnerHTML: { __html: renderMarkdown(text, cwd, title) },
-      });
+      let html = "";
+      let failed = false;
+      try {
+        html = renderMarkdown(text, cwd, title);
+      } catch (error) {
+        failed = true;
+        if (!mdWarned) {
+          mdWarned = true;
+          uiLog("page-render-error", String((error && error.message) || error));
+        }
+      }
+      return h("div", { ref, className: className ?? "cl-md", style },
+        failed ? h("pre", { className: "cl-md-pre" }, String(text ?? "")) : h("div", { dangerouslySetInnerHTML: { __html: html } }));
     }
 
     // 时间展示统一到秒：有 ISO 原文就按原时区截取，避免本地化带来歧义。
@@ -1404,14 +1432,23 @@ window.__ModuleLoader__.load({
       const [pageView, setPageView] = useState({});
       const loadDetail = async (slug, view) => {
         const session = readSession();
-        const res = await fetch("/api/continue-learning/page-detail", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ cwd: session.cwd, sessionId: session.sessionId, slug, view }),
-        });
-        const payload = await res.json().catch(() => null);
-        if (!res.ok || payload?.ok !== true) return;
-        setDetail((prev) => ({ ...prev, [slug]: { ...payload.value, view } }));
+        try {
+          const res = await fetch("/api/continue-learning/page-detail", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ cwd: session.cwd, sessionId: session.sessionId, slug, view }),
+          });
+          const payload = await res.json().catch(() => null);
+          if (!res.ok || payload?.ok !== true) {
+            uiLog("page-detail-fail", slug + " " + res.status + " " + JSON.stringify(payload?.error ?? null));
+            setDetail((prev) => ({ ...prev, [slug]: { view, error: "fail" } }));
+            return;
+          }
+          setDetail((prev) => ({ ...prev, [slug]: { ...payload.value, view } }));
+        } catch (error) {
+          uiLog("page-detail-error", String((error && error.message) || error));
+          setDetail((prev) => ({ ...prev, [slug]: { view, error: "throw" } }));
+        }
       };
       const openPage = async (slug) => {
         if (expanded === slug) { setExpanded(null); return; }
@@ -1620,7 +1657,13 @@ window.__ModuleLoader__.load({
                                       ? mdPreview
                                       : h("div", { className: "cl-page-split" }, area, mdPreview));
                               })()
-                            : h(MdBody, { text: bodyNow, cwd: session.cwd, title: page.title, style: { marginTop: 8 } }),
+                            : !info
+                              ? h("div", { className: "cl-faint", style: { fontSize: 11.5, marginTop: 8 } }, t("正文加载中…"))
+                              : info.error
+                                ? h("div", { className: "cl-faint", style: { fontSize: 11.5, marginTop: 8 } },
+                                    t("正文没加载出来，点「重试」再试一次。"), " ",
+                                    h(Btn, { size: "sm", variant: "ghost", onClick: () => loadDetail(page.slug, info.view ?? "published") }, t("重试")))
+                                : h(MdBody, { text: bodyNow, cwd: session.cwd, title: page.title, style: { marginTop: 8 } }),
                           h("div", { className: "cl-row", style: { gap: 6, marginTop: 8, flexWrap: "wrap" } },
                             h(Btn, { size: "sm", variant: "ghost", onClick: () => exportPage(page.slug, "md"), disabled: busy[page.slug] === "export-md" }, t("导出 MD")),
                             h(Btn, { size: "sm", variant: "ghost", onClick: () => expandPage(page) }, t("扩写"))),

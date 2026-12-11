@@ -1643,6 +1643,9 @@ function registerTools(sctx, service) {
  * 只暴露派生视图与配置快照，不返回正文全文；不写盘。
  * @param {object} sctx @param {ReturnType<typeof createService>} service
  */
+const MISSING_WORKSPACE_HINT =
+  "还没有可用的学习工作区：先在输入框左侧开启「学习」，或先绑定项目。";
+
 function registerUiRoute(sctx, service) {
   const json = (value) => Response.json(value, { headers: { "cache-control": "no-store" } });
     // 路由侧解析：优先客户端给的 cwd；没有 cwd 时，只在「已知绑定过该会话」的状态目录里找，
@@ -1711,6 +1714,14 @@ function registerUiRoute(sctx, service) {
     } catch {
       return null;
     }
+  };
+
+  // 客户端会话 cwd 缺失（宿主重启后快照为空）时，按 sessionId 反查已登记工作区；
+  // 只在「已启用且有状态目录」的工作区里找，不跨工作区兜底。
+  const resolveBodyEntry = async (body, init = true) => {
+    const cwd = typeof body?.cwd === "string" && body.cwd.trim() !== "" ? body.cwd.trim() : null;
+    const sessionId = typeof body?.sessionId === "string" && body.sessionId !== "" ? body.sessionId : null;
+    return await resolveEntry({ cwd, sessionId, init });
   };
 
   // 工作区未初始化时，外观/语言仍应可用：把全局配置一并返回。
@@ -1961,12 +1972,12 @@ function registerUiRoute(sctx, service) {
   const pageDetailHandler = async (request) => {
     try {
       const body = await request.json().catch(() => ({}));
-      const cwd = typeof body?.cwd === "string" && body.cwd.trim() !== "" ? body.cwd.trim() : null;
       const slug = typeof body?.slug === "string" && body.slug.trim() !== "" ? body.slug.trim() : null;
-      if (!cwd || !slug) {
-        return json({ ok: false, error: { code: ERROR_CODES.VALIDATE, message: "缺少工作区目录或页面 slug，无法读取修订" } });
+      if (!slug) {
+        return json({ ok: false, error: { code: ERROR_CODES.VALIDATE, message: "缺少页面 slug，无法读取修订" } });
       }
-      const entry = await service.readyWithCwd(cwd, { init: false });
+      const entry = await resolveBodyEntry(body, false);
+      if (!entry) return json({ ok: false, error: { code: ERROR_CODES.VALIDATE, message: MISSING_WORKSPACE_HINT } });
       const page = getPage(entry.store, { slug });
       if (!page) throw new ClError(ERROR_CODES.NOT_FOUND, `页面 ${slug} 不存在`);
       // 面板默认给已发布正文；view=draft 时只读预览未审草稿（不改状态、不发布）。
@@ -2007,14 +2018,13 @@ function registerUiRoute(sctx, service) {
   const pageSaveHandler = async (request) => {
     try {
       const body = await request.json().catch(() => ({}));
-      const cwd = typeof body?.cwd === "string" && body.cwd.trim() !== "" ? body.cwd.trim() : null;
       const title = typeof body?.title === "string" ? body.title.trim() : "";
       const text = typeof body?.body === "string" ? body.body : "";
       const id = typeof body?.id === "string" && body.id.trim() !== "" ? body.id.trim() : null;
       const project = typeof body?.project === "string" && body.project.trim() !== "" ? body.project.trim() : null;
-      if (!cwd) return json({ ok: false, error: { code: ERROR_CODES.VALIDATE, message: "缺少工作区目录，无法保存页面" } });
       if (!title) return json({ ok: false, error: { code: ERROR_CODES.VALIDATE, message: "页面标题不能为空" } });
-      const entry = await service.readyWithCwd(cwd, { init: true });
+      const entry = await resolveBodyEntry(body, true);
+      if (!entry) return json({ ok: false, error: { code: ERROR_CODES.VALIDATE, message: MISSING_WORKSPACE_HINT } });
       const page = draftPage(entry.store, {
         id: id ?? undefined,
         title,
@@ -2032,10 +2042,10 @@ function registerUiRoute(sctx, service) {
   const pagePublishHandler = async (request) => {
     try {
       const body = await request.json().catch(() => ({}));
-      const cwd = typeof body?.cwd === "string" && body.cwd.trim() !== "" ? body.cwd.trim() : null;
       const id = typeof body?.id === "string" && body.id.trim() !== "" ? body.id.trim() : null;
-      if (!cwd || !id) return json({ ok: false, error: { code: ERROR_CODES.VALIDATE, message: "缺少工作区目录或页面 id，无法发布" } });
-      const entry = await service.readyWithCwd(cwd, { init: true });
+      if (!id) return json({ ok: false, error: { code: ERROR_CODES.VALIDATE, message: "缺少页面 id，无法发布" } });
+      const entry = await resolveBodyEntry(body, true);
+      if (!entry) return json({ ok: false, error: { code: ERROR_CODES.VALIDATE, message: MISSING_WORKSPACE_HINT } });
       const result = reviewPage(entry.store, { id, action: "publish", confirm: true });
       return json({ ok: true, value: result });
     } catch (error) {
@@ -2046,10 +2056,10 @@ function registerUiRoute(sctx, service) {
   const pageExportHandler = async (request) => {
     try {
       const body = await request.json().catch(() => ({}));
-      const cwd = typeof body?.cwd === "string" && body.cwd.trim() !== "" ? body.cwd.trim() : null;
       const id = typeof body?.id === "string" && body.id.trim() !== "" ? body.id.trim() : null;
-      if (!cwd || !id) return json({ ok: false, error: { code: ERROR_CODES.VALIDATE, message: "缺少工作区目录或页面 id，无法导出" } });
-      const entry = await service.readyWithCwd(cwd, { init: true });
+      if (!id) return json({ ok: false, error: { code: ERROR_CODES.VALIDATE, message: "缺少页面 id，无法导出" } });
+      const entry = await resolveBodyEntry(body, true);
+      if (!entry) return json({ ok: false, error: { code: ERROR_CODES.VALIDATE, message: MISSING_WORKSPACE_HINT } });
       const page = getPage(entry.store, { id });
       if (!page) return json({ ok: false, error: { code: ERROR_CODES.NOT_FOUND, message: "页面不存在，无法导出" } });
       const dir = path.join(entry.store.dir, "learning", "pages");
@@ -2074,11 +2084,11 @@ function registerUiRoute(sctx, service) {
   const pageImportHandler = async (request) => {
     try {
       const body = await request.json().catch(() => ({}));
-      const cwd = typeof body?.cwd === "string" && body.cwd.trim() !== "" ? body.cwd.trim() : null;
       const fileName = typeof body?.fileName === "string" ? body.fileName.trim() : "";
       const data = typeof body?.dataBase64 === "string" ? body.dataBase64 : "";
       const project = typeof body?.project === "string" && body.project.trim() !== "" ? body.project.trim() : null;
-      if (!cwd) return json({ ok: false, error: { code: ERROR_CODES.VALIDATE, message: "缺少工作区目录，无法导入文档" } });
+      const entry = await resolveBodyEntry(body, true);
+      if (!entry) return json({ ok: false, error: { code: ERROR_CODES.VALIDATE, message: MISSING_WORKSPACE_HINT } });
       if (!fileName || !data) return json({ ok: false, error: { code: ERROR_CODES.VALIDATE, message: "缺少文件名或文件内容" } });
       const buffer = Buffer.from(data, "base64");
       if (buffer.length > 8 * 1024 * 1024) return json({ ok: false, error: { code: ERROR_CODES.VALIDATE, message: "文件超过 8MB，请拆分后再导入" } });
@@ -2098,7 +2108,6 @@ function registerUiRoute(sctx, service) {
         if (!front) mdTitle = heading.trim();
         return "";
       }).trim();
-      const entry = await service.readyWithCwd(cwd, { init: true });
       const page = draftPage(entry.store, {
         title: mdTitle || fileName,
         body: mdBody,
@@ -2159,12 +2168,12 @@ function registerUiRoute(sctx, service) {
   const ideaStatusHandler = async (request) => {
     try {
       const body = await request.json().catch(() => ({}));
-      const cwd = typeof body?.cwd === "string" && body.cwd.trim() !== "" ? body.cwd.trim() : null;
       const ideaId = typeof body?.id === "string" && body.id.trim() !== "" ? body.id.trim() : null;
-      if (!cwd || !ideaId) {
-        return json({ ok: false, error: { code: ERROR_CODES.VALIDATE, message: "缺少工作区目录或想法 id，无法更新想法状态" } });
+      if (!ideaId) {
+        return json({ ok: false, error: { code: ERROR_CODES.VALIDATE, message: "缺少想法 id，无法更新想法状态" } });
       }
-      const entry = await service.readyWithCwd(cwd, { init: true });
+      const entry = await resolveBodyEntry(body, true);
+      if (!entry) return json({ ok: false, error: { code: ERROR_CODES.VALIDATE, message: MISSING_WORKSPACE_HINT } });
       const updated = updateIdea(entry.store, {
         id: ideaId,
         status: typeof body?.status === "string" ? body.status : undefined,
