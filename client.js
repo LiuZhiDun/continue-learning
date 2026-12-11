@@ -89,17 +89,6 @@ const EN = {
   "工作台负责看节奏。": "the workbench keeps the rhythm.",
   "已发布的理解与来源": "Published notes and sources",
   "独立窗口": "Standalone editor",
-  "富文本": "Rich text",
-  "Markdown": "Markdown",
-  "富文本组件加载中…": "Loading rich-text editor…",
-  "链接地址（https://…）": "Link URL (https://…)",
-  "正文": "Paragraph",
-  "· 列表": "• List",
-  "1. 列表": "1. List",
-  "引用": "Quote",
-  "代码块": "Code block",
-  "链接": "Link",
-  "分隔线": "Divider",
   "收起侧栏": "Collapse sidebar",
   "展开侧栏": "Expand sidebar",
   "关闭": "Close",
@@ -692,18 +681,6 @@ window.__ModuleLoader__.load({
       .cl-overlay-body .cl-page-split { flex: 1; min-height: 0; }
       .cl-overlay-body textarea.cl-rev-editor { height: 100%; resize: none; }
       .cl-overlay-body .cl-md { overflow: auto; padding-right: 6px; }
-      .cl-rich-toolbar { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
-      .cl-rich-toolbar button {
-        border: 1px solid var(--cl-border); background: transparent; color: var(--cl-muted);
-        font: inherit; font-size: 11.5px; line-height: 1.3; padding: 3px 8px; border-radius: 6px; cursor: pointer;
-      }
-      .cl-rich-toolbar button:hover { background: var(--cl-surface2); color: var(--cl-fg, var(--cl-muted)); }
-      .cl-rich {
-        flex: 1; min-height: 0; overflow: auto; outline: none;
-        padding: 10px 12px; border: 1px solid var(--cl-border); border-radius: 8px;
-        font-size: 13.5px; line-height: 1.8;
-      }
-      .cl-rich:focus { border-color: var(--cl-accent); }
       .cl-pane { padding: 12px 14px 14px; height: 100%; overflow-y: auto; background: transparent; }
       .cl-pane ::-webkit-scrollbar, .cl-main ::-webkit-scrollbar { width: 8px; }
       .cl-pane ::-webkit-scrollbar-thumb, .cl-main ::-webkit-scrollbar-thumb { background: var(--cl-surface2); border-radius: 4px; }
@@ -1311,11 +1288,7 @@ window.__ModuleLoader__.load({
       if (typeof window === "undefined") return Promise.resolve(false);
       if (vendorPromises.has(name)) return vendorPromises.get(name);
       const promise = new Promise((resolve) => {
-        const globalName =
-          name === "markdown-it.min.js" ? "markdownit"
-            : name === "turndown.js" ? "TurndownService"
-              : name === "turndown-plugin-gfm.js" ? "turndownPluginGfm"
-                : "mermaid";
+        const globalName = name === "markdown-it.min.js" ? "markdownit" : "mermaid";
         if (window[globalName]) { vendorState.ready = true; resolve(true); return; }
         // 候选 1：宿主通用只读文件路由 /api/file?path=…（同源、按扩展名给 MIME）；
         // 候选 2：插件自己的只读路由（GET 已补 requestBody，兼容当前网关）；
@@ -1413,38 +1386,6 @@ window.__ModuleLoader__.load({
         notifyMdWaiters();
         return markdownIt;
       });
-    }
-
-    let whenTurndownCache = null;
-    function whenTurndown() {
-      if (whenTurndownCache) return whenTurndownCache;
-      whenTurndownCache = Promise.all([loadVendor("turndown.js"), loadVendor("turndown-plugin-gfm.js")])
-        .then(([a, b]) => a && b && typeof window.TurndownService === "function");
-      return whenTurndownCache;
-    }
-
-    // 富文本编辑 → Markdown：turndown 负责 HTML 回写；我们自己的提示节点先摘掉，避免混进正文。
-    function htmlToMarkdown(html) {
-      try {
-        const Service = window.TurndownService;
-        if (typeof Service !== "function") return null;
-        const service = new Service({
-          headingStyle: "atx",
-          codeBlockStyle: "fenced",
-          bulletListMarker: "-",
-          emDelimiter: "*",
-          strongDelimiter: "**",
-        });
-        const gfm = window.turndownPluginGfm;
-        if (gfm?.gfm) service.use(gfm.gfm);
-        const box = document.createElement("div");
-        box.innerHTML = String(html ?? "");
-        box.querySelectorAll(".cl-md-hint, .cl-mermaid").forEach((node) => node.remove());
-        return service.turndown(box).replace(/\n{3,}/g, "\n\n").trim() + "\n";
-      } catch (error) {
-        uiLog("rich-to-md-fail", String(error?.message ?? error));
-        return null;
-      }
     }
 
     function normalizeHeading(text) {
@@ -1903,103 +1844,10 @@ window.__ModuleLoader__.load({
       );
     }
 
-    // 富文本编辑器：所见即所得，底层仍写回 Markdown（渲染用 markdown-it，回写用 turndown）。
-    function RichToolbar({ getEl, onChanged }) {
-      const run = (command, value) => {
-        const el = getEl();
-        if (!el) return;
-        el.focus();
-        try { document.execCommand(command, false, value ?? null); } catch { /* 浏览器不支持时忽略 */ }
-        onChanged();
-      };
-      const items = [
-        ["正文", "formatBlock", "p"],
-        ["H2", "formatBlock", "h2"],
-        ["H3", "formatBlock", "h3"],
-        ["B", "bold"],
-        ["I", "italic"],
-        ["S", "strikeThrough"],
-        ["· 列表", "insertUnorderedList"],
-        ["1. 列表", "insertOrderedList"],
-        ["引用", "formatBlock", "blockquote"],
-        ["代码块", "formatBlock", "pre"],
-        ["链接", "createLink"],
-        ["分隔线", "insertHorizontalRule"],
-      ];
-      return h("div", { className: "cl-rich-toolbar" },
-        items.map(([label, command, value]) =>
-          h("button", {
-            key: command + (value ?? ""),
-            type: "button",
-            title: label,
-            onMouseDown: (event) => { event.preventDefault(); },
-            onClick: () => {
-              if (command !== "createLink") { run(command, value); return; }
-              const url = window.prompt(t("链接地址（https://…）"), "https://");
-              if (url) run("createLink", url);
-            },
-          }, label)));
-    }
-
-    function RichText({ text, cwd, title, onChange, editorRef }) {
-      const timer = useRef(null);
-      const elRef = useRef(null);
-      useEffect(() => {
-        const el = elRef.current;
-        if (editorRef) editorRef.current = el;
-        if (!el) return undefined;
-        let alive = true;
-        whenTurndown().then((ok) => {
-          if (!alive || !el || !ok) return;
-          if (el.dataset.md === text) return;
-          el.innerHTML = renderMarkdown(text, cwd, title);
-          el.dataset.md = text;
-        });
-        return () => { alive = false; if (editorRef) editorRef.current = null; };
-      }, [text, cwd, title]);
-      const sync = () => {
-        const el = elRef.current;
-        if (!el) return;
-        const md = htmlToMarkdown(el.innerHTML);
-        if (md == null) return;
-        el.dataset.md = md;
-        onChange(md);
-      };
-      return h("div", {
-        className: "cl-rich cl-md",
-        ref: elRef,
-        contentEditable: true,
-        suppressContentEditableWarning: true,
-        spellCheck: false,
-        onInput: () => { clearTimeout(timer.current); timer.current = setTimeout(sync, 400); },
-        onBlur: () => { clearTimeout(timer.current); sync(); },
-      });
-    }
-
     // 独立编辑窗口：整块浮层，编辑/分屏/预览都能用满宽度；Esc 或点遮罩关闭。
     function EditorOverlay({ slug, page, text, mode, busyState, onChange, onModeChange, onSave, onPublish, onClose }) {
-      const [rich, setRich] = useState(false);
-      const [richReady, setRichReady] = useState(false);
-      const editorRef = useRef(null);
-      useEffect(() => { let alive = true; whenTurndown().then((ok) => { if (alive) setRichReady(ok === true); }); return () => { alive = false; }; }, []);
-      const cwd = readSession().cwd;
-      const mdPreview = h(MdBody, { text, cwd, title: page?.title, className: "cl-md cl-page-preview" });
+      const mdPreview = h(MdBody, { text, cwd: readSession().cwd, title: page?.title, className: "cl-md cl-page-preview" });
       const area = h("textarea", { className: "cl-rev-editor", value: text, onChange: (event) => onChange(event.target.value) });
-      const richArea = rich && richReady
-        ? h("div", { style: { flex: 1, minHeight: 0, display: "flex", flexDirection: "column" } },
-            h(RichToolbar, {
-              getEl: () => editorRef.current,
-              onChanged: () => {
-                const el = editorRef.current;
-                if (!el) return;
-                const md = htmlToMarkdown(el.innerHTML);
-                if (md == null) return;
-                el.dataset.md = md;
-                onChange(md);
-              },
-            }),
-            h(RichText, { text, cwd, title: page?.title, onChange, editorRef }))
-        : area;
       return h("div", { className: "cl-overlay", onClick: (event) => { if (event.target === event.currentTarget) onClose(); } },
         h("div", { className: "cl-overlay-card" },
           h("div", { className: "cl-overlay-head" },
@@ -2009,17 +1857,11 @@ window.__ModuleLoader__.load({
               h(Btn, { size: "sm", variant: "primary", onClick: onSave, disabled: busyState === "save" || !page?.id }, busyState === "save" ? t("保存中…") : t("保存草稿")),
               page?.status !== "published" ? h(Btn, { size: "sm", onClick: onPublish, disabled: busyState === "publish" }, busyState === "publish" ? t("发布中…") : t("发布")) : null,
               h(Btn, { size: "sm", variant: "ghost", onClick: onClose }, t("关闭")))),
-          h("div", { style: { display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" } },
-            h("div", { className: "cl-seg" },
-              [["edit", t("编辑")], ["split", t("分屏")], ["preview", t("预览")]].map(([key, label]) =>
-                h("button", { key, type: "button", "data-on": mode === key ? "1" : "0", onClick: () => onModeChange(key) }, label))),
-            richReady
-              ? h("div", { className: "cl-seg", style: { marginLeft: 4 } },
-                  [["md", t("Markdown")], ["rich", t("富文本")]].map(([key, label]) =>
-                    h("button", { key, type: "button", "data-on": (rich ? "rich" : "md") === key ? "1" : "0", onClick: () => setRich(key === "rich") }, label)))
-              : h("span", { className: "cl-faint", style: { fontSize: 11 } }, t("富文本组件加载中…"))),
+          h("div", { className: "cl-seg" },
+            [["edit", t("编辑")], ["split", t("分屏")], ["preview", t("预览")]].map(([key, label]) =>
+              h("button", { key, type: "button", "data-on": mode === key ? "1" : "0", onClick: () => onModeChange(key) }, label))),
           h("div", { className: "cl-overlay-body" },
-            mode === "edit" ? richArea : mode === "preview" ? mdPreview : h("div", { className: "cl-page-split" }, area, mdPreview))));
+            mode === "edit" ? area : mode === "preview" ? mdPreview : h("div", { className: "cl-page-split" }, area, mdPreview))));
     }
 
     function ScreenErrors({ data }) {

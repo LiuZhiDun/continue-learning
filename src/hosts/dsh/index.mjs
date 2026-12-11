@@ -2150,7 +2150,7 @@ function registerUiRoute(sctx, service) {
 
   // GET /api/continue-learning/vendor?name=markdown-it.min.js|mermaid.min.js
   // 前端渲染库随插件分发（本地 vendor，只读），运行时不联网。
-  const VENDOR_FILES = new Set(["markdown-it.min.js", "mermaid.min.js", "turndown.js", "turndown-plugin-gfm.js"]);
+  const VENDOR_FILES = new Set(["markdown-it.min.js", "mermaid.min.js"]);
   const vendorHandler = async (request) => {
     try {
       const url = new URL(request.url);
