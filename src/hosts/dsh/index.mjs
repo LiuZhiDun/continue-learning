@@ -1767,7 +1767,10 @@ function registerUiRoute(sctx, service) {
           const bound = sessionIdFromClient
             ? await resolveEntry({ cwd: null, sessionId: sessionIdFromClient, init: false }).catch(() => null)
             : null;
-          if (!bound) return json({ ok: true, value: uninitializedView(false) });
+          const boundDir = bound ? path.resolve(bound.cwd ?? bound.store?.dir ?? "") : null;
+          // 关闭的就是本会话绑定的那个工作区时以关闭为准；只有 cwd 指向别的工作区才让位给绑定。
+          const sameAsClosed = boundDir !== null && boundDir === workspaceCwdOf(cwdFromClient);
+          if (!bound || sameAsClosed) return json({ ok: true, value: uninitializedView(false) });
         }
         // 面板刚打开时可能既没有 cwd 也没有 sessionId：用刚活跃的已启用工作区兜底。
         const fallbackCwd = !cwdFromClient && !sessionIdFromClient ? recentWorkspaceByActivity() : null;

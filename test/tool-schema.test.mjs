@@ -143,6 +143,13 @@ test("状态目录当 cwd 上传时还原成工作区，且会话绑定优先于
   assert.ok(src.includes("const bound = sessionIdFromClient"), "会话已绑定时不应被 cwd 的关闭状态挡掉");
 });
 
+test("关闭工作区后面板回到默认布局（D34）", () => {
+  const src = fs.readFileSync(path.join(here, "..", "src", "hosts", "dsh", "index.mjs"), "utf8");
+  const client = fs.readFileSync(path.join(here, "..", "client.js"), "utf8");
+  assert.ok(src.includes("const sameAsClosed = boundDir !== null && boundDir === workspaceCwdOf(cwdFromClient);"), "关闭就是本会话绑定工作区时应以关闭为准");
+  assert.ok(client.includes("const fullView = variant === \"view\" && data?.enabled !== false;"), "未启用时不应占满会话视图");
+});
+
 test("今天已完成读的是 buildToday 的 reviewedToday", () => {
   assert.ok(source.includes("今天已完成 ${value.reviewedToday ?? 0} 张"), "cl_today 渲染字段名与 buildToday 返回不一致");
 });

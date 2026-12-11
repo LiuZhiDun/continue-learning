@@ -1851,7 +1851,8 @@ window.__ModuleLoader__.load({
         });
       };
       useLangTick();
-      const fullView = variant === "view";
+      // 工作区关闭时按默认布局呈现，不隐藏输入框座位
+      const fullView = variant === "view" && data?.enabled !== false;
       useEffect(() => {
         if (!fullView) return undefined;
         document.body.setAttribute("data-cl-view", "1");
