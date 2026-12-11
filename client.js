@@ -323,16 +323,19 @@ window.__ModuleLoader__.load({
       try {
         const snapshot = sessionsService?.list?.getSnapshot?.();
         const byId = snapshot?.byId;
-        const id = (typeof sessionsService?.current === "string" && sessionsService.current !== ""
+        const liveId = typeof sessionsService?.current === "string" && sessionsService.current !== ""
           ? sessionsService.current
-          : typeof snapshot?.current === "string" && snapshot.current !== "" ? snapshot.current : null)
-          ?? readStoredSessionId();
+          : typeof snapshot?.current === "string" && snapshot.current !== "" ? snapshot.current : null;
+        // 只有「当前会话完全未知」时才读存储；已知会话但缺 cwd 时宁可空着，也别串到别的会话。
+        const id = liveId ?? (byId && Object.keys(byId).length === 0 ? readStoredSessionId() : null);
         const entry = id && byId && typeof byId === "object" ? byId[id] : null;
         const cwd = entry?.cwd ?? entry?.header?.cwd ?? entry?.workspace?.cwd ?? null;
+        // 会话存在但拿不到 cwd 时，不能退回到「上次记录的会话」——那是另一个会话的工作区。
         const resolved = {
           sessionId: id,
           cwd: typeof cwd === "string" && cwd !== "" ? cwd : null,
         };
+        if (!resolved.cwd && entry) uiLog("session-cwd-missing-with-entry", JSON.stringify({ id }));
         if (!resolved.cwd) uiLog("session-cwd-missing", JSON.stringify({ id, hasBy: Boolean(byId), hasEntry: Boolean(entry) }));
         return resolved;
       } catch {

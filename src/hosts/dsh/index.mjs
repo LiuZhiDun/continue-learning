@@ -1769,6 +1769,7 @@ function registerUiRoute(sctx, service) {
       try {
         // 面板刚打开时可能既没有 cwd 也没有 sessionId：用刚活跃的已启用工作区兜底。
         const context = await resolveContext(body, { init: false, allowActivityFallback: true });
+        appendRuntimeLog({ ts: new Date().toISOString(), level: "info", scope: "route", event: "state-resolve", detail: JSON.stringify({ cwd: body?.cwd ?? null, sessionId: body?.sessionId ?? null, dir: context.dir, enabled: context.enabled, reason: context.reason, entry: Boolean(context.entry) }) });
         if (!context.dir) return json({ ok: true, value: uninitializedView(false) });
         if (!context.entry || context.reason === "closed") {
           return json({ ok: true, value: uninitializedView(context.enabled === true) });
