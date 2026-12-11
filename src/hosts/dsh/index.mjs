@@ -44,7 +44,7 @@ const PROMPT_TEXT = `学习协议（continue-learning）：
 - 实施意图：设目标时顺口问一句「你一般什么时候学」，写进 cl_goal 的 when（如「工作日晚 8 点」），提示比决心更管用。
 - 沉浸呈现：题面用引用块单独成段，一次一张；用户回答后一句判分理由，紧接着下一张。少播报工具细节，保持对话节奏。
 - 一次只取一张：cl_next_card；先让用户自己回忆，再展示判据；不要一次展示多张。
-- 评分：cl_record_review rating 0–5（四键=1/2/3/4；0/5 由你判定，并在当次说清「这次按 0/5 记」）。给一句判分理由，不展示 stability/difficulty。
+- 评分：cl_record_review rating 0–5（四键=1/2/3/4；0/5 由你判定，并在当次说清「这次按 0/5 记」）。给一句判分理由，不展示 stability/difficulty。软约束：答案有明确缺口（哪怕只说缺一层）最高记 3；只有覆盖完整、几乎没卡壳才记 4，否则间隔会被撑长。
 - 跳过/重出：cl_next_card({skip:true}) / ({retry:true})；不评分、不追问、不落日志，连续两次重出后按跳过。
 - 收尾：cl_finish_session；说清「今天串起了什么」+ seed + 下次时间，不展示分数；顺口问一句「今天有没有值得沉淀成页或想法的东西」，有就 cl_capture。
 - 沉淀迭代：cl_capture 把一段理解落成知识页草稿（发布仍走 cl_page_review）或想法；想法后续用 cl_ideas 标 verified/refuted/done；页面更新会自动留修订记录。
