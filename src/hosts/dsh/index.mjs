@@ -2284,6 +2284,7 @@ function registerUiRoute(sctx, service) {
         () => connection.fetch.register({
           path: "/api/continue-learning/background",
           methods: ["POST"],
+          requestBody: "buffered",
           fetch: withRouteLog("background", backgroundHandler),
         }),
         "continue-learning: background route",

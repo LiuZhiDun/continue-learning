@@ -1367,6 +1367,7 @@ window.__ModuleLoader__.load({
       return html;
     }
 
+    const mermaidCache = new Map();
     function paintMermaid(root) {
       if (!root || typeof root.querySelectorAll !== "function") return;
       const boxes = Array.from(root.querySelectorAll(".cl-mermaid[data-code]"));
@@ -1380,12 +1381,25 @@ window.__ModuleLoader__.load({
         } catch {}
         boxes.forEach((box, index) => {
           const code = decodeURIComponent(box.getAttribute("data-code") ?? "");
+          const key = (dark ? "d:" : "l:") + code;
+          const cached = mermaidCache.get(key);
+          if (cached) {
+            box.innerHTML = cached;
+            return;
+          }
           const id = "cl-mermaid-" + Date.now() + "-" + index;
           const fail = (error) => {
             box.innerHTML = '<div class="cl-md-hint">' + escapeHtml(t("图渲染失败：{0}", [String(error?.message ?? error)])) + "</div>";
           };
           try {
-            Promise.resolve(mermaid.render(id, code)).then((result) => { box.innerHTML = result?.svg ?? ""; }).catch(fail);
+            Promise.resolve(mermaid.render(id, code)).then((result) => {
+              const svg = result?.svg ?? "";
+              if (svg) {
+                if (mermaidCache.size > 40) mermaidCache.clear();
+                mermaidCache.set(key, svg);
+              }
+              box.innerHTML = svg;
+            }).catch(fail);
           } catch (error) {
             fail(error);
           }
@@ -1457,6 +1471,7 @@ window.__ModuleLoader__.load({
       const healthPrompt = t("跑一下知识健康检查（cl_page_health），列出孤儿页、断链、久未更新页、没挂页的卡和待审草稿，先问我整理哪一类。");
       const [pageView, setPageView] = useState({});
       const loadDetail = async (slug, view) => {
+        const switchStart = Date.now();
         const session = readSession();
         try {
           const res = await fetch("/api/continue-learning/page-detail", {
@@ -1471,6 +1486,7 @@ window.__ModuleLoader__.load({
             return;
           }
           setDetail((prev) => ({ ...prev, [slug]: { ...payload.value, view } }));
+          uiLog("page-detail-ms", JSON.stringify({ slug, ms: Date.now() - switchStart }));
         } catch (error) {
           uiLog("page-detail-error", String((error && error.message) || error));
           setDetail((prev) => ({ ...prev, [slug]: { view, error: "throw" } }));
@@ -1512,6 +1528,7 @@ window.__ModuleLoader__.load({
           mark(slug, t("已保存为草稿"));
           onReload?.();
         } catch (error) {
+          uiLog("publish-fail", String(error?.message ?? error));
           mark(slug, String(error?.message ?? error));
         } finally {
           setBusy((prev) => ({ ...prev, [slug]: "" }));
@@ -1519,7 +1536,12 @@ window.__ModuleLoader__.load({
       };
       const publishPage = async (slug) => {
         const info = detail[slug];
-        if (!info?.page?.id) return;
+        uiLog("publish-click", JSON.stringify({ slug, hasPage: Boolean(info?.page), id: info?.page?.id ?? null }));
+        if (!info?.page?.id) {
+          uiLog("publish-no-page", JSON.stringify({ slug, loading: Boolean(info) }));
+          mark(slug, t("正文还没加载完，稍等一下再点「发布」。"));
+          return;
+        }
         const session = readSession();
         setBusy((prev) => ({ ...prev, [slug]: "publish" }));
         try {
@@ -1530,6 +1552,7 @@ window.__ModuleLoader__.load({
           });
           patchDetail(slug, { status: "published" });
           mark(slug, t("已发布"));
+          uiLog("publish-ok", JSON.stringify({ slug, id: info.page.id }));
           onReload?.();
         } catch (error) {
           mark(slug, String(error?.message ?? error));
