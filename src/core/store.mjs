@@ -5,7 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { ERROR_CODES, ClError, fail } from "../contracts.mjs";
-import { loadConfig, saveConfig } from "./config.mjs";
+import { defaultArtifactsDir, loadConfig, saveConfig } from "./config.mjs";
 import { localIso } from "./time.mjs";
 
 export const CARDS_FILE = "cards.jsonl";
@@ -32,6 +32,8 @@ export class Store {
     /** @type {Array<{code: string, message: string}>} */
     this.warnings = [];
     this.config = null;
+    /** @type {string|null} 学习产物目录（页面投影落点，DESIGN §12） */
+    this.artifactsDir = null;
     this.cards = new Map(); // id -> card
     this.deleted = new Set();
     this.reviews = [];
@@ -56,6 +58,7 @@ export class Store {
     fs.mkdirSync(this.dir, { recursive: true, mode: 0o700 });
     const { config, warnings } = loadConfig(this.dir);
     this.config = config;
+    this.artifactsDir = defaultArtifactsDir(this.dir, config);
     this.warnings.push(...warnings.map((message) => ({ code: "W_CONFIG", message })));
     this.#replayCards();
     this.#replayReviews();

@@ -1,6 +1,6 @@
 {
   "name": "continue-learning",
-  "version": "0.4.3",
+  "version": "0.4.4",
   "description": "DSH plugin: a persistent learning layer for agents. Local JSONL state, FSRS-4.5 scheduling, agent-graded reviews.",
   "type": "module",
   "main": "src/hosts/dsh/index.mjs",
@@ -11,12 +11,10 @@
     "./icon": "./icon.svg",
     "./docs/*": "./docs/*",
     "./package.json": "./package.json",
-    "./client": "./client.js",
-    "./assets/*": "./assets/*"
+    "./client": "./client.js"
   },
   "files": [
     "src/",
-    "assets/",
     "client.js",
     "cordis.patch.yml",
     "locale/*.json",
@@ -41,7 +39,8 @@
     "eslint": "^9.39.0"
   },
   "peerDependencies": {
-    "@deepseek-ai/dsh-tools": "^0.1.7-rc.1 || ^0.2.0-rc.1 || ^0.3.0-0"
+    "@deepseek-ai/dsh-tools": "^0.1.7-rc.1 || ^0.2.0-rc.1 || ^0.3.0-0",
+    "@deepseek-ai/dsh-client-ui-primitives": "^0.2.2-rc.2"
   },
   "peerDependenciesMeta": {
     "@deepseek-ai/dsh-tools": {
@@ -58,6 +57,9 @@
       "inject": [
         "@deepseek-ai/dsh-client-ui-conversation",
         "@deepseek-ai/dsh-client-ui-sidebar-right"
+      ],
+      "external": [
+        "@deepseek-ai/dsh-client-ui-primitives"
       ]
     }
   },

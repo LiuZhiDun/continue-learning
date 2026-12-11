@@ -141,6 +141,7 @@ export function draftPage(store, input) {
     }
   }
   store.appendPageEvent("page_drafted", page);
+  syncPageFile(store, page);
   return page;
 }
 
@@ -251,6 +252,7 @@ export function reviewPage(store, { id, action, confirm } = {}) {
     if (!draft) fail(ERROR_CODES.STATE, "没有待审草稿可发布；先 cl_page_upsert 起草");
     const page = { ...draft, status: "published", updatedAt: now };
     store.appendPageEvent("page_published", page);
+    syncPageFile(store, page);
     return { id, status: "published", revision: page.revision };
   }
   if (action === "reject") {
@@ -292,11 +294,78 @@ export function mergePages(store, { fromId, intoId, confirm } = {}) {
     updatedAt: now,
   };
   store.appendPageEvent("page_merged", page);
+  syncPageFile(store, page);
   return { id: intoId, status: "published", revision: page.revision, mergedFrom: page.mergedFrom };
 }
 
 /** 正文里的 [[slug]]（去重，保持出现顺序）。 */
 /** 以 Obsidian 兼容的 Markdown 导出页面：frontmatter + 正文（保留 [[链接]]）。 */
+const SYNC_BUCKETS = Object.freeze({ index: "00-index", moc: "00-index", project: "20-projects" });
+
+/** 投影分桶：与 exportPages 口径一致（problem 标签 → 30-problems；index/moc → 00-index）。 */
+function syncBucket(page) {
+  const tags = page.tags ?? [];
+  if (tags.some((tag) => tag === "problem" || (typeof tag === "string" && tag.startsWith("problem/")))) {
+    return "30-problems";
+  }
+  return SYNC_BUCKETS[page.kind] ?? "10-knowledge";
+}
+
+const yamlQuote = (value) => JSON.stringify(String(value ?? ""));
+
+/**
+ * 页面投影文件内容：YAML frontmatter + 正文。
+ * 只用 Obsidian 认得的字段与 `[[wikilink]]`，不引入专有格式（DESIGN §12）。
+ */
+export function obsidianMarkdown(page) {
+  const tags = (page.tags ?? []).map((tag) => yamlQuote(tag)).join(", ");
+  const lines = [
+    "---",
+    `id: ${yamlQuote(page.id)}`,
+    `title: ${yamlQuote(page.title)}`,
+    `slug: ${yamlQuote(page.slug)}`,
+    `kind: ${yamlQuote(page.kind ?? "concept")}`,
+    `project: ${yamlQuote(page.project ?? "")}`,
+    `status: ${yamlQuote(page.status ?? "draft")}`,
+    `revision: ${Number(page.revision ?? 0)}`,
+    `created: ${yamlQuote(page.createdAt ?? "")}`,
+    `updated: ${yamlQuote(page.updatedAt ?? "")}`,
+    `tags: [${tags}]`,
+    "source: continue-learning",
+    "---",
+    "",
+    String(page.body ?? "").replace(/\s+$/, ""),
+    "",
+  ];
+  return lines.join("\n");
+}
+
+/**
+ * 把页面写成学习目录里的 Obsidian 兼容 md（DESIGN §12「页面投影」）。
+ * 只写不回读：pages.jsonl 仍是真相源；外部编辑不会回流。
+ * 失败只记 W_SYNC 警告，不阻断页面工具；readOnly / pages.syncFiles=false / 无产物目录时跳过。
+ * @returns {string|null} 写出的文件路径
+ */
+export function syncPageFile(store, page) {
+  if (!page || !page.slug) return null;
+  if (store.config?.readOnly) return null;
+  if (store.config?.pages?.syncFiles === false) return null;
+  const base = store.config?.pages?.exportDir || store.artifactsDir || null;
+  if (!base) return null;
+  try {
+    const dir = path.join(base, syncBucket(page));
+    fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+    const file = path.join(dir, `${page.slug}.md`);
+    const tmp = `${file}.tmp`;
+    fs.writeFileSync(tmp, obsidianMarkdown(page), { mode: 0o600 });
+    fs.renameSync(tmp, file);
+    return file;
+  } catch (error) {
+    store.warnings.push({ code: "W_SYNC", message: `页面投影写入学习目录失败：${error.message}` });
+    return null;
+  }
+}
+
 export function pageMarkdown(page) {
   const tags = Array.isArray(page.tags) && page.tags.length ? `[${page.tags.join(", ")}]` : "[]";
   const lines = [

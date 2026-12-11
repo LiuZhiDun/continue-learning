@@ -15,7 +15,7 @@ export const DEFAULT_CONFIG = Object.freeze({
   readOnly: false,
   project: { default: null, autoTag: "project/", subdir: ".learning", artifacts: "state", artifactsDir: null },
   reminder: { enabled: true, time: "09:00", maxPerDay: 1 },
-  pages: { enabled: true, exportDir: null },
+  pages: { enabled: true, exportDir: null, syncFiles: true },
   goals: null,
   ui: { theme: "auto", mode: "auto", custom: null, veil: 45, backgroundFit: "cover" },
 });
@@ -206,6 +206,7 @@ export const SETTINGS_SPEC = Object.freeze({
   "project.subdir": { kind: "string", min: 1, max: 64 },
   "project.artifacts": { kind: "enum", values: ["state", "workspace", "root"] },
   "project.artifactsDir": { kind: "string", min: 1, max: 400 },
+  "pages.syncFiles": { kind: "boolean" },
   "reminder.enabled": { kind: "boolean" },
   guidance: { kind: "enum", values: ["quiet", "standard", "proactive"] },
   "ui.theme": { kind: "enum", values: THEME_NAMES },

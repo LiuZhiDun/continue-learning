@@ -1,6 +1,6 @@
 # continue-learning · 方案设计
 
-> 版本 0.4.3 · 2026-12-11 · 状态：评审稿（评审中）
+> 版本 0.4.4 · 2026-12-11 · 状态：评审稿（评审中）
 > 版本约定：文档与项目**共用同一个版本号**（npm semver：`MAJOR.MINOR.PATCH`，预发布 `-rc.N`）；发布时同步更新全部文档头，文档不单独递增。0.x 阶段 minor 视为不兼容变更，patch 为修订；评审通过并冻结 M0 基线后进入 1.0.0。详见 §17.3。
 > 界面级设计见 [ui-design.md](ui-design.md)；开发与版本规范见 [CONVENTIONS.md](CONVENTIONS.md)。本文是唯一设计主文档，其他文档以本文为准。
 
@@ -607,11 +607,11 @@ v1 实现前 8 个；M2 加设置/改期/列表/检索/导出/导入/拟合/来�
   "readOnly": false,
   "project": { "default": null, "autoTag": "project/" },
   "reminder": { "enabled": true, "time": "09:00", "maxPerDay": 1 },
-  "pages": { "enabled": true, "exportDir": null }
+  "pages": { "enabled": true, "exportDir": null, "syncFiles": true }
 }
 ```
 
-所有键有默认值；配置文件损坏时使用默认值并警告（不 fail-closed 到不可用）。`pages.enabled=false` 时页面工具返回 `E_STATE`；`pages.exportDir` 为 null 时不自动导出。
+所有键有默认值；配置文件损坏时使用默认值并警告（不 fail-closed 到不可用）。`pages.enabled=false` 时页面工具返回 `E_STATE`。`pages.exportDir` 非 null 时作为投影目录（覆盖默认学习目录）；`pages.syncFiles=false` 时不投影（默认 true）。投影见 §12。
 
 ---
 
@@ -791,7 +791,7 @@ v1 实现前 8 个；M2 加设置/改期/列表/检索/导出/导入/拟合/来�
 
 ## 10. 体验层
 
-范围（M6 起）：工作台八屏——今日 / 待复习 / 知识页 / 想法 / 错题 / 趋势 / 收尾 / 工作区设置；**全局设置**不占左栏，放工作台右上角（外观/主题/背景/语言/运行日志），与工作区无关。今日屏含目标卡、学习路径、开课向导、提醒卡与「今日建议」一行；知识页含列表、Markdown 阅读（`markdown-it` 全量渲染 + 页内 Mermaid，vendor 随包、离线）、编辑/保存草稿/发布、导入与导出（仅 Markdown）、修订历史行级 diff、一键扩写；收尾屏含阶段回顾。模式选择/收件箱/盲区没有独立屏。
+范围（M6 起）：工作台八屏——今日 / 待复习 / 知识页 / 想法 / 错题 / 趋势 / 收尾 / 工作区设置；**全局设置**不占左栏，放工作台右上角（外观/主题/背景/语言/运行日志），与工作区无关。今日屏含目标卡、学习路径、开课向导、提醒卡与「今日建议」一行；知识页含列表、Markdown 阅读（官方 `MarkdownText` 渲染 GFM 与图片；图示用工作区内的 SVG/PNG 图片，不渲染 Mermaid）、只读修订历史行级 diff、导出 MD、一键扩写；**面板不写盘**：起草/发布只在对话里经 `cl_page_*`（2026-12-11 起，见 §12 与 CHANGELOG）；收尾屏含阶段回顾。模式选择/收件箱/盲区没有独立屏。
 
 界面级设计（屏幕地图、线框、四键界面、视觉规范）见 [ui-design.md](ui-design.md)。本文只约束原则：
 
@@ -850,7 +850,7 @@ M3 收敛时为"今日 + 复习 + 收尾 + 设置"四屏 + 知识页审阅最小
 | 教练笔记 | `learning_notes.md` | 插件 | agent 读 |
 | 知识文档 | 用户项目工作区（git） | 用户/agent | 插件不写、不扫、不索引 |
 | 会话 digest | 可选 `sessions/`（M3） | 插件 | 默认不落盘 |
-| 知识页 | 状态目录 `pages.jsonl`（canonical） | 插件存储；正文由 agent/用户写 | 可显式导出到工作区；不扫描、不自动同步外部编辑 |
+| 知识页 | 状态目录 `pages.jsonl`（canonical） | 插件存储；正文由 agent/用户写 | 起草/发布只在对话里经 `cl_page_*`；每次草稿/发布/合并后自动投影为 Obsidian 兼容 md（见下），投影只写不回读；另可显式 `cl_page_export` 到指定目录 |
 | 学习产物（代码仓） | `<学习目录>/`（`cl_learning_home` 绑定，默认分层） | 插件导出/用户 | 与源码仓分离；插件不扫仓库 |
 | 代码地图 | 只读输出（不落盘） | agent | `cl_code_map` 只对显式路径/绑定的 source 做结构梳理 |
 | 导出包 | 用户指定路径 | 插件 | 只含状态，不含对话原文 |
@@ -860,6 +860,7 @@ M3 收敛时为"今日 + 复习 + 收尾 + 设置"四屏 + 知识页审阅最小
 - 联网补充：插件自身不联网；若 agent 在会话里检索网络再把内容写进卡片/页面，`source.kind` 必须用 `web`（ref=链接、title=页面标题），正文里也要标出处，不允许写成 `self` 糊过去。
 - 来源失效检测（M2 起）：`source.hash` 存在且文件内容变化时提示"重建/确认"，不自动改卡；kind=page 时以页面 revision 为 hash 口径，revision 变化提示"页面已更新"。
 - 笔记格式：Markdown + frontmatter + `[[wikilink]]`/`#tag`，可被任意 Markdown 工具读；插件不做双向同步、不把调度写回笔记。
+- 页面投影（2026-12-11，用户确认「自动投影」）：`draftPage`/`reviewPage(publish)`/`mergePages` 成功后把页面写成 `<学习目录>/10-knowledge/<slug>.md`（`kind=index|moc` → `00-index/`；标签 `problem` → `30-problems/`；`kind=project` 或项目页 → `20-projects/`），文件 = frontmatter（`id/title/slug/kind/project/status/revision/created/updated/tags/source: continue-learning`）+ 正文；文件名即 slug，`[[slug]]` 在 Obsidian 里可直接跳转；投影**每次整体覆盖**，不读回外部编辑（state 仍是真相源）；写入失败只记 `W_SYNC` 警告，不阻断工具。学习目录可整体用 Obsidian 打开（含 `00-index/10-knowledge/20-projects/30-problems/90-reviews` 分层，见 §? 学习产物）。
 - 知识页与用户自己的知识文档是两件事：知识页在插件状态目录、由插件管理；工作区里的文档仍归用户/agent，插件不读不写。
 
 ### 12.1 导出包与导入
@@ -1026,6 +1027,7 @@ M3 收敛时为"今日 + 复习 + 收尾 + 设置"四屏 + 知识页审阅最小
 | 0.4.3 | 2026-12-11 | 稳定发布：去掉 `-rc.N`，版本只在发版时递增 |
 | 0.4.3 | 2026-12-11 | 页面修订正文 diff（`page-detail` 路由）；文档收敛：归档 M0–M5 规格、DESIGN 指向代码 |
 | 0.4.3-rc.64 | 2026-12-11 | 想法看板四列拖拽改状态；知识页修订历史入口 |
+| 0.4.4 | 2026-12-11 | 面板只读 + 页面自动投影（`pages.syncFiles`/`exportDir`，Obsidian 兼容 md，只写不回读）；正文改用官方 `MarkdownText`（D28） |
 | 0.4.3-rc.63 | 2026-12-11 | `scripts/selftest-loop.mjs`：九步闭环可回归（`npm run loop`） |
 | 0.4.3-rc.62 | 2026-12-11 | 阶段回顾（`cl_stage_review`）、九步自检（`cl_loop_check`）、提示策略三档与 `config.loop` |
 | 0.4.3-rc.60 | 2026-12-11 | 沉淀与想法：`cl_capture`/`cl_ideas`、页面修订记录、想法屏 |

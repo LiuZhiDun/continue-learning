@@ -88,12 +88,17 @@ const EN = {
   "学习目标": "Learning goal",
   "工作台负责看节奏。": "the workbench keeps the rhythm.",
   "已发布的理解与来源": "Published notes and sources",
-  "全屏编辑": "Full editor",
   "返回": "Back",
   "收起侧栏": "Collapse sidebar",
   "展开侧栏": "Expand sidebar",
   "关闭": "Close",
   "已复制，粘贴到对话里即可": "Copied — paste it into the chat",
+  "复制": "Copy",
+  "已复制": "Copied",
+  "代码": "Code",
+  "换行": "Wrap",
+  "不换行": "No wrap",
+  "脚注": "Footnotes",
   "帮我串讲 3 张关联的卡，然后我再逐张复述": "Walk me through 3 related cards, then I’ll retell each one",
   "帮我串起来讲": "Connect them for me",
   "帮我收尾：说清今天串起了什么，留一个 seed": "Wrap up: what did I connect today, and leave a seed",
@@ -136,7 +141,6 @@ const EN = {
   "还没有修订记录。": "No revisions yet.",
   "与当前版本一致，没有差异。": "No differences from the current version.",
   "草稿（新）": "Draft (new)",
-  "图（Mermaid 暂不支持在面板内渲染；可复制到支持 Mermaid 的工具查看）。": "Diagram (Mermaid is not rendered in this panel yet — copy it into a Mermaid-capable tool).",
   "对比：所选版本 → 当前": "Diff: selected revision → current",
   "复制恢复指令": "Copy restore prompt",
   "修订 {0}": "Rev {0}",
@@ -610,26 +614,8 @@ window.__ModuleLoader__.load({
       .cl-diff-line.del { background: color-mix(in srgb, var(--cl-warm, #e9a86b) 14%, transparent); color: var(--cl-muted); }
       .cl-btn.sm { padding: 5px 11px; font-size: 12px; border-radius: 8px; }
       .cl-md { font-size: 13.5px; line-height: 1.75; color: var(--cl-ink); overflow-wrap: anywhere; }
-      .cl-md-p { margin: 8px 0; }
-      .cl-md-h { margin: 18px 0 8px; line-height: 1.35; }
-      .cl-md-list { margin: 8px 0; padding-left: 22px; }
-      .cl-md-list li { margin: 3px 0; }
-      .cl-md-quote { margin: 10px 0; padding: 6px 12px; border-left: 3px solid var(--cl-accent); background: var(--cl-inset); border-radius: 0 8px 8px 0; color: var(--cl-ink-2); }
-      .cl-md-pre { margin: 10px 0; padding: 12px 14px; background: rgba(9, 13, 24, 0.55); border-radius: 10px; overflow: auto; font-size: 12px; line-height: 1.6; }
-      .cl-md-hint { margin: 10px 0 4px; padding: 7px 11px; border-radius: 8px; background: var(--cl-inset); border: 1px dashed var(--cl-line); color: var(--cl-ink-2); font-size: 11.5px; }
-      .cl-mermaid { margin: 8px 0; overflow-x: auto; }
-      .cl-mermaid svg { width: auto !important; max-width: 100%; height: auto !important; display: block; }
-      .cl-md-task { list-style: none; }
       .cl-md { color-scheme: dark; }
       .cl-md img { max-width: 100%; border-radius: 10px; display: block; margin: 10px 0; }
-      .cl-md-tablewrap { overflow-x: auto; margin: 12px 0; }
-      .cl-md-table { width: 100%; border-collapse: collapse; font-size: 13px; line-height: 1.55; }
-      .cl-md-table th, .cl-md-table td { border: 1px solid var(--cl-line); padding: 7px 10px; text-align: left; vertical-align: top; }
-      .cl-md-table th { background: var(--cl-inset); font-weight: 600; color: var(--cl-ink); }
-      .cl-md-table tr:nth-child(even) td { background: color-mix(in srgb, var(--cl-inset) 55%, transparent); }
-      .cl-md-link { color: var(--cl-accent); }
-      .cl-md-wiki { color: var(--cl-accent-2, #9fb2cc); }
-      .cl-md code { background: var(--cl-inset); border-radius: 4px; padding: 1px 5px; font-size: 0.92em; }
       .cl-rev-editor { width: 100%; box-sizing: border-box; margin-top: 8px; background: var(--cl-inset); color: var(--cl-ink); border: 1px solid var(--cl-line); border-radius: 10px; padding: 10px 12px; font: 12.5px/1.7 ui-monospace, SFMono-Regular, Menlo, monospace; resize: vertical; }
       .cl-diff-mark { width: 10px; flex: none; opacity: .65; }
       .cl-rev-row { cursor: pointer; border-radius: 6px; padding: 3px 6px; }
@@ -665,18 +651,9 @@ window.__ModuleLoader__.load({
       .cl-rail-mini .cl-rail-toggle { width: 26px; height: 26px; }
       /* 独立编辑窗口：覆盖整个面板的浮层，编辑区不被侧栏挤窄。 */
       /* 编辑页嵌在会话视图里：占满工作台宽度与高度，列表仍可返回。 */
-      .cl-page-editor { display: flex; flex-direction: column; gap: 8px; height: calc(100vh - 160px); min-height: 420px; }
-      .cl-main-inner:has(.cl-page-editor) { max-width: none; }
       .cl-editor-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
       .cl-editor-title { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
       .cl-editor-name { font-size: 15px; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-      .cl-page-editor .cl-seg { align-self: flex-start; }
-      .cl-editor-body { display: flex; gap: 12px; flex: 1 1 auto; min-height: 0; }
-      .cl-editor-body > * { flex: 1 1 0; min-width: 0; min-height: 0; }
-      .cl-editor-body .cl-page-split { flex: 1 1 0; min-height: 0; max-width: none; margin-top: 0; }
-      .cl-editor-body textarea.cl-rev-editor { height: 100%; margin-top: 0; resize: none; }
-      .cl-editor-body .cl-md { overflow: auto; padding-right: 6px; }
-      .cl-editor-body .cl-md .cl-mermaid svg { width: auto !important; max-width: 100%; height: auto !important; display: block; }
       .cl-pane { padding: 12px 14px 14px; height: 100%; overflow-y: auto; background: transparent; }
       .cl-pane ::-webkit-scrollbar, .cl-main ::-webkit-scrollbar { width: 8px; }
       .cl-pane ::-webkit-scrollbar-thumb, .cl-main ::-webkit-scrollbar-thumb { background: var(--cl-surface2); border-radius: 4px; }
@@ -1186,305 +1163,44 @@ window.__ModuleLoader__.load({
       return "/api/continue-learning/asset?cwd=" + encodeURIComponent(cwd) + "&path=" + encodeURIComponent(src);
     }
 
-    function mdInline(text, cwd) {
-      let out = escapeHtml(text);
-      out = out.replace(/`([^`]+)`/g, "<code>$1</code>");
-      out = out.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
-      out = out.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (m, alt, src) => `<img alt="${alt}" src="${assetUrl(cwd, src)}" loading="lazy">`);
-      out = out.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (m, label, href) => (/^https?:/i.test(href) ? `<a href="${href}" target="_blank" rel="noreferrer">${label}</a>` : `<span class="cl-md-link">${label}</span>`));
-      out = out.replace(/\[\[([^\]]+)\]\]/g, '<span class="cl-md-wiki">[[$1]]</span>');
-      return out;
+    // 正文渲染统一走官方 MarkdownText（GFM、表格、代码、图片、KaTeX）；
+    // 插件不再自带 Markdown 渲染库：图示用工作区里的 SVG/PNG 图片表达。
+    let MarkdownPrimitives = null;
+    try {
+      MarkdownPrimitives = require("@deepseek-ai/dsh-client-ui-primitives");
+    } catch (error) {
+      uiLog("md-primitives-missing", error && error.message ? error.message : String(error));
     }
 
-    function splitTableRow(line) {
-      return line.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map((cell) => cell.trim());
+    function stripDuplicateTitle(markdown, title) {
+      const text = String(markdown ?? "").replace(/\r\n/g, "\n");
+      const heading = String(title ?? "").trim();
+      if (!heading) return text;
+      const matched = /^\s*#\s+(.+?)\s*(?:\n|$)/.exec(text);
+      if (!matched || matched[1].trim() !== heading) return text;
+      return text.slice(matched[0].length).replace(/^\s*\n/, "");
     }
 
-    function mdHtml(markdown, cwd) {
-      const lines = String(markdown ?? "").replace(/\r\n/g, "\n").split("\n");
-      const html = [];
-      let list = null;
-      let inCode = false;
-      const closeList = () => {
-        if (list) { html.push(`</${list}>`); list = null; }
+    function mdLabels() {
+      return {
+        code: {
+          copyLabel: t("复制"),
+          copiedLabel: t("已复制"),
+          toolbarLabels: { codeLabel: t("代码"), wrapLabel: t("换行"), unwrapLabel: t("不换行") },
+        },
+        footnotes: t("脚注"),
       };
-      const isTableStart = (i) => {
-        if (!/^\s*\|/.test(lines[i] ?? "")) return false;
-        const next = (lines[i + 1] ?? "").trim();
-        return /^\|?[\s:|-]+\|?$/.test(next) && next.includes("-");
-      };
-      for (let i = 0; i < lines.length; i += 1) {
-        const raw = lines[i];
-        if (inCode) {
-          if (/^\s*```/.test(raw)) { html.push("</code></pre>"); inCode = false; } else { html.push(escapeHtml(raw) + "\n"); }
-          continue;
-        }
-        const line = raw.replace(/\s+$/, "");
-        if (isTableStart(i)) {
-          closeList();
-          const header = splitTableRow(lines[i]);
-          i += 1;
-          const rows = [];
-          while (i + 1 < lines.length && /^\s*\|/.test(lines[i + 1])) {
-            rows.push(splitTableRow(lines[i + 1]));
-            i += 1;
-          }
-          html.push(
-            '<div class="cl-md-tablewrap"><table class="cl-md-table"><thead><tr>' +
-            header.map((cell) => `<th>${mdInline(cell, cwd)}</th>`).join("") +
-            '</tr></thead><tbody>' +
-            rows.map((row) => "<tr>" + header.map((_, idx) => `<td>${mdInline(row[idx] ?? "", cwd)}</td>`).join("") + "</tr>").join("") +
-            "</tbody></table></div>",
-          );
-          continue;
-        }
-        const fence = /^\s*```([^\s`]*)/.exec(line);
-        if (fence) {
-          closeList();
-          inCode = true;
-          if ((fence[1] ?? "").toLowerCase() === "mermaid") {
-            const why = vendorState.error ? "（" + vendorState.error + "）" : "";
-            html.push(`<div class="cl-md-hint">${escapeHtml(t("图（Mermaid 暂不支持在面板内渲染；可复制到支持 Mermaid 的工具查看）。") + why)}</div>`);
-          }
-          html.push('<pre class="cl-md-pre"><code>');
-          continue;
-        }
-        if (!line.trim()) { closeList(); continue; }
-        const heading = /^(#{1,4})\s+(.*)$/.exec(line);
-        if (heading) {
-          closeList();
-          const level = Math.min(3, heading[1].length) + 1;
-          html.push(`<h${level} class="cl-md-h">${mdInline(heading[2], cwd)}</h${level}>`);
-          continue;
-        }
-        if (/^>\s?/.test(line)) { closeList(); html.push(`<blockquote class="cl-md-quote">${mdInline(line.replace(/^>\s?/, ""), cwd)}</blockquote>`); continue; }
-        if (/^[-*]\s+/.test(line)) {
-          if (list !== "ul") { closeList(); html.push('<ul class="cl-md-list">'); list = "ul"; }
-          html.push(`<li>${mdInline(line.replace(/^[-*]\s+/, ""), cwd)}</li>`);
-          continue;
-        }
-        if (/^\d+[.)]\s+/.test(line)) {
-          if (list !== "ol") { closeList(); html.push('<ol class="cl-md-list">'); list = "ol"; }
-          html.push(`<li>${mdInline(line.replace(/^\d+[.)]\s+/, ""), cwd)}</li>`);
-          continue;
-        }
-        if (/^-{3,}\s*$/.test(line)) { closeList(); html.push('<hr class="cl-md-hr">'); continue; }
-        closeList();
-        html.push(`<p class="cl-md-p">${mdInline(line, cwd)}</p>`);
-      }
-      if (inCode) html.push("</code></pre>");
-      closeList();
-      return html.join("");
     }
 
-    // —— Markdown / Mermaid：本地 vendor 渲染库（离线，不联网） ——
-    const vendorPromises = new Map();
-    const vendorState = { ready: false, error: "" };
-    function loadVendor(name) {
-      if (typeof window === "undefined") return Promise.resolve(false);
-      if (vendorPromises.has(name)) return vendorPromises.get(name);
-      const promise = new Promise((resolve) => {
-        const globalName = name === "markdown-it.min.js" ? "markdownit" : "mermaid";
-        if (window[globalName]) { vendorState.ready = true; resolve(true); return; }
-        // 候选 1：宿主通用只读文件路由 /api/file?path=…（同源、按扩展名给 MIME）；
-        // 候选 2：插件自己的只读路由（GET 已补 requestBody，兼容当前网关）；
-        // 候选 3：DSH 插件静态资源路由（只放行图片扩展名，作为最后退路）。
-        const mount = (src) => new Promise((done) => {
-          if (typeof fetch === "function") {
-            fetch(src, { credentials: "same-origin" })
-              .then((res) => { if (!res.ok) uiLog("md-vendor-probe", src.split("?")[0] + " HTTP " + res.status); })
-              .catch(() => {});
-          }
-          const script = document.createElement("script");
-          script.src = src;
-          script.async = true;
-          script.onload = () => {
-            const ok = Boolean(window[globalName]);
-            if (!ok) uiLog("md-vendor", name + " 已加载但没有导出全局变量");
-            done(ok);
-          };
-          script.onerror = () => { uiLog("md-vendor-probe", src.split("?")[0] + " 脚本加载失败"); done(false); };
-          document.head.appendChild(script);
-        });
-        const apiCandidates = [
-          "/api/continue-learning/vendor?name=" + encodeURIComponent(name),
-          "/plugins/continue-learning/assets/vendor/" + encodeURIComponent(name),
-        ];
-        const resolveViaFileRoute = async () => {
-          if (typeof fetch !== "function") return false;
-          try {
-            const res = await fetch("/api/continue-learning/vendor-info", {
-              method: "POST",
-              credentials: "same-origin",
-              headers: { "content-type": "application/json" },
-              body: "{}",
-            });
-            if (!res.ok) { uiLog("md-vendor-probe", "vendor-info HTTP " + res.status); return false; }
-            const data = await res.json();
-            const abs = data?.files?.[name];
-            if (typeof abs !== "string" || abs === "") return false;
-            return await mount("/api/file?path=" + encodeURIComponent(abs) + "&v=" + Date.now());
-          } catch (error) {
-            uiLog("md-vendor-probe", "vendor-info 失败：" + String(error?.message ?? error));
-            return false;
-          }
-        };
-        (async () => {
-          if (await resolveViaFileRoute()) { vendorState.ready = true; resolve(true); return; }
-          for (const src of apiCandidates) {
-            if (await mount(src)) { vendorState.ready = true; resolve(true); return; }
-          }
-          resolve(false);
-        })();
-      });
-      vendorPromises.set(name, promise);
-      return promise;
-    }
-
-    let markdownIt = null;
-    let mdWarned = false;
-    let mdNotified = false;
-    const mdWaiters = new Set();
-    function notifyMdWaiters() {
-      if (mdNotified) return;
-      mdNotified = true;
-      mdWaiters.forEach((fn) => { try { fn(); } catch {} });
-    }
-    function whenMarkdownIt() {
-      return loadVendor("markdown-it.min.js").then((ok) => {
-        if (!ok || typeof window.markdownit !== "function") return null;
-        if (!markdownIt) {
-          const md = window.markdownit({ html: false, linkify: true, typographer: false, breaks: false });
-          md.renderer.rules.image = (tokens, idx, options, env, self) => {
-            const token = tokens[idx];
-            token.attrSet("src", assetUrl(env?.cwd, token.attrGet("src") ?? ""));
-            token.attrSet("loading", "lazy");
-            return self.renderToken(tokens, idx, options);
-          };
-          const baseLink = md.renderer.rules.link_open || ((tokens, idx, options, env, self) => self.renderToken(tokens, idx, options));
-          md.renderer.rules.link_open = (tokens, idx, options, env, self) => {
-            const href = tokens[idx].attrGet("href") ?? "";
-            if (/^https?:/i.test(href)) { tokens[idx].attrSet("target", "_blank"); tokens[idx].attrSet("rel", "noreferrer noopener"); }
-            return baseLink(tokens, idx, options, env, self);
-          };
-          md.renderer.rules.fence = (tokens, idx) => {
-            const token = tokens[idx];
-            const lang = (token.info || "").trim().split(/\s+/)[0].toLowerCase();
-            if (lang === "mermaid") {
-              return '<div class="cl-mermaid" data-code="' + encodeURIComponent(token.content) + '">' +
-                '<div class="cl-md-hint">' + escapeHtml(t("图渲染中…若一直不出现，说明该图语法暂不支持。")) + "</div></div>";
-            }
-            const cls = lang ? ' class="language-' + escapeHtml(lang) + '"' : "";
-            return '<pre class="cl-md-pre"><code' + cls + ">" + escapeHtml(token.content) + "</code></pre>";
-          };
-          markdownIt = md;
-        }
-        notifyMdWaiters();
-        return markdownIt;
-      });
-    }
-
-    function normalizeHeading(text) {
-      return String(text ?? "").replace(/\s+/g, "");
-    }
-
-    function renderMarkdown(text, cwd, title) {
-      const source = String(text ?? "").replace(/\r\n/g, "\n");
-      const md = markdownIt;
-      if (!md) return mdHtml(source, cwd);
-      const tokens = md.parse(source, { cwd });
-      if (title && tokens[0]?.type === "heading_open" && tokens[0].tag === "h1" &&
-          tokens[1]?.type === "inline" && normalizeHeading(tokens[1].content) === normalizeHeading(title)) {
-        tokens.splice(0, 3);
-      }
-      let html = md.renderer.render(tokens, md.options, { cwd });
-      html = html.replace(/<li>\[( |x|X)\]\s+/g, (m, flag) => '<li class="cl-md-task"><input type="checkbox" disabled' + (flag === " " ? "" : " checked") + "> ");
-      return html;
-    }
-
-    const mermaidCache = new Map();
-    function paintMermaid(root) {
-      if (!root || typeof root.querySelectorAll !== "function") return;
-      const boxes = Array.from(root.querySelectorAll(".cl-mermaid[data-code]"));
-      if (!boxes.length) return;
-      loadVendor("mermaid.min.js").then((ok) => {
-        const mermaid = ok ? window.mermaid : null;
-        if (!mermaid) return;
-        const dark = root.closest?.(".cl-root")?.getAttribute("data-cl-mode") === "dark";
-        try {
-          const noMax = { useMaxWidth: false };
-          mermaid.initialize({
-            startOnLoad: false,
-            securityLevel: "strict",
-            theme: dark ? "dark" : "default",
-            fontFamily: "inherit",
-            // mermaid 默认 useMaxWidth:true 会把 SVG 拉满容器并等比放大文字；面板里改为自然尺寸，超宽时横向滚动。
-            flowchart: noMax,
-            sequence: noMax,
-            gantt: noMax,
-            class: noMax,
-            state: noMax,
-            er: noMax,
-            journey: noMax,
-            pie: noMax,
-            mindmap: noMax,
-            timeline: noMax,
-          });
-        } catch {}
-        boxes.forEach((box, index) => {
-          const code = decodeURIComponent(box.getAttribute("data-code") ?? "");
-          const key = (dark ? "d:" : "l:") + code;
-          const cached = mermaidCache.get(key);
-          if (cached) {
-            box.innerHTML = cached;
-            return;
-          }
-          const id = "cl-mermaid-" + Date.now() + "-" + index;
-          const fail = (error) => {
-            box.innerHTML = '<div class="cl-md-hint">' + escapeHtml(t("图渲染失败：{0}", [String(error?.message ?? error)])) + "</div>";
-          };
-          try {
-            Promise.resolve(mermaid.render(id, code)).then((result) => {
-              const svg = result?.svg ?? "";
-              if (svg) {
-                if (mermaidCache.size > 40) mermaidCache.clear();
-                mermaidCache.set(key, svg);
-              }
-              box.innerHTML = svg;
-            }).catch(fail);
-          } catch (error) {
-            fail(error);
-          }
-        });
-      });
-    }
-
-    function MdBody({ text, cwd, title, className, style }) {
-      const ref = React.useRef(null);
-      const [, bump] = React.useState(0);
-      React.useEffect(() => {
-        const wake = () => bump((value) => value + 1);
-        mdWaiters.add(wake);
-        whenMarkdownIt();
-        return () => { mdWaiters.delete(wake); };
-      }, []);
-      React.useEffect(() => { paintMermaid(ref.current); }, [text, markdownIt]);
-      const rendered = React.useMemo(() => {
-        try {
-          return { html: renderMarkdown(text, cwd, title), failed: false };
-        } catch (error) {
-          if (!mdWarned) {
-            mdWarned = true;
-            uiLog("page-render-error", String((error && error.message) || error));
-          }
-          return { html: "", failed: true };
-        }
-      }, [text, cwd, title, markdownIt]);
-      const html = rendered.html;
-      const failed = rendered.failed;
-      return h("div", { ref, className: className ?? "cl-md", style },
-        failed ? h("pre", { className: "cl-md-pre" }, String(text ?? "")) : h("div", { dangerouslySetInnerHTML: { __html: html } }));
-    }
+    const MdBody = React.memo(function MdBody({ text, cwd, title, className, style }) {
+      const value = React.useMemo(() => stripDuplicateTitle(text, title), [text, title]);
+      const labels = React.useMemo(mdLabels, []);
+      const pathImages = React.useMemo(() => ({ resolve: (s) => assetUrl(cwd, s) }), [cwd]);
+      const MarkdownText = MarkdownPrimitives && MarkdownPrimitives.MarkdownText;
+      if (!MarkdownText) return h("pre", { className: "cl-md", style }, value);
+      return h("div", { className: className ?? "cl-md", style },
+        h(MarkdownText, { text: value, labels, pathImages, variant: "body" }));
+    });
 
     // 时间展示统一到秒：有 ISO 原文就按原时区截取，避免本地化带来歧义。
     function fmtTime(value) {
@@ -1553,24 +1269,8 @@ window.__ModuleLoader__.load({
         if (detail[slug] && detail[slug].view === view) return;
         await loadDetail(slug, view);
       };
-      const [editing, setEditing] = useState({});
-      const [editMode, setEditMode] = useState({});
-      const [draftText, setDraftText] = useState({});
       const [busy, setBusy] = useState({});
       const [note, setNote] = useState({});
-      const [fullEdit, setFullEdit] = useState(null);
-      useEffect(() => {
-        if (!fullEdit) return undefined;
-        const onKey = (event) => { if (event.key === "Escape") setFullEdit(null); };
-        window.addEventListener("keydown", onKey);
-        return () => window.removeEventListener("keydown", onKey);
-      }, [fullEdit]);
-      useEffect(() => {
-        if (!fullEdit) return;
-        if (!detail[fullEdit]) loadDetail(fullEdit, pageView[fullEdit] ?? "published");
-        if (draftText[fullEdit] == null && detail[fullEdit]?.page?.body != null) fill(fullEdit, detail[fullEdit].page.body);
-      }, [fullEdit]);
-      const fill = (slug, text) => setDraftText((prev) => ({ ...prev, [slug]: text }));
       const mark = (slug, text) => { setNote((prev) => ({ ...prev, [slug]: text })); if (onToast) onToast(text); setTimeout(() => setNote((prev) => ({ ...prev, [slug]: "" })), 3000); };
       const patchDetail = (slug, changes) => setDetail((prev) => ({ ...prev, [slug]: { ...(prev[slug] ?? {}), page: { ...(prev[slug]?.page ?? {}), ...changes } } }));
       const postJson = async (url, body) => {
@@ -1585,64 +1285,6 @@ window.__ModuleLoader__.load({
           throw new Error(typeof reason === "string" ? reason : (reason?.message ?? ("HTTP " + res.status)));
         }
         return payload.value;
-      };
-      const savePage = async (slug) => {
-        const info = detail[slug];
-        const id = info?.page?.id ?? pages.find((item) => item.slug === slug)?.id ?? null;
-        if (!id) {
-          mark(slug, t("正文还没加载完，稍等一下再点「保存草稿」。"));
-          return;
-        }
-        const session = readSession();
-        setBusy((prev) => ({ ...prev, [slug]: "save" }));
-        try {
-          const value = await postJson("/api/continue-learning/page-save", {
-            cwd: session.cwd,
-            sessionId: session.sessionId,
-            project: data.project ?? null,
-            id,
-            title: info?.page?.title ?? pages.find((item) => item.slug === slug)?.title ?? slug,
-            kind: info?.page?.kind ?? "concept",
-            tags: info?.page?.tags ?? [],
-            body: draftText[slug] ?? info.page.body ?? "",
-          });
-          patchDetail(slug, { body: draftText[slug] ?? "", revision: value.page.revision, status: "draft" });
-          setEditing((prev) => ({ ...prev, [slug]: false }));
-          mark(slug, t("已保存为草稿"));
-          onReload?.();
-        } catch (error) {
-          uiLog("publish-fail", String(error?.message ?? error));
-          mark(slug, String(error?.message ?? error));
-        } finally {
-          setBusy((prev) => ({ ...prev, [slug]: "" }));
-        }
-      };
-      const publishPage = async (slug) => {
-        const info = detail[slug];
-        const id = info?.page?.id ?? pages.find((item) => item.slug === slug)?.id ?? null;
-        uiLog("publish-click", JSON.stringify({ slug, hasPage: Boolean(info?.page), id }));
-        if (!id) {
-          uiLog("publish-no-page", JSON.stringify({ slug, loading: Boolean(info) }));
-          mark(slug, t("正文还没加载完，稍等一下再点「发布」。"));
-          return;
-        }
-        const session = readSession();
-        setBusy((prev) => ({ ...prev, [slug]: "publish" }));
-        try {
-          await postJson("/api/continue-learning/page-publish", {
-            cwd: session.cwd,
-            sessionId: session.sessionId,
-            id,
-          });
-          patchDetail(slug, { status: "published" });
-          mark(slug, t("已发布"));
-          uiLog("publish-ok", JSON.stringify({ slug, id: info.page.id }));
-          onReload?.();
-        } catch (error) {
-          mark(slug, String(error?.message ?? error));
-        } finally {
-          setBusy((prev) => ({ ...prev, [slug]: "" }));
-        }
       };
       const expandPage = (page) => {
         const prompt = t(
@@ -1675,65 +1317,6 @@ window.__ModuleLoader__.load({
           setBusy((prev) => ({ ...prev, [slug]: "" }));
         }
       };
-      const [importing, setImporting] = useState(false);
-      const pickImport = () => {
-        if (importing) return;
-        const input = document.createElement("input");
-        input.type = "file";
-        input.accept = ".md,.markdown";
-        input.multiple = true;
-        input.onchange = async () => {
-          const files = Array.from(input.files ?? []);
-          if (!files.length) return;
-          const session = readSession();
-          setImporting(true);
-          const results = [];
-          for (const file of files) {
-            try {
-              const buffer = await file.arrayBuffer();
-              const value = await postJson("/api/continue-learning/page-import", {
-                cwd: session.cwd,
-                sessionId: session.sessionId,
-                project: data.project ?? null,
-                fileName: file.name,
-                dataBase64: arrayBufferToBase64(buffer),
-              });
-              results.push(t("《{0}》已导入", [value.page.title]));
-            } catch (error) {
-              results.push(t("{0} 导入失败：{1}", [file.name, String(error?.message ?? error)]));
-            }
-          }
-          setImporting(false);
-          onToast?.(results.join("；"));
-          onReload?.();
-        };
-        input.click();
-      };
-      if (fullEdit) {
-        const info = detail[fullEdit];
-        const page = info?.page ?? pages.find((item) => item.slug === fullEdit) ?? null;
-        const mode = editMode[fullEdit] ?? "split";
-        const text = draftText[fullEdit] ?? (info?.page?.body ?? "");
-        const mdPreview = h(MdBody, { text, cwd: readSession().cwd, title: page?.title, className: "cl-md cl-page-preview" });
-        const area = h("textarea", { className: "cl-rev-editor", value: text, onChange: (event) => fill(fullEdit, event.target.value) });
-        return h("div", { className: "cl-page-editor" },
-          h("div", { className: "cl-editor-head" },
-            h(Btn, { size: "sm", variant: "ghost", onClick: () => setFullEdit(null) }, t("返回")),
-            h("div", { className: "cl-editor-title" },
-              h("span", { className: "cl-editor-name" }, page?.title ?? fullEdit),
-              h("span", { className: "cl-faint", style: { fontSize: 11 } }, page?.slug ?? fullEdit)),
-            h("div", { className: "cl-row", style: { gap: 6, marginLeft: "auto", flex: "none" } },
-              h(Btn, { size: "sm", variant: "primary", onClick: () => savePage(fullEdit), disabled: busy[fullEdit] === "save" || !page?.id }, busy[fullEdit] === "save" ? t("保存中…") : t("保存草稿")),
-              page?.status !== "published" ? h(Btn, { size: "sm", onClick: () => publishPage(fullEdit), disabled: busy[fullEdit] === "publish" }, busy[fullEdit] === "publish" ? t("发布中…") : t("发布")) : null,
-              h(Btn, { size: "sm", variant: "ghost", onClick: () => exportPage(fullEdit, "md") }, t("导出 MD")))),
-          h("div", { className: "cl-seg" },
-            [["edit", t("编辑")], ["split", t("分屏")], ["preview", t("预览")]].map(([key, label]) =>
-              h("button", { key, type: "button", "data-on": mode === key ? "1" : "0", onClick: () => setEditMode((prev) => ({ ...prev, [fullEdit]: key })) }, label))),
-          h("div", { className: "cl-editor-body" },
-            mode === "edit" ? area : mode === "preview" ? mdPreview : h("div", { className: "cl-page-split" }, area, mdPreview)),
-          note[fullEdit] ? h("div", { className: "cl-faint", style: { fontSize: 11 } }, note[fullEdit]) : null,
-          h("div", { className: "cl-faint", style: { fontSize: 11 } }, t("按 Esc 返回列表；保存只写草稿，发布需再点「发布」。")));
-      }
       return h(
         Card,
         null,
@@ -1741,7 +1324,7 @@ window.__ModuleLoader__.load({
           h(Kicker, null, t("知识页")),
           h("div", { className: "cl-row", style: { gap: 8, alignItems: "center" } },
             h("span", { className: "cl-faint", style: { fontSize: 11 } }, t("{0} 页", [pages.length]) + (data.drafts ? t(" · {0} 草稿", [data.drafts]) : "")),
-            h(Btn, { size: "sm", variant: "ghost", onClick: pickImport, disabled: importing }, importing ? t("导入中…") : t("导入文档")))),
+            null)),
         pages.length === 0
           ? h("div", { className: "cl-empty" }, t("还没有页面。让 agent 整理一段内容时会先起草，你确认后再发布。"))
           : h("ul", { className: "cl-list" },
@@ -1772,7 +1355,6 @@ window.__ModuleLoader__.load({
                         const diffChanged = diff.some((line) => line.kind === "+" || line.kind === "-");
                         const session = readSession();
                         const bodyNow = info?.page?.body ?? "";
-                        const isEditing = editing[page.slug] === true;
                         const status = info?.page?.status ?? null;
                         return h("div", { className: "cl-inset", style: { marginTop: 8 } },
                           h("div", { className: "cl-row", style: { justifyContent: "space-between", alignItems: "center", gap: 8 } },
@@ -1789,34 +1371,9 @@ window.__ModuleLoader__.load({
                                       }, label)))
                                 : null,
                               h("span", { className: "cl-faint", style: { fontSize: 11 } }, info?.page?.slug ?? page.slug)),
-                            h("div", { className: "cl-row", style: { gap: 6 } },
-                              h(Btn, { size: "sm", onClick: () => { setEditing((prev) => ({ ...prev, [page.slug]: !isEditing })); setEditMode((prev) => ({ ...prev, [page.slug]: prev[page.slug] ?? "split" })); fill(page.slug, bodyNow); }, disabled: busy[page.slug] === "save" }, isEditing ? t("完成") : t("编辑")),
-                              h(Btn, { size: "sm", variant: "ghost", icon: "expand", onClick: () => { setFullEdit(page.slug); fill(page.slug, bodyNow); if (!detail[page.slug]) loadDetail(page.slug, pageView[page.slug] ?? "published"); } }, t("全屏编辑")),
-                              isEditing ? h(Btn, { size: "sm", variant: "primary", onClick: () => savePage(page.slug), disabled: busy[page.slug] === "save" }, busy[page.slug] === "save" ? t("保存中…") : t("保存草稿")) : null,
-                              status !== "published" ? h(Btn, { size: "sm", onClick: () => publishPage(page.slug), disabled: busy[page.slug] === "publish" }, busy[page.slug] === "publish" ? t("发布中…") : t("发布")) : null)),
+                          ),
                           note[page.slug] ? h("div", { className: "cl-faint", style: { fontSize: 11, marginTop: 4 } }, note[page.slug]) : null,
-                          isEditing
-                            ? (() => {
-                                const mode = editMode[page.slug] ?? "split";
-                                const text = draftText[page.slug] ?? bodyNow;
-                                const mdPreview = h(MdBody, { text, cwd: session.cwd, title: page.title, className: "cl-md cl-page-preview" });
-                                const area = h("textarea", {
-                                  className: "cl-rev-editor",
-                                  value: text,
-                                  onChange: (event) => fill(page.slug, event.target.value),
-                                  rows: mode === "split" ? 16 : 18,
-                                });
-                                return h("div", null,
-                                  h("div", { className: "cl-seg", style: { marginTop: 8 } },
-                                    [["edit", t("编辑")], ["split", t("分屏")], ["preview", t("预览")]].map(([key, label]) =>
-                                      h("button", { key, type: "button", "data-on": mode === key ? "1" : "0", onClick: () => setEditMode((prev) => ({ ...prev, [page.slug]: key })) }, label))),
-                                  mode === "edit"
-                                    ? area
-                                    : mode === "preview"
-                                      ? mdPreview
-                                      : h("div", { className: "cl-page-split" }, area, mdPreview));
-                              })()
-                            : !info
+                          !info
                               ? h("div", { className: "cl-faint", style: { fontSize: 11.5, marginTop: 8 } }, t("正文加载中…"))
                               : info.error
                                 ? h("div", { className: "cl-faint", style: { fontSize: 11.5, marginTop: 8 } },

@@ -62,9 +62,14 @@ test("知识页有草稿时能切到草稿预览（D11）", () => {
   assert.ok(host.includes('body?.view === "draft"'), "page-detail 没有 view=draft 分支");
 });
 
-test("Mermaid 代码块在面板里给出不渲染提示（D12）", () => {
+test("面板正文走官方 MarkdownText，不再自带渲染器（D28）", () => {
   const src = fs.readFileSync(new URL("../client.js", import.meta.url), "utf8");
-  assert.ok(src.includes("Mermaid 暂不支持在面板内渲染"), "缺少 Mermaid 降级提示");
+  assert.ok(src.includes('require("@deepseek-ai/dsh-client-ui-primitives")'), "面板应 require 官方 primitives");
+  assert.ok(src.includes("MarkdownPrimitives.MarkdownText") || src.includes("MarkdownPrimitives && MarkdownPrimitives.MarkdownText"), "应使用官方 MarkdownText 渲染正文");
+  assert.ok(src.includes("pathImages"), "图片应交给官方渲染器解析路径");
+  assert.ok(!/function mdHtml\(/.test(src), "旧正则渲染器应已删除");
+  assert.ok(!/function paintMermaid\(/.test(src), "自建 Mermaid 渲染应已删除");
+  assert.ok(!src.includes("markdown-it"), "不再随包 markdown-it");
 });
 
 test("renderQueue 只用在对得上的工具上", () => {
@@ -112,13 +117,15 @@ test("工具错误统一补「为什么/怎么办」提示表", () => {
   }
 });
 
-test("编辑页占满高度且保存/发布有 id 兜底（D21/D24）", () => {
+test("面板只读：编辑/保存/发布/导入端点都已移除（D21/D24）", () => {
   const client = fs.readFileSync(path.join(here, "..", "client.js"), "utf8");
-  assert.match(client, /\.cl-page-editor \{ display: flex; flex-direction: column; gap: 8px; height: calc\(100vh - 160px\)/, "编辑页高度应确定，避免 textarea 被压成两行");
-  assert.match(client, /\.cl-editor-body \{ display: flex; gap: 12px; flex: 1 1 auto; min-height: 0; \}/, "编辑页主体应可伸缩且不撑破");
-  assert.match(client, /pages\.find\(\(item\) => item\.slug === slug\)\?\.id/, "保存/发布缺少列表 id 兜底");
-  assert.match(client, /\.cl-mermaid svg \{ width: auto !important; max-width: 100%; height: auto !important; display: block; \}/, "Mermaid 图应按自然尺寸显示且不超过容器");
-  assert.match(client, /flowchart: noMax/, "Mermaid 应关闭 useMaxWidth，避免图被拉满容器放大");
+  for (const key of ["page-save", "page-publish", "page-import"]) {
+    assert.ok(!client.includes(key), `面板不应再调用 ${key}`);
+    assert.ok(!source.includes(`/api/continue-learning/${key}`), `宿主不应再注册 ${key} 端点`);
+  }
+  assert.ok(client.includes("page-export"), "导出 MD 仍应走 page-export");
+  assert.ok(source.includes("/api/continue-learning/page-export"), "宿主应保留 page-export 端点");
+  assert.ok(!client.includes("全屏编辑"), "编辑入口应已移除");
 });
 
 test("工作区开关在客户端拿不到 cwd 时按会话反查（D25）", () => {
@@ -133,21 +140,18 @@ test("今天已完成读的是 buildToday 的 reviewedToday", () => {
   assert.ok(source.includes("今天已完成 ${value.reviewedToday ?? 0} 张"), "cl_today 渲染字段名与 buildToday 返回不一致");
 });
 
-test("vendor 加载链保留 /api/file 退路（D18）", () => {
-  const client = fs.readFileSync(path.join(here, "..", "client.js"), "utf8");
-  assert.match(source, /path: "\/api\/continue-learning\/vendor-info"/);
-  assert.match(source, /"\/api\/continue-learning\/vendor",\s+methods: \["GET"\],\s+requestBody: "buffered",/);
-  assert.match(client, /\/api\/file\?path=/);
-  assert.match(client, /vendor-info/);
+test("面板不再自行加载 vendor 渲染库（D28）", () => {
+  const client = fs.readFileSync(new URL("../client.js", import.meta.url), "utf8");
+  assert.ok(!client.includes("vendor-info"), "不应再探测 vendor-info");
+  assert.ok(!client.includes("/api/continue-learning/vendor") && !client.includes("/api/continue-learning/vendor/"), "不应再请求 vendor 路由");
+  assert.ok(!source.includes("VENDOR_FILES"), "宿主应删除 vendor 白名单");
+  assert.ok(!source.includes("/api/continue-learning/vendor"), "宿主应删除 vendor 路由");
 });
 
-test("编辑页嵌在会话视图里与可收起侧栏（D21/D22）", () => {
+test("知识页面板只读且侧栏可收起（D22）", () => {
   const client = fs.readFileSync(path.join(here, "..", "client.js"), "utf8");
-  assert.match(client, /\.cl-page-editor \{/, "缺少嵌入会话视图的编辑页样式");
-  assert.match(client, /\.cl-main-inner:has\(\.cl-page-editor\)/, "编辑页没有放宽工作台宽度");
-  assert.match(client, /\.cl-editor-body \{/, "编辑页缺少可滚动的主体容器");
-  assert.doesNotMatch(client, /function EditorOverlay\(/, "旧浮层组件应已移除");
   assert.match(client, /localStorage\.setItem\("cl-nav"/, "侧栏开合状态没有持久化");
   assert.match(client, /\.cl-rail-mini \{/, "缺少侧栏收起后的窄条样式");
-  assert.match(client, /event\.key === "Escape"/, "编辑页缺少 Esc 返回");
+  assert.doesNotMatch(client, /function EditorOverlay\(/, "旧浮层组件应已移除");
+  assert.doesNotMatch(client, /\.cl-page-editor \{/, "面板内编辑样式应已移除");
 });

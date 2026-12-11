@@ -3,7 +3,6 @@
 
 import crypto from "node:crypto";
 import fs from "node:fs";
-import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { defineTool } from "@deepseek-ai/dsh-tools";
 import { ClError, ERROR_CODES, normalizeProject } from "../../contracts.mjs";
@@ -67,6 +66,7 @@ const PROMPT_TEXT = `学习协议（continue-learning）：
 - 模式：light 只出到期卡（≤3）；standard 到期 + 新卡（≤8）；deep 1 张、不混新卡、可展开讲解。
 - 串讲：用户说「过一遍」时，先取 3–5 张关联卡串成一条线讲清关系，再让用户复述并逐张判分；串讲不算额外卡次。
 - 页面（M3 起）：只在用户明确要求整理时用 cl_page_* 起草；草稿先给用户看，发布/合并必须经用户确认。
+- 页面图示：图示用工作区里的 SVG/PNG 图片表达（正文写 ![](相对路径.svg)，面板直接显示原图）；不要用 mermaid 代码块，面板不渲染 Mermaid。
 - 设置：只经 cl_settings_set 写配置；readOnly=true 需用户确认。
 - 周报/趋势：用户问「这周怎么样」用 cl_weekly；口径与 cl_coach_status 一致，不展示分数。
 - 每周维护：周报出现「待整理」时先跑 cl_page_health 列清单（孤儿页/断链/久未更新/孤儿卡），问用户整理哪一类，不擅自批量改页；整理稿先给用户看。
@@ -2022,44 +2022,6 @@ function registerUiRoute(sctx, service) {
     }
   };
 
-  const pageSaveHandler = async (request) => {
-    try {
-      const body = await request.json().catch(() => ({}));
-      const title = typeof body?.title === "string" ? body.title.trim() : "";
-      const text = typeof body?.body === "string" ? body.body : "";
-      const id = typeof body?.id === "string" && body.id.trim() !== "" ? body.id.trim() : null;
-      const project = typeof body?.project === "string" && body.project.trim() !== "" ? body.project.trim() : null;
-      if (!title) return json({ ok: false, error: { code: ERROR_CODES.VALIDATE, message: "页面标题不能为空" } });
-      const entry = await resolveBodyEntry(body, true);
-      if (!entry) return json({ ok: false, error: { code: ERROR_CODES.VALIDATE, message: MISSING_WORKSPACE_HINT } });
-      const page = draftPage(entry.store, {
-        id: id ?? undefined,
-        title,
-        body: text,
-        project,
-        kind: typeof body?.kind === "string" ? body.kind : "concept",
-        tags: Array.isArray(body?.tags) ? body.tags : [],
-      });
-      return json({ ok: true, value: { page: { id: page.id, slug: page.slug, title: page.title, revision: page.revision, status: page.status } } });
-    } catch (error) {
-      return json({ ok: false, error: { code: error?.code ?? "E_INTERNAL", message: error?.message ?? "页面保存失败" } });
-    }
-  };
-
-  const pagePublishHandler = async (request) => {
-    try {
-      const body = await request.json().catch(() => ({}));
-      const id = typeof body?.id === "string" && body.id.trim() !== "" ? body.id.trim() : null;
-      if (!id) return json({ ok: false, error: { code: ERROR_CODES.VALIDATE, message: "缺少页面 id，无法发布" } });
-      const entry = await resolveBodyEntry(body, true);
-      if (!entry) return json({ ok: false, error: { code: ERROR_CODES.VALIDATE, message: MISSING_WORKSPACE_HINT } });
-      const result = reviewPage(entry.store, { id, action: "publish", confirm: true });
-      return json({ ok: true, value: result });
-    } catch (error) {
-      return json({ ok: false, error: { code: error?.code ?? "E_INTERNAL", message: error?.message ?? "页面发布失败" } });
-    }
-  };
-
   const pageExportHandler = async (request) => {
     try {
       const body = await request.json().catch(() => ({}));
@@ -2088,47 +2050,6 @@ function registerUiRoute(sctx, service) {
     }
   };
 
-  const pageImportHandler = async (request) => {
-    try {
-      const body = await request.json().catch(() => ({}));
-      const fileName = typeof body?.fileName === "string" ? body.fileName.trim() : "";
-      const data = typeof body?.dataBase64 === "string" ? body.dataBase64 : "";
-      const project = typeof body?.project === "string" && body.project.trim() !== "" ? body.project.trim() : null;
-      const entry = await resolveBodyEntry(body, true);
-      if (!entry) return json({ ok: false, error: { code: ERROR_CODES.VALIDATE, message: MISSING_WORKSPACE_HINT } });
-      if (!fileName || !data) return json({ ok: false, error: { code: ERROR_CODES.VALIDATE, message: "缺少文件名或文件内容" } });
-      const buffer = Buffer.from(data, "base64");
-      if (buffer.length > 8 * 1024 * 1024) return json({ ok: false, error: { code: ERROR_CODES.VALIDATE, message: "文件超过 8MB，请拆分后再导入" } });
-      const ext = (fileName.split(".").pop() ?? "").toLowerCase();
-      if (ext !== "md" && ext !== "markdown") {
-        return json({ ok: false, error: { code: ERROR_CODES.VALIDATE, message: "目前只支持导入 Markdown（.md）文件；其他格式请先转成 Markdown" } });
-      }
-      const text = buffer.toString("utf8");
-      const front = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?/.exec(text);
-      let mdTitle = fileName.replace(/\.md$/i, "");
-      if (front) {
-        const titleLine = /^title:\s*(.+)$/m.exec(front[1]);
-        if (titleLine) mdTitle = titleLine[1].trim().replace(/^["']|["']$/g, "");
-      }
-      let mdBody = front ? text.slice(front[0].length) : text;
-      mdBody = mdBody.replace(/^#\s+(.+)\r?\n?/, (match, heading) => {
-        if (!front) mdTitle = heading.trim();
-        return "";
-      }).trim();
-      const page = draftPage(entry.store, {
-        title: mdTitle || fileName,
-        body: mdBody,
-        project,
-        kind: "concept",
-        tags: ["import"],
-      });
-      appendRuntimeLog({ ts: new Date().toISOString(), level: "info", scope: "tool", event: "page-import", detail: `${fileName} -> ${page.slug}` });
-      return json({ ok: true, value: { page: { id: page.id, slug: page.slug, title: page.title }, format: "md" } });
-    } catch (error) {
-      return json({ ok: false, error: { code: error?.code ?? "E_INTERNAL", message: error?.message ?? "文档导入失败" } });
-    }
-  };
-
   const assetHandler = async (request) => {
     try {
       const url = new URL(request.url);
@@ -2152,35 +2073,6 @@ function registerUiRoute(sctx, service) {
     } catch (error) {
       return new Response(error?.message ?? "asset read failed", { status: 500 });
     }
-  };
-
-  // GET /api/continue-learning/vendor?name=markdown-it.min.js|mermaid.min.js
-  // 前端渲染库随插件分发（本地 vendor，只读），运行时不联网。
-  const VENDOR_FILES = new Set(["markdown-it.min.js", "mermaid.min.js"]);
-  const vendorHandler = async (request) => {
-    try {
-      const url = new URL(request.url);
-      const name = url.searchParams.get("name") ?? "";
-      if (!VENDOR_FILES.has(name)) return new Response("not found", { status: 404 });
-      const target = new URL("../../../assets/vendor/" + name, import.meta.url);
-      if (!fs.existsSync(target)) return new Response("not found", { status: 404 });
-      return new Response(fs.readFileSync(target), {
-        headers: { "content-type": "text/javascript; charset=utf-8", "cache-control": "public, max-age=604800" },
-      });
-    } catch (error) {
-      return new Response(error?.message ?? "vendor read failed", { status: 500 });
-    }
-  };
-
-  // POST /api/continue-learning/vendor-info：返回随包 vendor 库的绝对路径，
-  // 供前端经宿主 /api/file 只读路由加载（GET 路由在当前网关下会 400）。
-  const vendorInfoHandler = async () => {
-    const files = {};
-    for (const name of VENDOR_FILES) {
-      const target = new URL("../../../assets/vendor/" + name, import.meta.url);
-      if (fs.existsSync(target)) files[name] = fileURLToPath(target);
-    }
-    return json({ ok: true, files });
   };
 
   const ideaStatusHandler = async (request) => {
@@ -2322,24 +2214,6 @@ function registerUiRoute(sctx, service) {
         }),
         "continue-learning: page-detail route",
       );
-      const pageSaveRoute = scope.effect(
-        () => connection.fetch.register({
-          path: "/api/continue-learning/page-save",
-          methods: ["POST"],
-          requestBody: "buffered",
-          fetch: withRouteLog("page-save", pageSaveHandler),
-        }),
-        "continue-learning: page-save route",
-      );
-      const pagePublishRoute = scope.effect(
-        () => connection.fetch.register({
-          path: "/api/continue-learning/page-publish",
-          methods: ["POST"],
-          requestBody: "buffered",
-          fetch: withRouteLog("page-publish", pagePublishHandler),
-        }),
-        "continue-learning: page-publish route",
-      );
       const pageExportRoute = scope.effect(
         () => connection.fetch.register({
           path: "/api/continue-learning/page-export",
@@ -2358,33 +2232,6 @@ function registerUiRoute(sctx, service) {
         }),
         "continue-learning: asset route",
       );
-      const vendorRoute = scope.effect(
-        () => connection.fetch.register({
-          path: "/api/continue-learning/vendor",
-          methods: ["GET"],
-          requestBody: "buffered",
-          fetch: vendorHandler,
-        }),
-        "continue-learning: vendor route",
-      );
-      const vendorInfoRoute = scope.effect(
-        () => connection.fetch.register({
-          path: "/api/continue-learning/vendor-info",
-          methods: ["POST"],
-          requestBody: "buffered",
-          fetch: withRouteLog("vendor-info", vendorInfoHandler),
-        }),
-        "continue-learning: vendor-info route",
-      );
-      const pageImportRoute = scope.effect(
-        () => connection.fetch.register({
-          path: "/api/continue-learning/page-import",
-          methods: ["POST"],
-          requestBody: "buffered",
-          fetch: withRouteLog("page-import", pageImportHandler),
-        }),
-        "continue-learning: page-import route",
-      );
       sctx.logger?.info?.("continue-learning: sidebar state route registered");
       dispose = () => {
         registered?.();
@@ -2395,13 +2242,8 @@ function registerUiRoute(sctx, service) {
         toggleRoute?.();
         ideaStatusRoute?.();
         pageDetailRoute?.();
-        pageSaveRoute?.();
-        pagePublishRoute?.();
         pageExportRoute?.();
         assetRoute?.();
-        vendorRoute?.();
-        vendorInfoRoute?.();
-        pageImportRoute?.();
       };
       return () => dispose?.();
     });
