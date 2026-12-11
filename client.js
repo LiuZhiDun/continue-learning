@@ -1251,18 +1251,13 @@ window.__ModuleLoader__.load({
       const promise = new Promise((resolve) => {
         const globalName = name === "markdown-it.min.js" ? "markdownit" : "mermaid";
         if (window[globalName]) { vendorState.ready = true; resolve(true); return; }
-        // 优先用 DSH 的插件静态文件路由（exports 里已暴露 ./assets/*），
-        // 退路是插件自己的 /api 只读路由。
-        const candidates = [
-          "/plugins/continue-learning/assets/vendor/" + encodeURIComponent(name),
-          "/api/continue-learning/vendor?name=" + encodeURIComponent(name),
-        ];
-        const tryLoad = (index) => {
-          if (index >= candidates.length) { resolve(false); return; }
-          const src = candidates[index];
+        // 候选 1：宿主通用只读文件路由 /api/file?path=…（同源、按扩展名给 MIME）；
+        // 候选 2：插件自己的只读路由（GET 已补 requestBody，兼容当前网关）；
+        // 候选 3：DSH 插件静态资源路由（只放行图片扩展名，作为最后退路）。
+        const mount = (src) => new Promise((done) => {
           if (typeof fetch === "function") {
             fetch(src, { credentials: "same-origin" })
-              .then((res) => { if (!res.ok) uiLog("md-vendor-probe", src + " HTTP " + res.status); })
+              .then((res) => { if (!res.ok) uiLog("md-vendor-probe", src.split("?")[0] + " HTTP " + res.status); })
               .catch(() => {});
           }
           const script = document.createElement("script");
@@ -1270,18 +1265,42 @@ window.__ModuleLoader__.load({
           script.async = true;
           script.onload = () => {
             const ok = Boolean(window[globalName]);
-            if (ok) { vendorState.ready = true; resolve(true); return; }
-            vendorState.error = name + " 已加载但没有导出全局变量";
-            uiLog("md-vendor", vendorState.error);
-            resolve(false);
+            if (!ok) uiLog("md-vendor", name + " 已加载但没有导出全局变量");
+            done(ok);
           };
-          script.onerror = () => {
-            uiLog("md-vendor-probe", src + " 脚本加载失败");
-            tryLoad(index + 1);
-          };
+          script.onerror = () => { uiLog("md-vendor-probe", src.split("?")[0] + " 脚本加载失败"); done(false); };
           document.head.appendChild(script);
+        });
+        const apiCandidates = [
+          "/api/continue-learning/vendor?name=" + encodeURIComponent(name),
+          "/plugins/continue-learning/assets/vendor/" + encodeURIComponent(name),
+        ];
+        const resolveViaFileRoute = async () => {
+          if (typeof fetch !== "function") return false;
+          try {
+            const res = await fetch("/api/continue-learning/vendor-info", {
+              method: "POST",
+              credentials: "same-origin",
+              headers: { "content-type": "application/json" },
+              body: "{}",
+            });
+            if (!res.ok) { uiLog("md-vendor-probe", "vendor-info HTTP " + res.status); return false; }
+            const data = await res.json();
+            const abs = data?.files?.[name];
+            if (typeof abs !== "string" || abs === "") return false;
+            return await mount("/api/file?path=" + encodeURIComponent(abs) + "&v=" + Date.now());
+          } catch (error) {
+            uiLog("md-vendor-probe", "vendor-info 失败：" + String(error?.message ?? error));
+            return false;
+          }
         };
-        tryLoad(0);
+        (async () => {
+          if (await resolveViaFileRoute()) { vendorState.ready = true; resolve(true); return; }
+          for (const src of apiCandidates) {
+            if (await mount(src)) { vendorState.ready = true; resolve(true); return; }
+          }
+          resolve(false);
+        })();
       });
       vendorPromises.set(name, promise);
       return promise;

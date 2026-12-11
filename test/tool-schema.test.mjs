@@ -103,3 +103,11 @@ test("工具错误统一补「为什么/怎么办」提示表", () => {
 test("今天已完成读的是 buildToday 的 reviewedToday", () => {
   assert.ok(source.includes("今天已完成 ${value.reviewedToday ?? 0} 张"), "cl_today 渲染字段名与 buildToday 返回不一致");
 });
+
+test("vendor 加载链保留 /api/file 退路（D18）", () => {
+  const client = fs.readFileSync(path.join(here, "..", "client.js"), "utf8");
+  assert.match(source, /path: "\/api\/continue-learning\/vendor-info"/);
+  assert.match(source, /"\/api\/continue-learning\/vendor",\s+methods: \["GET"\],\s+requestBody: "buffered",/);
+  assert.match(client, /\/api\/file\?path=/);
+  assert.match(client, /vendor-info/);
+});

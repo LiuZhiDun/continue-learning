@@ -10,6 +10,7 @@
 ### 修复
 - 宿主重启后会话 cwd 为空时，知识页面板按 sessionId 找回已启用工作区：正文、修订历史与保存/发布/导出不再静默空白；取不到工作区时给出明确提示与「重试」。
 - 前端渲染库改为从 DSH 的插件静态路径 `/plugins/continue-learning/assets/vendor/…` 加载（`package.json` 暴露 `./assets/*`），保留自有路由作退路；修掉 vendor 路由返回 400 导致 Markdown/Mermaid 一直走旧渲染器的问题。
+- 渲染库实际改走宿主通用只读文件路由 `/api/file`（新增 POST `vendor-info` 返回库文件绝对路径），插件自建 GET 路由补 `requestBody`：当前网关对未声明 body 的 GET 路由返回 400，而插件静态路由只放行图片扩展名，`.js` 会 404。
 
 ## [0.4.3] - 2026-12-11
 

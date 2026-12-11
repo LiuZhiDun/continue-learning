@@ -3,6 +3,7 @@
 
 import crypto from "node:crypto";
 import fs from "node:fs";
+import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { defineTool } from "@deepseek-ai/dsh-tools";
 import { ClError, ERROR_CODES, normalizeProject } from "../../contracts.mjs";
@@ -2165,6 +2166,17 @@ function registerUiRoute(sctx, service) {
     }
   };
 
+  // POST /api/continue-learning/vendor-info：返回随包 vendor 库的绝对路径，
+  // 供前端经宿主 /api/file 只读路由加载（GET 路由在当前网关下会 400）。
+  const vendorInfoHandler = async () => {
+    const files = {};
+    for (const name of VENDOR_FILES) {
+      const target = new URL("../../../assets/vendor/" + name, import.meta.url);
+      if (fs.existsSync(target)) files[name] = fileURLToPath(target);
+    }
+    return json({ ok: true, files });
+  };
+
   const ideaStatusHandler = async (request) => {
     try {
       const body = await request.json().catch(() => ({}));
@@ -2334,6 +2346,7 @@ function registerUiRoute(sctx, service) {
         () => connection.fetch.register({
           path: "/api/continue-learning/asset",
           methods: ["GET"],
+          requestBody: "buffered",
           fetch: assetHandler,
         }),
         "continue-learning: asset route",
@@ -2342,9 +2355,19 @@ function registerUiRoute(sctx, service) {
         () => connection.fetch.register({
           path: "/api/continue-learning/vendor",
           methods: ["GET"],
+          requestBody: "buffered",
           fetch: vendorHandler,
         }),
         "continue-learning: vendor route",
+      );
+      const vendorInfoRoute = scope.effect(
+        () => connection.fetch.register({
+          path: "/api/continue-learning/vendor-info",
+          methods: ["POST"],
+          requestBody: "buffered",
+          fetch: withRouteLog("vendor-info", vendorInfoHandler),
+        }),
+        "continue-learning: vendor-info route",
       );
       const pageImportRoute = scope.effect(
         () => connection.fetch.register({
@@ -2370,6 +2393,7 @@ function registerUiRoute(sctx, service) {
         pageExportRoute?.();
         assetRoute?.();
         vendorRoute?.();
+        vendorInfoRoute?.();
         pageImportRoute?.();
       };
       return () => dispose?.();
