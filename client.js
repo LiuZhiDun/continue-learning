@@ -88,6 +88,10 @@ const EN = {
   "学习目标": "Learning goal",
   "工作台负责看节奏。": "the workbench keeps the rhythm.",
   "已发布的理解与来源": "Published notes and sources",
+  "独立窗口": "Standalone editor",
+  "收起侧栏": "Collapse sidebar",
+  "展开侧栏": "Expand sidebar",
+  "关闭": "Close",
   "已复制，粘贴到对话里即可": "Copied — paste it into the chat",
   "帮我串讲 3 张关联的卡，然后我再逐张复述": "Walk me through 3 related cards, then I’ll retell each one",
   "帮我串起来讲": "Connect them for me",
@@ -647,6 +651,36 @@ window.__ModuleLoader__.load({
         width: 100%; max-width: 26px; border-radius: 4px 4px 2px 2px;
         background: linear-gradient(180deg, var(--cl-accent), rgba(111,214,171,.35));
       }
+      /* 会话视图侧栏可收起：收起后留一条窄条，点箭头展开。 */
+      .cl-rail { position: relative; }
+      .cl-rail-toggle {
+        display: inline-flex; align-items: center; justify-content: center;
+        border: 1px solid transparent; border-radius: 6px; background: transparent;
+        color: var(--cl-faint); cursor: pointer; padding: 0;
+      }
+      .cl-rail-toggle:hover { background: var(--cl-surface2); color: var(--cl-muted); }
+      .cl-rail > .cl-rail-toggle { position: absolute; top: 13px; right: 7px; width: 22px; height: 22px; }
+      .cl-rail-mini { width: 38px; align-items: center; padding: 10px 0; flex: none; }
+      .cl-rail-mini .cl-rail-toggle { width: 26px; height: 26px; }
+      /* 独立编辑窗口：覆盖整个面板的浮层，编辑区不被侧栏挤窄。 */
+      .cl-overlay {
+        position: fixed; inset: 0; z-index: 260; display: flex;
+        align-items: center; justify-content: center; padding: 18px;
+        background: rgba(6, 9, 14, .56);
+      }
+      .cl-overlay-card {
+        display: flex; flex-direction: column; gap: 10px;
+        width: min(1160px, 100%); height: min(92vh, 940px);
+        padding: 16px 18px 14px; border: 1px solid var(--cl-border); border-radius: 14px;
+        background: var(--cl-bg); box-shadow: 0 30px 70px rgba(0, 0, 0, .38); overflow: hidden;
+      }
+      .cl-overlay-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
+      .cl-overlay-title { font-size: 15px; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .cl-overlay-body { flex: 1; min-height: 0; display: flex; gap: 12px; }
+      .cl-overlay-body > * { flex: 1; min-width: 0; min-height: 0; }
+      .cl-overlay-body .cl-page-split { flex: 1; min-height: 0; }
+      .cl-overlay-body textarea.cl-rev-editor { height: 100%; resize: none; }
+      .cl-overlay-body .cl-md { overflow: auto; padding-right: 6px; }
       .cl-pane { padding: 12px 14px 14px; height: 100%; overflow-y: auto; background: transparent; }
       .cl-pane ::-webkit-scrollbar, .cl-main ::-webkit-scrollbar { width: 8px; }
       .cl-pane ::-webkit-scrollbar-thumb, .cl-main ::-webkit-scrollbar-thumb { background: var(--cl-surface2); border-radius: 4px; }
@@ -673,6 +707,8 @@ window.__ModuleLoader__.load({
         arrow: ["M5 12h14", "M13 6l6 6-6 6"],
         spark: ["M12 3v4M12 17v4M3 12h4M17 12h4", "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z"],
         bulb: ["M9 18h6M10 21h4", "M12 3a6 6 0 0 0-4 10.5c.8.8 1.3 1.7 1.5 2.5h5c.2-.8.7-1.7 1.5-2.5A6 6 0 0 0 12 3z"],
+        collapse: ["M15 6l-6 6 6 6"],
+        expand: ["M9 6l6 6-6 6"],
       };
       const list = paths[name] ?? paths.spark;
       return h(
@@ -1509,6 +1545,13 @@ window.__ModuleLoader__.load({
       const [draftText, setDraftText] = useState({});
       const [busy, setBusy] = useState({});
       const [note, setNote] = useState({});
+      const [fullEdit, setFullEdit] = useState(null);
+      useEffect(() => {
+        if (!fullEdit) return undefined;
+        const onKey = (event) => { if (event.key === "Escape") setFullEdit(null); };
+        window.addEventListener("keydown", onKey);
+        return () => window.removeEventListener("keydown", onKey);
+      }, [fullEdit]);
       const fill = (slug, text) => setDraftText((prev) => ({ ...prev, [slug]: text }));
       const mark = (slug, text) => { setNote((prev) => ({ ...prev, [slug]: text })); if (onToast) onToast(text); setTimeout(() => setNote((prev) => ({ ...prev, [slug]: "" })), 3000); };
       const patchDetail = (slug, changes) => setDetail((prev) => ({ ...prev, [slug]: { ...(prev[slug] ?? {}), page: { ...(prev[slug]?.page ?? {}), ...changes } } }));
@@ -1700,6 +1743,7 @@ window.__ModuleLoader__.load({
                               h("span", { className: "cl-faint", style: { fontSize: 11 } }, info?.page?.slug ?? page.slug)),
                             h("div", { className: "cl-row", style: { gap: 6 } },
                               h(Btn, { size: "sm", onClick: () => { setEditing((prev) => ({ ...prev, [page.slug]: !isEditing })); setEditMode((prev) => ({ ...prev, [page.slug]: prev[page.slug] ?? "split" })); fill(page.slug, bodyNow); }, disabled: busy[page.slug] === "save" }, isEditing ? t("完成") : t("编辑")),
+                              h(Btn, { size: "sm", variant: "ghost", icon: "expand", onClick: () => { setFullEdit(page.slug); fill(page.slug, bodyNow); if (!detail[page.slug]) loadDetail(page.slug, pageView[page.slug] ?? "published"); } }, t("独立窗口")),
                               isEditing ? h(Btn, { size: "sm", variant: "primary", onClick: () => savePage(page.slug), disabled: busy[page.slug] === "save" }, busy[page.slug] === "save" ? t("保存中…") : t("保存草稿")) : null,
                               status !== "published" ? h(Btn, { size: "sm", onClick: () => publishPage(page.slug), disabled: busy[page.slug] === "publish" }, busy[page.slug] === "publish" ? t("发布中…") : t("发布")) : null)),
                           note[page.slug] ? h("div", { className: "cl-faint", style: { fontSize: 11, marginTop: 4 } }, note[page.slug]) : null,
@@ -1779,7 +1823,45 @@ window.__ModuleLoader__.load({
                 h("button", { className: "cl-btn ghost", onClick: () => onCopy?.(healthPrompt) }, t("复制健康检查指令"))))
           : null,
         h("div", { className: "cl-faint", style: { fontSize: 11, marginTop: 8 } }, t("页面只在对话里经 cl_page_* 起草/发布；工作台只读。")),
+        fullEdit
+          ? (() => {
+              const info = detail[fullEdit];
+              const page = info?.page ?? pages.find((item) => item.slug === fullEdit) ?? null;
+              return h(EditorOverlay, {
+                slug: fullEdit,
+                page,
+                text: draftText[fullEdit] ?? (info?.page?.body ?? ""),
+                mode: editMode[fullEdit] ?? "split",
+                busyState: busy[fullEdit] ?? "",
+                onChange: (value) => fill(fullEdit, value),
+                onModeChange: (key) => setEditMode((prev) => ({ ...prev, [fullEdit]: key })),
+                onSave: () => savePage(fullEdit),
+                onPublish: () => publishPage(fullEdit),
+                onClose: () => setFullEdit(null),
+              });
+            })()
+          : null,
       );
+    }
+
+    // 独立编辑窗口：整块浮层，编辑/分屏/预览都能用满宽度；Esc 或点遮罩关闭。
+    function EditorOverlay({ slug, page, text, mode, busyState, onChange, onModeChange, onSave, onPublish, onClose }) {
+      const mdPreview = h(MdBody, { text, cwd: readSession().cwd, title: page?.title, className: "cl-md cl-page-preview" });
+      const area = h("textarea", { className: "cl-rev-editor", value: text, onChange: (event) => onChange(event.target.value) });
+      return h("div", { className: "cl-overlay", onClick: (event) => { if (event.target === event.currentTarget) onClose(); } },
+        h("div", { className: "cl-overlay-card" },
+          h("div", { className: "cl-overlay-head" },
+            h("span", { className: "cl-overlay-title" }, page?.title ?? slug),
+            h("span", { className: "cl-faint", style: { fontSize: 11, whiteSpace: "nowrap" } }, slug),
+            h("span", { style: { marginLeft: "auto", display: "flex", gap: 6, flex: "none" } },
+              h(Btn, { size: "sm", variant: "primary", onClick: onSave, disabled: busyState === "save" || !page?.id }, busyState === "save" ? t("保存中…") : t("保存草稿")),
+              page?.status !== "published" ? h(Btn, { size: "sm", onClick: onPublish, disabled: busyState === "publish" }, busyState === "publish" ? t("发布中…") : t("发布")) : null,
+              h(Btn, { size: "sm", variant: "ghost", onClick: onClose }, t("关闭")))),
+          h("div", { className: "cl-seg" },
+            [["edit", t("编辑")], ["split", t("分屏")], ["preview", t("预览")]].map(([key, label]) =>
+              h("button", { key, type: "button", "data-on": mode === key ? "1" : "0", onClick: () => onModeChange(key) }, label))),
+          h("div", { className: "cl-overlay-body" },
+            mode === "edit" ? area : mode === "preview" ? mdPreview : h("div", { className: "cl-page-split" }, area, mdPreview))));
     }
 
     function ScreenErrors({ data }) {
@@ -2191,6 +2273,16 @@ window.__ModuleLoader__.load({
     let bgBlobUrl = null;
     let bgKey = 0;
     function Workbench({ openView, variant, sessionId }) {
+      const [navOpen, setNavOpen] = useState(() => {
+        try { return localStorage.getItem("cl-nav") !== "0"; } catch { return true; }
+      });
+      const toggleNav = () => {
+        setNavOpen((prev) => {
+          const next = !prev;
+          try { localStorage.setItem("cl-nav", next ? "1" : "0"); } catch { /* 忽略：无存储时每次默认展开 */ }
+          return next;
+        });
+      };
       useLangTick();
       const fullView = variant === "view";
       useEffect(() => {
@@ -2342,7 +2434,8 @@ window.__ModuleLoader__.load({
                     h(Icon, { name: icon, size: 14 }), t(label)))))
           : h(
           "nav",
-          { className: "cl-rail" },
+          { className: "cl-rail", style: navOpen ? undefined : { display: "none" } },
+          h("button", { type: "button", className: "cl-rail-toggle", title: t("收起侧栏"), onClick: toggleNav }, h(Icon, { name: "collapse", size: 15 })),
           h(Lockup, { big: true }),
           h(
             "div",
@@ -2360,6 +2453,8 @@ window.__ModuleLoader__.load({
             h("br"),
             t("工作台负责看节奏。")),
         ),
+        navOpen ? null : h("div", { className: "cl-rail cl-rail-mini" },
+          h("button", { type: "button", className: "cl-rail-toggle", title: t("展开侧栏"), onClick: toggleNav }, h(Icon, { name: "expand", size: 15 }))),
         h(
           "main",
           { className: "cl-main" },
