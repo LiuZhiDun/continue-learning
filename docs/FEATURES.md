@@ -1,6 +1,6 @@
 # 持续学习 · 功能全景（A–J）
 
-版本 0.4.3-rc.79 · 2026-12-11
+版本 0.4.3-rc.80 · 2026-12-11
 
 本文件把插件现有功能按领域列全，并给出两档评级：
 
@@ -132,7 +132,7 @@ flowchart LR
 | D8 | 增量阅读 | `cl_reading_add` | 阅读进度记录 | 普通 | 初级 |
 | D9 | 页面导出 | `cl_page_export` / 知识页导出按钮 | 只导出 Markdown（Obsidian frontmatter），同时落 `learning/pages/` | 普通 | 初级 |
 | D11 | 文档导入 | 知识页「导入文档」 | 只接受 `.md`/`.markdown`，导入为草稿 | 普通 | 初级 |
-| D12 | 查看/编辑/扩写 | 知识页详情 | Markdown 阅读、纯文本编辑保存为草稿、「扩写」把指令放进输入框 | 重要 | 中级 |
+| D12 | 查看/编辑/扩写 | 知识页详情 | Markdown 阅读、纯文本编辑（编辑/分屏/预览三档）保存为草稿、「扩写」把指令放进输入框 | 重要 | 中级 |
 | D10 | Obsidian 导入 | `cl_import_obsidian` | 指定 vault 导入 | 普通 | 中级 |
 
 ## E. 沉淀与想法
@@ -234,7 +234,7 @@ sequenceDiagram
 | J2 | 错误码 | contracts.mjs | `E_*`，文案写是什么/为什么/怎么办 | 重要 | 初级 |
 | J3 | 迁移与备份 | migrate + backups/ | schemaVersion 升级，失败 fail-closed | 重要 | 高级 |
 | J4 | 运行日志 | `log.jsonl` | 512KB 轮转、7 天、可导出 | 普通 | 中级 |
-| J5 | 测试与验收 | 100 测试 / eslint / acceptance / loop | CI 口径 | 重要 | 中级 |
+| J5 | 测试与验收 | 106 测试 / eslint / acceptance / loop | CI 口径 | 重要 | 中级 |
 | J6 | 只读约束 | `readOnly` | 全工具禁写；页面只经工具写 | 重要 | 中级 |
 | J7 | 部署同步 | rsync + bundle 重载 | 仓库 → 部署副本 | 普通 | 初级 |
 
