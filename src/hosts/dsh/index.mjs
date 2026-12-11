@@ -184,7 +184,7 @@ function renderQueue(args, value) {
         .join("\n")}`
     : "";
   return text(
-    `## 今天\n到期 **${due.total ?? 0}** 张${due.overdue ? `（其中逾 ${due.overdue}）` : ""} · 还可学 **${freshQuota}** 张新卡\n今天已完成 ${value.todayDone ?? 0} 张${streak}${goal}${ask}`,
+    `## 今天\n到期 **${due.total ?? 0}** 张${due.overdue ? `（其中逾 ${due.overdue}）` : ""} · 还可学 **${freshQuota}** 张新卡\n今天已完成 ${value.reviewedToday ?? 0} 张${streak}${goal}${ask}`,
   );
 }
 

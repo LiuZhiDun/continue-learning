@@ -73,3 +73,7 @@ test("工具错误统一补「为什么/怎么办」提示表", () => {
     assert.ok(source.includes(`${code}: "为什么`), `${code} 缺提示文案`);
   }
 });
+
+test("今天已完成读的是 buildToday 的 reviewedToday", () => {
+  assert.ok(source.includes("今天已完成 ${value.reviewedToday ?? 0} 张"), "cl_today 渲染字段名与 buildToday 返回不一致");
+});
