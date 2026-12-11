@@ -1967,7 +1967,7 @@ window.__ModuleLoader__.load({
       // 视图铺满：跟随宿主容器（左栏折叠、右栏开合都会改变容器尺寸）。
       useEffect(() => {
         const el = rootRef.current;
-        if (!el) return undefined;
+        if (!el || sidebar) return undefined;
         const host = el.parentElement;
         if (!host) return undefined;
         let raf = 0;
