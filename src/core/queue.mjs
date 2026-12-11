@@ -2,6 +2,7 @@
 // 全部由 cards + reviews 计算，不落新表（DESIGN §9.1）。
 
 import { dayKey, startOfToday, toDate, localIso } from "./time.mjs";
+import { computeStreak } from "./today.mjs";
 import { MODE_LIMITS } from "../contracts.mjs";
 
 const DAY_MS = 86400000;
@@ -128,16 +129,12 @@ export function reviewStatus(store, opts = {}) {
     .sort((a, b) => a - b)[0];
 
   const today = reviewsOnDay(store, now, dayStartHour);
-  const dayKeys = new Set(
-    store.reviews.map((log) => dayKey(toDate(log.reviewedAt), dayStartHour)),
-  );
-  let streak = 0;
-  let cursor = dayKey(now, dayStartHour);
-  while (dayKeys.has(cursor)) {
-    streak += 1;
-    const [y, m, d] = cursor.split("-").map(Number);
-    cursor = dayKey(new Date(y, m - 1, d - 1, 12), dayStartHour);
-  }
+  // 与 cl_today 共用同一实现：今天没复习不清零，断签在 graceDays 内只丢宽限。
+  const streak = computeStreak(store.reviews, {
+    now,
+    dayStartHour,
+    graceDays: store.config.goals?.graceDays ?? 0,
+  });
   const lastReview = store.reviews.length
     ? store.reviews[store.reviews.length - 1].reviewedAt
     : null;
@@ -149,7 +146,7 @@ export function reviewStatus(store, opts = {}) {
     nextDueAt: nextDueAt ? localIso(new Date(nextDueAt)) : null,
     lastReviewedAt: lastReview,
     todayDone: today.length,
-    streak: { days: streak },
+    streak: { days: streak.current, graceUsed: streak.graceUsed, graceDays: streak.graceDays },
   };
 }
 

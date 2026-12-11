@@ -3,6 +3,7 @@
 
 import { ClError, ERROR_CODES } from "../contracts.mjs";
 import { readPlan, updatePlan } from "./plan.mjs";
+import { localIso } from "./time.mjs";
 
 export const PHASES = Object.freeze(["beginner", "some", "solid"]);
 
@@ -18,7 +19,7 @@ export function validateDiagnosis(input = {}) {
   if (!PHASES.includes(phase)) {
     throw new ClError(ERROR_CODES.VALIDATE, `phase 必须是 ${PHASES.join(" / ")}（现在到哪一步）`);
   }
-  const cleaned = { phase, at: new Date().toISOString() };
+  const cleaned = { phase, at: localIso(new Date()) };
   if (input.focus != null) cleaned.focus = String(input.focus).trim().slice(0, 80);
   if (input.target != null) cleaned.target = String(input.target).trim().slice(0, 120);
   return cleaned;

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { draftPage, getPage, listPages, mergePages, reviewPage, backlinks, resolveLinks, pageMarkdown } from "../src/core/pages.mjs";
+import { draftPage, findPageByContent, getPage, listPages, mergePages, reviewPage, backlinks, resolveLinks, pageMarkdown } from "../src/core/pages.mjs";
 import { tempStore } from "./helpers.mjs";
 
 test("起草 → 发布需确认 → 发布后可搜到", async () => {
@@ -90,4 +90,25 @@ test("pageMarkdown 生成 Obsidian 兼容的 frontmatter 与正文", () => {
   assert.match(md, /^tags: \[概念, agent\]$/m);
   assert.match(md, /^updated: 2026-12-11$/m);
   assert.ok(md.includes("[[agent-loop]]"));
+});
+
+test("slug 唯一：同项目草稿也占用 slug；按 slug 查询优先已发布", async () => {
+  const { store } = await tempStore();
+  const a = draftPage(store, { title: "A", slug: "dup", project: "p1", body: "v1" });
+  assert.throws(
+    () => draftPage(store, { title: "B", slug: "dup", project: "p1", body: "v2" }),
+    /E_CONFLICT/,
+  );
+  reviewPage(store, { id: a.id, action: "publish", confirm: true });
+  draftPage(store, { id: a.id, title: "A", project: "p1", body: "v2" });
+  const found = getPage(store, { slug: "dup", project: "p1" });
+  assert.equal(found.status, "published");
+  assert.equal(found.body, "v1");
+});
+
+test("findPageByContent：同项目同标题同正文可定位（cl_capture 幂等依据）", async () => {
+  const { store } = await tempStore();
+  const a = draftPage(store, { title: "X", slug: "x", project: "p1", body: "同一段" });
+  assert.equal(findPageByContent(store, { project: "p1", title: "X", body: "同一段" }).id, a.id);
+  assert.equal(findPageByContent(store, { project: "p2", title: "X", body: "同一段" }), null);
 });

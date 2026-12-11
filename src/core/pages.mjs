@@ -36,9 +36,30 @@ function assertText(value, name, max) {
   return value.trim();
 }
 
-/** 该 project 内某 slug 是否已被另一页发布（冲突检测）。 */
-function conflictsWithPublished(pages, { id, slug, project }) {
-  for (const page of pages) {
+/** 找同项目里标题与正文都相同的页面（cl_capture 幂等用）。 */
+export function findPageByContent(store, { project = null, title, body }) {
+  const all = [
+    ...store.draftPages.values(),
+    ...store.publishedPages.values(),
+    ...store.rejectedPages.values(),
+  ];
+  return (
+    all.find(
+      (page) =>
+        (page.project ?? null) === (project ?? null) &&
+        page.title === title &&
+        page.body === body,
+    ) ?? null
+  );
+}
+
+/** 该 project 内某 slug 是否已被另一页占据（草稿/已发布/已驳回一起算）。 */
+function conflictsWithAny(store, { id, slug, project }) {
+  for (const page of [
+    ...store.draftPages.values(),
+    ...store.publishedPages.values(),
+    ...store.rejectedPages.values(),
+  ]) {
     if (page.id === id) continue;
     if (page.slug !== slug) continue;
     if ((page.project ?? null) !== (project ?? null)) continue;
@@ -80,7 +101,7 @@ export function draftPage(store, input) {
   }
   const slug = (input.slug ?? previous?.slug ?? slugify(title)) || "";
   assertSlug(slug);
-  const clash = conflictsWithPublished([...published.values()], { id, slug, project });
+  const clash = conflictsWithAny(store, { id, slug, project });
   if (clash) fail(ERROR_CODES.CONFLICT, `slug「${slug}」已被页面《${clash.title}》占用（${clash.id}）`);
 
   const now = localIso(store.now());
@@ -153,21 +174,23 @@ export function getPage(store, { id, slug, project } = {}) {
       null;
   }
   else if (slug) {
-    const all = [
-      ...store.draftPages.values(),
-      ...store.publishedPages.values(),
-      ...store.rejectedPages.values(),
-    ];
-    page = all.find((p) => p.slug === slug && (project === undefined || (p.project ?? null) === (project ?? null))) ?? null;
+    const inProject = (p) => project === undefined || (p.project ?? null) === (project ?? null);
+    // 同 slug 已发布优先，其次草稿，最后驳回：点链接不该落到草稿。
+    page =
+      [...store.publishedPages.values()].find((p) => p.slug === slug && inProject(p)) ??
+      [...store.draftPages.values()].find((p) => p.slug === slug && inProject(p)) ??
+      [...store.rejectedPages.values()].find((p) => p.slug === slug && inProject(p)) ??
+      null;
   }
   if (!page) fail(ERROR_CODES.NOT_FOUND, `页面不存在：${id ?? slug ?? "（未指定）"}`);
   const published = store.publishedPages.get(page.id) ?? null;
   const draft = store.draftPages.get(page.id) ?? null;
   const rejected = store.rejectedPages.get(page.id) ?? null;
-  const view = draft ?? published ?? rejected;
+  // 按 slug 查询且已发布存在时给已发布正文：点链接不该看到未审草稿。
+  const view = slug && !id && published ? published : draft ?? published ?? rejected;
   return {
     ...view,
-    status: draft ? "draft" : published ? "published" : "rejected",
+    status: view === draft ? "draft" : view === published ? "published" : "rejected",
     publishedRevision: published?.revision ?? null,
     hasDraft: Boolean(draft),
   };

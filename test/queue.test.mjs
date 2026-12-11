@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { buildQueue, reviewStatus } from "../src/core/queue.mjs";
+import { computeStreak } from "../src/core/today.mjs";
+import { localIso } from "../src/core/time.mjs";
 import { cardFixture, tempStore, NOW } from "./helpers.mjs";
 
 async function seed(store) {
@@ -53,4 +55,13 @@ test("新卡有每日上限，reviewStatus 给出心跳", async () => {
   assert.equal(status.new.quotaLeft, 5);
   assert.equal(status.due.total, 0);
   assert.equal(typeof status.streak.days, "number");
+});
+
+test("streak：reviewStatus 与 computeStreak 同口径（cl_today 与 cl_review_queue 不打架）", async () => {
+  const { store } = await tempStore();
+  store.reviews.push({ reviewedAt: localIso(new Date(NOW.getTime() - 86400000)) });
+  const status = reviewStatus(store, { now: NOW, dayStartHour: 4 });
+  const streak = computeStreak(store.reviews, { now: NOW, dayStartHour: 4, graceDays: store.config.goals?.graceDays ?? 0 });
+  assert.equal(status.streak.days, 1);
+  assert.equal(status.streak.days, streak.current);
 });

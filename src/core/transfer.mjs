@@ -3,6 +3,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { ERROR_CODES, ClError, fail } from "../contracts.mjs";
+import { localIso } from "./time.mjs";
 
 export const MANIFEST = "manifest.json";
 export const EXPORT_FILES = ["cards.jsonl", "reviews.jsonl", "config.json", "candidates.json", "learning_notes.md", "pages.jsonl"];
@@ -31,7 +32,7 @@ export function exportState(store, dir) {
   const manifest = {
     app: APP_ID,
     schemaVersion: 1,
-    exportedAt: new Date().toISOString(),
+    exportedAt: localIso(new Date()),
     counts: {
       cards: store.listCards().length,
       reviews: store.reviews.length,

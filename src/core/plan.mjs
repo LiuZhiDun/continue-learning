@@ -4,6 +4,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { ClError, ERROR_CODES } from "../contracts.mjs";
+import { localIso } from "./time.mjs";
 
 const PLAN_FILE = "plan.json";
 const SCHEMA_VERSION = 1;
@@ -37,7 +38,7 @@ export function readPlan(store) {
 
 function writePlan(store, plan) {
   const file = planPath(store);
-  const next = { ...plan, schemaVersion: SCHEMA_VERSION, updatedAt: new Date().toISOString() };
+  const next = { ...plan, schemaVersion: SCHEMA_VERSION, updatedAt: localIso(new Date()) };
   fs.writeFileSync(file, `${JSON.stringify(next, null, 2)}\n`, { mode: 0o600 });
   return next;
 }

@@ -51,6 +51,13 @@ export function addIdea(store, input = {}) {
   const title = String(input.title ?? "").trim();
   if (!title || title.length > 120) throw new ClError(ERROR_CODES.VALIDATE, "title 必须是 1–120 字");
   const body = String(input.body ?? "").trim().slice(0, 2000);
+  const existing = readIdeas(store).find(
+    (entry) =>
+      (entry.project ?? null) === (input.project ?? null) &&
+      entry.title === title &&
+      (entry.body ?? "") === body,
+  );
+  if (existing) return { ...existing, deduped: true };
   const idea = {
     id: crypto.randomUUID(),
     title,

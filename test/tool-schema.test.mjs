@@ -62,3 +62,14 @@ test("renderQueue 只用在对得上的工具上", () => {
   }
   assert.deepEqual(users.sort(), ["cl_goal", "cl_review_queue", "cl_today"]);
 });
+
+test("出题卡片把短复习标记渲染出来", () => {
+  assert.ok(source.includes("这是刚才那张的短复习"), "renderCard 丢了 shortReview 标记");
+});
+
+test("工具错误统一补「为什么/怎么办」提示表", () => {
+  assert.ok(source.includes("ERROR_HINTS"), "缺少错误提示表");
+  for (const code of ["E_VALIDATE", "E_NOT_FOUND", "E_STATE", "E_CONFLICT", "E_READ_ONLY", "E_STORE", "E_LIMIT", "E_INTERNAL"]) {
+    assert.ok(source.includes(`${code}: "为什么`), `${code} 缺提示文案`);
+  }
+});

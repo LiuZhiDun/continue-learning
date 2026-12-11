@@ -23,7 +23,7 @@ import { buildDiagnosis, readDiagnosis } from "../../core/diagnose.mjs";
 import { addIdea, listIdeas, updateIdea } from "../../core/ideas.mjs";
 import { Sessions } from "../../core/sessions.mjs";
 import { coachStatus, errorView, goalStatus, reminderCheck } from "../../core/status.mjs";
-import { addReading, backlinks as pageBacklinks, cardsChangedSince, draftPage, exportPages, getPage, graphMermaid, listPages, mergeCandidates, mergePages, pageHealth, pageMarkdown, pageRevisions, resolveLinks, reviewPage, slugify } from "../../core/pages.mjs";
+import { addReading, backlinks as pageBacklinks, cardsChangedSince, draftPage, exportPages, findPageByContent, getPage, graphMermaid, listPages, mergeCandidates, mergePages, pageHealth, pageMarkdown, pageRevisions, resolveLinks, reviewPage, slugify } from "../../core/pages.mjs";
 import { parseObsidianFlashcards } from "../../core/obsidian.mjs";
 import { weeklySummary } from "../../core/status.mjs";
 import { localIso, relativeDue } from "../../core/time.mjs";
@@ -192,8 +192,11 @@ function renderQueue(args, value) {
 function renderCard(args, value) {
   if (value.done) return text(`本轮结束：${value.reason ?? "没有可取的卡"}`);
   const card = value.card ?? {};
+  const shortReview = value.shortReview
+    ? "\n\n这是刚才那张的短复习，换个角度复述一下。"
+    : "";
   const remaining = value.remaining !== undefined ? `\n\n本轮还剩 **${value.remaining}** 张` : "";
-  return text(`## 这张卡\n${card.front}${remaining}\n\n先自己回忆，再对照判据。`);
+  return text(`## 这张卡\n${card.front}${shortReview}${remaining}\n\n先自己回忆，再对照判据。`);
 }
 
 /** 会话内卡片：周摘要（M4）。 */
@@ -298,8 +301,22 @@ function runDisposer(value) {
   else if (Array.isArray(value)) for (const item of value) if (typeof item === "function") item();
 }
 
+const ERROR_HINTS = Object.freeze({
+  E_VALIDATE: "为什么：参数名或取值不符合工具声明（类型/枚举/必填）。怎么办：对照工具说明改参数后重试。",
+  E_NOT_FOUND: "为什么：按 id/slug 没找到对象。怎么办：先用列表工具确认它存在（注意项目范围）。",
+  E_STATE: "为什么：上一步还没完成或顺序不对。怎么办：先按提示完成上一步（如先评分再取下一张）。",
+  E_CONFLICT: "为什么：同一项目里名字已被占用。怎么办：换一个 slug/标题，或先处理冲突的那一页。",
+  E_READ_ONLY: "为什么：当前工作区在只读模式。怎么办：先在设置里把 readOnly 设为 false 再重试。",
+  E_STORE: "为什么：状态目录读写失败。怎么办：检查目录权限与磁盘空间后重试。",
+  E_LIMIT: "为什么：一次处理的条目超过上限。怎么办：分批处理。",
+  E_INTERNAL: "为什么：插件内部出错。怎么办：重试一次；仍失败请带上这条消息反馈。",
+});
+
 function toolError(error) {
-  if (error instanceof ClError) return new Error(error.message);
+  if (error instanceof ClError) {
+    const hint = ERROR_HINTS[error.code];
+    return new Error(hint && !error.message.includes("怎么办") ? `${error.message}（${hint}）` : error.message);
+  }
   return error;
 }
 
@@ -770,6 +787,27 @@ function registerTools(sctx, service) {
             return { ok: true, kind: "idea", idea, project, hint: "验证后可用 cl_ideas 把它标成 verified / refuted / done" };
           }
           if (args.kind !== "page") throw new ClError(ERROR_CODES.VALIDATE, "kind 只能是 page / idea");
+          const existingPage = findPageByContent(store, {
+            project,
+            title: args.title,
+            body: args.body ?? "",
+          });
+          if (existingPage) {
+            return {
+              ok: true,
+              kind: "page",
+              page: {
+                id: existingPage.id,
+                slug: existingPage.slug,
+                title: existingPage.title,
+                status: existingPage.status,
+                revision: existingPage.revision,
+              },
+              project,
+              deduped: true,
+              hint: "内容与已有页面相同，返回原页（未重复建草稿）。",
+            };
+          }
           const page = draftPage(store, {
             title: args.title,
             slug: slugify(args.title) || `capture-${Date.now().toString(36)}`,

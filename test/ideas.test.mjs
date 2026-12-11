@@ -26,3 +26,12 @@ test("pages：更新时留下修订记录", async () => {
   assert.equal(revisions[0].revision, 1);
   assert.equal(revisions[0].body, "第一版");
 });
+
+test("ideas：相同标题+正文不重复记（幂等）", async () => {
+  const { store } = await tempStore();
+  const a = addIdea(store, { title: "同一个想法", body: "同内容", project: "p" });
+  const b = addIdea(store, { title: "同一个想法", body: "同内容", project: "p" });
+  assert.equal(b.id, a.id);
+  assert.equal(b.deduped, true);
+  assert.equal(listIdeas(store).length, 1);
+});
