@@ -1420,17 +1420,19 @@ window.__ModuleLoader__.load({
         return () => { mdWaiters.delete(wake); };
       }, []);
       React.useEffect(() => { paintMermaid(ref.current); }, [text, markdownIt]);
-      let html = "";
-      let failed = false;
-      try {
-        html = renderMarkdown(text, cwd, title);
-      } catch (error) {
-        failed = true;
-        if (!mdWarned) {
-          mdWarned = true;
-          uiLog("page-render-error", String((error && error.message) || error));
+      const rendered = React.useMemo(() => {
+        try {
+          return { html: renderMarkdown(text, cwd, title), failed: false };
+        } catch (error) {
+          if (!mdWarned) {
+            mdWarned = true;
+            uiLog("page-render-error", String((error && error.message) || error));
+          }
+          return { html: "", failed: true };
         }
-      }
+      }, [text, cwd, title, markdownIt]);
+      const html = rendered.html;
+      const failed = rendered.failed;
       return h("div", { ref, className: className ?? "cl-md", style },
         failed ? h("pre", { className: "cl-md-pre" }, String(text ?? "")) : h("div", { dangerouslySetInnerHTML: { __html: html } }));
     }
