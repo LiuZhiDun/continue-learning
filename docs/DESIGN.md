@@ -118,7 +118,7 @@
 
 - 作为 DSH bundle 安装（`dsh.bundle.patch` 指向 `cordis.patch.yml`）。
 - 插件 `apply(ctx, config)` 中通过 `ctx.effect()` 管理注册与清理；配置用 `Config` schema。
-- 暴露：M4/M5 起 28 个工具（8 个状态/会话 + 8 个 M2 + 5 个页面 + 7 个 M4/M5：周摘要/错题视图/提醒/合并候选/页面导出/图谱/Obsidian 导入，见 §7）；一段 `systemPrompt.section`；轻 UI 以工具结果的会话内卡片渲染，独立侧栏面板见 ui-design.md（M4 起可选）。
+- 暴露：40 个工具（8 个状态/会话 + 8 个 M2 + 5 个页面 + 11 个 M4/M5（周摘要/错题视图/提醒/合并候选/页面导出/图谱/健康/阅读/代码地图/学习目录/Obsidian 导入）+ 8 个闭环与沉淀（目标/今日/诊断/计划/阶段回顾/沉淀/想法/九步自检），见 §7）；一段 `systemPrompt.section`；三个 UI 入口（左栏 panellist、会话顶部 `conversation.view`、右栏 tab）渲染同一工作台（八屏 + 全局设置），见 ui-design.md。
 - 生命周期钩子只用于注入提示与温和提醒，不读取会话内容。
 
 ### 3.3 技术栈与关键决策
@@ -511,6 +511,14 @@ S' = S + (S'f - S)·(I/S) 或 S + (S'r - S)·(I/S)
 | `cl_page_upsert` | M3 | 起草或修订页面（只存草稿；中文标题需显式 slug） | `id?` `title` `slug?` `kind?` `body` `project?` `tags?` `cardIds?` `sources?` |
 | `cl_page_review` | M3 | 审阅：发布/驳回/墓碑删除（三者都需确认） | `id` `action(publish/reject/delete)` `confirm` |
 | `cl_page_merge` | M3 | 合并：把 from 正文并入 into 并发布，原页保留 | `fromId` `intoId` `confirm` |
+| `cl_goal` | M6 | 目标三问（学什么/怎么算学完/每周分钟/截止/何时学），写 `config.goals` | `title?` `outcome?` `whenBy?` `weeklyMinutes?` `when?` `scope?` `kind?` `confirm?` |
+| `cl_today` | M6 | 今日计划：到期/新卡额度/建议张数/约几分钟/理由/连续天数/未来 7 天 | `project?` |
+| `cl_diagnose` | M6 | 起点诊断：从零/有点基础/直接验证 → 阶段与建议路径，写 `diagnose.json` | `level?` `goals?` `source?` `project?` |
+| `cl_plan` | M6 | 单元/关卡路径写 `plan.json`，`activeNode` 串起每日学习 | `nodes?` `activeNode?` `goal?` `project?` |
+| `cl_stage_review` | M6 | 阶段回顾：近 14 天节奏、两个最卡的点、下一步（写 `lastStageAt`） | `project?` |
+| `cl_capture` | M6 | 沉淀：页面草稿（带修订）或想法，来源可选；页面修订保留 diff | `kind?(page/idea)` `title` `body` `tags?` `source?` `id?` `slug?` `project?` |
+| `cl_ideas` | M6 | 列想法 / 改状态 / 改正文 | `action?(list/status/update)` `id?` `status?` `title?` `body?` `limit?` `project?` |
+| `cl_loop_check` | M6 | 九步闭环自检：回读工作区，指出每步是否走完与下一步 | `project?` |
 | `cl_weekly` | M4 | 近 7 天周摘要：复习量/新增/弱项标签/按天分布/建议 | `project?` |
 | `cl_errors` | M4 | 错题视图：窗口内评分 ≤2 的复习按错因/标签分组（只读） | `windowDays?` `limit?` `project?` |
 | `cl_reminder` | M4 | 每日提醒：至多一次/天、可静音、空库不打扰（投递写 `reminders.jsonl`） | `project?` |
@@ -531,7 +539,7 @@ S' = S + (S'f - S)·(I/S) 或 S + (S'r - S)·(I/S)
 | `cl_optimize` | M2 | 拟合 stability 缩放系数并写回配置 | — |
 | `cl_check_sources` | M2 | 来源失效检测（只查显式 ref） | `root?` `project?` `limit?` |
 
-v1 实现前 8 个；M2 加设置/改期/列表/检索/导出/导入/拟合/来源检测；M3 加 5 个页面工具；M4/M5 加周摘要/错题视图/合并候选/页面导出/图谱/Obsidian 导入。
+v1 实现前 8 个；M2 加设置/改期/列表/检索/导出/导入/拟合/来源检测；M3 加 5 个页面工具；M4/M5 加周摘要/错题视图/合并候选/页面导出/图谱/健康/阅读/代码地图/学习目录/Obsidian 导入；M6 加闭环与沉淀 8 个（`cl_goal`/`cl_today`/`cl_diagnose`/`cl_plan`/`cl_stage_review`/`cl_capture`/`cl_ideas`/`cl_loop_check`），合计 40 个。
 
 项目解析（M3 起）：工具参数省略 `project` 时，按「显式参数 → 本会话绑定（`scope.jsonl`）→ 工作区目录名 → `config.project.default`」解析；`cl_start_session` / `cl_add_cards` / `cl_review_queue` 会把「当前会话 → 项目」「项目 → 工作区目录」写入绑定。侧栏/会话视图请求 `/api/continue-learning/state` 时携带 `sessionId` 与 `cwd`，展示解析同上；无会话信息时回退「最近绑定」。绑定只影响默认值与展示，不替代显式参数——传了 `project` 一律以参数为准。改卡与删卡不新增工具，复用 `cl_add_cards` 的 `mode`；页面删除复用 `cl_page_review` 的 `delete`（写 tombstone）。工具只经插件持久化，不直接读写文件。
 
@@ -756,7 +764,7 @@ v1 实现前 8 个；M2 加设置/改期/列表/检索/导出/导入/拟合/来�
 }
 ```
 
-口径：`due.total` 含逾期；`overdue` 是其中已过 `due` 的部分，两者不重复计数。今日页显示「到期 12 · 其中逾期 4」（弱提示，不主动弹）；`cl_stats` 与 `cl_review_queue` 同口径。
+口径：`due.total` 含逾期；`overdue` 是其中已过 `due` 的部分，两者不重复计数。今日页显示「到期 12 · 其中逾期 4」（弱提示，不主动弹）；`cl_coach_status` 与 `cl_review_queue` 同口径。
 
 掌握度（派生）：按卡三档——`不稳`（state=new/learning 或近 5 次均分 < 2.5）、`在长`（review 且 2.5–4）、`已稳`（review 且均分 ≥ 4 且 lapses ≤ 1）。证据链 = 最近 N 次 review 的 `rating`/`source`/`errorType`，随 `cl_coach_status` 返回；不落新表、不进复习界面。
 
@@ -783,7 +791,7 @@ v1 实现前 8 个；M2 加设置/改期/列表/检索/导出/导入/拟合/来�
 
 ## 10. 体验层
 
-范围（M3 起）：今日、模式选择、复习、收尾、设置、知识页（列表/阅读/草稿审阅）；可选盲区/最近；M4 趋势/周报/提醒/页面合并与导出/收件箱（候选卡 + 草稿聚合）。
+范围（M6 起）：工作台八屏——今日 / 待复习 / 知识页 / 想法 / 错题 / 趋势 / 收尾 / 工作区设置；**全局设置**不占左栏，放工作台右上角（外观/主题/背景/语言/运行日志），与工作区无关。今日屏含目标卡、学习路径、开课向导、提醒卡与「今日建议」一行；知识页含列表、Markdown 阅读、编辑/保存草稿/发布、导入与导出（仅 Markdown）、修订历史行级 diff、一键扩写；收尾屏含阶段回顾。模式选择/收件箱/盲区没有独立屏。
 
 界面级设计（屏幕地图、线框、四键界面、视觉规范）见 [ui-design.md](ui-design.md)。本文只约束原则：
 
@@ -800,7 +808,7 @@ v1 实现前 8 个；M2 加设置/改期/列表/检索/导出/导入/拟合/来�
 - M3 统计页：热力图、未来 7/30 天到期量、掌握度三档趋势；全部只读派生。
 - 错题视图（M4）：按 `errorType` 聚合的"卡过的地方"，可一键生成重练卡。
 
-M3 收敛建议：先做"今日 + 复习 + 收尾 + 设置"四屏 + 知识页审阅最小集；盲区/趋势/合并放 M4。
+M3 收敛时为"今日 + 复习 + 收尾 + 设置"四屏 + 知识页审阅最小集；M4 加趋势/周报，M6 扩到八屏 + 全局设置（现状见本节开头与 §10）。
 
 ### 10.1 主题与外观（0.4.3-rc.12 起）
 
@@ -960,7 +968,7 @@ M3 收敛建议：先做"今日 + 复习 + 收尾 + 设置"四屏 + 知识页审
 | M0 | 工具可注册；空库不报错；建卡→复习→落盘→重启后队列一致；四键只产 1–4；跳过/重出不计日志；改/删可重放；单测全绿 |
 | M1 | 真实对话完成一轮；prompt 协议被遵守（抽查 20 轮）；项目选择正确；三种模式按矩阵取卡；目标可设置且今日页显示；串讲可走通；双平台通过 |
 | M2 | 参数优化 golden；答案比对正确；串味为零；导出→导入→重放一致；只读不写盘；删除留 tombstone；评估可复现 |
-| M3 | 页面草稿→批准→发布可重放；搜索命中标题/正文/标签/关联卡；UI 四屏（右侧栏「学习」tab：今日/复习/收尾/设置，数据经 `/api/continue-learning/state`）+ 知识页列表可用；统计页可读且与 `coach_status` 口径一致；串讲入口可用；导出→导入→回放一致；只读模式不写盘；首跑引导可走通；只读横幅与逾期展示正确 |
+| M3 | 页面草稿→批准→发布可重放；搜索命中标题/正文/标签/关联卡；工作台八屏（今日/待复习/知识页/想法/错题/趋势/收尾/工作区设置，数据经 `/api/continue-learning/state`）+ 全局设置页可用；统计页可读且与 `coach_status` 口径一致；串讲入口可用；导出→导入→回放一致；只读模式不写盘；首跑引导可走通；只读横幅与逾期展示正确 |
 | M4 | 提醒 ≤1/天（`cl_reminder`）；周报口径一致；可静音；页面合并必须确认、冲突给候选；错题视图与掌握度证据链可用 |
 | M5 | 只读视图无写操作；导入需确认 |
 
@@ -1103,7 +1111,7 @@ M3 收敛建议：先做"今日 + 复习 + 收尾 + 设置"四屏 + 知识页审
 
 ### 18.6 逾期口径
 
-- **决议**：`due.total` 含逾期；`overdue` 是其中的子集。今日页显示"到期 12 · 其中逾期 4"（弱提示，不主动弹）；`cl_stats` 与 heartbeat 同口径。
+- **决议**：`due.total` 含逾期；`overdue` 是其中的子集。今日页显示"到期 12 · 其中逾期 4"（弱提示，不主动弹）；`cl_coach_status` 与 heartbeat 同口径。
 - **落地**：§9.1、ui-design §3。
 - **验收**：造两张逾期卡，queue 与 heartbeat 数字一致。
 

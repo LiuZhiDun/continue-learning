@@ -2,6 +2,6 @@
   "meta": {
     "title": "Continue Learning",
     "description": "A memory layer for your agent: the model grades, FSRS schedules, state stays local.",
-    "detail": "docs/DETAIL.md"
+    "detail": "docs/DESIGN.md"
   }
 }

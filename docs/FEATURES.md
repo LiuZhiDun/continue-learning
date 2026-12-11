@@ -1,6 +1,6 @@
 # 持续学习 · 功能全景（A–J）
 
-版本 0.4.3-rc.73 · 2026-12-11
+版本 0.4.3-rc.78 · 2026-12-11
 
 本文件把插件现有功能按领域列全，并给出两档评级：
 
@@ -123,14 +123,16 @@ flowchart LR
 | # | 功能 | 工具 / 位置 | 说明 | 重要度 | 复杂度 |
 |---|---|---|---|---|---|
 | D1 | 列表/搜索 | `cl_page_list` / 知识页屏 | 草稿标记、`[[wikilink]]` | 重要 | 初级 |
-| D2 | 阅读 | `cl_page_search` `cl_page_get` | 正文 + 关联卡 + 来源 + 反链 | 重要 | 中级 |
+| D2 | 阅读 | `cl_page_get`（列表用 `cl_page_list` 搜） | 正文 + 关联卡 + 来源 + 反链 | 重要 | 中级 |
 | D3 | 起草/发布/拒绝 | `cl_page_upsert` `cl_page_review` | 发布必须用户确认 | 重要 | 中级 |
 | D4 | 合并候选 | `cl_page_merge` `cl_merge_candidates` | 相似页检测，逐条确认 | 重要 | 高级 |
 | D5 | 修订历史 | 知识页屏 | 第 N 版·日期·标题 → 行级 diff | 特色 | 中级 |
 | D6 | 知识健康 | `cl_page_health` / 健康条 | 孤儿页/断链/久未更新/孤儿卡/草稿 | 普通 | 中级 |
 | D7 | 图谱 | `cl_graph` | Mermaid 导出 + 未链接提及 | 普通 | 中级 |
 | D8 | 增量阅读 | `cl_reading_add` | 阅读进度记录 | 普通 | 初级 |
-| D9 | 页面导出 | `cl_page_export` | Markdown/HTML 到 exports | 普通 | 初级 |
+| D9 | 页面导出 | `cl_page_export` / 知识页导出按钮 | 只导出 Markdown（Obsidian frontmatter），同时落 `learning/pages/` | 普通 | 初级 |
+| D11 | 文档导入 | 知识页「导入文档」 | 只接受 `.md`/`.markdown`，导入为草稿 | 普通 | 初级 |
+| D12 | 查看/编辑/扩写 | 知识页详情 | Markdown 阅读、纯文本编辑保存为草稿、「扩写」把指令放进输入框 | 重要 | 中级 |
 | D10 | Obsidian 导入 | `cl_import_obsidian` | 指定 vault 导入 | 普通 | 中级 |
 
 ## E. 沉淀与想法
@@ -271,3 +273,6 @@ quadrantChart
 | 排行榜/金币/庆祝 | 刻意不做 | 保持非惩罚 |
 | 想法拖拽的撤销 | 未做 | 可加「刚才移错了」一键撤回 |
 | 项目模式的模块级诊断/计划模板 | 未做 | 冻结期后立项；`cl_goal.kind` 待加 |
+| 分节扩写 / 图示建议 | 未做 | 首版只做整页扩写指令；分节与图示等有真实需要再排 |
+| 图片附件 / PDF / Word 导入导出 | 未做 | 当前只支持 Markdown 导入导出 |
+| 页面图片管理 | 未做 | 页面正文可引用工作区图片（`/api/continue-learning/asset`），暂无上传与清理入口 |

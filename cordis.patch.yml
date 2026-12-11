@@ -1,5 +1,5 @@
 # continue-learning — 本地学习层
-# 只注册 Host 插件；状态目录与工具行为见 docs/DESIGN.md 与 docs/M0-SPEC.md。
+# 只注册 Host 插件；状态目录与工具行为见 docs/DESIGN.md 与 docs/ui-design.md。
 - insert:
     - id: continue-learning
       name: continue-learning
