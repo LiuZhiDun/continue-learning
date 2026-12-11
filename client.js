@@ -1507,6 +1507,19 @@ window.__ModuleLoader__.load({
       const fill = (slug, text) => setDraftText((prev) => ({ ...prev, [slug]: text }));
       const mark = (slug, text) => { setNote((prev) => ({ ...prev, [slug]: text })); if (onToast) onToast(text); setTimeout(() => setNote((prev) => ({ ...prev, [slug]: "" })), 3000); };
       const patchDetail = (slug, changes) => setDetail((prev) => ({ ...prev, [slug]: { ...(prev[slug] ?? {}), page: { ...(prev[slug]?.page ?? {}), ...changes } } }));
+      const postJson = async (url, body) => {
+        const res = await fetch(url, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(body),
+        });
+        const payload = await res.json().catch(() => null);
+        if (!res.ok || payload?.ok !== true) {
+          const reason = payload?.error;
+          throw new Error(typeof reason === "string" ? reason : (reason?.message ?? ("HTTP " + res.status)));
+        }
+        return payload.value;
+      };
       const savePage = async (slug) => {
         const info = detail[slug];
         if (!info?.page?.id) return;

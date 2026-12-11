@@ -93,6 +93,12 @@ test("页面详情等路由在会话 cwd 缺失时按 sessionId 反查（D17）"
   assert.doesNotMatch(src, /缺少工作区目录或页面 slug/);
 });
 
+test("面板脚本用到 postJson 时必须有定义（D19）", () => {
+  const src = fs.readFileSync(path.join(here, "..", "client.js"), "utf8");
+  if (!src.includes("postJson(")) return;
+  assert.match(src, /const postJson = async \(url, body\) => \{/);
+});
+
 test("工具错误统一补「为什么/怎么办」提示表", () => {
   assert.ok(source.includes("ERROR_HINTS"), "缺少错误提示表");
   for (const code of ["E_VALIDATE", "E_NOT_FOUND", "E_STATE", "E_CONFLICT", "E_READ_ONLY", "E_STORE", "E_LIMIT", "E_INTERNAL"]) {
