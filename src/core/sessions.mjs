@@ -20,6 +20,17 @@ import { localIso, toDate } from "./time.mjs";
 import { newId } from "./store.mjs";
 
 const MAX_RETRY = 2;
+const SHORT_REVIEW_MS = 30 * 60 * 1000;
+
+/** 30 分钟内刚复习过的卡再次出现，标记为「短复习」，让 agent 换一种问法而不是当新卡判分。 */
+function shortReviewFlag(card, now) {
+  if (!card?.lastReview || !card?.reps) return {};
+  const last = toDate(card.lastReview);
+  if (!last) return {};
+  const delta = now.getTime() - last.getTime();
+  if (delta < 0 || delta > SHORT_REVIEW_MS) return {};
+  return { shortReview: true, lastReviewAt: card.lastReview };
+}
 
 export class Sessions {
   /** @param {{store: ReturnType<import("./store.mjs").Store>, now?: () => Date, scheduler?: object}} opts */
@@ -114,7 +125,11 @@ export class Sessions {
     }
     session.served = card;
     session.retryCount = 0;
-    return { done: false, card: cardView(card), remaining: session.limit - session.reviewed.size };
+    return {
+      done: false,
+      card: { ...cardView(card), ...shortReviewFlag(card, this.now()) },
+      remaining: session.limit - session.reviewed.size,
+    };
   }
 
   review({

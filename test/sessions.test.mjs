@@ -67,3 +67,25 @@ test("评分后重复评分报错，会话结束后不能再出题", async () =>
   sessions.finish({ sessionId: s.sessionId });
   assert.throws(() => sessions.next({ sessionId: s.sessionId }), /已结束/);
 });
+
+test("30 分钟内再次出现的卡标记为短复习", async () => {
+  const { store } = await tempStore();
+  let now = new Date(NOW.getTime());
+  store.appendCardEvent(
+    cardFixture({ id: "c1", due: now.toISOString(), front: "Q1", state: "new", reps: 0 }),
+    "card_created",
+  );
+  const sessions = new Sessions({ store, now: () => now });
+
+  const a = sessions.create({ mode: "standard", project: "p1" });
+  const first = sessions.next({ sessionId: a.sessionId });
+  assert.equal(first.card.shortReview, undefined);
+  sessions.review({ sessionId: a.sessionId, cardId: first.card.cardId, rating: 4 });
+
+  now = new Date(now.getTime() + 11 * 60 * 1000);
+  const b = sessions.create({ mode: "standard", project: "p1" });
+  const again = sessions.next({ sessionId: b.sessionId });
+  assert.equal(again.done, false);
+  assert.equal(again.card.cardId, "c1");
+  assert.equal(again.card.shortReview, true);
+});
