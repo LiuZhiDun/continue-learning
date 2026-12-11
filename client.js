@@ -561,6 +561,9 @@ window.__ModuleLoader__.load({
       .cl-main-inner { max-width: 760px; }
       /* 会话顶部 tab 里占满整块会话区（与 对话/编队 等原生视图一致）。 */
       .cl-wb-wide { height: 100%; }
+      body[data-cl-view="1"] [data-composer-seat] { display: none !important; }
+      body[data-cl-view="1"] [data-conversation-scroll] { padding-bottom: 0 !important; }
+      body[data-cl-view="1"] .cl-wb { min-height: 100%; }
       .cl-wb-wide .cl-main { padding: 26px 38px 48px; }
       .cl-wb-wide .cl-main-inner { max-width: none; }
       .cl-wb-wide .cl-hero { max-width: none; }
@@ -2187,6 +2190,12 @@ window.__ModuleLoader__.load({
     let bgKey = 0;
     function Workbench({ openView, variant, sessionId }) {
       useLangTick();
+      const fullView = variant === "view";
+      useEffect(() => {
+        if (!fullView) return undefined;
+        document.body.setAttribute("data-cl-view", "1");
+        return () => document.body.removeAttribute("data-cl-view");
+      }, [fullView]);
       const narrow = variant === "sidebar";
       const { project, following, state, toast, load, onCopy } = useLearningState(sessionId);
       const enableHere = async () => {
@@ -2509,6 +2518,7 @@ window.__ModuleLoader__.load({
       }, (props) => {
         if (props?.inputActions) composerActions = props.inputActions;
         return h(Workbench, {
+          variant: "view",
           openView: props?.openView,
           sessionId: typeof props?.sessionId === "string" && props.sessionId !== "" ? props.sessionId : null,
         });
