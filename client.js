@@ -130,6 +130,8 @@ const EN = {
   "修订历史": "Revision history",
   "还没有修订记录。": "No revisions yet.",
   "与当前版本一致，没有差异。": "No differences from the current version.",
+  "草稿（新）": "Draft (new)",
+  "图（Mermaid 暂不支持在面板内渲染；可复制到支持 Mermaid 的工具查看）。": "Diagram (Mermaid is not rendered in this panel yet — copy it into a Mermaid-capable tool).",
   "对比：所选版本 → 当前": "Diff: selected revision → current",
   "复制恢复指令": "Copy restore prompt",
   "修订 {0}": "Rev {0}",
@@ -606,6 +608,7 @@ window.__ModuleLoader__.load({
       .cl-md-list li { margin: 3px 0; }
       .cl-md-quote { margin: 10px 0; padding: 6px 12px; border-left: 3px solid var(--cl-accent); background: var(--cl-inset); border-radius: 0 8px 8px 0; color: var(--cl-ink-2); }
       .cl-md-pre { margin: 10px 0; padding: 12px 14px; background: rgba(9, 13, 24, 0.55); border-radius: 10px; overflow: auto; font-size: 12px; line-height: 1.6; }
+      .cl-md-hint { margin: 10px 0 4px; padding: 7px 11px; border-radius: 8px; background: var(--cl-inset); border: 1px dashed var(--cl-line); color: var(--cl-ink-2); font-size: 11.5px; }
       .cl-md { color-scheme: dark; }
       .cl-md img { max-width: 100%; border-radius: 10px; display: block; margin: 10px 0; }
       .cl-md-tablewrap { overflow-x: auto; margin: 12px 0; }
@@ -1197,7 +1200,16 @@ window.__ModuleLoader__.load({
           );
           continue;
         }
-        if (/^\s*```/.test(line)) { closeList(); inCode = true; html.push('<pre class="cl-md-pre"><code>'); continue; }
+        const fence = /^\s*```([^\s`]*)/.exec(line);
+        if (fence) {
+          closeList();
+          inCode = true;
+          if ((fence[1] ?? "").toLowerCase() === "mermaid") {
+            html.push(`<div class="cl-md-hint">${escapeHtml(t("图（Mermaid 暂不支持在面板内渲染；可复制到支持 Mermaid 的工具查看）。"))}</div>`);
+          }
+          html.push('<pre class="cl-md-pre"><code>');
+          continue;
+        }
         if (!line.trim()) { closeList(); continue; }
         const heading = /^(#{1,4})\s+(.*)$/.exec(line);
         if (heading) {
@@ -1250,19 +1262,24 @@ window.__ModuleLoader__.load({
       const [detail, setDetail] = useState({});
       const [picked, setPicked] = useState({});
       const healthPrompt = t("跑一下知识健康检查（cl_page_health），列出孤儿页、断链、久未更新页、没挂页的卡和待审草稿，先问我整理哪一类。");
-      const openPage = async (slug) => {
-        if (expanded === slug) { setExpanded(null); return; }
-        setExpanded(slug);
-        if (detail[slug]) return;
+      const [pageView, setPageView] = useState({});
+      const loadDetail = async (slug, view) => {
         const session = readSession();
         const res = await fetch("/api/continue-learning/page-detail", {
           method: "POST",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ cwd: session.cwd, sessionId: session.sessionId, slug }),
+          body: JSON.stringify({ cwd: session.cwd, sessionId: session.sessionId, slug, view }),
         });
         const payload = await res.json().catch(() => null);
         if (!res.ok || payload?.ok !== true) return;
-        setDetail((prev) => ({ ...prev, [slug]: payload.value }));
+        setDetail((prev) => ({ ...prev, [slug]: { ...payload.value, view } }));
+      };
+      const openPage = async (slug) => {
+        if (expanded === slug) { setExpanded(null); return; }
+        setExpanded(slug);
+        const view = pageView[slug] ?? "published";
+        if (detail[slug] && detail[slug].view === view) return;
+        await loadDetail(slug, view);
       };
       const [editing, setEditing] = useState({});
       const [editMode, setEditMode] = useState({});
@@ -1426,6 +1443,16 @@ window.__ModuleLoader__.load({
                           h("div", { className: "cl-row", style: { justifyContent: "space-between", alignItems: "center", gap: 8 } },
                             h("div", { className: "cl-row", style: { gap: 6, alignItems: "center" } },
                               h(Chip, { tone: status === "published" ? null : "warm" }, status === "published" ? t("已发布") : t("草稿")),
+                              info?.page?.hasDraft
+                                ? h("div", { className: "cl-seg", style: { marginLeft: 4 } },
+                                    [["published", t("已发布")], ["draft", t("草稿（新）")]].map(([key, label]) =>
+                                      h("button", {
+                                        key,
+                                        type: "button",
+                                        "data-on": (pageView[page.slug] ?? "published") === key ? "1" : "0",
+                                        onClick: () => { setPageView((prev) => ({ ...prev, [page.slug]: key })); loadDetail(page.slug, key); },
+                                      }, label)))
+                                : null,
                               h("span", { className: "cl-faint", style: { fontSize: 11 } }, info?.page?.slug ?? page.slug)),
                             h("div", { className: "cl-row", style: { gap: 6 } },
                               h(Btn, { size: "sm", onClick: () => { setEditing((prev) => ({ ...prev, [page.slug]: !isEditing })); setEditMode((prev) => ({ ...prev, [page.slug]: prev[page.slug] ?? "split" })); fill(page.slug, bodyNow); }, disabled: busy[page.slug] === "save" }, isEditing ? t("完成") : t("编辑")),

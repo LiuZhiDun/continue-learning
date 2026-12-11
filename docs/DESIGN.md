@@ -1,6 +1,6 @@
 # continue-learning · 方案设计
 
-> 版本 0.4.3-rc.82 · 2026-12-11 · 状态：评审稿（评审中）
+> 版本 0.4.3-rc.83 · 2026-12-11 · 状态：评审稿（评审中）
 > 版本约定：文档与项目**共用同一个版本号**（npm semver：`MAJOR.MINOR.PATCH`，预发布 `-rc.N`）；发布时同步更新全部文档头，文档不单独递增。0.x 阶段 minor 视为不兼容变更，patch 为修订；评审通过并冻结 M0 基线后进入 1.0.0。详见 §17.3。
 > 界面级设计见 [ui-design.md](ui-design.md)；开发与版本规范见 [CONVENTIONS.md](CONVENTIONS.md)。本文是唯一设计主文档，其他文档以本文为准。
 
@@ -195,7 +195,7 @@ prompt 只在会话开始时注入一次（`ctx.effect` 注册），不随每轮
 | `form` | enum(recall/cloze/choice/code) | 否 | 仅出题建议，不约束判分 |
 | `tags` | string[] | 否 | `project/<name>`、`来源/<kind>`；注意字符串里不能有 `::` |
 | `project` | string \| null | 是 | 与 `tags` 内的 `project/<name>` 保持一致 |
-| `source` | `{kind, ref, title, hash?, anchor?}` | 是 | kind ∈ note/loose/problem/node/discussion/page/skill/preset/self；`anchor` 为页面内小节（kind=page），`hash` 对页面用 revision |
+| `source` | `{kind, ref, title, hash?, anchor?}` | 是 | kind ∈ note/loose/problem/node/discussion/page/skill/preset/web/self；`anchor` 为页面内小节（kind=page），`hash` 对页面用 revision；来源是网页时 kind=web，ref 记链接、title 记页面标题 |
 | `createdAt` | ISO string | 是 | |
 | `updatedAt` | ISO string | 是 | 最近一次修改（改卡/导入取较新者用；不改调度） |
 | `sessionId` | string | 否 | 建卡时所在会话 |
@@ -439,9 +439,9 @@ S' = S + (S'f - S)·(I/S) 或 S + (S'r - S)·(I/S)
 
 **四键决议（0.0.1-rc.1）**：界面固定四个键，分别对应内部 1/2/3/4；0（完全忘记）与 5（能展开教别人）只由 agent 判定后使用，并在当次回复里说清"这次按 0/5 记"，界面不出现第五、第六档。`ReviewLog.rating` 仍记 0–5。
 
-**评分软约束（0.4.3-rc.82）**：答案有明确缺口（哪怕只说缺一层）最高记 3；只有覆盖完整、几乎没卡壳才记 4——避免"4 分"被滥用把 FSRS 间隔撑长。
+**评分软约束（0.4.3-rc.83）**：答案有明确缺口（哪怕只说缺一层）最高记 3；只有覆盖完整、几乎没卡壳才记 4——避免"4 分"被滥用把 FSRS 间隔撑长。
 
-**短复习（0.4.3-rc.82）**：同一张卡 30 分钟内再次出现时，`cl_next_card` 返回 `shortReview: true` 与 `lastReviewAt`；协议要求 agent 说明「这是刚才那张的短复习，换个角度复述一下」，只核对要点、不按新卡重新讲，判分按实际表现给 3 或 4。学习步（learn）产生同日短复习是 FSRS 的预期行为，不视为重复出题。
+**短复习（0.4.3-rc.83）**：同一张卡 30 分钟内再次出现时，`cl_next_card` 返回 `shortReview: true` 与 `lastReviewAt`；协议要求 agent 说明「这是刚才那张的短复习，换个角度复述一下」，只核对要点、不按新卡重新讲，判分按实际表现给 3 或 4。学习步（learn）产生同日短复习是 FSRS 的预期行为，不视为重复出题。
 
 评分规则（写进 prompt）：
 - 先让用户自己回忆，再看判据；
@@ -857,6 +857,7 @@ M3 收敛时为"今日 + 复习 + 收尾 + 设置"四屏 + 知识页审阅最小
 | 无项目场景 | `~/continue-learning-notes/` | 插件 | 无项目时的知识文档落点 |
 
 - 来源诚实：卡必须标 `source`；无来源时 `source.kind = "self"`，UI 显示"无来源"；页面来源可带 `anchor`，读到的是当时那一小节。
+- 联网补充：插件自身不联网；若 agent 在会话里检索网络再把内容写进卡片/页面，`source.kind` 必须用 `web`（ref=链接、title=页面标题），正文里也要标出处，不允许写成 `self` 糊过去。
 - 来源失效检测（M2 起）：`source.hash` 存在且文件内容变化时提示"重建/确认"，不自动改卡；kind=page 时以页面 revision 为 hash 口径，revision 变化提示"页面已更新"。
 - 笔记格式：Markdown + frontmatter + `[[wikilink]]`/`#tag`，可被任意 Markdown 工具读；插件不做双向同步、不把调度写回笔记。
 - 知识页与用户自己的知识文档是两件事：知识页在插件状态目录、由插件管理；工作区里的文档仍归用户/agent，插件不读不写。
@@ -1022,7 +1023,7 @@ M3 收敛时为"今日 + 复习 + 收尾 + 设置"四屏 + 知识页审阅最小
 | 版本 | 日期 | 变更 |
 |---|---|---|
 | 0.4.3-rc.1 | 2026-12-10 | 功能冻结：暂停大功能迭代，转入使用与优化（规则见 CONVENTIONS §1.6） |
-| 0.4.3-rc.82 | 2026-12-11 | 页面修订正文 diff（`page-detail` 路由）；文档收敛：归档 M0–M5 规格、DESIGN 指向代码 |
+| 0.4.3-rc.83 | 2026-12-11 | 页面修订正文 diff（`page-detail` 路由）；文档收敛：归档 M0–M5 规格、DESIGN 指向代码 |
 | 0.4.3-rc.64 | 2026-12-11 | 想法看板四列拖拽改状态；知识页修订历史入口 |
 | 0.4.3-rc.63 | 2026-12-11 | `scripts/selftest-loop.mjs`：九步闭环可回归（`npm run loop`） |
 | 0.4.3-rc.62 | 2026-12-11 | 阶段回顾（`cl_stage_review`）、九步自检（`cl_loop_check`）、提示策略三档与 `config.loop` |

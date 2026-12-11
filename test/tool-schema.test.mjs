@@ -54,6 +54,19 @@ test("40 个 cl_* 工具都注册了", () => {
   assert.equal(names.size, 40, `实际 ${names.size} 个：${[...names].join(",")}`);
 });
 
+test("知识页有草稿时能切到草稿预览（D11）", () => {
+  const src = fs.readFileSync(new URL("../client.js", import.meta.url), "utf8");
+  assert.ok(src.includes('"草稿（新）"'), "client 缺少草稿视图切换");
+  assert.ok(src.includes('view }'), "page-detail 请求没有带上 view");
+  const host = fs.readFileSync(new URL("../src/hosts/dsh/index.mjs", import.meta.url), "utf8");
+  assert.ok(host.includes('body?.view === "draft"'), "page-detail 没有 view=draft 分支");
+});
+
+test("Mermaid 代码块在面板里给出不渲染提示（D12）", () => {
+  const src = fs.readFileSync(new URL("../client.js", import.meta.url), "utf8");
+  assert.ok(src.includes("Mermaid 暂不支持在面板内渲染"), "缺少 Mermaid 降级提示");
+});
+
 test("renderQueue 只用在对得上的工具上", () => {
   const chunks = source.split(/name:\s*"(cl_[a-z_]+)"/);
   const users = [];

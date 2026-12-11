@@ -74,7 +74,8 @@ const PROMPT_TEXT = `学习协议（continue-learning）：
 - 合并与导出：相似页先用 cl_merge_candidates 给候选，cl_page_merge 必须用户确认；cl_page_export 只导出到空目录，不回写。
 - 图谱与导入：cl_graph 只读派生 Mermaid；cl_import_obsidian 只产候选，确认后用 cl_add_cards 写入。
 - 提醒：会话开始用户没提学习时，可调一次 cl_reminder；每天至多一条，命中（到期/新卡）才说，不重复、不施压。
-- 来源：source.kind=skill/preset（或页面）时，用「引用→批判→应用」三步提问，不背原文；判据来自那段来源，不是插件。`;
+- 来源：source.kind=skill/preset（或页面）时，用「引用→批判→应用」三步提问，不背原文；判据来自那段来源，不是插件。
+- 联网补充：从网上查到的内容写进卡片或页面时，source.kind 用 web，ref 填链接、title 填页面标题，正文里也要标出出处；插件自身不联网，检索是你在会话里做的，来源不能写成 self。`;
 
 const SETTINGS_KEYS = Object.keys(SETTINGS_SPEC);
 
@@ -1576,7 +1577,7 @@ function registerTools(sctx, service) {
                 additionalProperties: false,
                 description: "来源：{kind, ref, title, hash?}",
                 properties: {
-                  kind: { type: "string", enum: ["note", "loose", "problem", "node", "discussion", "page", "skill", "preset", "self"] },
+                  kind: { type: "string", enum: ["note", "loose", "problem", "node", "discussion", "page", "skill", "preset", "web", "self"] },
                   ref: { type: "string" },
                   title: { type: "string" },
                   hash: { type: "string" },
@@ -1849,6 +1850,7 @@ function registerUiRoute(sctx, service) {
           diagnosis: readDiagnosis(store),
           ideas: listIdeas(store, { project, limit: 20 }),
           pages: pages.items.map((page) => ({
+            id: page.id,
             slug: page.slug,
             title: page.title,
             kind: page.kind,
@@ -1967,11 +1969,27 @@ function registerUiRoute(sctx, service) {
       const entry = await service.readyWithCwd(cwd, { init: false });
       const page = getPage(entry.store, { slug });
       if (!page) throw new ClError(ERROR_CODES.NOT_FOUND, `页面 ${slug} 不存在`);
+      // 面板默认给已发布正文；view=draft 时只读预览未审草稿（不改状态、不发布）。
+      const draftView = entry.store.draftPages.get(page.id) ?? null;
+      const shown = body?.view === "draft" && draftView ? draftView : page;
       const revisions = pageRevisions(entry.store, page.id, 10);
       return json({
         ok: true,
         value: {
-          page: { id: page.id, slug: page.slug, title: page.title, body: page.body ?? "", revision: page.revision ?? 1, kind: page.kind, status: page.status ?? null, tags: Array.isArray(page.tags) ? page.tags : [], updatedAt: page.updatedAt ?? null },
+          page: {
+            id: page.id,
+            slug: page.slug,
+            title: shown.title,
+            body: shown.body ?? "",
+            revision: shown.revision ?? 1,
+            kind: shown.kind,
+            status: shown.status ?? null,
+            tags: Array.isArray(shown.tags) ? shown.tags : [],
+            updatedAt: shown.updatedAt ?? null,
+            hasDraft: Boolean(draftView),
+            draftRevision: draftView?.revision ?? null,
+            publishedRevision: page.status === "published" ? page.revision ?? null : null,
+          },
           revisions: revisions.map((row) => ({
             revision: row.revision,
             at: row.at,

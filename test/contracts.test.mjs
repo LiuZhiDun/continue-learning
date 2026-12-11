@@ -28,6 +28,10 @@ test("评分越界报 E_VALIDATE", () => {
 
 test("来源校验：无来源用 self，note 必须带 ref", () => {
   assert.equal(assertSource({ kind: "self" }).kind, "self");
+  // 文档早先承诺的 skill/preset 与新增的 web 都要能通过校验（D14）。
+  for (const kind of ["skill", "preset", "web"]) {
+    assert.equal(assertSource({ kind, ref: "x", title: "X" }).kind, kind);
+  }
   assert.throws(() => assertSource({ kind: "note" }), ClError);
   assert.throws(() => assertSource({ kind: "unknown" }), ClError);
   assert.equal(assertSource({ kind: "note", ref: "a.md", title: "A" }).title, "A");

@@ -44,6 +44,9 @@ export const SOURCE_KINDS = Object.freeze([
   "node",
   "discussion",
   "page",
+  "skill",
+  "preset",
+  "web",
   "self",
 ]);
 export const ERROR_TYPES = Object.freeze(["concept", "step", "boundary", "expression"]);
