@@ -363,6 +363,10 @@ export function setConfigValue(store, { key, value, confirm = false }) {
     next.reminder = { ...next.reminder, enabled: parsed };
   } else if (key.startsWith("ui.")) {
     next.ui = { ...next.ui, [key.slice(3)]: parsed };
+  } else if (key.includes(".")) {
+    // 其余带点键一律写进嵌套对象（如 pages.syncFiles），否则面板读不到。
+    const [head, leaf] = key.split(".");
+    next[head] = { ...(next[head] ?? {}), [leaf]: parsed };
   } else {
     next[key] = parsed;
   }

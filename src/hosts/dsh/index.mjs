@@ -2010,6 +2010,31 @@ function registerUiRoute(sctx, service) {
     }
   };
 
+  // 学习目录选择器：只列一层子目录（不递归、不读文件内容），用于面板里的目录弹窗。
+  const dirsHandler = async (request) => {
+    try {
+      const body = await request.json().catch(() => ({}));
+      const entry = await resolveBodyEntry(body, false);
+      if (!entry) return json({ ok: false, error: { code: ERROR_CODES.VALIDATE, message: MISSING_WORKSPACE_HINT } });
+      const wanted = typeof body?.path === "string" && body.path.trim() !== "" ? body.path.trim() : entry.dir;
+      const target = path.resolve(wanted);
+      const stat = fs.statSync(target, { throwIfNoEntry: false });
+      if (!stat || !stat.isDirectory()) {
+        return json({ ok: false, error: { code: ERROR_CODES.VALIDATE, message: `目录不存在：${target}` } });
+      }
+      const dirs = fs
+        .readdirSync(target, { withFileTypes: true })
+        .filter((item) => item.isDirectory() && !item.name.startsWith(".") && item.name !== "node_modules")
+        .slice(0, 200)
+        .map((item) => ({ name: item.name, path: path.join(target, item.name) }))
+        .sort((a, b) => a.name.localeCompare(b.name));
+      const parent = path.dirname(target);
+      return json({ ok: true, value: { path: target, parent: parent === target ? null : parent, dirs } });
+    } catch (error) {
+      return json({ ok: false, error: { code: error?.code ?? ERROR_CODES.STORE, message: error?.message ?? "目录读取失败" } });
+    }
+  };
+
   const pageDetailHandler = async (request) => {
     try {
       const body = await request.json().catch(() => ({}));
@@ -2248,6 +2273,15 @@ function registerUiRoute(sctx, service) {
         }),
         "continue-learning: settings route",
       );
+      const dirsRoute = scope.effect(
+        () => connection.fetch.register({
+          path: "/api/continue-learning/dirs",
+          methods: ["POST"],
+          requestBody: "buffered",
+          fetch: withRouteLog("dirs", dirsHandler),
+        }),
+        "continue-learning: dirs route",
+      );
       const pageDetailRoute = scope.effect(
         () => connection.fetch.register({
           path: "/api/continue-learning/page-detail",
@@ -2288,6 +2322,7 @@ function registerUiRoute(sctx, service) {
         pageDetailRoute?.();
         pageExportRoute?.();
         assetRoute?.();
+        dirsRoute?.();
       };
       return () => dispose?.();
     });
