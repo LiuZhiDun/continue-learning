@@ -1201,20 +1201,19 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
           Card,
           { quiet: true },
           h("div", { className: "cl-wb-nav" }, Kicker({ children: t("能力一览") })),
-          h("div", { className: "cl-faint", style: { fontSize: 11.5, margin: "2px 0 4px" } },
-            t("40 个工具、9 个屏都走对话；点一项会把对应说法放进输入框，再回车就行。")),
-          CAP_GROUPS.map((group, gi) => h(
+          h("div", { className: "cl-faint", style: { fontSize: 11.5, margin: "2px 0 6px" } },
+            t("40 个工具、九屏都走对话；点一项会把对应说法放进输入框，回车就行。没在列表里的，多半是我临时讲的，不算功能。")),
+          [["core", "你会用到", "每天都会碰到的几件事"], ["extra", "你可能会用到", "换主题、整理知识、维护数据时用"]].map(([tier, title, desc]) => h(
             "details",
-            { key: gi, style: { marginTop: 6 } },
+            { key: tier, style: { marginTop: 6 } },
             h("summary", { style: { cursor: "pointer", fontSize: 12.5, color: "var(--cl-fg)" } },
-              t(["学习闭环", "卡片与复习", "沉淀", "知识页", "数据与设置"][gi]),
-              h("span", { className: "cl-faint" }, " · " + group.length)),
-            h("div", { style: { display: "flex", flexWrap: "wrap", gap: 6, marginTop: 6 } },
-              group.map((item) => h("button", {
-                key: item[0],
-                className: "cl-link",
-                onClick: () => onCopy(item[1], "cap"),
-              }, t(item[0])))),
+              t(title), h("span", { className: "cl-faint" }, " · " + CAP_ITEMS.filter((item) => item[0] === tier).length)),
+            h("div", { className: "cl-faint", style: { fontSize: 11, marginTop: 4 } }, t(desc)),
+            h("div", { style: { display: "flex", flexDirection: "column", gap: 5, marginTop: 6 } },
+              CAP_ITEMS.filter((item) => item[0] === tier).map((item) => h("div", { key: item[1], style: { display: "flex", gap: 10, alignItems: "baseline", flexWrap: "wrap" } },
+                h("span", { style: { fontSize: 12, fontWeight: 600, minWidth: 110 } }, t(item[1])),
+                h("span", { className: "cl-faint", style: { fontSize: 11, flex: 1, minWidth: 140 } }, t(item[2])),
+                item[3] ? h("button", { className: "cl-link", onClick: () => onCopy(item[3], "cap") }, t("放进输入框")) : null))),
           )),
         ),
       );
@@ -1226,27 +1225,6 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
       return h("div", { className: "cl-faint", style: { fontSize: 11.5, marginTop: 10, display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" } },
         t("还能："),
         items.map((item) => h("button", { key: item[0], className: "cl-link", onClick: () => onCopy(item[1], "hint") }, t(item[0]))));
-    }
-
-    function ScreenCap({ onCopy, onFill, onChat }) {
-      const block = (tier, title, desc) => h(
-        Card,
-        { quiet: true },
-        Kicker({ children: t(title) }),
-        h("div", { className: "cl-faint", style: { fontSize: 11.5, margin: "2px 0 8px" } }, t(desc)),
-        h("div", { style: { display: "flex", flexDirection: "column", gap: 6 } },
-          CAP_ITEMS.filter((item) => item[0] === tier).map((item) => h("div", { key: item[1], style: { display: "flex", gap: 10, alignItems: "baseline", flexWrap: "wrap" } },
-            h("span", { style: { fontSize: 12.5, fontWeight: 600, minWidth: 120 } }, t(item[1])),
-            h("span", { className: "cl-faint", style: { fontSize: 11.5, flex: 1, minWidth: 160 } }, t(item[2])),
-            item[3] ? h("button", { className: "cl-link", onClick: () => onCopy(item[3], "cap") }, t("放进输入框")) : null))),
-      );
-      return h("div", null,
-        h("div", { className: "cl-faint", style: { fontSize: 12, marginBottom: 8 } },
-          t("这个插件真正在用的能力就这些；没在列表里的，多半是我临时讲的，不算功能。")),
-        block("core", "你会用到", "每天都会碰到的六件事"),
-        h("div", { style: { height: 10 } }),
-        block("extra", "你可能会用到", "换主题、整理知识、维护数据时用"),
-      );
     }
 
     function ScreenReview({ data, onCopy, onFill }) {
@@ -1470,7 +1448,6 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
       ["errors", "错题", "alert"],
       ["trends", "趋势", "chart"],
       ["finish", "收尾", "flag"],
-      ["cap", "能力", "spark"],
       ["settings", "工作区设置", "sliders"],
     ];
 
@@ -2565,9 +2542,8 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
                       "div",
                       null,
                       screen === "start" ? h(ScreenStart, { data, onCopy, onFill: goChat, onChat: () => goChat(t("开始学习")) })
-                          : screen === "cap" ? h(ScreenCap, { onCopy, onFill: goChat, onChat: () => goChat(t("开始学习")) })
                           : (screen === "today" ? h(ScreenToday, { data, onCopy, onFill: goChat, onChat: () => goChat(t("开始学习")) }) : null),
-                        screen === "cap" ? null : h(ScreenHint, { screen, onCopy: (text) => onCopy(text, "hint") }),
+                        h(ScreenHint, { screen, onCopy: (text) => onCopy(text, "hint") }),
                       screen === "review" ? h(ScreenReview, { data, onCopy, onFill: goChat }) : null,
                       screen === "pages" ? h(ScreenPages, { data, onCopy, onReload: () => load(""), onToast: (msg) => { setToast(msg); setTimeout(() => setToast(""), 3000); } }) : null,
                       screen === "ideas" ? h(ScreenIdeas, { data, onCopy, onFill: goChat, onReload: () => load(""), onToast: (msg) => { setToast(msg); setTimeout(() => setToast(""), 2500); } }) : null,
