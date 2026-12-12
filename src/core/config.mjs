@@ -205,7 +205,7 @@ export const SETTINGS_SPEC = Object.freeze({
   "project.default": { kind: "project" },
   "project.subdir": { kind: "string", min: 1, max: 64 },
   "project.artifacts": { kind: "enum", values: ["state", "workspace", "root"] },
-  "project.artifactsDir": { kind: "string", min: 1, max: 400 },
+  "project.artifactsDir": { kind: "path", min: 1, max: 400 },
   "pages.syncFiles": { kind: "boolean" },
   "reminder.enabled": { kind: "boolean" },
   guidance: { kind: "enum", values: ["quiet", "standard", "proactive"] },
@@ -242,6 +242,15 @@ function validateSetting(key, value, spec) {
       if (textValue.includes("/") || textValue.includes("\\") || textValue === "." || textValue === "..") {
         throw invalid("不能包含路径分隔符");
       }
+      return textValue;
+    }
+    case "path": {
+      // 目录路径：允许绝对路径与分隔符；空串表示清空（由调用方转成 null）；拒绝 NUL 与「..」穿越段。
+      const textValue = String(value ?? "").trim();
+      if (textValue === "") return "";
+      if (textValue.length > (spec.max ?? 400)) throw invalid("必须是 1–400 字符的目录路径");
+      if (textValue.includes("\u0000")) throw invalid("不能包含空字符");
+      if (textValue.split(/[\\/]+/).some((part) => part === "..")) throw invalid("不能包含 .. 这一段");
       return textValue;
     }
     case "project":

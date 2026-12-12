@@ -78,3 +78,19 @@ test("项目列表按最近活动倒序", async () => {
   assert.equal(projects[0].reviews, 1);
   assert.equal(projects[1].project, "p-old");
 });
+
+test("学习目录允许绝对路径与分隔符（D51）", async () => {
+  const { store } = await tempStore();
+  setConfigValue(store, { key: "project.artifactsDir", value: "/home/me/my-learning" });
+  assert.equal(store.config.project.artifactsDir, "/home/me/my-learning");
+  setConfigValue(store, { key: "project.artifactsDir", value: "E:\\projects\\AgentKnowledgesTestCL\\my-learning" });
+  assert.equal(store.config.project.artifactsDir, "E:\\projects\\AgentKnowledgesTestCL\\my-learning");
+  setConfigValue(store, { key: "project.artifactsDir", value: "" });
+  assert.equal(store.config.project.artifactsDir, null);
+});
+
+test("学习目录拒绝 .. 穿越段（D51）", async () => {
+  const { store } = await tempStore();
+  assert.throws(() => setConfigValue(store, { key: "project.artifactsDir", value: "../outside" }), /\.\./);
+  assert.throws(() => setConfigValue(store, { key: "project.artifactsDir", value: "a/../b" }), /\.\./);
+});
