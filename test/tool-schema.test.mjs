@@ -255,6 +255,11 @@ test("面板不再自行加载 vendor 渲染库（D28）", () => {
   assert.ok(!source.includes("/api/continue-learning/vendor"), "宿主应删除 vendor 路由");
 });
 
+test("输入框座位在 overlay 槽位里可点（D58）", () => {
+  const src = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "client.js"), "utf8");
+  assert.match(src, /\.cl-composer-toggle \{[^}]*pointer-events: auto/);
+});
+
 test("座位按钮样式只注入一次，不随面板卸载消失（D40）", () => {
   const src = fs.readFileSync(path.join(here, "..", "client.js"), "utf8");
   assert.match(src, /const SEAT_CSS = `/);

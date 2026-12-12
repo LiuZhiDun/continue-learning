@@ -7,6 +7,9 @@
 
 ## [Unreleased]
 
+### 修复
+- 输入框左侧「持续学习」座位在 overlay 槽位里点不动（D58）：槽位层默认 `pointer-events: none`，座位元素没有显式接管鼠标，点击会穿透到下面的输入框。已给 `.cl-composer-toggle` 加 `pointer-events: auto`，并补一条源码守卫测试。
+
 ### 变更
 - 开关即插件生效/失效（D57）：任一工作区开启时注册 40 个 `cl_*` 工具与学习协议段；全部关闭时整包撤掉——宿主随之提示「工具已更新」「continue-learning:protocol no longer apply」，行为与「电脑控制」一致。
 

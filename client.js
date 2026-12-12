@@ -438,7 +438,8 @@ window.__ModuleLoader__.load({
   // 尺寸/间距对齐 DSH 自己的「设计台」胶囊：24 高、6 圆角、无边框；
   // 关闭态只有灰字，开启态才有一层极淡的底，不用粗体，避免比宿主控件更抢眼。
   const SEAT_CSS = `
-      .cl-composer-toggle { display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 6px; border-radius: 6px; border: 0; background: transparent; color: #7f848e; font-size: 12px; font-weight: 500; line-height: 1; cursor: pointer; transition: background .15s, color .15s; }
+      /* overlay 槽位默认 pointer-events: none，座位必须显式接管鼠标，否则点了会穿透到输入框（D58）。 */
+      .cl-composer-toggle { pointer-events: auto; display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 6px; border-radius: 6px; border: 0; background: transparent; color: #7f848e; font-size: 12px; font-weight: 500; line-height: 1; cursor: pointer; transition: background .15s, color .15s; }
       .cl-composer-toggle:hover { color: #b7bcc8; background: rgba(255,255,255,.05); }
       .cl-toggle-ico { display: inline-flex; align-items: center; justify-content: center; width: 13px; height: 13px; flex: none; opacity: .8; }
       .cl-toggle-ico svg { display: block; }
