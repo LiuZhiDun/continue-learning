@@ -1917,8 +1917,8 @@ window.__ModuleLoader__.load({
       const [screen, setScreen] = useState("today");
       const [bgTick, setBgTick] = useState(0);
       const data = state.data;
-      // 工作区关闭时按默认布局呈现，不隐藏输入框座位
-      const fullView = variant === "view" && data?.enabled !== false;
+      // 会话视图本身就是一整页：始终铺满并收起宿主输入框（A02）。
+      const fullView = variant === "view";
       useEffect(() => {
         if (!fullView) return undefined;
         document.body.setAttribute("data-cl-view", "1");

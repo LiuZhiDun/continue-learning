@@ -116,7 +116,7 @@ test("工作台视图先声明 state 再使用（D41）", () => {
   const src = fs.readFileSync(path.join(here, "..", "client.js"), "utf8");
   const wb = src.indexOf("function Workbench(");
   const decl = src.indexOf("const data = state.data;", wb);
-  const use = src.indexOf('variant === "view" && data?.enabled', wb);
+  const use = src.indexOf('const fullView = variant === "view";', wb);
   assert.ok(wb >= 0 && decl > wb, "Workbench 里应先声明 const data = state.data");
   assert.ok(use > decl, "fullView 判断必须放在 data 声明之后，否则视图页签会白屏");
 });
@@ -160,7 +160,7 @@ test("关闭工作区后面板回到默认布局（D34）", () => {
   const src = fs.readFileSync(path.join(here, "..", "src", "hosts", "dsh", "index.mjs"), "utf8");
   const client = fs.readFileSync(path.join(here, "..", "client.js"), "utf8");
   assert.match(src, /target\.reason === "closed"/, "关闭时不应把工作区当成启用");
-  assert.ok(client.includes("const fullView = variant === \"view\" && data?.enabled !== false;"), "未启用时不应占满会话视图");
+  assert.ok(client.includes("const fullView = variant === \"view\";"), "会话视图应始终铺满（A02）");
 });
 
 test("今天已完成读的是 buildToday 的 reviewedToday", () => {
