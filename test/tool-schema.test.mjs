@@ -342,3 +342,9 @@ test("D72 状态接口用 getCard 取卡（避免方法不存在导致面板 500
   assert.doesNotMatch(source, /store\.card\(/, "Store 没有 card() 方法，用 getCard()");
   assert.match(source, /store\.getCard\(log\.cardId\)/);
 });
+
+test("UI：今日/待复习列表不再写死 5 张上限", async () => {
+  const fs = await import("node:fs/promises");
+  const source = await fs.readFile(new URL("../client.js", import.meta.url), "utf8");
+  assert.doesNotMatch(source, /\.slice\(0, 5\)/, "列表上限不要写死 5 张");
+});
