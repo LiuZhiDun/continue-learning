@@ -320,6 +320,32 @@ window.__ModuleLoader__.load({
         return null;
       }
     };
+    // 把一句起步话填进 DSH 的输入框（不自动发送，交给用户）。
+    // DSH 没有公开的 composer 预填 API，这里用原生 setter + input 事件让受控组件接住。
+    const prefillComposer = (text) => {
+      try {
+        const composer =
+          document.querySelector('[data-slot="conversation.composer"] textarea') ||
+          document.querySelector('[data-composer-card] textarea') ||
+          document.querySelector("textarea");
+        if (!composer) return false;
+        const proto = Object.getPrototypeOf(composer);
+        const desc = Object.getOwnPropertyDescriptor(proto, "value");
+        if (desc && desc.set) desc.set.call(composer, text);
+        else composer.value = text;
+        composer.dispatchEvent(new Event("input", { bubbles: true }));
+        composer.focus();
+        if (typeof composer.setSelectionRange === "function") {
+          const end = text.length;
+          composer.setSelectionRange(end, end);
+        }
+        composer.scrollIntoView({ block: "nearest" });
+        return true;
+      } catch {
+        return false;
+      }
+    };
+
     const readSession = () => {
       try {
         const snapshot = sessionsService?.list?.getSnapshot?.();
@@ -1979,6 +2005,14 @@ window.__ModuleLoader__.load({
       useLangTick();
       const narrow = variant === "sidebar";
       const { project, following, state, toast, load, onCopy } = useLearningState(sessionId);
+      // 切回对话，并把一句起步话放进输入框（用户自己按发送）。
+      const goChat = (text) => {
+        openView?.("chat");
+        if (!text) return;
+        setTimeout(() => {
+          if (!prefillComposer(text)) uiLog("prefill-fail", "composer not found");
+        }, 350);
+      };
       const enableHere = async () => {
         const session = readSession();
         if (!session.cwd) return;
@@ -2234,7 +2268,7 @@ window.__ModuleLoader__.load({
                       "div",
                       { style: { display: "flex", gap: 8, flexWrap: "wrap" } },
                       h(Btn, { variant: "primary", icon: "spark", onClick: () => enableHere() }, t("在本工作区启用")),
-                      h(Btn, { variant: "ghost", onClick: () => openView?.("chat") }, t("打开对话开始")),
+                      h(Btn, { variant: "ghost", onClick: () => goChat(t("开始学习")) }, t("打开对话开始")),
                     ),
                   )
                 : h(
@@ -2252,7 +2286,7 @@ window.__ModuleLoader__.load({
                   ? h(
                       "div",
                       null,
-                      screen === "today" ? h(ScreenToday, { data, onCopy, onChat: () => openView?.("chat") }) : null,
+                      screen === "today" ? h(ScreenToday, { data, onCopy, onChat: () => goChat(t("开始学习")) }) : null,
                       screen === "review" ? h(ScreenReview, { data, onCopy }) : null,
                       screen === "pages" ? h(ScreenPages, { data, onCopy, onReload: () => load(""), onToast: (msg) => { setToast(msg); setTimeout(() => setToast(""), 3000); } }) : null,
                       screen === "ideas" ? h(ScreenIdeas, { data, onCopy, onReload: () => load(""), onToast: (msg) => { setToast(msg); setTimeout(() => setToast(""), 2500); } }) : null,

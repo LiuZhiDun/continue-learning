@@ -62,6 +62,16 @@ test("知识页有草稿时能切到草稿预览（D11）", () => {
   assert.ok(host.includes('body?.view === "draft"'), "page-detail 没有 view=draft 分支");
 });
 
+test("开始按钮把起步话预填进输入框（D52）", () => {
+  const src = fs.readFileSync(new URL("../client.js", import.meta.url), "utf8");
+  assert.ok(src.includes("const prefillComposer = (text) =>"), "缺少 composer 预填函数");
+  assert.ok(src.includes('Object.getOwnPropertyDescriptor(proto, "value")'), "预填需要用原生 setter");
+  assert.ok(src.includes('dispatchEvent(new Event("input", { bubbles: true }))'), "预填需要触发 input 事件");
+  assert.ok(src.includes("const goChat = (text) =>"), "缺少切回对话并预填的入口");
+  assert.ok(src.includes('goChat(t("开始学习"))'), "两个开始按钮应走 goChat");
+  assert.ok(!/onClick: \(\) => openView\?\."chat"\), t\("打开对话开始"\)/.test(src), "「打开对话开始」不应再只切视图");
+});
+
 test("面板正文走官方 MarkdownText，不再自带渲染器（D28）", () => {
   const src = fs.readFileSync(new URL("../client.js", import.meta.url), "utf8");
   assert.ok(src.includes('require("@deepseek-ai/dsh-client-ui-primitives")'), "面板应 require 官方 primitives");
