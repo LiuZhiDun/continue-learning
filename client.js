@@ -1522,9 +1522,7 @@ window.__ModuleLoader__.load({
           "把知识页《{0}》（slug：{1}，id：{2}）扩写成更完整的一页：保留现有结构与观点，补充定义、关键机制、一个具体例子、适用边界与常见误区；需要图示时可以引用工作区图片或用 [[相关页]] 连接。写回时用 cl_page_upsert 传 id={2}（只写草稿，等我确认再发布），完成前先说明改动分成哪几块。",
           [page.title, page.slug, page.id],
         );
-        const ok = insertComposerText(prompt);
-        if (!ok) onToast?.(t("扩写指令已复制：粘贴到对话框发我即可"));
-        else onToast?.(t("提示词已填入输入框，按 Enter 发送"));
+        fillComposerPrompt(prompt, onToast);
       };
 
       const exportPage = async (slug, format) => {
@@ -1746,11 +1744,17 @@ window.__ModuleLoader__.load({
       );
     }
 
-    function useLearningState(explicitSessionId) {
+    function useLearningState(explicitSessionId, notify) {
       const [project, setProject] = useState("");
       const [following, setFollowing] = useState("");
       const [state, setState] = useState({ loading: true, error: null, data: null });
       const [toast, setToast] = useState("");
+      // 提示只有一条通道：Workbench 传进来就用它，否则退回 hook 自己的状态（全屏页仍能显示）。
+      const raise = (message, ms) => {
+        if (typeof notify === "function") { notify(message, ms); return; }
+        setToast(message);
+        setTimeout(() => setToast(""), ms ?? 2500);
+      };
 
       const load = useCallback(async (nextProject) => {
         setState((prev) => ({ ...prev, loading: true, error: null }));
@@ -1802,18 +1806,8 @@ window.__ModuleLoader__.load({
         };
       }, [load]);
 
-      const onCopy = useCallback(async (value) => {
-        if (insertComposerText(value)) {
-          setToast(t("提示词已填入输入框，按 Enter 发送"));
-        } else {
-          try {
-            await navigator.clipboard.writeText(value);
-            setToast(t("已复制到剪贴板，粘贴到对话里发送"));
-          } catch {
-            setToast(t("复制失败，请手动输入"));
-          }
-        }
-        setTimeout(() => setToast(""), 2500);
+      const onCopy = useCallback((value) => {
+        fillComposerPrompt(value, raise);
       }, []);
 
       return { project, following, setProject, state, toast, load, onCopy };
@@ -1822,6 +1816,32 @@ window.__ModuleLoader__.load({
     // 兼容旧调用点：统一走 prefillComposer，避免出现第二套注入逻辑。
     function insertComposerText(text) {
       return prefillComposer(text);
+    }
+
+    // 所有「把一句话放进输入框」的按钮共用这一条逻辑：先预填，失败再重试，最后兜底复制。
+    let promptNotifier = null;
+    function fillComposerPrompt(text, notify, options) {
+      const raise = typeof notify === "function" ? notify : promptNotifier;
+      const say = raise || (() => {});
+      const attempt = (tries) => {
+        if (prefillComposer(text)) {
+          say(t("提示词已填入输入框，按 Enter 发送"), 2500);
+          return;
+        }
+        if (tries < 12) {
+          setTimeout(() => attempt(tries + 1), 200);
+          return;
+        }
+        uiLog("prefill-fail", "composer not found");
+        try {
+          navigator.clipboard?.writeText?.(text);
+          say(t("输入框还没就绪，已复制到剪贴板，粘贴后发送"), 3000);
+        } catch {
+          say(t("复制失败，请手动输入"), 3000);
+        }
+      };
+      attempt(0);
+      return true;
     }
 
     const THEMES = [
@@ -2062,34 +2082,18 @@ window.__ModuleLoader__.load({
       };
       useLangTick();
       const narrow = variant === "sidebar";
-      const { project, following, state, toast, load, onCopy } = useLearningState(sessionId);
-      // 切回对话，并把一句起步话放进输入框（用户自己按发送）。
-      const showFilledToast = () => {
-        setToast(t("提示词已填入输入框，按 Enter 发送"));
-        setTimeout(() => setToast(""), 2500);
+      const [toast, setToast] = useState("");
+      const notify = (message, ms) => {
+        setToast(message);
+        setTimeout(() => setToast(""), ms ?? 2600);
       };
+      useEffect(() => { promptNotifier = notify; return () => { promptNotifier = null; }; });
+      const { project, following, state, load, onCopy } = useLearningState(sessionId, notify);
+      // 切回对话，并把一句起步话放进输入框（用户自己按发送）。
       const goChat = (text) => {
         try { openView?.("chat"); } catch { /* 右栏面板里可能没有 openView */ }
         if (!text) return;
-        let tries = 0;
-        const attempt = () => {
-          if (prefillComposer(text)) {
-            showFilledToast();
-            return;
-          }
-          if (tries++ < 12) {
-            setTimeout(attempt, 200);
-            return;
-          }
-          uiLog("prefill-fail", "composer not found");
-          // 兜底：输入框没找到时复制到剪贴板，并明确告诉用户怎么继续。
-          try {
-            navigator.clipboard?.writeText?.(text);
-            setToast(t("输入框还没就绪，已复制到剪贴板，粘贴后发送"));
-            setTimeout(() => setToast(""), 2500);
-          } catch { /* 忽略 */ }
-        };
-        attempt();
+        fillComposerPrompt(text, notify);
       };
       const enableHere = async () => {
         const session = readSession();

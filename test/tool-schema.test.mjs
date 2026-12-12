@@ -74,7 +74,8 @@ test("预填提示词的按钮统一走一个入口（D52/D53）", () => {
   assert.ok(!src.includes("insertComposerText(text) {\n      try"), "不应再有第二套注入实现");
   assert.ok(src.includes("const rememberComposerActions"), "槽位里要捕获宿主 inputActions");
   assert.ok(src.includes("const goChat = (text) =>"), "缺少切回对话并预填的入口");
-  assert.ok(src.includes("const showFilledToast"), "预填成功要有统一提示");
+  assert.ok(src.includes("function fillComposerPrompt(text, notify, options)"), "所有预填按钮要共用一条逻辑");
+  assert.equal(src.match(/prefillComposer\(/g).length, 2, "预填只允许在一个 helper 里调用（定义 + 唯一调用点）");
   assert.ok(src.includes('t("提示词已填入输入框，按 Enter 发送")'), "预填成功的提示文案应统一");
   assert.ok(src.includes("position: fixed; z-index: 80;"), "提示条要固定定位，长页面滚动后也看得见");
   assert.ok(src.includes("is-anchored") && src.includes("toastAnchor"), "提示条要就近锚到点击位置");
