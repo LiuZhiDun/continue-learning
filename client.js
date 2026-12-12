@@ -1180,15 +1180,6 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
                 }));
               })()
             : h("div", { className: "cl-empty" }, t("空队列也很好；去聊点东西再回来。")),
-                  h("li", { key: item.cardId },
-                    h("div", { style: { display: "flex", gap: 8, alignItems: "baseline" } },
-                      h("span", { className: "cl-mono cl-faint", style: { fontSize: 11, flex: "none" } }, String(index + 1).padStart(2, "0")),
-                      h("span", { style: { fontSize: 12.5 } }, item.front),
-                      item.reviewedToday ? h(Chip, { tone: "good" }, t("今天已过")) : null),
-                    (item.tags ?? []).length
-                      ? h("div", { style: { marginTop: 4, paddingLeft: 22 } }, (item.tags ?? []).map((tag) => h(Chip, { key: tag }, tag)))
-                      : null)))
-            : h("div", { className: "cl-empty" }, t("空队列也很好；去聊点东西再回来。")),
         ),
         sessions.length
           ? h(
