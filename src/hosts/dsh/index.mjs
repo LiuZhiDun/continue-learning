@@ -197,7 +197,7 @@ function renderQueue(args, value) {
 function renderCard(args, value) {
   if (value.done) return text(`本轮结束：${value.reason ?? "没有可取的卡"}`);
   const card = value.card ?? {};
-  const shortReview = value.shortReview
+  const shortReview = value.card?.shortReview ?? value.shortReview
     ? "\n\n这是刚才那张的短复习，换个角度复述一下。"
     : "";
   const remaining = value.remaining !== undefined ? `\n\n本轮还剩 **${value.remaining}** 张` : "";

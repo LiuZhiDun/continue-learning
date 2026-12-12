@@ -103,3 +103,9 @@ test("D67 评分可省略 cardId：默认当前出题卡", async () => {
   const s2 = sessions.create({ mode: "standard", project: "p1" });
   assert.throws(() => sessions.review({ sessionId: s2.sessionId, rating: 3 }), (error) => error.code === "E_VALIDATE");
 });
+
+test("D69 渲染层按 card.shortReview 取短复习标记", async () => {
+  const fs = await import("node:fs/promises");
+  const source = await fs.readFile(new URL("../src/hosts/dsh/index.mjs", import.meta.url), "utf8");
+  assert.match(source, /value\.card\?\.shortReview/, "渲染层必须从 card 上取 shortReview（挂在 card 里，不在顶层）");
+});
