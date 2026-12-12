@@ -307,3 +307,9 @@ test("学习主旨：设置支持 diagnosis，今日屏有主旨在（动态可�
   assert.match(client, /t\("学习主旨"\)/, "今日屏与设置里要有「学习主旨」");
   assert.match(client, /学习主旨[\s\S]{0,400}PHASE_LABEL/, "主旨卡展示起点");
 });
+
+test("有会话 id 时不猜项目（D63：不跨工作区兜底）", () => {
+  const src = fs.readFileSync(sourcePath, "utf8");
+  assert.match(src, /const hasSession = typeof body\?\.sessionId === "string"/);
+  assert.match(src, /if \(!project && !hasSession\) \{\s*\n\s*\/\/ UI 拿不到会话 id/);
+});

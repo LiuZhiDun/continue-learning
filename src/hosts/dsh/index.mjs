@@ -1893,7 +1893,9 @@ function registerUiRoute(sctx, service) {
       // 不跨工作区兜底：不认识的会话不拿「最近项目」冒充，否则会把别的工作区的项目带过来。
       let project = explicit ?? bound ?? cwdBase ?? store.config.project?.default ?? null;
       let scopeSource = explicit ? "explicit" : bound ? "session" : cwdBase ? "cwd" : "default";
-      if (!project) {
+      // 有会话 id 却不认这个会话时不要猜项目：猜出来的「最近活动/最近项目」会把别的工作区的项目带进来（D63）。
+      const hasSession = typeof body?.sessionId === "string" && body.sessionId !== "";
+      if (!project && !hasSession) {
         // UI 拿不到会话 id/工作区时，允许跟随 15 分钟内刚发生的工具活动（非全局最近项目）。
         const hint = store.readActivity?.();
         const age = hint ? Date.now() - Date.parse(hint.at) : Number.POSITIVE_INFINITY;
@@ -1902,7 +1904,7 @@ function registerUiRoute(sctx, service) {
           scopeSource = "activity";
         }
       }
-      if (!project) {
+      if (!project && !hasSession) {
         // 全局界面记忆：只用于展示兜底，不参与工具侧项目解析。
         const remembered = readLastProject();
         if (remembered) {
@@ -1910,6 +1912,7 @@ function registerUiRoute(sctx, service) {
           scopeSource = "last";
         }
       }
+      appendRuntimeLog({ ts: new Date().toISOString(), level: "info", scope: "route", event: "state-project", detail: JSON.stringify({ project, source: scopeSource, cwd: body?.cwd ?? null, sessionId: body?.sessionId ?? null, dir: workspaceView?.dir ?? null }) });
       if (!project) {
         return json({
           ok: true,
