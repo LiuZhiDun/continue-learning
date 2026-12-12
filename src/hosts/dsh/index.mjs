@@ -1200,7 +1200,7 @@ function registerTools(sctx, service) {
             title: args.title,
             slug: args.slug,
             kind: args.kind,
-            project: args.project ?? null,
+            project: args.project,
             body: args.body,
             tags: args.tags,
             cardIds: args.cardIds,
