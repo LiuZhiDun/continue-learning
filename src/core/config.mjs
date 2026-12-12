@@ -52,6 +52,9 @@ export {
   rememberLastProject,
   getWorkspaceEnabled,
   setWorkspaceEnabled,
+  getSessionToggle,
+  setSessionToggle,
+  clearSessionToggle,
 } from "./global.mjs";
 import {
   LEGACY_SHARED_FILE,

@@ -9,7 +9,7 @@ import { ClError, ERROR_CODES, normalizeProject } from "../../contracts.mjs";
 import { resolveStateDir, ensureStateDir, defaultArtifactsDir, setConfigValue, SETTINGS_SPEC, assertWritable } from "../../core/config.mjs";
 import { openStore } from "../../core/store.mjs";
 import { normalizeWorkspaceCwd, resolveWorkspaceTarget } from "../../core/workspace-resolve.mjs";
-import { readLastProject, rememberLastProject, readGlobal, updateGlobal, readGlobalBackground, saveGlobalBackground, clearGlobalBackground, setWorkspaceEnabled, globalStateDir } from "../../core/config.mjs";
+import { readLastProject, rememberLastProject, readGlobal, updateGlobal, readGlobalBackground, saveGlobalBackground, clearGlobalBackground, setWorkspaceEnabled, getSessionToggle, setSessionToggle, clearSessionToggle, globalStateDir } from "../../core/config.mjs";
 import { addCards, rescheduleCards } from "../../core/cards.mjs";
 import { createScheduler } from "../../core/fsrs.mjs";
 import { exportState, importState } from "../../core/transfer.mjs";
@@ -1676,8 +1676,8 @@ function registerUiRoute(sctx, service) {
       // 宿主重启后内存 stores 为空：只在已启用工作区里按会话绑定反查。
       try {
         const registry = readGlobal().workspaces ?? {};
-        for (const [dir, meta] of Object.entries(registry)) {
-          if (meta?.enabled !== true) continue;
+        for (const [dir] of Object.entries(registry)) {
+          // 关闭着的工作区也要能识别：否则「关了之后按钮就失效」。
           try {
             const entry = await service.readyWithCwd(dir, { init: false });
             if (entry && entry.store.scopeProject(sessionId, entry.cwd ?? dir)) return path.resolve(entry.cwd ?? entry.store?.dir ?? dir);
@@ -1777,8 +1777,22 @@ function registerUiRoute(sctx, service) {
         // 面板刚打开时可能既没有 cwd 也没有 sessionId：用刚活跃的已启用工作区兜底。
         const context = await resolveContext(body, { init: false, allowActivityFallback: true });
         appendRuntimeLog({ ts: new Date().toISOString(), level: "info", scope: "route", event: "state-resolve", detail: JSON.stringify({ cwd: body?.cwd ?? null, sessionId: body?.sessionId ?? null, dir: context.dir, enabled: context.enabled, reason: context.reason, entry: Boolean(context.entry) }) });
-        if (!context.dir) return json({ ok: true, value: uninitializedView(false, cwdHint) });
+        if (!context.dir) {
+          const pending = typeof body?.sessionId === "string" ? getSessionToggle(body.sessionId) : undefined;
+          appendRuntimeLog({ ts: new Date().toISOString(), level: "info", scope: "route", event: "state-pending", detail: JSON.stringify({ sessionId: body?.sessionId ?? null, pending: pending ?? null }) });
+          return json({ ok: true, value: { ...uninitializedView(pending === true, cwdHint), pendingToggle: pending ?? null } });
+        }
         workspaceDir = context.dir;
+        if (typeof body?.sessionId === "string") {
+          const pending = getSessionToggle(body.sessionId);
+          if (typeof pending === "boolean") {
+            try {
+              setWorkspaceEnabled(context.dir, pending);
+              clearSessionToggle(body.sessionId);
+              appendRuntimeLog({ ts: new Date().toISOString(), level: "info", scope: "route", event: "toggle-materialized", detail: JSON.stringify({ dir: context.dir, enabled: pending }) });
+            } catch { /* 落盘失败不影响读状态 */ }
+          }
+        }
         if (!context.entry || context.reason === "closed" || context.enabled !== true) {
           // 登记为「关闭」时即使状态目录还在，也必须回未启用视图，不能让面板继续显示数据。
           return json({ ok: true, value: uninitializedView(context.enabled === true, context.dir ?? cwdHint) });
@@ -1984,8 +1998,15 @@ function registerUiRoute(sctx, service) {
       const context = await resolveContext(body, { init: false, allowActivityFallback: true });
       appendRuntimeLog({ ts: new Date().toISOString(), level: "info", scope: "route", event: "toggle-args", detail: JSON.stringify({ rawCwd: body?.cwd ?? null, dir: context.dir, reason: context.reason, enabled }) });
       if (!context.dir) {
+        // 按钮是全局项：工作区还没解析出来（刚重启、会话未绑定）时，先按会话记住，
+        // 等下一次状态请求解析出目录再落进 workspaces 登记。
+        if (typeof body?.sessionId === "string" && body.sessionId !== "") {
+          setSessionToggle(body.sessionId, enabled);
+          appendRuntimeLog({ ts: new Date().toISOString(), level: "info", scope: "route", event: "toggle-pending", detail: JSON.stringify({ sessionId: body.sessionId, enabled }) });
+          return json({ ok: true, value: { cwd: null, enabled, pending: true } });
+        }
         appendRuntimeLog({ ts: new Date().toISOString(), level: "warn", scope: "route", event: "toggle-missing-cwd", detail: JSON.stringify({ hasCwd: !!body?.cwd, hasSession: !!body?.sessionId }) });
-        return json({ ok: false, error: { code: ERROR_CODES.VALIDATE, message: "缺少工作区目录（cwd），无法启用或关闭持续学习" } });
+        return json({ ok: false, error: { code: ERROR_CODES.VALIDATE, message: "缺少会话或工作区，无法启用或关闭持续学习：请在会话内点击，或先打开一个工作区" } });
       }
       if (enabled) {
         try {

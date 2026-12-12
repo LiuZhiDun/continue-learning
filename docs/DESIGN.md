@@ -130,7 +130,7 @@
 3. **身份解析**（最脆弱的一环）：`sessions.current` → `byId[id].cwd` → `header.cwd` → 工作区登记反查（按 `sessionIds` 找 workspace 的 `path`）。失败写 `session-cwd-missing`，成功写 `session-workspace-lookup`。
 4. **拉状态**：`POST /api/continue-learning/state` → `resolveContext()` → `resolveWorkspaceTarget()`（单一判定入口），返回 `enabled` / `project` / `learningDefault`。
 5. **渲染**：`data-on=enabled`；座位样式独立注入 `<head>`，面板关闭时不回退成宿主默认胶囊。
-6. **点击**：`POST /api/continue-learning/toggle` → `toggleHandler` 写全局 `global.json` 的 `workspaces[dir].enabled`，并落 `toggle-args / toggle-missing-cwd` 日志。
+6. **点击**：`POST /api/continue-learning/toggle` → `toggleHandler` 写全局 `global.json` 的 `workspaces[dir].enabled`，并落 `toggle-args` 日志；**工作区还没解析出来时（刚重启、会话未绑定）不报错**，先写 `global.json` 的 `sessionToggles[sessionId]` 并回 `{pending:true}`，等下一次状态请求解析出目录后落地到 `workspaces[dir].enabled` 再清掉会话开关（日志 `toggle-materialized`）。
 7. **回刷**：toggle 成功后立即重拉 state；另有 15s 轮询兜底。
 8. **视图联动**：`conversation.view` 注册给 `body` 打 `data-cl-view`，CSS 在页签态铺满并收起起草位；关闭后回默认布局。
 
@@ -337,7 +337,7 @@ Page = 一篇可通读的主题页；是知识组织单元，不是课程、不�
 
 | 归属 | 内容 | 位置 | 说明 |
 |---|---|---|---|
-| 全局（插件系统级） | 外观主题/深浅/自定义配色/遮罩/填充方式、界面语言、背景图、调试开关与运行日志（`log.jsonl`、`exports/`）、工作区启停登记（`workspaces`）、最近项目（仅展示兜底） | `~/.continue-learning/`：`global.json` + `background.bin`/`background.json` + `log.jsonl` + `exports/` | 不随工作区隔离；换工作区、换会话都不变；无任何工作区时也须可用；`cl_settings_set` 写 `ui.*` 时落到这里 |
+| 全局（插件系统级） | 外观主题/深浅/自定义配色/遮罩/填充方式、界面语言、背景图、调试开关与运行日志（`log.jsonl`、`exports/`）、工作区启停登记（`workspaces`）、座位按钮的按会话补登（`sessionToggles`，解析出目录后清掉）、最近项目（仅展示兜底） | `~/.continue-learning/`：`global.json` + `background.bin`/`background.json` + `log.jsonl` + `exports/` | 不随工作区隔离；换工作区、换会话都不变；无任何工作区时也须可用；`cl_settings_set` 写 `ui.*` 时落到这里 |
 | 工作区 | 卡片、复习、页面、会话绑定、活动提示、目标、提醒开关、`project.*`、`readOnly`、FSRS 参数、学习计划/关卡（`plan.json`）、想法（`ideas.jsonl`）、页面修订（`page-revisions.jsonl`）、闭环进度（`config.loop`） | `<工作区>/.continue-learning/`：`config.json` + `*.jsonl` + `pages/` + `learning/` | 一库一世界，不串味 |
 
 无工作区的会话也能读外观（全局）；但学习数据必须先有工作区：拿不到时 UI 只显示引导，不建目录、不落数据。

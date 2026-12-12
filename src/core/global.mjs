@@ -31,6 +31,8 @@ export const DEFAULT_GLOBAL = Object.freeze({
   display: { lastProject: null, lastProjectAt: null },
   debug: { uiLog: false },
   workspaces: {},
+  // 座位按钮是全局项：工作区还没解析出来时，先按会话记住开关，解析出目录后再落进 workspaces。
+  sessionToggles: {},
 });
 
 /** 允许写进全局配置的键（其余一律跟随工作区）。 */
@@ -84,6 +86,9 @@ function normalize(raw) {
   merged.debug = { ...structuredClone(DEFAULT_GLOBAL.debug), ...(merged.debug ?? {}) };
   merged.workspaces = merged.workspaces && typeof merged.workspaces === "object" && !Array.isArray(merged.workspaces)
     ? merged.workspaces
+    : {};
+  merged.sessionToggles = merged.sessionToggles && typeof merged.sessionToggles === "object" && !Array.isArray(merged.sessionToggles)
+    ? merged.sessionToggles
     : {};
   merged.schemaVersion = GLOBAL_SCHEMA_VERSION;
   return merged;
@@ -187,6 +192,30 @@ export function setWorkspaceEnabled(dir, enabled) {
   if (!dir) throw new ClError(ERROR_CODES.VALIDATE, "缺少工作区目录，无法记录启停状态");
   updateGlobal({ workspaces: { [workspaceKey(dir)]: { enabled: Boolean(enabled), at: new Date().toISOString() } } });
   return Boolean(enabled);
+}
+
+/** 座位按钮的按会话开关（工作区未解析时先存这里）。 */
+export function getSessionToggle(sessionId) {
+  if (!sessionId) return undefined;
+  const value = readGlobal().sessionToggles?.[sessionId];
+  return typeof value === "boolean" ? value : undefined;
+}
+
+/** 记录按会话的开关；不依赖工作区是否存在。 */
+export function setSessionToggle(sessionId, enabled) {
+  if (!sessionId) throw new ClError(ERROR_CODES.VALIDATE, "缺少会话 id，无法记录开关状态");
+  updateGlobal({ sessionToggles: { [sessionId]: Boolean(enabled) } });
+  return Boolean(enabled);
+}
+
+/** 工作区解析出来后清掉临时开关。 */
+export function clearSessionToggle(sessionId) {
+  if (!sessionId) return;
+  const global = readGlobal();
+  if (!(sessionId in (global.sessionToggles ?? {}))) return;
+  const next = { ...global.sessionToggles };
+  delete next[sessionId];
+  writeGlobal({ ...global, sessionToggles: next });
 }
 
 /** 读单个全局键。 */
