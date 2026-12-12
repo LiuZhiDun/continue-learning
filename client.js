@@ -1923,17 +1923,33 @@ window.__ModuleLoader__.load({
         if (!fullView) return undefined;
         document.body.setAttribute("data-cl-view", "1");
         // 全屏工作台是一整页：把宿主输入框整块收起（座位只隐藏自己，卡片还在）
-        const marked = [];
-        let node = document.querySelector("[data-composer-card]");
-        for (let depth = 0; depth < 3 && node; depth += 1) {
-          const parent = node.parentElement;
-          if (!parent || parent === document.body) break;
-          if (parent.querySelector("[data-conversation-scroll]")) break;
-          parent.setAttribute("data-cl-hide-composer", "1");
-          marked.push(parent);
-          node = parent;
-        }
+        const marked = new Set();
+        const mark = () => {
+          let node = document.querySelector("[data-composer-card]");
+          for (let depth = 0; depth < 2 && node; depth += 1) {
+            const parent = node.parentElement;
+            if (!parent || parent === document.body) break;
+            if (parent.querySelector("[data-conversation-scroll]")) break;
+            if (!marked.has(parent)) {
+              parent.setAttribute("data-cl-hide-composer", "1");
+              marked.add(parent);
+            }
+            node = parent;
+          }
+        };
+        mark();
+        // 输入框可能晚于本视图挂载，观察一会儿 DOM 再补标
+        const observer = typeof MutationObserver === "undefined"
+          ? null
+          : new MutationObserver(() => {
+              mark();
+              if (marked.size > 0 && observer) observer.disconnect();
+            });
+        observer?.observe(document.body, { childList: true, subtree: true });
+        const stopTimer = setTimeout(() => observer?.disconnect(), 4000);
         return () => {
+          clearTimeout(stopTimer);
+          observer?.disconnect();
           document.body.removeAttribute("data-cl-view");
           for (const el of marked) el.removeAttribute("data-cl-hide-composer");
         };
