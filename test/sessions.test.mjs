@@ -109,3 +109,9 @@ test("D69 渲染层按 card.shortReview 取短复习标记", async () => {
   const source = await fs.readFile(new URL("../src/hosts/dsh/index.mjs", import.meta.url), "utf8");
   assert.match(source, /value\.card\?\.shortReview/, "渲染层必须从 card 上取 shortReview（挂在 card 里，不在顶层）");
 });
+
+test("D71 出题时把四键用法说出来（可感知）", async () => {
+  const fs = await import("node:fs/promises");
+  const source = await fs.readFile(new URL("../src/hosts/dsh/index.mjs", import.meta.url), "utf8");
+  assert.match(source, /想自己定档，回一句「没想起来 \/ 有点卡 \/ 想起来了 \/ 太熟了」/, "出题文案要提示四键可覆盖 agent 判断");
+});

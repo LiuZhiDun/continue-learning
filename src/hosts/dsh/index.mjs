@@ -201,7 +201,7 @@ function renderCard(args, value) {
     ? "\n\n这是刚才那张的短复习，换个角度复述一下。"
     : "";
   const remaining = value.remaining !== undefined ? `\n\n本轮还剩 **${value.remaining}** 张` : "";
-  return text(`## 这张卡\n${card.front}${shortReview}${remaining}\n\n先自己回忆，再对照判据。`);
+  return text(`## 这张卡\n${card.front}${shortReview}${remaining}\n\n先自己回忆，再对照判据。回答完我会给判断；想自己定档，回一句「没想起来 / 有点卡 / 想起来了 / 太熟了」。`);
 }
 
 /** 会话内卡片：周摘要（M4）。 */
