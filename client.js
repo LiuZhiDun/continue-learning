@@ -1126,7 +1126,15 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
             h(Btn, { icon: "layers", onClick: () => onCopy(t("开始学习，今天过 5 张就好"), "quick") }, t("复制一句起步话"))),
           h("div", { style: { marginTop: 8 } },
             h(Btn, { variant: "ghost", onClick: () => onFill(t("今天先不学，帮我推到明天")) }, t("今天先不学"))),
-          h("div", { className: "cl-faint", style: { fontSize: 11, marginTop: 6 } }, t("评分由 agent 按你的回答判定；想自己定档，直接说「没想起来 / 有点卡 / 想起来了 / 太熟了」。")),
+          h("div", { style: { marginTop: 10, display: "flex", flexDirection: "column", gap: 6 } },
+              [["new", "待学习"], ["learning", "学习中"], ["review", "待复习"]].map(([key, label]) => {
+                const rows = data.stages?.[key] ?? [];
+                if (!rows.length) return null;
+                return h("div", { key },
+                  h("div", { className: "cl-faint", style: { fontSize: 11, marginBottom: 2 } }, `${t(label)} · ${rows.length}`),
+                  ...rows.map((row) => h("div", { key: row.cardId, style: { fontSize: 12.5 } }, row.front)));
+              }).filter(Boolean)),
+            h("div", { className: "cl-faint", style: { fontSize: 11, marginTop: 6 } }, t("评分由 agent 按你的回答判定；想自己定档，直接说「没想起来 / 有点卡 / 想起来了 / 太熟了」。")),
         ),
         h(
           Card,
