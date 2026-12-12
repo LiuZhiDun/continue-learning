@@ -723,7 +723,7 @@ function registerTools(sctx, service) {
             return {
               ok: true,
               ask: { questions: GOAL_QUESTIONS },
-              goal: current ? { ...current, daysLeft: status?.daysLeft ?? null, doneThisWeek: status?.doneThisWeek ?? null } : null,
+              goal: current ? { ...current, daysLeft: status?.daysLeft ?? null, doneThisWeek: status?.doneThisWeek ?? null, doneWeekReviews: status?.doneWeekReviews ?? null } : null,
               today: buildToday(store, { project, now }),
             };
           }
@@ -742,7 +742,7 @@ function registerTools(sctx, service) {
           const status = goalStatus(store, { now });
           return {
             ok: true,
-            goal: { ...next, daysLeft: status?.daysLeft ?? null, doneThisWeek: status?.doneThisWeek ?? null },
+            goal: { ...next, daysLeft: status?.daysLeft ?? null, doneThisWeek: status?.doneThisWeek ?? null, doneWeekReviews: status?.doneWeekReviews ?? null },
             today: buildToday(store, { project, now }),
           };
         } catch (error) {

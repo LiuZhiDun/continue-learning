@@ -124,7 +124,7 @@ const EN = {
   "最近 30 天没有明显卡点": "No clear sticking points in the last 30 days",
   "最近卡住的几张": "Recently stuck cards",
   "未设置": "Not set",
-  "本周已过 {0} 张 · 范围内到期 {1} 张": "{0} cards this week · {1} due in scope",
+  "近 7 天过了 {0} 张（{2} 次）· 范围内到期 {1} 张": "{0} cards in the last 7 days ({2} reviews) · {1} due in scope",
   "次": "times",
   "每天新卡": "New cards per day",
   "每日上限": "Daily cap",
@@ -449,7 +449,6 @@ window.__ModuleLoader__.load({
     };
     const { useState, useEffect, useCallback, useRef } = React;
 
-    const FOUR_KEYS = t("没想起来 / 有点卡 / 想起来了 / 太熟了");
 
     // 座位按钮样式独立于面板生命周巪：面板关掉时 <style> 会随 React 卸载消失，
   // 座位就退回宿主默认按钮（一块发亮的胶囊）。这组规则只注入一次到 head。
@@ -1017,7 +1016,7 @@ window.__ModuleLoader__.load({
                 h(Chip, { tone: "warm" }, goal.daysLeft !== null && goal.daysLeft !== undefined ? t("还剩 {0} 天", [goal.daysLeft]) : t("长期"))),
               h("div", { className: "cl-bar", style: { marginTop: 10 } }, h("i", { style: { width: Math.round(progress * 100) + "%" } })),
               h("div", { className: "cl-faint", style: { marginTop: 6, fontSize: 11.5 } },
-                t("本周已过 {0} 张 · 范围内到期 {1} 张", [goal.doneThisWeek ?? 0, goal.dueInScope ?? 0])),
+                t("近 7 天过了 {0} 张（{2} 次）· 范围内到期 {1} 张", [goal.doneThisWeek ?? 0, goal.dueInScope ?? 0, goal.doneWeekReviews ?? 0])),
             )
           : null,
         data.diagnosis && data.diagnosis.phase
@@ -1098,7 +1097,7 @@ window.__ModuleLoader__.load({
             h(Btn, { icon: "layers", onClick: () => onCopy(t("开始学习，今天过 5 张就好"), "quick") }, t("复制一句起步话"))),
           h("div", { style: { marginTop: 8 } },
             h(Btn, { variant: "ghost", onClick: () => onFill(t("今天先不学，帮我推到明天")) }, t("今天先不学"))),
-          h("div", { className: "cl-faint", style: { fontSize: 11, marginTop: 6 } }, t("四键：") + FOUR_KEYS),
+          h("div", { className: "cl-faint", style: { fontSize: 11, marginTop: 6 } }, t("评分在对话里完成：回答后说「没想起来 / 有点卡 / 想起来了 / 太熟了」，由 agent 记录。")),
         ),
         h(
           Card,

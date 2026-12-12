@@ -189,11 +189,11 @@ export function goalStatus(store, opts = {}) {
   const scope = goal.scope ?? null;
   const cards = store.listCards().filter((card) => (card.project ?? null) === scope);
   const since = now.getTime() - 7 * 86400000;
-  const doneThisWeek = new Set(
-    store.reviews
-      .filter((log) => (log.project ?? null) === scope && toDate(log.reviewedAt).getTime() >= since)
-      .map((log) => log.cardId),
-  ).size;
+  const weekReviews = store.reviews.filter(
+    (log) => (log.project ?? null) === scope && toDate(log.reviewedAt).getTime() >= since,
+  );
+  const doneThisWeek = new Set(weekReviews.map((log) => log.cardId)).size;
+  const doneWeekReviews = weekReviews.length;
   const dueInScope = cards.filter((card) => card.state !== "new" && toDate(card.due) <= now).length;
   let daysLeft = null;
   if (goal.target) {
@@ -209,6 +209,7 @@ export function goalStatus(store, opts = {}) {
     daysLeft,
     cards: cards.length,
     doneThisWeek,
+    doneWeekReviews,
     dueInScope,
   };
 }

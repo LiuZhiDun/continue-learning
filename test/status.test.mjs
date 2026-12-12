@@ -54,3 +54,17 @@ test("coachStatus 统计来源质量：self 与外部来源分开计", async () 
   assert.equal(status.sourceQuality.cardsWithCriteria, 1);
   assert.equal(status.sourceQuality.total, 2);
 });
+
+test("D70 目标进度同时给出去重卡数与复习次数", async () => {
+  const { goalStatus } = await import("../src/core/status.mjs");
+  const { cardFixture, tempStore, NOW } = await import("./helpers.mjs");
+  const { store } = await tempStore();
+  store.config.goals = { title: "g", scope: null, target: null };
+  store.appendCardEvent(cardFixture({ id: "c1", project: null }), "card_created");
+  const at = new Date(NOW.getTime() - 3600_000).toISOString();
+  store.appendReview({ id: "r1", cardId: "c1", project: null, reviewedAt: at, rating: 3 });
+  store.appendReview({ id: "r2", cardId: "c1", project: null, reviewedAt: at, rating: 3 });
+  const status = goalStatus(store, { now: NOW });
+  assert.equal(status.doneThisWeek, 1, "同一张卡重复复习只算 1 张");
+  assert.equal(status.doneWeekReviews, 2, "次数按复习事件算");
+});
