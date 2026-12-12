@@ -12,6 +12,8 @@
 
 ### 修复
 - 学习目录默认指向当前工作区绝对路径（不再是状态目录下的 learning），面板里直接显示这个默认路径。
+- 「打开对话开始」真正把起步话写进输入框：优先用宿主公开的 `conversation.input.overlay` → `inputActions.insertText/captureInsertion`（与设计台、Better Sidebar 同一套接口），拿不到才退回 DOM 兜底（D53）。
+- 「在本工作区启用」不再因为宿主重启后 `cwd` 为空而静默失败：把 `sessionId` 交给宿主解析工作区（`resolveContext` 支持按绑定反查），并记录 `enable-enter` / `enable-fail`（D53）。
 
 ### 变更
 - 学习目录改为手填完整路径：输入框里写绝对路径即可（如 `E:\projects\AgentKnowledgesTestCL\my-learning` 或 `/home/me/learning`），留空表示用默认目录；不再提供目录选择窗与目录管理（新建/重命名/删除）。

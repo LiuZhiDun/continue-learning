@@ -321,8 +321,19 @@ window.__ModuleLoader__.load({
       }
     };
     // 把一句起步话填进 DSH 的输入框（不自动发送，交给用户）。
+    // 优先用宿主提供的能力；只有拿不到时才退回到 DOM 兜底。
     // DSH 没有公开的 composer 预填 API，这里用原生 setter + input 事件让受控组件接住。
     const prefillComposer = (text) => {
+      try {
+        if (composerActions && typeof composerActions.insertText === "function") {
+          const span = typeof composerActions.captureInsertion === "function"
+            ? composerActions.captureInsertion()
+            : undefined;
+          if (composerActions.insertText(text, span)) return true;
+        }
+      } catch {
+        /* 落到 DOM 兜底 */
+      }
       try {
         const composer =
           document.querySelector('[data-slot="conversation.composer"] textarea') ||
@@ -2007,25 +2018,34 @@ window.__ModuleLoader__.load({
       const { project, following, state, toast, load, onCopy } = useLearningState(sessionId);
       // 切回对话，并把一句起步话放进输入框（用户自己按发送）。
       const goChat = (text) => {
-        openView?.("chat");
+        try { openView?.("chat"); } catch { /* 右栏面板里可能没有 openView */ }
         if (!text) return;
-        setTimeout(() => {
+        const insert = () => {
           if (!prefillComposer(text)) uiLog("prefill-fail", "composer not found");
-        }, 350);
+        };
+        if (composerActions) insert();
+        else setTimeout(insert, 350);
       };
       const enableHere = async () => {
         const session = readSession();
-        if (!session.cwd) return;
+        // 重启后经常只剩 sessionId（cwd 为空）：交给宿主用绑定关系解析工作区，不再静默返回。
+        if (!session.cwd && !session.sessionId) {
+          uiLog("enable-no-target", "no cwd and no sessionId");
+          return;
+        }
+        uiLog("enable-enter", JSON.stringify({ cwd: session.cwd ?? null, sessionId: session.sessionId ?? null }));
         try {
-          await fetch("/api/continue-learning/toggle", {
+          const response = await fetch("/api/continue-learning/toggle", {
             method: "POST",
             headers: { "content-type": "application/json" },
-            body: JSON.stringify({ cwd: session.cwd, enabled: true }),
+            body: JSON.stringify({ cwd: session.cwd ?? null, sessionId: session.sessionId ?? null, enabled: true }),
           });
-        } catch {
-          /* 网络失败时保留原状，用户可重试 */
+          const payload = await response.json().catch(() => null);
+          if (!payload?.ok) uiLog("enable-fail", JSON.stringify(payload?.error ?? null));
+        } catch (error) {
+          uiLog("enable-error", String(error));
         }
-        window.dispatchEvent(new CustomEvent("cl-enabled-changed", { detail: { cwd: session.cwd, enabled: true } }));
+        window.dispatchEvent(new CustomEvent("cl-enabled-changed", { detail: { cwd: session.cwd ?? null, enabled: true } }));
         load("");
       };
       useEffect(() => {
@@ -2276,7 +2296,7 @@ window.__ModuleLoader__.load({
                     { quiet: true },
                     h("div", { className: "cl-h1", style: { fontSize: 16 } }, t("这个工作区还没有开始")),
                     h("div", { className: "cl-muted", style: { margin: "6px 0 10px" } }, t(data.message ?? "")),
-                    h(Btn, { variant: "primary", onClick: () => openView?.("chat") }, t("打开对话开始")),
+                    h(Btn, { variant: "primary", onClick: () => goChat(t("开始学习")) }, t("打开对话开始")),
                   )
               : state.error
               ? h(Card, { quiet: true }, h("div", { className: "cl-muted" }, state.error))
@@ -2479,6 +2499,18 @@ window.__ModuleLoader__.load({
         { name: "main", key: "continue-learning" },
         () => h(Workbench),
       )));
+      attempt("composer-actions", () => ctx.slots.inject("conversation.input.overlay", () => ctx.slots.register({
+        name: "conversation.input.overlay",
+        id: "continue-learning-composer-actions",
+        order: 5,
+        inject: (props) => {
+          rememberComposerActions(props);
+          return {};
+        },
+      }, (props) => {
+        if (props?.inputActions) composerActions = props.inputActions;
+        return null;
+      })));
       attempt("composer-toggle", () => ctx.slots.inject("conversation.input.left", () => ctx.slots.register({
         name: "conversation.input.left",
         id: "continue-learning-toggle",
