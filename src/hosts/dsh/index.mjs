@@ -1913,7 +1913,7 @@ function registerUiRoute(sctx, service) {
             pages: { syncFiles: store.config.pages?.syncFiles !== false },
             projectDefault: store.config.project?.default ?? null,
             artifactsDir: store.config.project?.artifactsDir ?? null,
-            learningDefault: store.artifactsDir ?? null,
+            learningDefault: typeof workspaceView?.dir === "string" ? workspaceView.dir : store.artifactsDir ?? null,
           },
         },
       });
@@ -2014,9 +2014,10 @@ function registerUiRoute(sctx, service) {
   const dirsHandler = async (request) => {
     try {
       const body = await request.json().catch(() => ({}));
-      const entry = await resolveBodyEntry(body, false);
-      if (!entry) return json({ ok: false, error: { code: ERROR_CODES.VALIDATE, message: MISSING_WORKSPACE_HINT } });
-      const wanted = typeof body?.path === "string" && body.path.trim() !== "" ? body.path.trim() : entry.dir;
+      const context = await resolveContext(body, { init: false });
+      if (!context?.entry) return json({ ok: false, error: { code: ERROR_CODES.VALIDATE, message: MISSING_WORKSPACE_HINT } });
+      const fallback = typeof context.dir === "string" ? context.dir : typeof context.entry.dir === "string" ? context.entry.dir : process.cwd();
+      const wanted = typeof body?.path === "string" && body.path.trim() !== "" ? body.path.trim() : fallback;
       const target = path.resolve(wanted);
       const stat = fs.statSync(target, { throwIfNoEntry: false });
       if (!stat || !stat.isDirectory()) {
