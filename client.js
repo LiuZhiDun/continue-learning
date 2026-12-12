@@ -1055,26 +1055,6 @@ window.__ModuleLoader__.load({
       const [busy, setBusy] = useState("");
       const [error, setError] = useState("");
       const [armReadOnly, setArmReadOnly] = useState(false);
-      const [picker, setPicker] = useState(null);
-      const openPicker = async (start) => {
-        const session = readSession();
-        if (!session.cwd) { setError(t("这个会话还没有工作区目录，无法选择学习目录")); return; }
-        setPicker({ loading: true, root: "", sel: "", expanded: [], children: {} });
-        try {
-          const res = await fetch("/api/continue-learning/dirs", {
-            method: "POST",
-            headers: { "content-type": "application/json" },
-            body: JSON.stringify({ cwd: session.cwd, sessionId, path: start || data.learningDefault || "" }),
-          });
-          const body = await res.json().catch(() => ({}));
-          if (!body?.ok) { setPicker(null); setError(body?.error?.message ?? t("目录读取失败")); return; }
-          const path = body.value.path;
-          setPicker({ loading: false, root: path, sel: path, expanded: [path], children: { [path]: body.value.dirs ?? [] }, busy: false, op: null, opValue: "", opError: "" });
-        } catch {
-          setPicker(null);
-          setError(t("目录读取失败，请检查连接后重试"));
-        }
-      };
       const save = async (key, value, confirm = false) => {
         const session = readSession();
         if (!session.cwd) { setError(t("这个会话还没有工作区目录，无法保存设置")); return; }
@@ -1095,131 +1075,6 @@ window.__ModuleLoader__.load({
           setBusy("");
         }
       };
-      const treeRows = [];
-      const walk = (dir, depth) => {
-        const kids = picker?.children?.[dir];
-        if (!Array.isArray(kids)) return;
-        for (const item of kids) {
-          const open = (picker.expanded ?? []).includes(item.path);
-          const isSel = picker.sel === item.path;
-          treeRows.push(h("div", {
-            key: item.path,
-            style: {
-              display: "flex", alignItems: "center", gap: 6, padding: "6px 10px", paddingLeft: 10 + depth * 16,
-              fontSize: 12.5, cursor: "pointer", borderBottom: "1px solid rgba(255,255,255,.04)",
-              background: isSel ? "rgba(88,150,255,.16)" : "transparent",
-            },
-            onClick: () => setPicker({ ...picker, sel: item.path, op: null }),
-            onDoubleClick: () => toggleDir(item.path),
-          },
-            h("span", {
-              style: { width: 14, textAlign: "center", opacity: .75 },
-              onClick: (event) => { event.stopPropagation(); toggleDir(item.path); },
-            }, open ? "▾" : "▸"),
-            h("span", null, "📁"),
-            h("span", { style: { flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, item.name)));
-          if (open) walk(item.path, depth + 1);
-        }
-      };
-      if (picker?.children?.[picker.root]) walk(picker.root, 0);
-      const reload = async (dir) => {
-        try {
-          const res = await fetch("/api/continue-learning/dirs", {
-            method: "POST",
-            headers: { "content-type": "application/json" },
-            body: JSON.stringify({ cwd: readSession().cwd, sessionId, path: dir }),
-          });
-          const body = await res.json().catch(() => ({}));
-          if (!body?.ok) return;
-          const next = { ...picker, children: { ...(picker.children ?? {}), [dir]: body.value.dirs ?? [] } };
-          if (dir === body.value.path) next.root = body.value.path;
-          setPicker(next);
-        } catch {}
-      };
-      const toggleDir = async (dir) => {
-        const expanded = picker.expanded ?? [];
-        if (expanded.includes(dir)) {
-          setPicker({ ...picker, expanded: expanded.filter((item) => item !== dir) });
-          return;
-        }
-        setPicker({ ...picker, expanded: [...expanded, dir] });
-        if (!Array.isArray(picker.children?.[dir])) await reload(dir);
-      };
-      const runOp = async (op, payload) => {
-        setPicker({ ...picker, busy: true, opError: "" });
-        try {
-          const res = await fetch("/api/continue-learning/dir-ops", {
-            method: "POST",
-            headers: { "content-type": "application/json" },
-            body: JSON.stringify({ cwd: readSession().cwd, sessionId, op, ...payload }),
-          });
-          const body = await res.json().catch(() => ({}));
-          if (!body?.ok) {
-            setPicker({ ...picker, busy: false, opError: body?.error?.message ?? "操作失败" });
-            return;
-          }
-          const changed = payload.path;
-          const fresh = { ...picker, busy: false, op: null, opValue: "", opError: "" };
-          setPicker(fresh);
-          await reload(changed);
-        } catch {
-          setPicker({ ...picker, busy: false, opError: "请求失败，请重试" });
-        }
-      };
-      const pickerCard = picker
-        ? h("div", {
-            style: { position: "fixed", inset: 0, background: "rgba(6,10,14,.55)", zIndex: 60, display: "flex", alignItems: "center", justifyContent: "center" },
-            onClick: () => setPicker(null),
-          },
-            h("div", {
-              style: { width: "min(680px, 94vw)", maxHeight: "76vh", display: "flex", flexDirection: "column", background: "#1b2027", border: "1px solid rgba(255,255,255,.12)", borderRadius: 12, padding: 14, gap: 10 },
-              onClick: (event) => event.stopPropagation(),
-            },
-              h("div", { style: { display: "flex", alignItems: "center", gap: 8 } },
-                h("span", { className: "cl-h2", style: { fontSize: 14 } }, t("选择学习目录")),
-                h("div", { style: { flex: 1 } }),
-                h("span", { className: "cl-faint", style: { fontSize: 11 } }, t("双击展开"))),
-              h("input", {
-                type: "text", defaultValue: picker.sel || "", key: `picker-path-${picker.sel || ""}`,
-                className: "cl-input", style: { fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace", fontSize: 12 },
-                onKeyDown: (event) => { if (event.key === "Enter") { const target = event.target.value.trim(); if (target) openPicker(target); } },
-              }),
-              h("div", { style: { display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" } },
-                h(Btn, { size: "sm", variant: "ghost", disabled: picker.busy, onClick: () => setPicker({ ...picker, op: "mkdir", opValue: "" }) }, t("新建目录")),
-                h(Btn, { size: "sm", variant: "ghost", disabled: picker.busy || !picker.sel || picker.sel === picker.root, onClick: () => setPicker({ ...picker, op: "rename", opValue: (picker.sel ?? "").split(/[\\/]/).pop() ?? "" }) }, t("重命名")),
-                h(Btn, { size: "sm", variant: "ghost", disabled: picker.busy || !picker.sel || picker.sel === picker.root, onClick: () => setPicker({ ...picker, op: "rmdir" }) }, t("删除")),
-                h("div", { style: { flex: 1 } }),
-                h(Btn, { size: "sm", variant: "ghost", disabled: picker.busy, onClick: () => openPicker(data.learningDefault || picker.root) }, t("工作区目录"))),
-              picker.op === "rename"
-                ? h("div", { className: "cl-row", style: { gap: 6 } },
-                    h("span", { className: "cl-faint", style: { fontSize: 12 } }, t("重命名为")),
-                    h("input", { type: "text", defaultValue: picker.opValue ?? "", className: "cl-input", style: { flex: 1 }, key: "rename-input", onInput: (event) => setPicker({ ...picker, opValue: event.target.value }) }),
-                    h(Btn, { size: "sm", variant: "primary", disabled: picker.busy, onClick: () => runOp("rename", { path: (picker.sel ?? "").split(/[\\/]/).slice(0, -1).join("/"), name: (picker.sel ?? "").split(/[\\/]/).pop(), to: (picker.opValue ?? "").trim() }) }, t("确认")))
-                : null,
-              picker.op === "mkdir"
-                ? h("div", { className: "cl-row", style: { gap: 6 } },
-                    h("span", { className: "cl-faint", style: { fontSize: 12 } }, t("在选中目录下新建")),
-                    h("input", { type: "text", defaultValue: "", className: "cl-input", style: { flex: 1 }, key: "mkdir-input", placeholder: "my-learning", onInput: (event) => setPicker({ ...picker, opValue: event.target.value }) }),
-                    h(Btn, { size: "sm", variant: "primary", disabled: picker.busy, onClick: () => runOp("mkdir", { path: picker.sel ?? picker.root, name: (picker.opValue ?? "").trim() }) }, t("创建")))
-                : null,
-              picker.op === "rmdir"
-                ? h("div", { className: "cl-row", style: { gap: 8 } },
-                    h("span", { className: "cl-faint", style: { fontSize: 12 } }, t("确认删除空目录：") + String(picker.sel ?? "")),
-                    h("div", { style: { flex: 1 } }),
-                    h(Btn, { size: "sm", variant: "ghost", onClick: () => setPicker({ ...picker, op: null }) }, t("取消")),
-                    h(Btn, { size: "sm", variant: "primary", disabled: picker.busy, onClick: () => runOp("rmdir", { path: (picker.sel ?? "").split(/[\\/]/).slice(0, -1).join("/"), name: (picker.sel ?? "").split(/[\\/]/).pop() }) }, t("确认删除")))
-                : null,
-              picker.opError ? h("div", { style: { color: "var(--cl-warn, #f0a45b)", fontSize: 12 } }, picker.opError) : null,
-              h("div", { style: { overflow: "auto", flex: 1, minHeight: 0, border: "1px solid rgba(255,255,255,.1)", borderRadius: 8 } },
-                picker.busy && !picker.children?.[picker.root]
-                  ? h("div", { className: "cl-faint", style: { padding: 12, fontSize: 12 } }, t("读取中…"))
-                  : treeRows.length === 0
-                    ? h("div", { className: "cl-faint", style: { padding: 12, fontSize: 12 } }, t("这个目录下没有子目录"))
-                    : treeRows),
-              h("div", { style: { display: "flex", gap: 8 } },
-                h("div", { style: { flex: 1, fontSize: 11, color: "rgba(199,206,216,.7)", wordBreak: "break-all" } }, String(picker.sel ?? "")),
-                h(Btn, { size: "sm", variant: "primary", disabled: picker.busy || !picker.sel, onClick: () => { save("project.artifactsDir", picker.sel ?? ""); setPicker(null); } }, t("选择此目录")))))
-        : null;
       const help = (text) => h("span", { className: "cl-help", title: text, "aria-label": text }, "?");
       const lbl = (text, tip) => h("span", { className: "cl-muted" }, text, tip ? help(tip) : null);
       const numberRow = (label, key, value, min, max, tip) => h("div", { className: "cl-row" },
@@ -1275,7 +1130,7 @@ window.__ModuleLoader__.load({
                 onClick: () => value !== guidance && save("guidance", value),
               }, label)))),
           h("div", { className: "cl-row" },
-            lbl(t("学习目录"), t("卡片/页面写到哪里。留空 = 默认目录（就是下面灰字那个路径，本工作区的学习数据目录）；填绝对路径就用它；填 my-learning 这类相对路径会落在当前工作区下。")),
+            lbl(t("学习目录"), t("填完整目录路径（绝对路径，如 E:\\projects\\AgentKnowledgesTestCL\\my-learning 或 /home/me/learning）。留空 = 用下面显示的默认目录。")),
             h("div", { style: { display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" } },
               h("input", {
                 type: "text", defaultValue: String(config.artifactsDir ?? ""),
@@ -1291,13 +1146,12 @@ window.__ModuleLoader__.load({
                 },
                 onKeyDown: (event) => { if (event.key === "Enter") event.currentTarget.blur(); },
               }),
-              h(Btn, { size: "sm", variant: "ghost", disabled: config.readOnly === true, onClick: () => openPicker(config.artifactsDir || data.learningDefault || "") }, t("浏览…")))),
-          h("div", { style: { fontSize: 11, lineHeight: 1.6, color: "var(--cl-faint, rgba(199,206,216,.7))", wordBreak: "break-all", marginLeft: 96 } },
+              h("div", null))),
+          h("div", { style: { fontSize: 11, lineHeight: 1.6, color: "rgba(199,206,216,.72)", wordBreak: "break-all", marginLeft: 96 } },
             t("当前写入：") + String(config.artifactsDir || data.learningDefault || "—")),
           switchRow(t("提醒"), "reminder.enabled", config.reminder?.enabled === true, { on: "开", off: "关" }, t("是否允许每日提醒：每天至多一条，命中到期或新卡才说，可随时关掉。")),
           switchRow(t("页面写入学习目录"), "pages.syncFiles", config.pages?.syncFiles === true, { on: "开", off: "关" }, t("页面起草/发布时同步写一份 Markdown 到学习目录，方便 Obsidian 或 Git 管理。")),
         ),
-        pickerCard,
         error ? h(Card, { quiet: true }, h("div", { style: { color: "var(--cl-warn)", fontSize: 12 } }, error)) : null,
         h(Card, { quiet: true },
           h("div", { className: "cl-faint", style: { fontSize: 11.5, lineHeight: 1.7 } },

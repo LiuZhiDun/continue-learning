@@ -1769,16 +1769,20 @@ function registerUiRoute(sctx, service) {
       let store;
       let sessions;
       let workspaceView = null;
+      let workspaceDir = null;
+      let workspaceDirCandidate = null;
       try {
         // 面板刚打开时可能既没有 cwd 也没有 sessionId：用刚活跃的已启用工作区兜底。
         const context = await resolveContext(body, { init: false, allowActivityFallback: true });
         appendRuntimeLog({ ts: new Date().toISOString(), level: "info", scope: "route", event: "state-resolve", detail: JSON.stringify({ cwd: body?.cwd ?? null, sessionId: body?.sessionId ?? null, dir: context.dir, enabled: context.enabled, reason: context.reason, entry: Boolean(context.entry) }) });
         if (!context.dir) return json({ ok: true, value: uninitializedView(false) });
+        workspaceDir = context.dir;
         if (!context.entry || context.reason === "closed" || context.enabled !== true) {
           // 登记为「关闭」时即使状态目录还在，也必须回未启用视图，不能让面板继续显示数据。
           return json({ ok: true, value: uninitializedView(context.enabled === true) });
         }
         workspaceView = { dir: context.dir, enabled: true, reason: context.reason };
+        workspaceDirCandidate = context.dir;
         ({ store, sessions } = context.entry);
       } catch (error) {
         // 没有工作区时不要抛「参数不合法」，改成可操作的初始化提示。
@@ -1913,7 +1917,7 @@ function registerUiRoute(sctx, service) {
             pages: { syncFiles: store.config.pages?.syncFiles !== false },
             projectDefault: store.config.project?.default ?? null,
             artifactsDir: store.config.project?.artifactsDir ?? null,
-            learningDefault: typeof workspaceView?.dir === "string" ? workspaceView.dir : store.artifactsDir ?? null,
+            learningDefault: workspaceDir ?? workspaceDirCandidate ?? store.artifactsDir ?? null,
           },
         },
       });
@@ -2007,92 +2011,6 @@ function registerUiRoute(sctx, service) {
       return json({ ok: true, value: { key: result.key, value: result.value, config: entry.store.config } });
     } catch (error) {
       return json({ ok: false, error: { code: error?.code ?? ERROR_CODES.STORE, message: error?.message ?? "设置保存失败" } });
-    }
-  };
-
-  // 学习目录选择器：只列一层子目录（不递归、不读文件内容），用于面板里的目录弹窗。
-  const dirsHandler = async (request) => {
-    try {
-      const body = await request.json().catch(() => ({}));
-      const context = await resolveContext(body, { init: false });
-      if (!context?.entry) return json({ ok: false, error: { code: ERROR_CODES.VALIDATE, message: MISSING_WORKSPACE_HINT } });
-      const fallback = typeof context.dir === "string" ? context.dir : typeof context.entry.dir === "string" ? context.entry.dir : process.cwd();
-      const wanted = typeof body?.path === "string" && body.path.trim() !== "" ? body.path.trim() : fallback;
-      const target = path.resolve(wanted);
-      const stat = fs.statSync(target, { throwIfNoEntry: false });
-      if (!stat || !stat.isDirectory()) {
-        return json({ ok: false, error: { code: ERROR_CODES.VALIDATE, message: `目录不存在：${target}` } });
-      }
-      const dirs = fs
-        .readdirSync(target, { withFileTypes: true })
-        .filter((item) => item.isDirectory() && !item.name.startsWith(".") && item.name !== "node_modules")
-        .slice(0, 200)
-        .map((item) => ({ name: item.name, path: path.join(target, item.name) }))
-        .sort((a, b) => a.name.localeCompare(b.name));
-      const parent = path.dirname(target);
-      return json({ ok: true, value: { path: target, parent: parent === target ? null : parent, dirs } });
-    } catch (error) {
-      return json({ ok: false, error: { code: error?.code ?? ERROR_CODES.STORE, message: error?.message ?? "目录读取失败" } });
-    }
-  };
-
-  // 学习目录的目录操作：新建 / 删除（仅空目录）/ 重命名；只允许在工作区内操作，避免误删别处。
-  const dirOpsHandler = async (request) => {
-    try {
-      const body = await request.json().catch(() => ({}));
-      const context = await resolveContext(body, { init: false });
-      if (!context?.entry) return json({ ok: false, error: { code: ERROR_CODES.VALIDATE, message: MISSING_WORKSPACE_HINT } });
-      const root = typeof context.dir === "string" ? context.dir : null;
-      if (!root) return json({ ok: false, error: { code: ERROR_CODES.VALIDATE, message: MISSING_WORKSPACE_HINT } });
-      const op = String(body?.op ?? "");
-      const base = path.resolve(typeof body?.path === "string" && body.path.trim() !== "" ? body.path.trim() : root);
-      const inside = (candidate) => {
-        const rel = path.relative(root, candidate);
-        return rel === "" || (!rel.startsWith("..") && !path.isAbsolute(rel));
-      };
-      if (!inside(base)) {
-        return json({ ok: false, error: { code: ERROR_CODES.VALIDATE, message: "只能选择工作区内的目录（为什么：防止误删/误改别处；怎么办：先在「工作区目录」下操作）" } });
-      }
-      const badName = (name) => !name || name.includes("/") || name.includes("\\") || name === "." || name === "..";
-      if (op === "mkdir") {
-        const name = String(body?.name ?? "").trim();
-        if (badName(name)) return json({ ok: false, error: { code: ERROR_CODES.VALIDATE, message: "目录名不合法（不能为空、不能带 / 或 \\、不能是 . 或 ..）" } });
-        const target = path.join(base, name);
-        try { await fs.mkdir(target); } catch (error) {
-          if (error?.code === "EEXIST") return json({ ok: true, value: { path: target, created: false } });
-          return json({ ok: false, error: { code: ERROR_CODES.IO, message: `新建失败：${error?.code ?? error?.message ?? "未知原因"}（为什么：权限不足或路径不可写；怎么办：换位置或检查权限）` } });
-        }
-        return json({ ok: true, value: { path: target, created: true } });
-      }
-      const name = String(body?.name ?? "").trim();
-      if (badName(name)) return json({ ok: false, error: { code: ERROR_CODES.VALIDATE, message: "目录名不合法（不能为空、不能带 / 或 \\、不能是 . 或 ..）" } });
-      const target = path.join(base, name);
-      if (!fs.existsSync(target)) return json({ ok: false, error: { code: ERROR_CODES.NOT_FOUND, message: `目录不存在：${target}` } });
-      if (op === "rmdir") {
-        if (target === root || root.startsWith(target)) {
-          return json({ ok: false, error: { code: ERROR_CODES.VALIDATE, message: "不能删除当前工作区根目录" } });
-        }
-        try { await fs.rmdir(target); } catch (error) {
-          if (error?.code === "ENOTEMPTY" || error?.code === "EEXIST") {
-            return json({ ok: false, error: { code: ERROR_CODES.VALIDATE, message: "目录不是空的（为什么：删除只允许空目录，避免误删内容；怎么办：先清空再用系统方式删除）" } });
-          }
-          return json({ ok: false, error: { code: ERROR_CODES.IO, message: `删除失败：${error?.code ?? error?.message ?? "未知原因"}` } });
-        }
-        return json({ ok: true, value: { path: target, deleted: true } });
-      }
-      if (op === "rename") {
-        const to = String(body?.to ?? "").trim();
-        if (badName(to)) return json({ ok: false, error: { code: ERROR_CODES.VALIDATE, message: "新目录名不合法（不能为空、不能带 / 或 \\、不能是 . 或 ..）" } });
-        const next = path.join(base, to);
-        if (fs.existsSync(next)) return json({ ok: false, error: { code: ERROR_CODES.VALIDATE, message: `目标已存在：${next}` } });
-        try { await fs.rename(target, next); } catch (error) {
-          return json({ ok: false, error: { code: ERROR_CODES.IO, message: `重命名失败：${error?.code ?? error?.message ?? "未知原因"}` } });
-        }
-        return json({ ok: true, value: { path: next, renamed: true } });
-      }
-      return json({ ok: false, error: { code: ERROR_CODES.VALIDATE, message: "未知操作（op 只能是 mkdir / rmdir / rename）" } });
-    } catch (error) {
-      return json({ ok: false, error: { code: error?.code ?? ERROR_CODES.STORE, message: error?.message ?? "目录操作失败" } });
     }
   };
 
@@ -2334,21 +2252,6 @@ function registerUiRoute(sctx, service) {
         }),
         "continue-learning: settings route",
       );
-      const dirsRoute = scope.effect(
-        () => connection.fetch.register({
-          path: "/api/continue-learning/dirs",
-          methods: ["POST"],
-          requestBody: "buffered",
-          fetch: withRouteLog("dirs", dirsHandler),
-        }),
-        () => connection.fetch.register({
-          path: "/api/continue-learning/dir-ops",
-          methods: ["POST"],
-          requestBody: "buffered",
-          fetch: withRouteLog("dir-ops", dirOpsHandler),
-        }),
-        "continue-learning: dirs route",
-      );
       const pageDetailRoute = scope.effect(
         () => connection.fetch.register({
           path: "/api/continue-learning/page-detail",
@@ -2389,7 +2292,6 @@ function registerUiRoute(sctx, service) {
         pageDetailRoute?.();
         pageExportRoute?.();
         assetRoute?.();
-        dirsRoute?.();
       };
       return () => dispose?.();
     });

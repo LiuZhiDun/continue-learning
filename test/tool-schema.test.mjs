@@ -138,15 +138,6 @@ test("学习目录可在面板里显式配置，且不再显示「默认项目�
   assert.match(source, /artifactsDir: store\.config\.project\?\.artifactsDir/);
 });
 
-test("学习目录有目录选择弹窗，且带「浏览」入口（D49）", () => {
-  const src = fs.readFileSync(new URL("../client.js", import.meta.url), "utf8");
-  assert.match(src, /\/api\/continue-learning\/dirs/);
-  assert.match(src, /选择学习目录/);
-  const host = fs.readFileSync(sourcePath, "utf8");
-  assert.match(host, /"\/api\/continue-learning\/dirs"/);
-  assert.match(host, /requestBody: "buffered"/);
-});
-
 test("pages.syncFiles 等带点配置键写进嵌套对象（D50）", () => {
   const core = fs.readFileSync(path.join(here, "..", "src", "core", "config.mjs"), "utf8");
   assert.match(core, /key\.includes\("\."\)/);
