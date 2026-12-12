@@ -1745,12 +1745,13 @@ function registerUiRoute(sctx, service) {
   };
 
   // 工作区未初始化时，外观/语言仍应可用：把全局配置一并返回。
-  const uninitializedView = (enabled = false) => {
+  const uninitializedView = (enabled = false, learningDefault = null) => {
     const bg = readGlobalBackground();
     return {
       enabled: enabled === true,
       initialized: false,
       message: INIT_HINT,
+      learningDefault: typeof learningDefault === "string" && learningDefault !== "" ? learningDefault : null,
       // 未启用/未初始化时也返回全局外观，主题与背景不依赖工作区。
       ui: {
         ...readGlobal().appearance,
@@ -1779,7 +1780,7 @@ function registerUiRoute(sctx, service) {
         workspaceDir = context.dir;
         if (!context.entry || context.reason === "closed" || context.enabled !== true) {
           // 登记为「关闭」时即使状态目录还在，也必须回未启用视图，不能让面板继续显示数据。
-          return json({ ok: true, value: uninitializedView(context.enabled === true) });
+          return json({ ok: true, value: uninitializedView(context.enabled === true, context.dir) });
         }
         workspaceView = { dir: context.dir, enabled: true, reason: context.reason };
         workspaceDirCandidate = context.dir;

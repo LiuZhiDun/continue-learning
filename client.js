@@ -1131,12 +1131,12 @@ window.__ModuleLoader__.load({
               }, label)))),
           h("div", { className: "cl-row" },
             lbl(t("学习目录"), t("填完整目录路径（绝对路径，如 E:\\projects\\AgentKnowledgesTestCL\\my-learning 或 /home/me/learning）。留空 = 用下面显示的默认目录。")),
-            h("div", { style: { display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" } },
+            h("div", { style: { display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap", flex: "1 1 420px", minWidth: 280 } },
               h("input", {
                 type: "text", defaultValue: String(config.artifactsDir ?? ""),
                 placeholder: String(data.learningDefault ?? ""),
                 className: "cl-num",
-                style: { flex: "1 1 300px", minWidth: 0, fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace", fontSize: 12 },
+                style: { flex: "1 1 100%", minWidth: 0, width: "100%", fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace", fontSize: 12 },
                 key: `artifacts-${config.artifactsDir ?? ""}`,
                 disabled: config.readOnly === true || busy === "project.artifactsDir",
                 onBlur: (event) => {
