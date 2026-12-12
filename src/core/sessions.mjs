@@ -145,10 +145,13 @@ export class Sessions {
   } = {}) {
     const session = this.get(sessionId);
     if (session.state !== "active") fail(ERROR_CODES.STATE, "会话已结束");
-    if (!cardId) fail(ERROR_CODES.VALIDATE, "cardId 必填");
-    if (session.served?.id !== cardId) {
+    // cardId 可省略：默认本轮当前出题卡（D67）；显式传入时必须是当前卡。
+    const targetCardId = cardId ?? session.served?.id;
+    if (!targetCardId) fail(ERROR_CODES.VALIDATE, "cardId 必填（或先调用 cl_next_card 出题）");
+    if (session.served?.id !== targetCardId) {
       fail(ERROR_CODES.STATE, "这张卡不是当前出题卡；先调用 cl_next_card");
     }
+    cardId = targetCardId;
     if (session.reviewed.has(cardId)) fail(ERROR_CODES.STATE, "这张卡本轮已评过分");
     const card = this.store.getCard(cardId);
     if (!card) fail(ERROR_CODES.NOT_FOUND, "卡片不存在或已被删除");

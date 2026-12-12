@@ -595,10 +595,10 @@ function registerTools(sctx, service) {
     register({
       name: "cl_record_review",
       description:
-        "记录一次回忆/复习。rating 0–5：0/1 没想起来、2 有点卡、3/4 想起来了、5 太熟了；先让用户回忆再评分，给一句理由（answerSummary，≤200 字）。",
+        "记录一次回忆/复习。rating 0–5：0/1 没想起来、2 有点卡、3/4 想起来了、5 太熟了；先让用户回忆再评分，给一句理由（answerSummary，≤200 字）。cardId 可省略，默认本轮当前出题卡。",
       parameters: {
         sessionId: { type: "string", description: "会话 id" },
-        cardId: { type: "string", description: "当前出题卡 id" },
+        cardId: { type: "string", description: "当前出题卡 id（可省略：默认本轮当前出题卡）" },
         rating: { type: "number", description: "0–5 的整数" },
         reviewKind: { type: "string", enum: ["learn", "relearn", "review"], description: "可省略，插件按卡状态推断" },
         durationMs: { type: "number", description: "从出题到回答的毫秒数（可选）" },

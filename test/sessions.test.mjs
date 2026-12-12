@@ -89,3 +89,17 @@ test("30 分钟内再次出现的卡标记为短复习", async () => {
   assert.equal(again.card.cardId, "c1");
   assert.equal(again.card.shortReview, true);
 });
+
+test("D67 评分可省略 cardId：默认当前出题卡", async () => {
+  const { store, sessions } = await setup();
+  const s = sessions.create({ mode: "standard", project: "p1" });
+  const first = sessions.next({ sessionId: s.sessionId });
+  const rated = sessions.review({ sessionId: s.sessionId, rating: 3, answerSummary: "省略 cardId" });
+  assert.equal(rated.reps, 2);
+  assert.equal(store.reviews.length, 1);
+  assert.equal(store.reviews[0].cardId, first.card.cardId);
+
+  // 没出题就评分 → 仍然报 cardId 必填（守卫不能退化成「随便评」）
+  const s2 = sessions.create({ mode: "standard", project: "p1" });
+  assert.throws(() => sessions.review({ sessionId: s2.sessionId, rating: 3 }), (error) => error.code === "E_VALIDATE");
+});
