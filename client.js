@@ -997,9 +997,9 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
             h(Stat, { label: t("今日复习"), value: data.today?.reviews ?? 0, hint: t("次") })),
           (data.queue?.cards ?? []).length
             ? h("div", { style: { marginTop: 12 } },
-                h("div", { className: "cl-kicker" }, t("今天先过这些")),
+                h("div", { className: "cl-kicker" }, t("今天先过这些（{0}）", [(data.queue?.cards ?? []).length])),
                 h("ul", { className: "cl-list", style: { marginTop: 6 } },
-                  (data.queue?.cards ?? []).slice(0, 5).map((item, index) =>
+                  (data.queue?.cards ?? []).map((item, index) =>
                     h("li", { key: item.cardId },
                       h("div", { style: { display: "flex", gap: 8, alignItems: "baseline" } },
                         h("span", { className: "cl-mono cl-faint", style: { fontSize: 11, flex: "none" } }, String(index + 1).padStart(2, "0")),
@@ -1013,7 +1013,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
             ? h("div", { style: { marginTop: 12 } },
                 h("div", { className: "cl-kicker" }, t("今天已经过了")),
                 h("ul", { className: "cl-list", style: { marginTop: 6 } },
-                  (data.today?.cards ?? []).slice(0, 5).map((item, index) =>
+                  (data.today?.cards ?? []).map((item, index) =>
                     h("li", { key: item.cardId },
                       h("div", { style: { display: "flex", gap: 8, alignItems: "baseline" } },
                         h("span", { className: "cl-mono cl-faint", style: { fontSize: 11, flex: "none" } }, String(index + 1).padStart(2, "0")),
