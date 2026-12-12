@@ -7,6 +7,12 @@
 
 ## [Unreleased]
 
+### 新增
+- 卡片可靠性分级（D66）：新增 `evidence {url, quote, fetchedAt}`（引文 + 链接 + 抓取时间）；`cl_add_cards` 暴露该字段，卡片视图回传 `sourceTier`。
+- 三档强度：`self`（自评）、`external-unverified`（有来源无引文）、`external-verified`（链接与引文都有）；`cl_coach_status.sourceQuality` 增加 `externalVerified` / `externalUnverified` 计数。
+- 硬门槛：`web` / `skill` / `preset` 这类外部事实来源建卡时缺 `criteria` 直接拒绝（E_VALIDATE）；缺证据仍可建卡但会给「外部来源缺证据」警告。
+- 学习协议新增「可靠性口径」：判分先对照 `evidence.quote` 再对照 criteria，自评来源不得当成外部事实。
+
 ### 修复
 - 项目来源提示在宽/窄布局不一致（D65）：宽屏只认 `cwd` 来源，`workspace` 来源干脆不显示；窄屏却显示「跟随会话所属工作区」。现在统一走 `FollowingHint`，三种来源（会话绑定 / 跟随会话所属工作区 / 跟随当前目录）只有一处文案。
 
