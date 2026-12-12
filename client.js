@@ -1922,23 +1922,41 @@ window.__ModuleLoader__.load({
       useEffect(() => {
         if (!fullView) return undefined;
         document.body.setAttribute("data-cl-view", "1");
-        // 全屏工作台是一整页：把宿主输入框整块收起（座位只隐藏自己，卡片还在）
+        // 全屏工作台是一整页：把宿主输入框整块收起。
+        // 做法：找到「本视图 root」与「输入框卡片」的最低公共祖先，隐藏 LCA 下通向输入框的那个分支，
+        // 这样只收输入框、不会连带隐藏工作台自己（之前的实现按层数上溯，遇到滚动容器就提前退出）。
         const marked = new Set();
-        const mark = () => {
-          let node = document.querySelector("[data-composer-card]");
-          for (let depth = 0; depth < 2 && node; depth += 1) {
-            const parent = node.parentElement;
-            if (!parent || parent === document.body) break;
-            if (parent.querySelector("[data-conversation-scroll]")) break;
-            if (!marked.has(parent)) {
-              parent.setAttribute("data-cl-hide-composer", "1");
-              marked.add(parent);
+        const lcaBranch = (root, card) => {
+          if (!root || !card) return null;
+          const chain = (node) => {
+            const list = [];
+            let n = node;
+            while (n && n !== document.body) {
+              list.push(n);
+              n = n.parentElement;
             }
-            node = parent;
+            return list;
+          };
+          const above = new Set(chain(root));
+          const fromCard = chain(card);
+          const lca = fromCard.find((node) => above.has(node));
+          if (!lca) return null;
+          let child = card;
+          while (child.parentElement && child.parentElement !== lca) child = child.parentElement;
+          return child.parentElement === lca ? child : null;
+        };
+        const mark = () => {
+          const root = rootRef.current ?? document.querySelector("[data-cl-root]");
+          const card =
+            document.querySelector("[data-composer-card]") ??
+            document.querySelector('[data-slot="conversation.composer"]');
+          const branch = lcaBranch(root, card);
+          if (branch && !marked.has(branch)) {
+            branch.setAttribute("data-cl-hide-composer", "1");
+            marked.add(branch);
           }
         };
         mark();
-        // 输入框可能晚于本视图挂载，观察一会儿 DOM 再补标
         const observer = typeof MutationObserver === "undefined"
           ? null
           : new MutationObserver(() => {
