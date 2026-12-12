@@ -994,6 +994,19 @@ window.__ModuleLoader__.load({
             h(Stat, { label: t("到期"), value: due.total, hint: due.overdue ? t("{0} 逾期", [due.overdue]) : t("今日") }),
             h(Stat, { label: t("新卡额度"), value: data.queue?.newQuotaLeft ?? 0, hint: t("可建") }),
             h(Stat, { label: t("今日复习"), value: data.today?.reviews ?? 0, hint: t("次") })),
+          (data.queue?.cards ?? []).length
+            ? h("div", { style: { marginTop: 12 } },
+                h("div", { className: "cl-kicker" }, t("今天先过这些")),
+                h("ul", { className: "cl-list", style: { marginTop: 6 } },
+                  (data.queue?.cards ?? []).slice(0, 5).map((item, index) =>
+                    h("li", { key: item.cardId },
+                      h("div", { style: { display: "flex", gap: 8, alignItems: "baseline" } },
+                        h("span", { className: "cl-mono cl-faint", style: { fontSize: 11, flex: "none" } }, String(index + 1).padStart(2, "0")),
+                        h("span", { style: { fontSize: 12.5 } }, item.front))))),
+                (data.queue?.cards ?? []).length > 5
+                  ? h("div", { className: "cl-faint", style: { fontSize: 11.5, marginTop: 4 } }, t("还有 {0} 张，去「待复习」看全部", [(data.queue?.cards ?? []).length - 5]))
+                  : null)
+            : null,
           data.todayPlan
             ? h("div", { style: { display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", marginTop: 12, fontSize: 12 } },
                 h(Chip, { tone: (data.todayPlan.streak?.current ?? 0) > 0 ? "good" : "muted" },
