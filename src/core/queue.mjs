@@ -19,10 +19,11 @@ export function reviewsOnDay(store, now, dayStartHour) {
 }
 
 /** 今日已引入的新卡数（首次复习在今天）。 */
-export function introducedToday(store, now, dayStartHour) {
+export function introducedToday(store, now, dayStartHour, project = undefined) {
+  const inScope = (log) => project === undefined || (log.project ?? null) === (project ?? null);
   const firsts = new Set();
   const seen = new Set();
-  for (const log of [...store.reviews].sort((a, b) => toDate(a.reviewedAt) - toDate(b.reviewedAt))) {
+  for (const log of [...store.reviews].filter(inScope).sort((a, b) => toDate(a.reviewedAt) - toDate(b.reviewedAt))) {
     const key = dayKey(toDate(log.reviewedAt), dayStartHour);
     if (!seen.has(log.cardId)) {
       seen.add(log.cardId);
@@ -141,7 +142,7 @@ export function reviewStatus(store, opts = {}) {
 
   return {
     due: { total: dueCards.length, overdue: overdue.length, byProject },
-    new: { quotaLeft: Math.max(0, (store.config.newPerDay ?? 5) - introducedToday(store, now, dayStartHour)) },
+    new: { quotaLeft: Math.max(0, (store.config.newPerDay ?? 5) - introducedToday(store, now, dayStartHour, project)) },
     candidates: store.candidates.length,
     nextDueAt: nextDueAt ? localIso(new Date(nextDueAt)) : null,
     lastReviewedAt: lastReview,

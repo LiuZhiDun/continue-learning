@@ -76,7 +76,7 @@ export function buildToday(store, opts = {}) {
   const dueCards = cards.filter((card) => card.state !== "new" && toDate(card.due) <= now);
   const startToday = startOfDay(dayKey(now, dayStartHour), dayStartHour);
   const overdue = dueCards.filter((card) => toDate(card.due) < startToday).length;
-  const newQuota = Math.max(0, newPerDay - introducedToday(store, now, dayStartHour));
+  const newQuota = Math.max(0, newPerDay - introducedToday(store, now, dayStartHour, project));
   const newAvailable = cards.filter((card) => card.state === "new").length;
   const reviewedToday = reviewsOnDay(store, now, dayStartHour).length;
   const remainingCap = Math.max(0, dailyCap - reviewedToday);

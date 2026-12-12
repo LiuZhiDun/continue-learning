@@ -246,8 +246,11 @@ test("关闭工作区后面板回到默认布局（D34）", () => {
   assert.ok(client.includes("const fullView = variant === \"view\";"), "会话视图应始终铺满（A02）");
 });
 
-test("今天已完成读的是 buildToday 的 reviewedToday", () => {
-  assert.ok(source.includes("今天已完成 ${value.reviewedToday ?? 0} 张"), "cl_today 渲染字段名与 buildToday 返回不一致");
+test("今天已完成同时兼容 buildToday.reviewedToday 与 reviewStatus.todayDone（D76）", () => {
+  assert.ok(
+    source.includes("今天已完成 ${value.todayDone ?? value.reviewedToday ?? 0} 张"),
+    "cl_today / cl_review_queue 的「今天已完成」必须两个字段都能读",
+  );
 });
 
 test("面板不再自行加载 vendor 渲染库（D28）", () => {

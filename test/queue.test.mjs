@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildQueue, reviewStatus } from "../src/core/queue.mjs";
+import { buildQueue, introducedToday, reviewStatus } from "../src/core/queue.mjs";
 import { computeStreak } from "../src/core/today.mjs";
 import { localIso } from "../src/core/time.mjs";
 import { cardFixture, tempStore, NOW } from "./helpers.mjs";
@@ -64,4 +64,24 @@ test("streak：reviewStatus 与 computeStreak 同口径（cl_today 与 cl_review
   const streak = computeStreak(store.reviews, { now: NOW, dayStartHour: 4, graceDays: store.config.goals?.graceDays ?? 0 });
   assert.equal(status.streak.days, 1);
   assert.equal(status.streak.days, streak.current);
+});
+
+
+test("新卡额度按项目计：别的项目不让本项目的额度归零（D75）", async () => {
+  const { store } = await tempStore();
+  const now = NOW;
+  // 别的项目今天已经引入 5 张
+  for (let i = 0; i < 5; i += 1) {
+    store.appendCardEvent(
+      cardFixture({ id: `other-${i}`, project: "p2", state: "learning", due: now.toISOString() }),
+      "card_created",
+    );
+    store.appendReview({ cardId: `other-${i}`, project: "p2", rating: 3, reviewedAt: now.toISOString(), sessionId: null });
+  }
+  store.appendCardEvent(cardFixture({ id: "mine", project: "p1", state: "new", due: now.toISOString() }), "card_created");
+
+  const statusP1 = reviewStatus(store, { now, project: "p1" });
+  assert.equal(statusP1.new.quotaLeft, store.config.newPerDay ?? 5, "p1 一张都没引入，额度应完整");
+  assert.equal(introducedToday(store, now, store.config.dayStartHour ?? 4, "p1"), 0);
+  assert.equal(introducedToday(store, now, store.config.dayStartHour ?? 4, "p2"), 5);
 });
