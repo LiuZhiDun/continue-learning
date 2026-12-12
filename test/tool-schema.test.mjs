@@ -62,14 +62,35 @@ test("知识页有草稿时能切到草稿预览（D11）", () => {
   assert.ok(host.includes('body?.view === "draft"'), "page-detail 没有 view=draft 分支");
 });
 
-test("开始按钮把起步话预填进输入框（D52）", () => {
+test("预填提示词的按钮统一走一个入口（D52/D53）", () => {
   const src = fs.readFileSync(new URL("../client.js", import.meta.url), "utf8");
   assert.ok(src.includes("const prefillComposer = (text) =>"), "缺少 composer 预填函数");
-  assert.ok(src.includes('Object.getOwnPropertyDescriptor(proto, "value")'), "预填需要用原生 setter");
-  assert.ok(src.includes('dispatchEvent(new Event("input", { bubbles: true }))'), "预填需要触发 input 事件");
+  // 官方通道优先：inputActions.insertText → setDraft → contenteditable 兜底
+  const insertAt = src.indexOf("composerActions.insertText");
+  const draftAt = src.indexOf("composerActions.setDraft");
+  assert.ok(insertAt > 0 && draftAt > insertAt, "应先走官方 insertText，再退回 setDraft");
+  assert.ok(src.includes("contenteditable=\"true\""), "DOM 兜底应找 Lexical contenteditable，而不是 textarea");
+  assert.ok(src.includes("document.execCommand(\"insertText\""), "DOM 兜底需要 execCommand 插入");
+  assert.ok(!src.includes("insertComposerText(text) {\n      try"), "不应再有第二套注入实现");
+  assert.ok(src.includes("const rememberComposerActions"), "槽位里要捕获宿主 inputActions");
   assert.ok(src.includes("const goChat = (text) =>"), "缺少切回对话并预填的入口");
   assert.ok(src.includes('goChat(t("开始学习"))'), "两个开始按钮应走 goChat");
-  assert.ok(!/onClick: \(\) => openView\?\."chat"\), t\("打开对话开始"\)/.test(src), "「打开对话开始」不应再只切视图");
+  // 所有「要求预填」的按钮都应走 onFill，而不是复制
+  const promptButtons = [
+    "今天先不学，帮我推到明天",
+    "帮我串讲 3 张关联的卡，然后我再逐张复述",
+    "帮我收尾：说清今天串起了什么，留一个 seed",
+    "这阵子学得怎么样",
+    "这周怎么样？帮我看看周报",
+    "帮我把刚才这段记成一条想法",
+    "把这段整理成一页知识页草稿",
+  ];
+  for (const text of promptButtons) {
+    const fill = `onFill(t("${text}"))`;
+    const copy = `onCopy(t("${text}")`;
+    assert.ok(src.includes(fill), `按钮「${text}」应走 onFill 预填`);
+    assert.ok(!src.includes(copy), `按钮「${text}」不应再复制`);
+  }
 });
 
 test("面板正文走官方 MarkdownText，不再自带渲染器（D28）", () => {

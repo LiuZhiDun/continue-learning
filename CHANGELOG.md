@@ -7,6 +7,10 @@
 
 ## [Unreleased]
 
+### 修复
+- 预填提示词的按钮统一走一个入口（D53）：`回到对话开始/打开对话开始`、`今天先不学`、`帮我串起来讲`、`记一条想法`、`沉淀成知识页`、`让 agent 带我收尾`、`阶段回顾`、`看看这一周` 都走 `prefillComposer`（官方 `inputActions.insertText` → `setDraft` → Lexical contenteditable 兜底），不再各写一套、也不再悄悄退化成复制。
+- 槽位 `conversation.input.overlay` 注册引用了未定义的 `rememberComposerActions`，输入框未挂载时捕获不到 `inputActions`；已补齐，并在会话视图槽位里同时捕获。
+
 ### 变更
 - 「打开对话开始 / 回到对话开始」不再只切换视图：会切回对话并把一句起步话**预填进输入框**（不自动发送，由用户按发送）；DSH 无公开预填 API，用原生 setter + input 事件实现，失败时记 `prefill-fail` 日志。
 

@@ -320,37 +320,62 @@ window.__ModuleLoader__.load({
         return null;
       }
     };
-    // 把一句起步话填进 DSH 的输入框（不自动发送，交给用户）。
-    // 优先用宿主提供的能力；只有拿不到时才退回到 DOM 兜底。
-    // DSH 没有公开的 composer 预填 API，这里用原生 setter + input 事件让受控组件接住。
+    // 输入框预填的唯一入口。
+    // 宿主能力：conversation.input.overlay / conversation.view 的 props.inputActions
+    // （官方槽位 standardProps，含 insertText / captureInsertion / setDraft / focus）。
+    // 宿主拿不到时退回 DOM：DSH 的输入区是 Lexical contenteditable，不是 textarea。
+    let composerActions = null;
+    const rememberComposerActions = (props) => {
+      if (props && props.inputActions) composerActions = props.inputActions;
+    };
+    const composerEditable = () => {
+      try {
+        return (
+          document.querySelector('[data-composer-card] [contenteditable="true"]') ||
+          document.querySelector('[data-slot="conversation.composer"] [contenteditable="true"]') ||
+          document.querySelector('[contenteditable="true"]')
+        );
+      } catch {
+        return null;
+      }
+    };
     const prefillComposer = (text) => {
+      if (!text) return false;
       try {
         if (composerActions && typeof composerActions.insertText === "function") {
           const span = typeof composerActions.captureInsertion === "function"
             ? composerActions.captureInsertion()
             : undefined;
-          if (composerActions.insertText(text, span)) return true;
+          if (composerActions.insertText(text, span)) {
+            composerActions.focus?.();
+            return true;
+          }
         }
-      } catch {
-        /* 落到 DOM 兜底 */
-      }
+      } catch { /* 继续尝试其他通道 */ }
       try {
-        const composer =
-          document.querySelector('[data-slot="conversation.composer"] textarea') ||
-          document.querySelector('[data-composer-card] textarea') ||
-          document.querySelector("textarea");
-        if (!composer) return false;
-        const proto = Object.getPrototypeOf(composer);
-        const desc = Object.getOwnPropertyDescriptor(proto, "value");
-        if (desc && desc.set) desc.set.call(composer, text);
-        else composer.value = text;
-        composer.dispatchEvent(new Event("input", { bubbles: true }));
-        composer.focus();
-        if (typeof composer.setSelectionRange === "function") {
-          const end = text.length;
-          composer.setSelectionRange(end, end);
+        if (composerActions && typeof composerActions.setDraft === "function") {
+          composerActions.setDraft(text);
+          composerActions.focus?.();
+          return true;
         }
-        composer.scrollIntoView({ block: "nearest" });
+      } catch { /* 继续尝试其他通道 */ }
+      try {
+        const editor = composerEditable();
+        if (!editor) return false;
+        editor.focus();
+        const selection = window.getSelection();
+        const range = document.createRange();
+        range.selectNodeContents(editor);
+        range.collapse(false);
+        selection?.removeAllRanges();
+        selection?.addRange(range);
+        const inserted = document.execCommand("insertText", false, text);
+        if (!inserted) {
+          const data = new DataTransfer();
+          data.setData("text/plain", text);
+          editor.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+        }
+        editor.dispatchEvent(new Event("input", { bubbles: true }));
         return true;
       } catch {
         return false;
@@ -996,7 +1021,7 @@ window.__ModuleLoader__.load({
             h(Btn, { variant: "primary", icon: "sun", onClick: onChat ?? (() => onCopy(t("开始学习"), "chat")) }, t("回到对话开始")),
             h(Btn, { icon: "layers", onClick: () => onCopy(t("开始学习，今天过 5 张就好"), "quick") }, t("复制一句起步话"))),
           h("div", { style: { marginTop: 8 } },
-            h(Btn, { variant: "ghost", onClick: () => onCopy(t("今天先不学，帮我推到明天"), "skip") }, t("今天先不学"))),
+            h(Btn, { variant: "ghost", onClick: () => onFill(t("今天先不学，帮我推到明天")) }, t("今天先不学"))),
           h("div", { className: "cl-faint", style: { fontSize: 11, marginTop: 6 } }, t("四键：") + FOUR_KEYS),
         ),
         h(
@@ -1013,7 +1038,7 @@ window.__ModuleLoader__.load({
       );
     }
 
-    function ScreenReview({ data, onCopy }) {
+    function ScreenReview({ data, onCopy, onFill }) {
       const cards = data.queue?.cards ?? [];
       const sessions = data.sessions ?? [];
       return h(
@@ -1050,11 +1075,11 @@ window.__ModuleLoader__.load({
                   h(Chip, { tone: "accent" }, t("继续")))),
             )
           : null,
-        h(Btn, { icon: "layers", onClick: () => onCopy(t("帮我串讲 3 张关联的卡，然后我再逐张复述"), "serial") }, t("帮我串起来讲")),
+        h(Btn, { icon: "layers", onClick: () => onFill(t("帮我串讲 3 张关联的卡，然后我再逐张复述")) }, t("帮我串起来讲")),
       );
     }
 
-    function ScreenFinish({ data, onCopy }) {
+    function ScreenFinish({ data, onCopy, onFill }) {
       return h(
         "div",
         null,
@@ -1081,9 +1106,9 @@ window.__ModuleLoader__.load({
                 t("下一步：{0}", [data.stageReview.next ?? "—"])))
           : null,
         h("div", { style: { display: "flex", gap: 8, flexWrap: "wrap" } },
-          h(Btn, { variant: "primary", icon: "flag", onClick: () => onCopy(t("帮我收尾：说清今天串起了什么，留一个 seed"), "wrap") }, t("让 agent 带我收尾")),
-          h(Btn, { icon: "chart", onClick: () => onCopy(t("这阵子学得怎么样"), "stage") }, t("阶段回顾")),
-          h(Btn, { icon: "chart", onClick: () => onCopy(t("这周怎么样？帮我看看周报"), "weekly") }, t("看看这一周"))),
+          h(Btn, { variant: "primary", icon: "flag", onClick: () => onFill(t("帮我收尾：说清今天串起了什么，留一个 seed")) }, t("让 agent 带我收尾")),
+          h(Btn, { icon: "chart", onClick: () => onFill(t("这阵子学得怎么样")) }, t("阶段回顾")),
+          h(Btn, { icon: "chart", onClick: () => onFill(t("这周怎么样？帮我看看周报")) }, t("看看这一周"))),
       );
     }
 
@@ -1245,7 +1270,7 @@ window.__ModuleLoader__.load({
       ["done", "已归档"],
     ];
 
-    function ScreenIdeas({ data, onCopy, onReload, onToast }) {
+    function ScreenIdeas({ data, onCopy, onFill, onReload, onToast }) {
       const ideas = data.ideas ?? [];
       const open = ideas.filter((idea) => idea.status === "open").length;
       const [dragging, setDragging] = useState(null);
@@ -1279,8 +1304,8 @@ window.__ModuleLoader__.load({
           h("div", { className: "cl-muted", style: { marginTop: 4, fontSize: 12.5 } },
             t("对话里冒出的假设、灵感、待验证的判断，先记一笔；把卡片拖到对应列即可改状态。")),
           h("div", { style: { display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 } },
-            h(Btn, { variant: "primary", icon: "bulb", onClick: () => onCopy(t("帮我把刚才这段记成一条想法"), "idea") }, t("记一条想法")),
-            h(Btn, { icon: "book", onClick: () => onCopy(t("把这段整理成一页知识页草稿"), "page") }, t("沉淀成知识页")))),
+            h(Btn, { variant: "primary", icon: "bulb", onClick: () => onFill(t("帮我把刚才这段记成一条想法")) }, t("记一条想法")),
+            h(Btn, { icon: "book", onClick: () => onFill(t("把这段整理成一页知识页草稿")) }, t("沉淀成知识页")))),
         ideas.length === 0
           ? h(Card, { quiet: true }, h("div", { className: "cl-faint" }, t("还没有想法。看到一个值得记住的念头时，在对话里说「记一条想法」即可。")))
           : h("div", { className: "cl-kanban" },
@@ -1751,30 +1776,9 @@ window.__ModuleLoader__.load({
       return { project, following, setProject, state, toast, load, onCopy };
     }
 
-    // 输入框注入：优先用宿主的 inputActions.setDraft，其次模拟插入到 Lexical 编辑器。
-    let composerActions = null;
+    // 兼容旧调用点：统一走 prefillComposer，避免出现第二套注入逻辑。
     function insertComposerText(text) {
-      try {
-        if (composerActions && typeof composerActions.setDraft === "function") {
-          composerActions.setDraft(text);
-          composerActions.focus?.();
-          return true;
-        }
-      } catch {
-        // 宿主接口不可用时继续尝试 DOM 方式。
-      }
-      try {
-        const editor = document.querySelector("[data-composer-input]");
-        if (!editor) return false;
-        editor.focus();
-        if (document.execCommand("insertText", false, text)) return true;
-        const data = new DataTransfer();
-        data.setData("text/plain", text);
-        editor.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
-        return true;
-      } catch {
-        return false;
-      }
+      return prefillComposer(text);
     }
 
     const THEMES = [
@@ -2020,11 +2024,13 @@ window.__ModuleLoader__.load({
       const goChat = (text) => {
         try { openView?.("chat"); } catch { /* 右栏面板里可能没有 openView */ }
         if (!text) return;
-        const insert = () => {
-          if (!prefillComposer(text)) uiLog("prefill-fail", "composer not found");
+        let tries = 0;
+        const attempt = () => {
+          if (prefillComposer(text)) return;
+          if (tries++ < 8) setTimeout(attempt, 180);
+          else uiLog("prefill-fail", "composer not found");
         };
-        if (composerActions) insert();
-        else setTimeout(insert, 350);
+        attempt();
       };
       const enableHere = async () => {
         const session = readSession();
@@ -2307,14 +2313,14 @@ window.__ModuleLoader__.load({
                       "div",
                       null,
                       screen === "today" ? h(ScreenToday, { data, onCopy, onChat: () => goChat(t("开始学习")) }) : null,
-                      screen === "review" ? h(ScreenReview, { data, onCopy }) : null,
+                      screen === "review" ? h(ScreenReview, { data, onCopy, onFill: goChat }) : null,
                       screen === "pages" ? h(ScreenPages, { data, onCopy, onReload: () => load(""), onToast: (msg) => { setToast(msg); setTimeout(() => setToast(""), 3000); } }) : null,
-                      screen === "ideas" ? h(ScreenIdeas, { data, onCopy, onReload: () => load(""), onToast: (msg) => { setToast(msg); setTimeout(() => setToast(""), 2500); } }) : null,
+                      screen === "ideas" ? h(ScreenIdeas, { data, onCopy, onFill: goChat, onReload: () => load(""), onToast: (msg) => { setToast(msg); setTimeout(() => setToast(""), 2500); } }) : null,
                       screen === "errors" ? h(ScreenErrors, { data }) : null,
                       screen === "trends" ? h(ScreenTrends, { data }) : null,
                       screen === "look" ? h(ScreenAppearance, { data, onSaved: () => load("") }) : null,
                       screen === "settings" ? h(ScreenSettings, { data, sessionId, onSaved: () => load("") }) : null,
-                      screen === "finish" ? h(ScreenFinish, { data, onCopy }) : null,
+                      screen === "finish" ? h(ScreenFinish, { data, onCopy, onFill: goChat }) : null,
                     )
                   : null,
             toast ? h("div", { className: "cl-toast" }, toast) : null,
@@ -2443,7 +2449,7 @@ window.__ModuleLoader__.load({
         order: 40,
         label: () => t("持续学习"),
       }, (props) => {
-        if (props?.inputActions) composerActions = props.inputActions;
+        rememberComposerActions(props);
         return h(Workbench, {
           variant: "view",
           openView: props?.openView,
@@ -2508,7 +2514,7 @@ window.__ModuleLoader__.load({
           return {};
         },
       }, (props) => {
-        if (props?.inputActions) composerActions = props.inputActions;
+        rememberComposerActions(props);
         return null;
       })));
       attempt("composer-toggle", () => ctx.slots.inject("conversation.input.left", () => ctx.slots.register({
