@@ -20,6 +20,18 @@ async function seed(store) {
   );
 }
 
+test("新卡额度按项目算：别的项目今天引入的新卡不吃本项目的额度（D77）", async () => {
+  const { store } = await tempStore();
+  const now = NOW;
+  store.appendCardEvent(cardFixture({ id: "p2-new", project: "p2", state: "new", createdAt: now.toISOString() }), "card_created");
+  store.appendCardEvent(cardFixture({ id: "p1-new", project: "p1", state: "new", createdAt: now.toISOString() }), "card_created");
+  // p2 今天首次复习 → 计入「今日已引入」，但只应吃 p2 的额度。
+  store.appendReview({ v: 1, id: "r-p2", cardId: "p2-new", sessionId: "s2", project: "p2", reviewedAt: now.toISOString(), rating: 3, reviewKind: "learn", durationMs: 1000 });
+  const queue = buildQueue(store, { now, project: "p1", mode: "standard", dayStartHour: 4 });
+  assert.equal(queue.new.quotaLeft, 5, "p1 的新卡额度不应被 p2 吃掉");
+  assert.deepEqual(queue.items.map((card) => card.id), ["p1-new"]);
+});
+
 test("标准模式先取到期卡，按项目过滤", async () => {
   const { store } = await tempStore();
   await seed(store);

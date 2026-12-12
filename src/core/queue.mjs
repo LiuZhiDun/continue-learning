@@ -86,7 +86,8 @@ export function buildQueue(store, opts) {
 
   const todayCount = reviewsOnDay(store, now, dayStartHour).length;
   const remainingCap = Math.max(0, dailyCap - todayCount);
-  const newQuota = Math.max(0, newPerDay - introducedToday(store, now, dayStartHour));
+  // 新卡额度按项目算：别的项目今天已引入的新卡不能吃掉本项目的额度（与 cl_today 同口径，D77）。
+  const newQuota = Math.max(0, newPerDay - introducedToday(store, now, dayStartHour, opts.project));
 
   let due = dueAll;
   let fresh = newAll.slice(0, newQuota);
