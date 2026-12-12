@@ -955,6 +955,8 @@ window.__ModuleLoader__.load({
       );
     }
 
+    const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), solid: t("先验证") };
+
     function ScreenToday({ data, onCopy, onFill, onChat }) {
       const due = data.queue?.due ?? { total: 0, overdue: 0 };
       const goal = data.goal;
@@ -1004,6 +1006,25 @@ window.__ModuleLoader__.load({
               h("div", { className: "cl-bar", style: { marginTop: 10 } }, h("i", { style: { width: Math.round(progress * 100) + "%" } })),
               h("div", { className: "cl-faint", style: { marginTop: 6, fontSize: 11.5 } },
                 t("本周已过 {0} 张 · 范围内到期 {1} 张", [goal.doneThisWeek ?? 0, goal.dueInScope ?? 0])),
+            )
+          : null,
+        data.diagnosis && data.diagnosis.phase
+          ? h(
+              Card,
+              null,
+              h("div", { style: { display: "flex", justifyContent: "space-between", gap: 10, alignItems: "baseline" } },
+                h("div", { style: { minWidth: 0 } },
+                  h(Kicker, null, t("学习主旨")),
+                  h("div", { className: "cl-h2", style: { fontSize: 13, marginTop: 3 } },
+                    data.goalMeta?.outcome ?? data.diagnosis.target ?? t("还没写想达到什么"))),
+                h(Btn, {
+                  size: "sm", variant: "ghost",
+                  onClick: () => onFill?.(t("帮我调整学习主旨：现在目标「{0}」，起点「{1}」，想达到「{2}」。我想改成：", [data.goal?.title ?? "", PHASE_LABEL[data.diagnosis.phase] ?? data.diagnosis.phase, data.goalMeta?.outcome ?? data.diagnosis.target ?? ""])),
+                }, t("调整"))),
+              h("div", { className: "cl-faint", style: { marginTop: 8, fontSize: 11.5, display: "flex", gap: 6, flexWrap: "wrap" } },
+                h(Chip, { tone: "muted" }, t("起点：{0}", [PHASE_LABEL[data.diagnosis.phase] ?? data.diagnosis.phase])),
+                data.diagnosis.focus ? h(Chip, { tone: "muted" }, t("关注：{0}", [data.diagnosis.focus])) : null,
+                data.goalMeta?.weeklyMinutes ? h(Chip, { tone: "muted" }, t("每周 {0} 分钟", [data.goalMeta.weeklyMinutes])) : null),
             )
           : null,
         data.plan && data.plan.nodes.length === 0
@@ -1213,6 +1234,17 @@ window.__ModuleLoader__.load({
           h("div", { className: "cl-row" },
             lbl(t("当前项目"), t("这个会话最近绑定的项目；卡片、页面、目标都挂在项目名下。")),
             h("span", { className: "cl-mono" }, String(data.project ?? ""))),
+          h("div", { className: "cl-row", style: { alignItems: "flex-start", gap: 10 } },
+            lbl(t("学习主旨"), t("目标是「学什么、要达到什么」，起点决定从哪一层讲起。也可直接在对话里说「把起点改成有点基础」。")),
+            h("div", { style: { display: "flex", gap: 6, flexWrap: "wrap", maxWidth: 430 } },
+              h("span", { className: "cl-faint", style: { fontSize: 11.5, flex: "1 1 100%" } },
+                (config.goals?.title ?? t("未设目标")) + (data.diagnosis?.focus ? " · " + data.diagnosis.focus : "")),
+              [["beginner", t("从零开始")], ["some", t("有点基础")], ["solid", t("先验证")]].map(([value, label]) =>
+                h(Btn, {
+                  key: value, size: "sm", variant: data.diagnosis?.phase === value ? "primary" : "ghost",
+                  disabled: config.readOnly === true || busy === "diagnosis",
+                  onClick: () => data.diagnosis?.phase !== value && save("diagnosis", { phase: value, focus: data.diagnosis?.focus ?? "", target: data.diagnosis?.target ?? "" }),
+                }, label)))),
           h("div", { className: "cl-row" },
             lbl(t("只读"), t("打开后所有工具都不写盘：不建卡、不记复习、不改页面；只能再把它关掉。")),
             h(Btn, {

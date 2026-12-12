@@ -1986,6 +1986,7 @@ function registerUiRoute(sctx, service) {
           errors,
           weekly,
           goal: scopedGoal,
+          goalMeta: store.config.goals ?? null,
           sessions: activeSessions,
           ui: {
             // 外观是全局共享配置：只以 global.json 为准，不读工作区 store，也不读旧 shared.json。
@@ -2104,6 +2105,12 @@ function registerUiRoute(sctx, service) {
       if (!key) return json({ ok: false, error: { code: ERROR_CODES.VALIDATE, message: "缺少配置键（key），无法保存设置" } });
       const entry = await resolveBodyEntry(body, false);
       if (!entry) return json({ ok: false, error: { code: ERROR_CODES.VALIDATE, message: MISSING_WORKSPACE_HINT } });
+      // 学习主旨（起点/关注点）写在 plan.json 的 diagnosis，与 cl_diagnose 同一入口。
+      if (key === "diagnosis") {
+        const diagnosis = buildDiagnosis(entry.store, body?.value ?? {});
+        appendRuntimeLog({ ts: new Date().toISOString(), level: "info", scope: "route", event: "settings-diagnosis", detail: JSON.stringify({ phase: diagnosis.phase, focus: diagnosis.focus ?? null }) });
+        return json({ ok: true, value: { key, value: diagnosis, config: entry.store.config } });
+      }
       const result = setConfigValue(entry.store, { key, value: body?.value, confirm: body?.confirm === true });
       appendRuntimeLog({ ts: new Date().toISOString(), level: "info", scope: "route", event: "settings-set", detail: JSON.stringify({ key, value: result.value }) });
       return json({ ok: true, value: { key: result.key, value: result.value, config: entry.store.config } });

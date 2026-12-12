@@ -298,3 +298,12 @@ test("图谱卡片围栏完整、提醒没截止时不显示问号（D43/D44）"
   assert.ok(!/还剩 \$\{value\.goal\.daysLeft \?\? "\?"\} 天/.test(source));
 });
 
+
+test("学习主旨：设置支持 diagnosis，今日屏有主旨在（动态可调）", () => {
+  const host = fs.readFileSync(sourcePath, "utf8");
+  assert.match(host, /key === "diagnosis"/, "settings 路由要支持 diagnosis");
+  assert.match(host, /goalMeta:/, "状态要带 goalMeta（outcome/weeklyMinutes）");
+  const client = fs.readFileSync(path.join(here, "..", "client.js"), "utf8");
+  assert.match(client, /t\("学习主旨"\)/, "今日屏与设置里要有「学习主旨」");
+  assert.match(client, /学习主旨[\s\S]{0,400}PHASE_LABEL/, "主旨卡展示起点");
+});

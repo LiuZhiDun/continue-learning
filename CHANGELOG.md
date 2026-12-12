@@ -8,6 +8,7 @@
 ## [Unreleased]
 
 ### 变更
+- 学习主旨（新增可见层）：今日屏加「学习主旨」卡（目标效果 / 起点 / 关注点 / 每周投入），工作区设置里可直接把起点改成「从零开始 / 有点基础 / 先验证」并即时落库（写入 `plan.json` 的 `diagnosis`，与 `cl_diagnose` 同一入口）；卡上的「调整」会把当前主旨拼成一句话预填到输入框，改完由 agent 用 `cl_goal` / `cl_diagnose` 落地。
 - 判分口径（有效性）：systemPrompt 新增「判分口径」硬约束——先复述再给差距、判据不清就追问、卡带 `criteria` 时逐条对照、`source.kind=self` 时提示「这是你自己的解释，可再验证」、不编造「你应该记得」。
 - 建卡可靠性：`cl_add_cards` 在缺 `criteria` 或 `source.kind=self` 时返回 `warnings`（照实转述），不再静默建不可判分的卡。
 - 教练视图补来源质量：`cl_coach_status` 新增 `sourceQuality {self, external, unknown, cardsWithCriteria, total}`。
