@@ -1988,14 +1988,23 @@ function registerUiRoute(sctx, service) {
             const row = (card) => ({ cardId: card.id, front: card.front, state: card.state, due: card.due ?? null });
             const fresh = scoped.filter((card) => card.state === "new");
             const learning = scoped.filter((card) => card.state === "learning");
-            const review = scoped
+            const dueList = scoped
               .filter((card) => card.state !== "new" && card.state !== "learning" && new Date(card.due ?? 0) <= now)
               .sort((a, b) => new Date(a.due ?? 0) - new Date(b.due ?? 0));
+            const scheduled = scoped
+              .filter((card) => card.state !== "new" && card.state !== "learning" && new Date(card.due ?? 0) > now)
+              .sort((a, b) => new Date(a.due ?? 0) - new Date(b.due ?? 0));
+            const stabilityTier = (card) => {
+              const days = Number(card.stability);
+              if (!Number.isFinite(days) || days <= 0) return "unknown";
+              return days < 7 ? "fragile" : days < 30 ? "familiar" : "stable";
+            };
             return {
               new: fresh.slice(0, 50).map(row),
-              learning: learning.slice(0, 50).map(row),
-              review: review.slice(0, 50).map(row),
-              counts: { new: fresh.length, learning: learning.length, review: review.length },
+              learning: learning.slice(0, 50).map((card) => ({ ...row(card), tier: stabilityTier(card) })),
+              review: dueList.slice(0, 50).map((card) => ({ ...row(card), tier: stabilityTier(card) })),
+              scheduled: scheduled.slice(0, 50).map((card) => ({ ...row(card), tier: stabilityTier(card) })),
+              counts: { new: fresh.length, learning: learning.length, review: dueList.length, scheduled: scheduled.length },
             };
           })(),
           today: {

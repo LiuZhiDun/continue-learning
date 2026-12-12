@@ -1156,30 +1156,34 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
             cards.length ? t("今天先过这些（{0}）", [cards.length]) : t("没有待复习的卡")),
           h("div", { className: "cl-faint", style: { fontSize: 11.5, margin: "4px 0 8px" } },
             t("在对话里一张张来；先自己想，再看判据。")),
-          cards.length
-            ? (() => {
-                const groups = [["new", "待学习"], ["learning", "学习中"], ["review", "待复习"]];
-                let seq = 0;
-                return h("div", null, ...groups.map(([key, label]) => {
-                  const rows = cards.filter((item) => key === "review" ? item.state === "review" || item.state === "relearning" : item.state === key);
-                  if (!rows.length) return null;
-                  return h("div", { key, style: { marginTop: 8 } },
-                    h("div", { className: "cl-kicker" }, t("{0} · {1}", [t(label), rows.length])),
-                    h("ul", { className: "cl-list", style: { marginTop: 4 } },
-                      rows.map((item) => {
-                        seq += 1;
-                        return h("li", { key: item.cardId },
-                          h("div", { style: { display: "flex", gap: 8, alignItems: "baseline" } },
-                            h("span", { className: "cl-mono cl-faint", style: { fontSize: 11, flex: "none" } }, String(seq).padStart(2, "0")),
-                            h("span", { style: { fontSize: 12.5 } }, item.front),
-                            item.reviewedToday ? h(Chip, { tone: "good" }, t("今天已过")) : null),
-                          (item.tags ?? []).length
-                            ? h("div", { style: { marginTop: 4, paddingLeft: 22 } }, (item.tags ?? []).map((tag) => h(Chip, { key: tag }, tag)))
-                            : null);
-                      })));
-                }));
-              })()
-            : h("div", { className: "cl-empty" }, t("空队列也很好；去聊点东西再回来。")),
+          (() => {
+            const stages = data.stages ?? null;
+            const groups = stages
+              ? [["new", "待学习", "还没开始"], ["learning", "学习中", "今天刚接触，短间隔内还会再见到"], ["review", "待复习", "已到约定时间"], ["scheduled", "已排期", "还没到复习时间，按 FSRS 的间隔往后排"]]
+              : [["new", "待学习", ""], ["learning", "学习中", ""], ["review", "待复习", ""], ["scheduled", "已排期", ""]];
+            const rowsOf = (key) => (stages ? stages[key] ?? [] : cards.filter((item) => key === "new" ? item.state === "new" : key === "learning" ? item.state === "learning" : key === "review" ? item.state === "review" || item.state === "relearning" : false));
+            let seq = 0;
+            const blocks = groups.map(([key, label, hint]) => {
+              const rows = rowsOf(key);
+              if (!rows.length) return null;
+              return h("div", { key, style: { marginTop: 10 } },
+                h("div", { className: "cl-kicker" }, t("{0} · {1}", [t(label), rows.length])),
+                hint ? h("div", { className: "cl-faint", style: { fontSize: 11, marginTop: 2 } }, t(hint)) : null,
+                h("ul", { className: "cl-list", style: { marginTop: 4 } },
+                  rows.map((item) => {
+                    seq += 1;
+                    return h("li", { key: item.cardId },
+                      h("div", { style: { display: "flex", gap: 8, alignItems: "baseline" } },
+                        h("span", { className: "cl-mono cl-faint", style: { fontSize: 11, flex: "none" } }, String(seq).padStart(2, "0")),
+                        h("span", { style: { fontSize: 12.5 } }, item.front),
+                        item.tier === "fragile" ? h(Chip, { tone: "muted" }, t("易忘")) : null,
+                        item.tier === "stable" ? h(Chip, { tone: "good" }, t("稳了")) : null,
+                        item.due ? h("span", { className: "cl-faint", style: { fontSize: 10.5, marginLeft: "auto" } }, String(item.due).slice(0, 10)) : null));
+                  })));
+            }).filter(Boolean);
+            if (!blocks.length) return h("div", { className: "cl-empty" }, t("空队列也很好；去聊点东西再回来。"));
+            return h("div", null, ...blocks);
+          })(),
         ),
         sessions.length
           ? h(
