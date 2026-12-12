@@ -986,7 +986,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
             h("div", { style: { minWidth: 0 } },
               h("div", { className: "cl-h1", style: { fontSize: 26 } }, due.total > 0 ? t("{0} 张到期", [due.total]) : t("今天没有到期的卡")),
               h("div", { className: "cl-muted", style: { marginTop: 4 } },
-                due.overdue > 0 ? t("其中 {0} 张逾期，不催，回来就好。", [due.overdue]) : t("按自己的节奏来，三五张就够。要调整目标或路径，去「开工」。"))),
+                due.overdue > 0 ? t("其中 {0} 张逾期，不催，回来就好。", [due.overdue]) : t("按自己的节奏来，三五张就够。要调整目标或路径，去「启动」。"))),
             h("div", { style: { marginLeft: "auto", textAlign: "right", flex: "none" } },
               h("div", { style: { fontSize: 11, color: "var(--cl-muted)" } }, t("今日已过")),
               h("div", { className: "cl-mono", style: { fontSize: 22, fontWeight: 700 } }, String(data.today?.reviews ?? 0)),
@@ -1057,7 +1057,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
         "div",
         null,
         h("div", { className: "cl-faint", style: { fontSize: 12, marginBottom: 8 } },
-          t("开工前看一眼：目标、路径、今天从哪开始。")),
+          t("启动前看一眼：目标、路径、今天从哪开始。")),
         goal
           ? h(
               Card,
@@ -1368,7 +1368,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
 
 
     const WB_NAV = [
-      ["start", "开工", "arrow"],
+      ["start", "启动", "arrow"],
       ["today", "今日", "sun"],
       ["review", "待复习", "layers"],
       ["pages", "知识页", "book"],
