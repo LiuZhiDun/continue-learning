@@ -1134,7 +1134,7 @@ window.__ModuleLoader__.load({
             h("div", { style: { display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap", flex: "1 1 420px", minWidth: 280 } },
               h("input", {
                 type: "text", defaultValue: String(config.artifactsDir ?? ""),
-                placeholder: String(data.learningDefault ?? ""),
+                placeholder: String(data.learningDefault ?? cwdRef.current ?? ""),
                 className: "cl-num",
                 style: { flex: "1 1 100%", minWidth: 0, width: "100%", fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace", fontSize: 12 },
                 key: `artifacts-${config.artifactsDir ?? ""}`,
@@ -1148,7 +1148,7 @@ window.__ModuleLoader__.load({
               }),
               h("div", null))),
           h("div", { style: { fontSize: 11, lineHeight: 1.6, color: "rgba(199,206,216,.72)", wordBreak: "break-all", marginLeft: 96 } },
-            t("当前写入：") + String(config.artifactsDir || data.learningDefault || "—")),
+            t("当前写入：") + String(config.artifactsDir || data.learningDefault || cwdRef.current || "—")),
           switchRow(t("提醒"), "reminder.enabled", config.reminder?.enabled === true, { on: "开", off: "关" }, t("是否允许每日提醒：每天至多一条，命中到期或新卡才说，可随时关掉。")),
           switchRow(t("页面写入学习目录"), "pages.syncFiles", config.pages?.syncFiles === true, { on: "开", off: "关" }, t("页面起草/发布时同步写一份 Markdown 到学习目录，方便 Obsidian 或 Git 管理。")),
         ),
