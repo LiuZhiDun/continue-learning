@@ -121,6 +121,19 @@
 - 暴露：40 个工具（8 个状态/会话 + 8 个 M2 + 5 个页面 + 11 个 M4/M5（周摘要/错题视图/提醒/合并候选/页面导出/图谱/健康/阅读/代码地图/学习目录/Obsidian 导入）+ 8 个闭环与沉淀（目标/今日/诊断/计划/阶段回顾/沉淀/想法/九步自检），见 §7）；一段 `systemPrompt.section`；三个 UI 入口（左栏 panellist、会话顶部 `conversation.view`、右栏 tab）渲染同一工作台（八屏 + 全局设置），见 ui-design.md。
 - 生命周期钩子只用于注入提示与温和提醒，不读取会话内容。
 
+### 3.2.1 会话框按钮链路（0.4.5 起，强制）
+
+输入框左侧「持续学习」胶囊从注册到点击的完整链路，任何一环都不得绕过（细节见 §3.2 与 `src/core/workspace-resolve.mjs`）：
+
+1. **注册**：`client.js` 注入 `conversation.input.overlay`；`apply()` 预先取 `sessions`、`workspaces` 两个服务。
+2. **props**：槽位只给 `sessionId` 与 `inputActions`（官方标准属性）；`inputActions` 由 `rememberComposerActions` 保存，供「预填提示词」使用。
+3. **身份解析**（最脆弱的一环）：`sessions.current` → `byId[id].cwd` → `header.cwd` → 工作区登记反查（按 `sessionIds` 找 workspace 的 `path`）。失败写 `session-cwd-missing`，成功写 `session-workspace-lookup`。
+4. **拉状态**：`POST /api/continue-learning/state` → `resolveContext()` → `resolveWorkspaceTarget()`（单一判定入口），返回 `enabled` / `project` / `learningDefault`。
+5. **渲染**：`data-on=enabled`；座位样式独立注入 `<head>`，面板关闭时不回退成宿主默认胶囊。
+6. **点击**：`POST /api/continue-learning/toggle` → `toggleHandler` 写全局 `global.json` 的 `workspaces[dir].enabled`，并落 `toggle-args / toggle-missing-cwd` 日志。
+7. **回刷**：toggle 成功后立即重拉 state；另有 15s 轮询兜底。
+8. **视图联动**：`conversation.view` 注册给 `body` 打 `data-cl-view`，CSS 在页签态铺满并收起起草位；关闭后回默认布局。
+
 ### 3.3 技术栈与关键决策
 
 | 决策 | 选择 | 理由 | 备选与否决 |
