@@ -335,3 +335,10 @@ test("项目来源提示只有一处文案（D65）：宽/窄布局都走 Follow
   assert.match(src, /h\(FollowingHint, \{ following, size: 11\.5 \}\)/);
   assert.equal(src.includes('following === "cwd" ?'), false);
 });
+
+test("D72 状态接口用 getCard 取卡（避免方法不存在导致面板 500）", async () => {
+  const fs = await import("node:fs/promises");
+  const source = await fs.readFile(new URL("../src/hosts/dsh/index.mjs", import.meta.url), "utf8");
+  assert.doesNotMatch(source, /store\.card\(/, "Store 没有 card() 方法，用 getCard()");
+  assert.match(source, /store\.getCard\(log\.cardId\)/);
+});
