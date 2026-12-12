@@ -1895,8 +1895,15 @@ function registerUiRoute(sctx, service) {
         ? normalizeProject(path.basename(body.cwd.trim().replace(/[\\/]+$/, "")))
         : workspaceBase;
       // 不跨工作区兜底：不认识的会话不拿「最近项目」冒充，否则会把别的工作区的项目带过来。
-      let project = explicit ?? bound ?? workspaceBase ?? cwdBase ?? store.config.project?.default ?? null;
-      let scopeSource = explicit ? "explicit" : bound ? "session" : workspaceBase ? "workspace" : "default";
+      // 会话绑定只在这个会话所属工作区内有效：同名，或「工作区/主题」前缀（D64）。
+      const boundInWorkspace = bound && workspaceBase && (bound === workspaceBase || bound.startsWith(workspaceBase + "/"))
+        ? bound
+        : null;
+      if (bound && !boundInWorkspace) {
+        appendRuntimeLog({ ts: new Date().toISOString(), level: "warn", scope: "route", event: "scope-ignored", detail: JSON.stringify({ sessionId: body?.sessionId ?? null, bound, workspace: workspaceBase, dir: workspaceView?.dir ?? null }) });
+      }
+      let project = explicit ?? boundInWorkspace ?? workspaceBase ?? cwdBase ?? store.config.project?.default ?? null;
+      let scopeSource = explicit ? "explicit" : boundInWorkspace ? "session" : workspaceBase ? "workspace" : "default";
       // 有会话 id 却不认这个会话时不要猜项目：猜出来的「最近活动/最近项目」会把别的工作区的项目带进来（D63）。
       const hasSession = typeof body?.sessionId === "string" && body.sessionId !== "";
       if (!project && !hasSession) {

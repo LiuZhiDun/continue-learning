@@ -317,6 +317,13 @@ test("有会话 id 时不猜项目（D63：不跨工作区兜底）", () => {
 test("跟随会话=跟随会话所属工作区（D63 收敛）", () => {
   const src = fs.readFileSync(sourcePath, "utf8");
   assert.match(src, /const workspaceBase = workspaceView\?\.dir/);
-  assert.match(src, /bound \?\? workspaceBase \?\? cwdBase/);
+  assert.match(src, /boundInWorkspace \?\? workspaceBase \?\? cwdBase/);
   assert.match(src, /workspaceBase \? "workspace" : "default"/);
+});
+
+test("会话绑定不跨工作区：绑定名必须等于工作区名或以「工作区/」开头（D64）", () => {
+  const src = fs.readFileSync(sourcePath, "utf8");
+  assert.match(src, /const boundInWorkspace = bound && workspaceBase/);
+  assert.match(src, /boundInWorkspace \? "session"/);
+  assert.match(src, /event: "scope-ignored"/);
 });
