@@ -941,6 +941,18 @@ window.__ModuleLoader__.load({
       );
     }
 
+    // 项目来源提示：会话绑定 / 跟随会话所属工作区 / 跟随当前目录，只有这一处文案（D65）。
+    function FollowingHint({ following, size = 11 }) {
+      const text = following === "session"
+        ? t("跟随会话")
+        : following === "workspace"
+          ? t("跟随会话所属工作区")
+          : following === "cwd"
+            ? t("跟随当前目录")
+            : null;
+      return text ? h("span", { className: "cl-muted", style: { fontSize: size } }, text) : null;
+    }
+
     function ProjectPicker({ data, project, onChange }) {
       const raw = data?.projects ?? [];
       const current = project || "default";
@@ -2317,11 +2329,7 @@ window.__ModuleLoader__.load({
                   "div",
                   { className: "cl-controls", style: { marginLeft: "auto" } },
                   h(ProjectPicker, { data, project, onChange: (value) => load(value) }),
-                  following === "session"
-                    ? h("span", { className: "cl-muted", style: { fontSize: 11 } }, t("跟随会话"))
-                    : following === "workspace"
-                      ? h("span", { className: "cl-muted", style: { fontSize: 11 } }, t("跟随会话所属工作区"))
-                      : null,
+                  h(FollowingHint, { following, size: 11 }),
                   h(Btn, { variant: "ghost", icon: "refresh", onClick: () => load("") }, t("刷新")),
                   h(Btn, { variant: "ghost", icon: "spark", onClick: () => setScreen("look") }, t("全局设置")),
                 )),
@@ -2368,11 +2376,7 @@ window.__ModuleLoader__.load({
                 "div",
                 { className: "cl-controls" },
                 h(ProjectPicker, { data, project, onChange: (value) => load(value) }),
-                following === "session"
-                  ? h("span", { className: "cl-muted", style: { fontSize: 11.5 } }, t("跟随会话"))
-                  : following === "cwd"
-                    ? h("span", { className: "cl-muted", style: { fontSize: 11.5 } }, t("跟随会话所属工作区"))
-                    : null,
+                h(FollowingHint, { following, size: 11.5 }),
                 h(Btn, { variant: "ghost", icon: "refresh", onClick: () => load("") }, t("刷新")),
                 h(Btn, { variant: "ghost", icon: "spark", onClick: () => setScreen("look") }, t("全局设置")),
               ),

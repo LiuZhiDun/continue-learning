@@ -327,3 +327,11 @@ test("会话绑定不跨工作区：绑定名必须等于工作区名或以「�
   assert.match(src, /boundInWorkspace \? "session"/);
   assert.match(src, /event: "scope-ignored"/);
 });
+
+test("项目来源提示只有一处文案（D65）：宽/窄布局都走 FollowingHint", () => {
+  const src = fs.readFileSync(path.join(here, "..", "client.js"), "utf8");
+  assert.match(src, /function FollowingHint\(/);
+  assert.match(src, /h\(FollowingHint, \{ following, size: 11 \}\)/);
+  assert.match(src, /h\(FollowingHint, \{ following, size: 11\.5 \}\)/);
+  assert.equal(src.includes('following === "cwd" ?'), false);
+});
