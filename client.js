@@ -566,6 +566,9 @@ window.__ModuleLoader__.load({
       .cl-list > li { padding: 8px 0; border-top: 1px dashed var(--cl-border); }
       .cl-list > li:first-child { border-top: 0; }
       .cl-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 0; border-top: 1px dashed var(--cl-border); font-size: 12px; }
+      .cl-num { width: 86px; padding: 4px 8px; font: inherit; font-size: 12px; color: inherit; text-align: right; background: transparent; border: 1px solid var(--cl-border); border-radius: 7px; }
+      .cl-num:focus { outline: none; border-color: var(--cl-accent, #35c56b); }
+      .cl-num:disabled { opacity: 0.55; }
       .cl-row:first-child { border-top: 0; }
       .cl-rail {
         width: 204px; flex: none; display: flex; flex-direction: column;
@@ -1044,33 +1047,93 @@ window.__ModuleLoader__.load({
       );
     }
 
-    function ScreenSettings({ data }) {
+    function ScreenSettings({ data, sessionId, onSaved }) {
       const config = data.config ?? {};
-      const rows = [
-        [t("当前项目"), data.project],
-        [t("只读"), config.readOnly ? t("是（任何工具都不写盘）") : t("否")],
-        [t("一天开始于"), t("{0} 点", [config.dayStartHour ?? 4])],
-        [t("每日上限"), t("{0} 张", [config.dailyCap ?? 20])],
-        [t("每天新卡"), t("{0} 张", [config.newPerDay ?? 5])],
-        [t("提示模式"), t(({ quiet: "安静（只在被问时答）", standard: "标准（每次会话最多一条提示）", proactive: "主动（最多两条，可随时叫停）" })[config.guidance ?? "standard"] ?? "标准（每次会话最多一条提示）")],
-        [t("默认项目"), config.projectDefault ?? t("未设置")],
-        [t("提醒"), config.reminder?.enabled ? t("开（由计划任务触发）") : t("关")],
-      ];
+      const [busy, setBusy] = useState("");
+      const [error, setError] = useState("");
+      const [armReadOnly, setArmReadOnly] = useState(false);
+      const save = async (key, value, confirm = false) => {
+        const session = readSession();
+        if (!session.cwd) { setError(t("这个会话还没有工作区目录，无法保存设置")); return; }
+        setBusy(key);
+        setError("");
+        try {
+          const res = await fetch("/api/continue-learning/settings-set", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ cwd: session.cwd, sessionId, key, value, confirm }),
+          });
+          const body = await res.json().catch(() => ({}));
+          if (!body?.ok) setError(body?.error?.message ?? t("保存失败，可重试"));
+          else onSaved?.();
+        } catch {
+          setError(t("保存失败，请检查连接后重试"));
+        } finally {
+          setBusy("");
+        }
+      };
+      const numberRow = (label, key, value, min, max) => h("div", { className: "cl-row" },
+        h("span", { className: "cl-muted" }, label),
+        h("input", {
+          type: "number", min, max, defaultValue: String(value ?? ""), key: `${key}-${value}`,
+          className: "cl-num", disabled: config.readOnly === true || busy === key,
+          onBlur: (event) => {
+            const next = Number(event.target.value);
+            if (!Number.isFinite(next) || next === value) return;
+            save(key, Math.trunc(next));
+          },
+          onKeyDown: (event) => { if (event.key === "Enter") event.currentTarget.blur(); },
+        }));
+      const switchRow = (label, key, on, hint) => h("div", { className: "cl-row" },
+        h("span", { className: "cl-muted" }, label),
+        h(Btn, {
+          size: "sm", variant: on ? "primary" : "ghost", disabled: busy === key,
+          onClick: () => save(key, !on),
+        }, on ? t(hint?.on ?? "开") : t(hint?.off ?? "关")));
+      const modes = [["quiet", t("安静")], ["standard", t("标准")], ["proactive", t("主动")]];
+      const guidance = config.guidance ?? "standard";
       return h(
         "div",
         null,
         h("p", { className: "cl-muted", style: { margin: "0 0 10px", fontSize: 12 } },
-          t("工作区设置：只对当前工作区生效，换工作区不共享。")),
+          t("工作区设置：只对当前工作区生效，换工作区不共享。改动立即写入本工作区。")),
         h(
           Card,
           null,
-          rows.map(([label, value]) => h("div", { key: label, className: "cl-row" },
-            h("span", { className: "cl-muted" }, label),
-            h("span", { className: "cl-mono" }, String(value ?? "")))),
+          h("div", { className: "cl-row" },
+            h("span", { className: "cl-muted" }, t("当前项目")),
+            h("span", { className: "cl-mono" }, String(data.project ?? ""))),
+          h("div", { className: "cl-row" },
+            h("span", { className: "cl-muted" }, t("只读")),
+            h(Btn, {
+              size: "sm", variant: config.readOnly ? "primary" : "ghost", disabled: busy === "readOnly",
+              onClick: () => {
+                if (!config.readOnly && !armReadOnly) { setArmReadOnly(true); return; }
+                setArmReadOnly(false);
+                save("readOnly", !config.readOnly, !config.readOnly);
+              },
+            }, config.readOnly ? t("开（任何工具都不写盘）") : armReadOnly ? t("再点一次确认") : t("关"))),
+          numberRow(t("一天开始于（点）"), "dayStartHour", config.dayStartHour ?? 4, 0, 23),
+          numberRow(t("每日上限（张）"), "dailyCap", config.dailyCap ?? 20, 1, 500),
+          numberRow(t("每天新卡（张）"), "newPerDay", config.newPerDay ?? 5, 0, 100),
+          h("div", { className: "cl-row" },
+            h("span", { className: "cl-muted" }, t("提示模式")),
+            h("div", { style: { display: "flex", gap: 6, flexWrap: "wrap" } },
+              modes.map(([value, label]) => h(Btn, {
+                key: value, size: "sm", variant: guidance === value ? "primary" : "ghost",
+                disabled: config.readOnly === true || busy === "guidance",
+                onClick: () => value !== guidance && save("guidance", value),
+              }, label)))),
+          h("div", { className: "cl-row" },
+            h("span", { className: "cl-muted" }, t("默认项目")),
+            h("span", { className: "cl-mono" }, String(config.projectDefault ?? t("未设置")))),
+          switchRow(t("提醒"), "reminder.enabled", config.reminder?.enabled === true, { on: "开", off: "关" }),
+          switchRow(t("页面写入学习目录"), "pages.syncFiles", config.pages?.syncFiles === true, { on: "开", off: "关" }),
         ),
+        error ? h(Card, { quiet: true }, h("div", { style: { color: "var(--cl-warn)", fontSize: 12 } }, error)) : null,
         h(Card, { quiet: true },
           h("div", { className: "cl-faint", style: { fontSize: 11.5, lineHeight: 1.7 } },
-            t("设置只经对话修改（cl_settings_set）。例如：「把一天开始时间改成 5 点」「打开只读」「这周目标改成周五前过完 40 张」。"))),
+            t("「只读」是敏感项：打开需要再点一次确认。数字框回车或失焦即保存；其余设置也可继续用对话修改。"))),
       );
     }
 
@@ -2174,7 +2237,7 @@ window.__ModuleLoader__.load({
                       screen === "errors" ? h(ScreenErrors, { data }) : null,
                       screen === "trends" ? h(ScreenTrends, { data }) : null,
                       screen === "look" ? h(ScreenAppearance, { data, onSaved: () => load("") }) : null,
-                      screen === "settings" ? h(ScreenSettings, { data }) : null,
+                      screen === "settings" ? h(ScreenSettings, { data, sessionId, onSaved: () => load("") }) : null,
                       screen === "finish" ? h(ScreenFinish, { data, onCopy }) : null,
                     )
                   : null,

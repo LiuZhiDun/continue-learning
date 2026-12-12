@@ -1909,6 +1909,8 @@ function registerUiRoute(sctx, service) {
             dailyCap: store.config.dailyCap ?? 20,
             newPerDay: store.config.newPerDay ?? 5,
             reminder: store.config.reminder ?? null,
+            guidance: store.config.guidance ?? "standard",
+            pages: { syncFiles: store.config.pages?.syncFiles !== false },
             projectDefault: store.config.project?.default ?? null,
           },
         },
@@ -1988,6 +1990,21 @@ function registerUiRoute(sctx, service) {
       return json({ ok: true, value: { cwd: context.dir, enabled, reason: context.reason } });
     } catch (error) {
       return json({ ok: false, error: { code: error?.code ?? "E_INTERNAL", message: error?.message ?? "启停状态保存失败" } });
+    }
+  };
+
+  const settingsHandler = async (request) => {
+    try {
+      const body = await request.json().catch(() => ({}));
+      const key = typeof body?.key === "string" ? body.key.trim() : "";
+      if (!key) return json({ ok: false, error: { code: ERROR_CODES.VALIDATE, message: "缺少配置键（key），无法保存设置" } });
+      const entry = await resolveBodyEntry(body, false);
+      if (!entry) return json({ ok: false, error: { code: ERROR_CODES.VALIDATE, message: MISSING_WORKSPACE_HINT } });
+      const result = setConfigValue(entry.store, { key, value: body?.value, confirm: body?.confirm === true });
+      appendRuntimeLog({ ts: new Date().toISOString(), level: "info", scope: "route", event: "settings-set", detail: JSON.stringify({ key, value: result.value }) });
+      return json({ ok: true, value: { key: result.key, value: result.value, config: entry.store.config } });
+    } catch (error) {
+      return json({ ok: false, error: { code: error?.code ?? ERROR_CODES.STORE, message: error?.message ?? "设置保存失败" } });
     }
   };
 
@@ -2220,6 +2237,15 @@ function registerUiRoute(sctx, service) {
         }),
         "continue-learning: idea status route",
       );
+      const settingsRoute = scope.effect(
+        () => connection.fetch.register({
+          path: "/api/continue-learning/settings-set",
+          methods: ["POST"],
+          requestBody: "buffered",
+          fetch: withRouteLog("settings-set", settingsHandler),
+        }),
+        "continue-learning: settings route",
+      );
       const pageDetailRoute = scope.effect(
         () => connection.fetch.register({
           path: "/api/continue-learning/page-detail",
@@ -2254,6 +2280,7 @@ function registerUiRoute(sctx, service) {
         themeRoute?.();
         logExportRoute?.();
         backgroundRoute?.();
+        settingsRoute?.();
         toggleRoute?.();
         ideaStatusRoute?.();
         pageDetailRoute?.();

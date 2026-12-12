@@ -7,7 +7,8 @@
 
 ## [Unreleased]
 
-暂无。
+### 变更
+- 「工作区设置」不再只读：面板内可直接改「一天开始于 / 每日上限 / 每天新卡 / 提示模式 / 提醒 / 页面写入学习目录」，打开只读需二次确认；写入走新路由 `/api/continue-learning/settings-set`，与 `cl_settings_set` 共用 `setConfigValue` 校验。
 
 ## [0.4.5] - 2026-12-11
 

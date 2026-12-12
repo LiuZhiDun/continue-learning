@@ -121,6 +121,15 @@ test("工作台视图先声明 state 再使用（D41）", () => {
   assert.ok(use > decl, "fullView 判断必须放在 data 声明之后，否则视图页签会白屏");
 });
 
+test("工作区设置可在面板内直接修改（settings-set 路由 + 数字输入）", () => {
+  const client = fs.readFileSync(path.join(here, "..", "client.js"), "utf8");
+  const host = fs.readFileSync(path.join(here, "..", "src", "hosts", "dsh", "index.mjs"), "utf8");
+  assert.match(client, /\/api\/continue-learning\/settings-set/);
+  assert.match(client, /className: "cl-num"/);
+  assert.match(host, /path: "\/api\/continue-learning\/settings-set"/);
+  assert.match(host, /setConfigValue\(entry\.store, \{ key/);
+});
+
 test("工具错误统一补「为什么/怎么办」提示表", () => {
   assert.ok(source.includes("ERROR_HINTS"), "缺少错误提示表");
   for (const code of ["E_VALIDATE", "E_NOT_FOUND", "E_STATE", "E_CONFLICT", "E_READ_ONLY", "E_STORE", "E_LIMIT", "E_INTERNAL"]) {
