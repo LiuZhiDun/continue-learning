@@ -1048,6 +1048,41 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
       );
     }
 
+    // 「能力」屏：分「你会用到 / 你可能会用到」两档，每项一句「什么时候用」。
+    const CAP_ITEMS = [
+      ["core", "今日安排", "每天开场先看到期和额度", "看一下今天的安排"],
+      ["core", "开一轮", "按模式出卡（轻 3 / 标准 8 / 深聊 1）", "开始学习，今天过 5 张"],
+      ["core", "记判定", "我按你的回答判，你也可以直接定档", "这次按「有点卡」记"],
+      ["core", "收尾", "一天结束，留下次的第一件事", "今天先到这里，帮我收个尾"],
+      ["core", "沉淀成页", "把一段理解变成知识页草稿", "把刚才这段沉淀成知识页"],
+      ["core", "建卡", "把容易忘的点做成可复习的卡", "把刚才这段整理成 3 张卡"],
+      ["core", "错题", "看自己总卡在哪，不显示分数", "我总在哪些地方卡住"],
+      ["core", "工作区设置", "每天新卡、提示模式、只读都在面板里改", ""],
+      ["extra", "设目标 / 开课诊断 / 学习路径", "换主题、换节奏时用", "帮我重新排一下学习路径"],
+      ["extra", "阶段回顾 / 周报 / 趋势", "每两周看一次节奏，别天天算", "这阵子学得怎么样"],
+      ["extra", "串讲", "把 3–5 张卡串成一条线再复述", "帮我串讲 3 张关联的卡"],
+      ["extra", "改期 / 跳过 / 重出", "今天学不动，把卡推后不惩罚", "把这 3 张卡推到明天"],
+      ["extra", "知识页", "一页一个概念，发布前你确认", "列一下知识页"],
+      ["extra", "页面合并 / 健康 / 图谱", "整理知识库时用", "检查一下知识库健康"],
+      ["extra", "增量阅读", "边读边记，先落草稿", "记一段阅读摘录"],
+      ["extra", "想法板", "先记下假设，后面标已证实/已证伪", "记一条想法"],
+      ["extra", "导出 / 导入", "换机器或备份，状态可重放", "把学习数据导出"],
+      ["extra", "来源检查 / 参数拟合", "维护用：来源失效、复习参数", "检查一下卡片来源还在不在"],
+      ["extra", "代码地图 / Obsidian 导入", "学代码仓或把闪卡搬进来", "梳理一下这个代码仓的结构"],
+    ];
+
+    // 每屏底部的「还能做什么」：只说这里能立刻做的事，点一下放进输入框。
+    const SCREEN_HINTS = {
+      today: [["换模式", "今天轻一点，只出 3 张"], ["看目标", "看一下我的目标和进度"]],
+      review: [["跳过这张", "跳过这张，下一张"], ["重出一张", "这张重出一次"], ["改期", "把这 2 张卡推到明天"]],
+      pages: [["知识健康", "检查一下知识库健康"], ["图谱", "出一张知识图谱"], ["导出", "把页面导出成 Markdown"]],
+      ideas: [["标已证实", "把这条想法标成已证实"], ["标已证伪", "把这条想法标成已证伪"]],
+      errors: [["看周报", "这周过得怎么样"], ["练弱项", "按我的弱项出 5 张"]],
+      trends: [["看错题", "我总在哪些地方卡住"], ["阶段回顾", "这阵子学得怎么样"]],
+      finish: [["阶段回顾", "这阵子学得怎么样"], ["沉淀一句", "把今天最值得记住的一件事沉淀成页"]],
+      settings: [["导出数据", "把学习数据导出"], ["只读模式", "开启只读模式"]],
+    };
+
     // 能力一览：把 40 个工具按「学习闭环 / 卡片 / 沉淀 / 页面 / 数据」分组，
     // 点一项只把一句话放进输入框，真正的动作仍由 agent 调工具完成。
     const CAP_GROUPS = [
@@ -1182,6 +1217,35 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
               }, t(item[0])))),
           )),
         ),
+      );
+    }
+
+    function ScreenHint({ screen, onCopy }) {
+      const items = SCREEN_HINTS[screen];
+      if (!items) return null;
+      return h("div", { className: "cl-faint", style: { fontSize: 11.5, marginTop: 10, display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" } },
+        t("还能："),
+        items.map((item) => h("button", { key: item[0], className: "cl-link", onClick: () => onCopy(item[1], "hint") }, t(item[0]))));
+    }
+
+    function ScreenCap({ onCopy, onFill, onChat }) {
+      const block = (tier, title, desc) => h(
+        Card,
+        { quiet: true },
+        Kicker({ children: t(title) }),
+        h("div", { className: "cl-faint", style: { fontSize: 11.5, margin: "2px 0 8px" } }, t(desc)),
+        h("div", { style: { display: "flex", flexDirection: "column", gap: 6 } },
+          CAP_ITEMS.filter((item) => item[0] === tier).map((item) => h("div", { key: item[1], style: { display: "flex", gap: 10, alignItems: "baseline", flexWrap: "wrap" } },
+            h("span", { style: { fontSize: 12.5, fontWeight: 600, minWidth: 120 } }, t(item[1])),
+            h("span", { className: "cl-faint", style: { fontSize: 11.5, flex: 1, minWidth: 160 } }, t(item[2])),
+            item[3] ? h("button", { className: "cl-link", onClick: () => onCopy(item[3], "cap") }, t("放进输入框")) : null))),
+      );
+      return h("div", null,
+        h("div", { className: "cl-faint", style: { fontSize: 12, marginBottom: 8 } },
+          t("这个插件真正在用的能力就这些；没在列表里的，多半是我临时讲的，不算功能。")),
+        block("core", "你会用到", "每天都会碰到的六件事"),
+        h("div", { style: { height: 10 } }),
+        block("extra", "你可能会用到", "换主题、整理知识、维护数据时用"),
       );
     }
 
@@ -1406,6 +1470,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
       ["errors", "错题", "alert"],
       ["trends", "趋势", "chart"],
       ["finish", "收尾", "flag"],
+      ["cap", "能力", "spark"],
       ["settings", "工作区设置", "sliders"],
     ];
 
@@ -2499,7 +2564,10 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
                   ? h(
                       "div",
                       null,
-                      screen === "start" ? h(ScreenStart, { data, onCopy, onFill: goChat, onChat: () => goChat(t("开始学习")) }) : (screen === "today" ? h(ScreenToday, { data, onCopy, onFill: goChat, onChat: () => goChat(t("开始学习")) }) : null),
+                      screen === "start" ? h(ScreenStart, { data, onCopy, onFill: goChat, onChat: () => goChat(t("开始学习")) })
+                          : screen === "cap" ? h(ScreenCap, { onCopy, onFill: goChat, onChat: () => goChat(t("开始学习")) })
+                          : (screen === "today" ? h(ScreenToday, { data, onCopy, onFill: goChat, onChat: () => goChat(t("开始学习")) }) : null),
+                        screen === "cap" ? null : h(ScreenHint, { screen, onCopy: (text) => onCopy(text, "hint") }),
                       screen === "review" ? h(ScreenReview, { data, onCopy, onFill: goChat }) : null,
                       screen === "pages" ? h(ScreenPages, { data, onCopy, onReload: () => load(""), onToast: (msg) => { setToast(msg); setTimeout(() => setToast(""), 3000); } }) : null,
                       screen === "ideas" ? h(ScreenIdeas, { data, onCopy, onFill: goChat, onReload: () => load(""), onToast: (msg) => { setToast(msg); setTimeout(() => setToast(""), 2500); } }) : null,
