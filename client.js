@@ -600,6 +600,7 @@ window.__ModuleLoader__.load({
       /* 会话顶部 tab 里占满整块会话区（与 对话/编队 等原生视图一致）。 */
       .cl-wb-wide { height: 100%; }
       body[data-cl-view="1"] [data-composer-seat] { display: none !important; }
+      body[data-cl-view="1"] [data-cl-hide-composer] { display: none !important; }
       body[data-cl-view="1"] [data-conversation-scroll] { padding-bottom: 0 !important; }
       body[data-cl-view="1"] .cl-wb { min-height: 100%; }
       .cl-wb-wide .cl-main { padding: 26px 38px 48px; }
@@ -1921,7 +1922,21 @@ window.__ModuleLoader__.load({
       useEffect(() => {
         if (!fullView) return undefined;
         document.body.setAttribute("data-cl-view", "1");
-        return () => document.body.removeAttribute("data-cl-view");
+        // 全屏工作台是一整页：把宿主输入框整块收起（座位只隐藏自己，卡片还在）
+        const marked = [];
+        let node = document.querySelector("[data-composer-card]");
+        for (let depth = 0; depth < 3 && node; depth += 1) {
+          const parent = node.parentElement;
+          if (!parent || parent === document.body) break;
+          if (parent.querySelector("[data-conversation-scroll]")) break;
+          parent.setAttribute("data-cl-hide-composer", "1");
+          marked.push(parent);
+          node = parent;
+        }
+        return () => {
+          document.body.removeAttribute("data-cl-view");
+          for (const el of marked) el.removeAttribute("data-cl-hide-composer");
+        };
       }, [fullView]);
       useEffect(() => {
         const next = data?.ui?.language;

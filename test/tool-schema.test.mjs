@@ -101,6 +101,8 @@ test("页面详情等路由在会话 cwd 缺失时按 sessionId 反查（D17）"
 test("会话视图占满时收起输入框座位（D20）", () => {
   const src = fs.readFileSync(path.join(here, "..", "client.js"), "utf8");
   assert.match(src, /body\[data-cl-view="1"\] \[data-composer-seat\] \{ display: none !important; \}/);
+  assert.match(src, /body\[data-cl-view="1"\] \[data-cl-hide-composer\] \{ display: none !important; \}/);
+  assert.match(src, /\[data-cl-hide-composer\]/);
   assert.match(src, /variant: "view"/);
 });
 
