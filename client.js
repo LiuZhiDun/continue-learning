@@ -912,7 +912,7 @@ window.__ModuleLoader__.load({
       );
     }
 
-    function ScreenToday({ data, onCopy, onChat }) {
+    function ScreenToday({ data, onCopy, onFill, onChat }) {
       const due = data.queue?.due ?? { total: 0, overdue: 0 };
       const goal = data.goal;
       const progress = goal
@@ -976,7 +976,7 @@ window.__ModuleLoader__.load({
                   ["有点基础", "some", "先帮我诊断一下：我有点基础，跳过入门"],
                   ["直接验证", "solid", "先帮我诊断一下：我已经会一些，想直接测"],
                 ].map(([label, phase, text]) =>
-                  h(Btn, { key: phase, size: "sm", variant: phase === "beginner" ? "primary" : "ghost", onClick: () => onCopy(t("{0}。我想学：", [text]), "wizard") }, t(label)))),
+                  h(Btn, { key: phase, size: "sm", variant: phase === "beginner" ? "primary" : "ghost", onClick: () => onFill(t("{0}。我想学：", [text])) }, t(label)))),
               h("div", { className: "cl-faint", style: { marginTop: 8, fontSize: 11.5 } },
                 t("选完把指令粘贴给 agent，它会用 cl_diagnose 给出一条路径。")),
             )
@@ -1004,7 +1004,7 @@ window.__ModuleLoader__.load({
                     }),
                     h("span", { style: { flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, node.title),
                     node.status === "active" && node.id === data.plan.activeNode?.id
-                      ? h(Btn, { size: "sm", onClick: () => onCopy(t("开始学习，先学「{0}」这一单元", [node.title]), "node") }, t("开始"))
+                      ? h(Btn, { size: "sm", onClick: () => onFill(t("开始学习，先学「{0}」这一单元", [node.title])) }, t("开始"))
                       : null)),
               ),
               h("div", { className: "cl-faint", style: { marginTop: 8, fontSize: 11.5 } },
@@ -2328,7 +2328,7 @@ window.__ModuleLoader__.load({
                   ? h(
                       "div",
                       null,
-                      screen === "today" ? h(ScreenToday, { data, onCopy, onChat: () => goChat(t("开始学习")) }) : null,
+                      screen === "today" ? h(ScreenToday, { data, onCopy, onFill: goChat, onChat: () => goChat(t("开始学习")) }) : null,
                       screen === "review" ? h(ScreenReview, { data, onCopy, onFill: goChat }) : null,
                       screen === "pages" ? h(ScreenPages, { data, onCopy, onReload: () => load(""), onToast: (msg) => { setToast(msg); setTimeout(() => setToast(""), 3000); } }) : null,
                       screen === "ideas" ? h(ScreenIdeas, { data, onCopy, onFill: goChat, onReload: () => load(""), onToast: (msg) => { setToast(msg); setTimeout(() => setToast(""), 2500); } }) : null,

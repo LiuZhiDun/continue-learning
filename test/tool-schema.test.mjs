@@ -87,11 +87,27 @@ test("预填提示词的按钮统一走一个入口（D52/D53）", () => {
     "帮我把刚才这段记成一条想法",
     "把这段整理成一页知识页草稿",
   ];
+// 带模板参数的推测按钮也要走 onFill
+  assert.ok(src.includes('onFill(t("{0}。我想学：", [text]))'), "起点三选一应预填");
+  assert.ok(src.includes('onFill(t("开始学习，先学「{0}」这一单元", [node.title]))'), "单元「开始」应预填");
   for (const text of promptButtons) {
     const fill = `onFill(t("${text}"))`;
     const copy = `onCopy(t("${text}")`;
     assert.ok(src.includes(fill), `按钮「${text}」应走 onFill 预填`);
     assert.ok(!src.includes(copy), `按钮「${text}」不应再复制`);
+  }
+});
+
+test("用 onFill 的组件必须真正接到 onFill（D53 回归）", () => {
+  const src = fs.readFileSync(new URL("../client.js", import.meta.url), "utf8");
+  const users = ["ScreenToday", "ScreenReview", "ScreenFinish", "ScreenIdeas"];
+  for (const name of users) {
+    const sig = src.match(new RegExp("function " + name + "\\(\\{([^}]*)\\}\\)"));
+    assert.ok(sig, name + " 组件签名缺失");
+    assert.ok(/onFill/.test(sig[1]), name + " 签名里缺少 onFill（按钮会 ReferenceError）");
+    const usage = src.match(new RegExp("h\\(" + name + ",\\s*\\{([^}]*)\\}"));
+    assert.ok(usage, name + " 渲染处缺失");
+    assert.ok(/onFill:\s*goChat/.test(usage[1]), name + " 渲染处没传 onFill");
   }
 });
 

@@ -8,6 +8,7 @@
 ## [Unreleased]
 
 ### 修复
+- 补齐漏接的预填按钮（D53）：`ScreenToday` 未接收 `onFill`（「今天先不学」点了会报错）、起点三选一与计划单元「开始」仍在走复制；现在全部走 `onFill` 预填，并加组件级守卫测试（用到 `onFill` 的组件必须声明并传入）。
 - 预填成功后统一给「已放进输入框，检查后发送即可」的提示；找不到输入框时兜底复制并提示（D53）。
 - 预填提示词的按钮统一走一个入口（D53）：`回到对话开始/打开对话开始`、`今天先不学`、`帮我串起来讲`、`记一条想法`、`沉淀成知识页`、`让 agent 带我收尾`、`阶段回顾`、`看看这一周` 都走 `prefillComposer`（官方 `inputActions.insertText` → `setDraft` → Lexical contenteditable 兜底），不再各写一套、也不再悄悄退化成复制。
 - 槽位 `conversation.input.overlay` 注册引用了未定义的 `rememberComposerActions`，输入框未挂载时捕获不到 `inputActions`；已补齐，并在会话视图槽位里同时捕获。
