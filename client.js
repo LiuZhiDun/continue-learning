@@ -966,7 +966,8 @@ window.__ModuleLoader__.load({
       );
     }
 
-    const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), solid: t("先验证") };
+    const RATING_TEXT_4 = ["没想起来", "没想起来", "有点卡", "想起来了", "太熟了", "太熟了"];
+const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), solid: t("先验证") };
 
     function ScreenToday({ data, onCopy, onFill, onChat }) {
       const due = data.queue?.due ?? { total: 0, overdue: 0 };
@@ -1017,7 +1018,7 @@ window.__ModuleLoader__.load({
                       h("div", { style: { display: "flex", gap: 8, alignItems: "baseline" } },
                         h("span", { className: "cl-mono cl-faint", style: { fontSize: 11, flex: "none" } }, String(index + 1).padStart(2, "0")),
                         h("span", { style: { fontSize: 12.5 } }, item.front),
-                        h(Chip, { tone: "good" }, t("已过")))))),
+                        h(Chip, { tone: (item.rating ?? 0) <= 2 ? "muted" : "good" }, t(RATING_TEXT_4[item.rating ?? 3] ?? "已过")))))),
                 (data.today?.cards ?? []).length > 5
                   ? h("div", { className: "cl-faint", style: { fontSize: 11.5, marginTop: 4 } }, t("还有 {0} 张", [(data.today?.cards ?? []).length - 5]))
                   : null)
