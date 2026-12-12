@@ -87,6 +87,12 @@ test("学习目录允许绝对路径与分隔符（D51）", async () => {
   assert.equal(store.config.project.artifactsDir, "E:\\projects\\AgentKnowledgesTestCL\\my-learning");
   setConfigValue(store, { key: "project.artifactsDir", value: "" });
   assert.equal(store.config.project.artifactsDir, null);
+  // D79：相对路径会落到进程 cwd，必须拒绝（面板与工具同一口径）。
+  assert.throws(
+    () => setConfigValue(store, { key: "project.artifactsDir", value: "relative/dir" }),
+    (error) => error?.code === "E_VALIDATE",
+  );
+  assert.equal(store.config.project.artifactsDir, null);
 });
 
 test("学习目录拒绝 .. 穿越段（D51）", async () => {

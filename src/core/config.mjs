@@ -370,7 +370,12 @@ export function setConfigValue(store, { key, value, confirm = false }) {
   } else if (key === "project.artifacts") {
     next.project = { ...next.project, artifacts: parsed };
   } else if (key === "project.artifactsDir") {
-    next.project = { ...next.project, artifactsDir: parsed === null || parsed === "" ? null : String(parsed).trim() };
+    const raw = parsed === null || parsed === "" ? null : String(parsed).trim();
+    // 学习目录必须是绝对路径：相对路径会落到进程 cwd，和面板显示的位置对不上。
+    if (raw !== null && !path.isAbsolute(raw) && !path.win32.isAbsolute(raw)) {
+      fail(ERROR_CODES.VALIDATE, "project.artifactsDir 必须是绝对路径（例如 D:\\notes\\learning 或 /home/you/learning）");
+    }
+    next.project = { ...next.project, artifactsDir: raw };
   } else if (key === "reminder.enabled") {
     next.reminder = { ...next.reminder, enabled: parsed };
   } else if (key.startsWith("ui.")) {
