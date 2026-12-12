@@ -72,7 +72,11 @@ const EN = {
   "全部经由对话修改": "All changes go through chat",
   "关": "Off",
   "其中 {0} 张逾期，不催，回来就好。": "{0} overdue — no rush; just come back when you can.",
-  "到期": "Due",
+  "该复习的卡": "To review",
+  "排期在今天或更早": "Scheduled today or earlier",
+  "到期 = 排期时间到了的卡（含逾期）；新卡在下面单独列，不算到期。": "Due means its scheduled review time has arrived (overdue included). New cards are listed separately and are not due.",
+  "{0} 张该复习": "{0} to review",
+  "今天没有该复习的卡": "Nothing to review today",
   "刷新": "Refresh",
   "只读": "Read-only",
   "可建": "Can create",
@@ -984,7 +988,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
           h("div", { className: "cl-kicker" }, "today"),
           h("div", { className: "cl-brand", style: { gap: 14, marginTop: 6 } },
             h("div", { style: { minWidth: 0 } },
-              h("div", { className: "cl-h1", style: { fontSize: 26 } }, due.total > 0 ? t("{0} 张到期", [due.total]) : t("今天没有到期的卡")),
+              h("div", { className: "cl-h1", style: { fontSize: 26 } }, due.total > 0 ? t("{0} 张该复习", [due.total]) : t("今天没有该复习的卡")),
               h("div", { className: "cl-muted", style: { marginTop: 4 } },
                 due.overdue > 0 ? t("其中 {0} 张逾期，不催，回来就好。", [due.overdue]) : t("按自己的节奏来，三五张就够。要调整目标或路径，去「启动」。"))),
             h("div", { style: { marginLeft: "auto", textAlign: "right", flex: "none" } },
@@ -992,7 +996,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
               h("div", { className: "cl-mono", style: { fontSize: 22, fontWeight: 700 } }, String(data.today?.reviews ?? 0)),
               h("div", { style: { fontSize: 11, color: "var(--cl-faint)" } }, t("次")))),
           h("div", { className: "cl-stat-row", style: { marginTop: 14 } },
-            h(Stat, { label: t("到期"), value: due.total, hint: due.overdue ? t("{0} 逾期", [due.overdue]) : t("今日") }),
+            h(Stat, { label: t("该复习的卡"), value: due.total, hint: due.overdue ? t("{0} 逾期", [due.overdue]) : t("排期在今天或更早") }),
             h(Stat, { label: t("新卡额度"), value: data.queue?.newQuotaLeft ?? 0, hint: t("可建") }),
             h(Stat, { label: t("今日复习"), value: data.today?.reviews ?? 0, hint: t("次") })),
           (data.queue?.cards ?? []).length
@@ -1231,6 +1235,8 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
             cards.length ? t("今天先过这些（{0}）", [cards.length]) : t("没有待复习的卡")),
           h("div", { className: "cl-faint", style: { fontSize: 11.5, margin: "4px 0 8px" } },
             t("在对话里一张张来；先自己想，再看判据。")),
+          h("div", { className: "cl-faint", style: { fontSize: 11.5, margin: "0 0 6px" } },
+            t("到期 = 排期时间到了的卡（含逾期）；新卡在下面单独列，不算到期。")),
           (() => {
             const stages = data.stages ?? null;
             const groups = stages
