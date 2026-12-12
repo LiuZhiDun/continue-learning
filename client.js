@@ -986,7 +986,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
             h("div", { style: { minWidth: 0 } },
               h("div", { className: "cl-h1", style: { fontSize: 26 } }, due.total > 0 ? t("{0} 张到期", [due.total]) : t("今天没有到期的卡")),
               h("div", { className: "cl-muted", style: { marginTop: 4 } },
-                due.overdue > 0 ? t("其中 {0} 张逾期，不催，回来就好。", [due.overdue]) : t("按自己的节奏来，三五张就够。"))),
+                due.overdue > 0 ? t("其中 {0} 张逾期，不催，回来就好。", [due.overdue]) : t("按自己的节奏来，三五张就够。要调整目标或路径，去「开工」。"))),
             h("div", { style: { marginLeft: "auto", textAlign: "right", flex: "none" } },
               h("div", { style: { fontSize: 11, color: "var(--cl-muted)" } }, t("今日已过")),
               h("div", { className: "cl-mono", style: { fontSize: 22, fontWeight: 700 } }, String(data.today?.reviews ?? 0)),
@@ -1034,6 +1034,30 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
                 h("span", { className: "cl-faint", style: { marginLeft: "auto" } }, data.todayPlan.reason ?? ""))
             : null,
         ),
+        h(
+          Card,
+          { quiet: true },
+          h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "baseline" } },
+            h(Kicker, null, t("知识页")),
+            h("span", { className: "cl-faint", style: { fontSize: 11 } }, t("{0} 页", [(data.pages ?? []).length]))),
+          (data.pages ?? []).length === 0
+            ? h("div", { className: "cl-faint", style: { fontSize: 12, marginTop: 6 } }, t("还没有已发布的页面。让 agent 整理一段内容时会起草。"))
+            : h("ul", { className: "cl-list", style: { marginTop: 4 } },
+                (data.pages ?? []).slice(0, 4).map((page) => h("li", { key: page.slug, style: { fontSize: 12.5 } }, page.title))),
+        ),
+      );
+    }
+
+    function ScreenStart({ data, onCopy, onFill, onChat }) {
+      const goal = data.goal;
+      const progress = goal
+        ? Math.min(1, (goal.doneThisWeek ?? 0) / Math.max(1, (goal.doneThisWeek ?? 0) + (goal.dueInScope ?? 0)))
+        : 0;
+      return h(
+        "div",
+        null,
+        h("div", { className: "cl-faint", style: { fontSize: 12, marginBottom: 8 } },
+          t("开工前看一眼：目标、路径、今天从哪开始。")),
         goal
           ? h(
               Card,
@@ -1127,17 +1151,6 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
           h("div", { style: { marginTop: 8 } },
             h(Btn, { variant: "ghost", onClick: () => onFill(t("今天先不学，帮我推到明天")) }, t("今天先不学"))),
           h("div", { className: "cl-faint", style: { fontSize: 11, marginTop: 6 } }, t("评分由 agent 按你的回答判定；想自己定档，直接说「没想起来 / 有点卡 / 想起来了 / 太熟了」。")),
-        ),
-        h(
-          Card,
-          { quiet: true },
-          h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "baseline" } },
-            h(Kicker, null, t("知识页")),
-            h("span", { className: "cl-faint", style: { fontSize: 11 } }, t("{0} 页", [(data.pages ?? []).length]))),
-          (data.pages ?? []).length === 0
-            ? h("div", { className: "cl-faint", style: { fontSize: 12, marginTop: 6 } }, t("还没有已发布的页面。让 agent 整理一段内容时会起草。"))
-            : h("ul", { className: "cl-list", style: { marginTop: 4 } },
-                (data.pages ?? []).slice(0, 4).map((page) => h("li", { key: page.slug, style: { fontSize: 12.5 } }, page.title))),
         ),
       );
     }
@@ -1355,6 +1368,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
 
 
     const WB_NAV = [
+      ["start", "开工", "arrow"],
       ["today", "今日", "sun"],
       ["review", "待复习", "layers"],
       ["pages", "知识页", "book"],
@@ -2455,7 +2469,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
                   ? h(
                       "div",
                       null,
-                      screen === "today" ? h(ScreenToday, { data, onCopy, onFill: goChat, onChat: () => goChat(t("开始学习")) }) : null,
+                      screen === "start" ? h(ScreenStart, { data, onCopy, onFill: goChat, onChat: () => goChat(t("开始学习")) }) : (screen === "today" ? h(ScreenToday, { data, onCopy, onFill: goChat, onChat: () => goChat(t("开始学习")) }) : null),
                       screen === "review" ? h(ScreenReview, { data, onCopy, onFill: goChat }) : null,
                       screen === "pages" ? h(ScreenPages, { data, onCopy, onReload: () => load(""), onToast: (msg) => { setToast(msg); setTimeout(() => setToast(""), 3000); } }) : null,
                       screen === "ideas" ? h(ScreenIdeas, { data, onCopy, onFill: goChat, onReload: () => load(""), onToast: (msg) => { setToast(msg); setTimeout(() => setToast(""), 2500); } }) : null,
