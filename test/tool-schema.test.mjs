@@ -190,3 +190,10 @@ test("知识页面板只读且侧栏可收起（D22）", () => {
   assert.doesNotMatch(client, /function EditorOverlay\(/, "旧浮层组件应已移除");
   assert.doesNotMatch(client, /\.cl-page-editor \{/, "面板内编辑样式应已移除");
 });
+
+test("图谱卡片围栏完整、提醒没截止时不显示问号（D43/D44）", () => {
+  assert.match(source, /const fence = "```";/);
+  assert.match(source, /未设截止/);
+  assert.ok(!/还剩 \$\{value\.goal\.daysLeft \?\? "\?"\} 天/.test(source));
+});
+

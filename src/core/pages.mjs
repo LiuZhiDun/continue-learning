@@ -96,13 +96,13 @@ export function draftPage(store, input) {
   const body = assertText(input.body, "body", MAX_BODY);
   const kind = input.kind ?? "concept";
   if (!PAGE_KINDS.includes(kind)) fail(ERROR_CODES.VALIDATE, `kind 只能是 ${PAGE_KINDS.join("/")}`);
-  const project = input.project ?? null;
-  if (project !== null && typeof project !== "string") fail(ERROR_CODES.VALIDATE, "project 必须是字符串或 null");
-
   const published = store.publishedPages;
   const id = input.id ?? crypto.randomUUID();
   const previous =
     published.get(id) ?? store.draftPages.get(id) ?? store.rejectedPages.get(id) ?? null;
+  // 修订已有页面时省略 project 表示「沿用原项目」，不能冲成 null（D46）。
+  const project = input.project !== undefined ? input.project : previous?.project ?? null;
+  if (project !== null && typeof project !== "string") fail(ERROR_CODES.VALIDATE, "project 必须是字符串或 null");
   if (input.id && !previous && !published.has(id)) {
     fail(ERROR_CODES.NOT_FOUND, `页面不存在：${id}（新页面不要传 id）`);
   }

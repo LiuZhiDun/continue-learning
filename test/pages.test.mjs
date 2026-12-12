@@ -128,3 +128,15 @@ test("findPageByContent：同项目同标题同正文可定位（cl_capture 幂�
   assert.equal(findPageByContent(store, { project: "p1", title: "X", body: "同一段" }).id, a.id);
   assert.equal(findPageByContent(store, { project: "p2", title: "X", body: "同一段" }), null);
 });
+
+test("修订已有页面时省略 project 不会把项目冲成 null（D46）", async () => {
+  const { store } = await tempStore();
+  const created = draftPage(store, { title: "r46", body: "一", project: "proj-a" });
+  const revised = draftPage(store, { id: created.id, title: "r46", body: "二" });
+  assert.equal(revised.project, "proj-a");
+  assert.equal(getPage(store, { id: created.id }).project, "proj-a");
+  reviewPage(store, { id: created.id, action: "publish", confirm: true });
+  const published = listPages(store, { project: "proj-a" }).items[0];
+  assert.equal(published.project, "proj-a");
+});
+

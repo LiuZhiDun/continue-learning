@@ -211,7 +211,9 @@ function renderReminder(_args, value) {
   const parts = [];
   parts.push(`今天有 ${value.due} 张到期${value.overdue > 0 ? `（其中 ${value.overdue} 张逾期）` : ""}。`);
   if (value.newQuotaLeft > 0) parts.push(`新卡还能学 ${value.newQuotaLeft} 张。`);
-  if (value.goal) parts.push(`目标「${value.goal.title}」还剩 ${value.goal.daysLeft ?? "?"} 天。`);
+  if (value.goal) {
+    parts.push(value.goal.daysLeft != null ? `目标「${value.goal.title}」还剩 ${value.goal.daysLeft} 天。` : `目标「${value.goal.title}」未设截止。`);
+  }
   return [{ type: "text", text: parts.join(" ") }];
 }
 
@@ -256,7 +258,8 @@ function renderHealth(args, value) {
 
 /** 会话内卡片：图谱预览（M5）。 */
 function renderGraph(args, value) {
-  return text(`## 知识图谱\n共 ${value.nodes} 页（\`\`\`mermaid 代码见返回结果，可直接贴到支持 Mermaid 的地方）\`\`\`\n\n${value.mermaid}`);
+  const fence = "```";
+  return text(`## 知识图谱\n共 ${value.nodes} 页；下面是 Mermaid 代码，可贴到支持 Mermaid 的地方。\n\n${fence}mermaid\n${value.mermaid}\n${fence}`);
 }
 
 /** 会话内卡片：收尾摘要，不出现分数。 */
