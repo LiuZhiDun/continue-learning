@@ -87,7 +87,7 @@ function bindSessionProject(store, exec, project) {
   if (typeof sessionId !== "string" || sessionId === "") return;
   if (typeof project !== "string" || project.trim() === "") return;
   try {
-    store.bindScope({ sessionId, project: normalizeProject(project) });
+    store.bindScope({ sessionId, project: normalizeProject(project), dir: path.dirname(store.dir) });
   } catch {
     // 绑定失败不影响开课/建卡。
   }
@@ -1668,7 +1668,7 @@ function registerUiRoute(sctx, service) {
       if (!sessionId) return null;
       for (const entry of service.stores().values()) {
         try {
-          if (entry.store.scopeProject(sessionId)) return path.resolve(entry.cwd ?? entry.store?.dir ?? "");
+          if (entry.store.scopeProject(sessionId, entry.cwd)) return path.resolve(entry.cwd ?? entry.store?.dir ?? "");
         } catch {
           /* 单个目录读失败不影响其它候选 */
         }
@@ -1680,7 +1680,7 @@ function registerUiRoute(sctx, service) {
           if (meta?.enabled !== true) continue;
           try {
             const entry = await service.readyWithCwd(dir, { init: false });
-            if (entry && entry.store.scopeProject(sessionId)) return path.resolve(entry.cwd ?? entry.store?.dir ?? dir);
+            if (entry && entry.store.scopeProject(sessionId, entry.cwd ?? dir)) return path.resolve(entry.cwd ?? entry.store?.dir ?? dir);
           } catch {
             /* 单个工作区读不到不影响其它候选 */
           }
@@ -1792,7 +1792,7 @@ function registerUiRoute(sctx, service) {
         ? normalizeProject(body.project.trim())
         : null;
       const bound = typeof body?.sessionId === "string" && body.sessionId !== ""
-        ? store.scopeProject(body.sessionId)
+        ? store.scopeProject(body.sessionId, workspaceView?.dir)
         : null;
       const cwdBase = typeof body?.cwd === "string" && body.cwd.trim() !== ""
         ? normalizeProject(path.basename(body.cwd.trim().replace(/[\\/]+$/, "")))

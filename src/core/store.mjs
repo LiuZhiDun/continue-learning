@@ -113,26 +113,36 @@ export class Store {
    * 记录「会话 → 项目」绑定（M3 起）：侧栏按会话解析展示哪个项目。
    * 同会话重复绑定只在项目变化时追加；失败不影响主流程（调用方自行降级）。
    */
-  bindScope({ sessionId, project }) {
+  bindScope({ sessionId, project, dir = null }) {
     if (typeof sessionId !== "string" || sessionId === "") {
       fail(ERROR_CODES.VALIDATE, "sessionId 必须是非空字符串");
     }
     if (typeof project !== "string" || project === "") {
       fail(ERROR_CODES.VALIDATE, "project 必须是非空字符串");
     }
-    if (this.scopes.get(sessionId) === project) return;
-    this.scopes.set(sessionId, project);
+    const workspaceDir = typeof dir === "string" && dir !== "" ? path.resolve(dir) : path.dirname(this.dir);
+    const current = this.scopes.get(sessionId);
+    if (current && current.project === project && current.dir === workspaceDir) return;
+    this.scopes.set(sessionId, { project, dir: workspaceDir });
     this.#appendLine(this.scopePath, {
       v: SCHEMA_VERSION,
       type: "scope_bound",
       at: localIso(this.now()),
-      data: { sessionId, project },
+      data: { sessionId, project, dir: workspaceDir },
     });
   }
 
-  /** 会话最近一次绑定的项目；无绑定返回 null。 */
-  scopeProject(sessionId) {
-    return typeof sessionId === "string" && sessionId !== "" ? (this.scopes.get(sessionId) ?? null) : null;
+  /**
+   * 会话在本工作区内绑定的项目；无绑定或绑定来自别的工作区时返回 null（D48）。
+   * 跨工作区不沿用：不同工作区的状态目录互相独立，绑了别的工作区目录的会话不该在这里显示成它的项目。
+   */
+  scopeProject(sessionId, dir = null) {
+    if (typeof sessionId !== "string" || sessionId === "") return null;
+    const entry = this.scopes.get(sessionId);
+    if (!entry) return null;
+    const workspaceDir = typeof dir === "string" && dir !== "" ? path.resolve(dir) : path.dirname(this.dir);
+    if (!entry.dir || entry.dir !== workspaceDir) return null;
+    return entry.project ?? null;
   }
 
   get workspacePath() {
@@ -198,7 +208,7 @@ export class Store {
 
   /** 最近一次被绑定的项目（用于侧栏回退）。 */
   recentProject() {
-    const entries = [...this.scopes.entries()];
+    const entries = [...this.scopes.entries()].map(([sessionId, value]) => [sessionId, typeof value === "string" ? value : value?.project]);
     return entries.length === 0 ? null : entries[entries.length - 1][1];
   }
 
@@ -283,8 +293,8 @@ export class Store {
   #replayScopes() {
     for (const event of this.#readJsonl(this.scopePath)) {
       if (event?.type !== "scope_bound") continue;
-      const { sessionId, project } = event.data ?? {};
-      if (typeof sessionId === "string" && typeof project === "string") this.scopes.set(sessionId, project);
+      const { sessionId, project, dir } = event.data ?? {};
+      if (typeof sessionId === "string" && typeof project === "string") this.scopes.set(sessionId, { project, dir: typeof dir === "string" ? dir : null });
     }
   }
 

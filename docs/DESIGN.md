@@ -349,7 +349,7 @@ Page = 一篇可通读的主题页；是知识组织单元，不是课程、不�
 ├── page-revisions.jsonl   # 页面历史版本（标题/正文/时间，供修订 diff）
 ├── plan.json              # 学习计划：单元/关卡/activeNode（cl_plan 写）
 ├── ideas.jsonl            # 想法（假设/灵感，append-only）
-├── scope.jsonl            # 会话 → 项目绑定（M3 起；侧栏按会话展示用）
+├── scope.jsonl            # 会话 → 项目绑定（M3 起；侧栏按会话展示用；每条带工作区 dir，跨工作区不沿用）
 ├── workspaces.jsonl       # 项目 → 学习目录 + 源码目录（M3 起；学习产物与代码地图）
 ├── projects.json          # 项目注册表（M3）
 ├── learning_notes.md      # 教练笔记（人可读，agent 可读）
@@ -541,7 +541,7 @@ S' = S + (S'f - S)·(I/S) 或 S + (S'r - S)·(I/S)
 
 v1 实现前 8 个；M2 加设置/改期/列表/检索/导出/导入/拟合/来源检测；M3 加 5 个页面工具；M4/M5 加周摘要/错题视图/合并候选/页面导出/图谱/健康/阅读/代码地图/学习目录/Obsidian 导入；M6 加闭环与沉淀 8 个（`cl_goal`/`cl_today`/`cl_diagnose`/`cl_plan`/`cl_stage_review`/`cl_capture`/`cl_ideas`/`cl_loop_check`），合计 40 个。
 
-项目解析（M3 起）：工具参数省略 `project` 时，按「显式参数 → 本会话绑定（`scope.jsonl`）→ 工作区目录名 → `config.project.default`」解析；`cl_start_session` / `cl_add_cards` / `cl_review_queue` 会把「当前会话 → 项目」「项目 → 工作区目录」写入绑定。侧栏/会话视图请求 `/api/continue-learning/state` 时携带 `sessionId` 与 `cwd`，展示解析同上；无会话信息时回退「最近绑定」。绑定只影响默认值与展示，不替代显式参数——传了 `project` 一律以参数为准。改卡与删卡不新增工具，复用 `cl_add_cards` 的 `mode`；页面删除复用 `cl_page_review` 的 `delete`（写 tombstone）。工具只经插件持久化，不直接读写文件。
+项目解析（M3 起）：工具参数省略 `project` 时，按「显式参数 → 本会话绑定（`scope.jsonl`）→ 工作区目录名 → `config.project.default`」解析；`cl_start_session` / `cl_add_cards` / `cl_review_queue` 会把「当前会话 → 项目」「项目 → 工作区目录」写入绑定。侧栏/会话视图请求 `/api/continue-learning/state` 时携带 `sessionId` 与 `cwd`，展示解析同上；无会话信息时回退「最近绑定」。绑定记录里带工作区目录（`dir`），读取时按当前工作区过滤：换工作区后不沿用别的工作区的会话绑定；旧的无目录绑定视为失效（一次性重置，不再跨工作区冒充）。绑定只影响默认值与展示，不替代显式参数——传了 `project` 一律以参数为准。改卡与删卡不新增工具，复用 `cl_add_cards` 的 `mode`；页面删除复用 `cl_page_review` 的 `delete`（写 tombstone）。工具只经插件持久化，不直接读写文件。
 
 ### 7.2 参数与返回（摘要）
 
