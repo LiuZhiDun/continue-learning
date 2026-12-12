@@ -67,5 +67,7 @@ test("建卡时缺 criteria 或 self 来源会返回 warnings", async () => {
   const issues = warnings.flatMap((w) => w.issues ?? []);
   assert.ok(issues.some((w) => w.includes("criteria")));
   assert.ok(issues.some((w) => w.includes("self")));
-  assert.equal(warnings.length, 1);
+  // 第二张是 web 来源但没有 evidence —— 现在会多一条「外部来源缺证据」提醒。
+  assert.ok(issues.some((w) => w.includes("缺证据")));
+  assert.equal(warnings.length, 2);
 });

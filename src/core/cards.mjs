@@ -18,6 +18,33 @@ import { newId } from "./store.mjs";
 
 export const MAX_CARDS_PER_CALL = 10;
 
+/** 需要「外部事实」来源的 kind：这些来源必须有判据与引文，否则可靠性无从谈起。 */
+export const EXTERNAL_FACT_KINDS = ["web", "skill", "preset"];
+
+/** 证据强度三档：external-verified / external-unverified / self。 */
+export function evidenceTier(card) {
+  const kind = card?.source?.kind ?? "self";
+  if (kind === "self") return "self";
+  const evidence = card?.evidence ?? {};
+  const hasQuote = typeof evidence.quote === "string" && evidence.quote.trim() !== "";
+  const hasUrl = (typeof evidence.url === "string" && /^https?:\/\//i.test(evidence.url)) ||
+    (kind === "web" && /^https?:\/\//i.test(card?.source?.ref ?? ""));
+  return hasQuote && hasUrl ? "external-verified" : "external-unverified";
+}
+
+function normalizeEvidence(input) {
+  if (input === undefined) return undefined;
+  if (!input || typeof input !== "object") fail(ERROR_CODES.VALIDATE, "evidence 必须是对象 {url, quote, fetchedAt}");
+  const evidence = {};
+  if (input.url !== undefined) evidence.url = assertString(input.url, "evidence.url", { max: 1000 });
+  if (input.quote !== undefined) evidence.quote = assertString(input.quote, "evidence.quote", { max: 2000 });
+  if (input.fetchedAt !== undefined) evidence.fetchedAt = assertString(input.fetchedAt, "evidence.fetchedAt", { max: 40 });
+  if (!evidence.url && !evidence.quote) {
+    fail(ERROR_CODES.VALIDATE, "evidence 至少要有 url（可打开链接）或 quote（引文原文），否则不算证据");
+  }
+  return evidence;
+}
+
 const clone = (value) => JSON.parse(JSON.stringify(value));
 
 function normalizeFront(text) {
@@ -65,6 +92,8 @@ function validateCreate(input) {
     if (!ANSWER_KINDS.includes(kind)) fail(ERROR_CODES.VALIDATE, `answerKind 必须是 ${ANSWER_KINDS.join("/")}`);
     result.answerKind = kind;
   }
+  const evidence = normalizeEvidence(input.evidence);
+  if (evidence) result.evidence = evidence;
   if (input.form === undefined) delete result.form;
   return result;
 }
@@ -136,8 +165,16 @@ export function addCards(store, args) {
           warnings.push({ id: next.id, front: next.front, issues: ["这张卡变成没有判据要点（criteria），后续判分只能按 back/source 对照"] });
         }
       }
+      if (item.evidence !== undefined) {
+        const evidence = normalizeEvidence(item.evidence);
+        if (evidence) next.evidence = evidence;
+        else delete next.evidence;
+      }
       if (item.tags !== undefined) next.tags = normalizeTags(item.tags);
       if (item.source !== undefined) next.source = assertSource(item.source);
+      if (evidenceTier(next) === "external-unverified" && item.evidence === undefined) {
+        warnings.push({ id: next.id, front: next.front, issues: ["外部来源仍缺证据（evidence.url + evidence.quote）"] });
+      }
       next.updatedAt = nowIso;
       store.appendCardEvent(next, "card_updated");
       updated.push(id);
@@ -148,6 +185,12 @@ export function addCards(store, args) {
   // create
   for (const item of input) {
     const fields = validateCreate(item);
+    if (EXTERNAL_FACT_KINDS.includes(fields.source.kind) && (fields.criteria ?? []).length === 0) {
+      fail(
+        ERROR_CODES.VALIDATE,
+        `来源是 ${fields.source.kind}（外部事实）时必须给 criteria 判据要点：没有判据，判分只能靠印象，可靠性无法保证`,
+      );
+    }
     const duplicate = store
       .listCards()
       .filter((card) => (card.project ?? null) === project)
@@ -180,6 +223,9 @@ export function addCards(store, args) {
     if ((card.source?.kind ?? "self") === "self") {
       issues.push("来源是自评（self）：可靠性有限，补到真实资料/页面后用 update 升级来源");
     }
+    if (evidenceTier(card) === "external-unverified") {
+      issues.push("外部来源缺证据（evidence.url + evidence.quote）：这只是一句转述，建议补上引文与链接");
+    }
     if (issues.length) warnings.push({ id: card.id, front: card.front, issues });
   }
   return { created, updated, deleted, skipped, warnings };
@@ -197,6 +243,8 @@ export function cardView(card) {
   };
   if (card.back) view.back = card.back;
   if (card.criteria?.length) view.criteria = card.criteria;
+  if (card.evidence) view.evidence = card.evidence;
+  view.sourceTier = evidenceTier(card);
   if (card.form) view.form = card.form;
   if (card.project) view.project = card.project;
   return view;

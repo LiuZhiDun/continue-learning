@@ -40,6 +40,7 @@ const PROMPT_TEXT = `学习协议（continue-learning）：
 - 开课：路径还空且用户要学新主题时，先 cl_diagnose 问「现在到哪一步」（从零 / 有点基础 / 直接验证），再按它给的建议路径用 cl_plan 落成单元；用户不想建计划就直接开一轮。
 - 开始：cl_today 后按建议出卡。到期 >0 时问「今天过几张：3 / 8 / 1 张深聊」；空库时**先建卡再开轮**：从这次对话里先收 5–8 个可问的问题（用户确认后 cl_add_cards），再 cl_start_session；不要在 0 卡时先开轮、只能口头讲。
 - 判分姿态：先复述用户的意思（「你说的 X 是…吗」）再给差距；定义不清就追问定义；不确定就说不确定，不编造「你应该记得」。
+- 可靠性口径（分级而非二元）：卡片有 evidence（url + quote）且来源可打开时算「已核验」，只有链接没引文算「未验证」，来源是 self 算「自评」；判分先对照 evidence.quote，再对照 criteria。
 - 判分口径（有效性硬约束）：先复述用户答案的要点，再**逐条对照卡片的 criteria** 说「覆盖了哪几条 / 缺哪几条」，不要引入来源之外的知识；卡片没有 criteria 时，以 back 与 source 摘要为对照基准，并顺口建议补判据；来源标注为 self（自评）时必须说明「这条是自评来源，可能不准确」，不得当成外部事实。
 - 收尾补一句费曼式总结：用一句最朴素的话说明今天到底弄懂了什么；并按「峰终定律」留一句「今天最值得记住的一件事」+「明天第一件事」。
 - 自主：用户说累/不想学/想休息时，不劝、不催，直接收尾或说「今天就这样，随时回来」；连续天数断了不说教。
@@ -62,7 +63,7 @@ const PROMPT_TEXT = `学习协议（continue-learning）：
 - 代码仓学习意图：用户表达"想学/理解/梳理某个代码仓"时，产物直接落 <工作区>/.continue-learning/learning/（随工作区隔离）；除非用户明确要独立学习目录，才用 cl_learning_home 绑定，不要自行另建目录或假设用户已选。
 - 代码地图：项目理解先用 cl_code_map（只读：目录树/语言/入口/顶层符号），再 cl_page_upsert 起草 overview 页；path 省略时用绑定的 source。
 - 导出：cl_page_export 省略 dir 时导出到学习目录并按桶分文件（已存在的文件跳过）。
-- 建卡：用户确认后才调 cl_add_cards；一卡一题、必须带 source（无来源 kind=self）；一次 ≤10 张；建完邀请复习。工具返回 warnings 时（缺 criteria / 自评来源）要在对话里如实转述一句，不要吞掉。
+- 建卡：用户确认后才调 cl_add_cards；web/skill/preset 来源必须带 criteria（缺了会被拒），并尽量带 evidence {url, quote, fetchedAt}；一卡一题、必须带 source（无来源 kind=self）；一次 ≤10 张；建完邀请复习。工具返回 warnings 时（缺 criteria / 自评来源）要在对话里如实转述一句，不要吞掉。
 - 话术：不出现「考试 / 得分 / 正确率 / 及格 / 排名」；说「过一遍 / 聊一轮 / 回顾」；断档不施压，用户回来第一句是「回来就好」。
 - 目标：config.goals 存在时队列会返回 goal 进度；可展示倒计时，但目标不改变到期口径。
 - 模式：light 只出到期卡（≤3）；standard 到期 + 新卡（≤8）；deep 1 张、不混新卡、可展开讲解。
@@ -1582,6 +1583,16 @@ function registerTools(sctx, service) {
               front: { type: "string", description: "一句具体问题/题面" },
               back: { type: "string", description: "参考要点（可选）" },
               criteria: { type: "array", items: { type: "string" }, description: "判据要点" },
+              evidence: {
+                type: "object",
+                description: "证据：{url, quote, fetchedAt}；web/skill/preset 来源强烈建议填写（缺了会被标为未验证）",
+                additionalProperties: false,
+                properties: {
+                  url: { type: "string", description: "可打开的链接" },
+                  quote: { type: "string", description: "引文原文（判分时先对照这段）" },
+                  fetchedAt: { type: "string", description: "抓取时间，如 2026-12-12T10:00:00+08:00" },
+                },
+              },
               tags: { type: "array", items: { type: "string" }, description: "标签，如 来源/命令" },
               source: {
                 type: "object",
