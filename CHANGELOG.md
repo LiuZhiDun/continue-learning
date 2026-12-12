@@ -8,6 +8,7 @@
 ## [Unreleased]
 
 ### 修复
+- 开关与面板状态不同步（D59）：宿主重启后会话 cwd 为空，`state` 路由按会话绑定反查时依赖 `readyWithCwd`，工作区被关闭或未初始化就读不到绑定，于是「按钮是开的、面板却没有数据」。现在先直接读各工作区 `.continue-learning/scope.jsonl` 定位绑定，再退回原路径；补一条守卫测试。
 - 输入框左侧「持续学习」座位在 overlay 槽位里点不动（D58）：槽位层默认 `pointer-events: none`，座位元素没有显式接管鼠标，点击会穿透到下面的输入框。已给 `.cl-composer-toggle` 加 `pointer-events: auto`，并补一条源码守卫测试。
 
 ### 变更

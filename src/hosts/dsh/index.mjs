@@ -1708,6 +1708,22 @@ function registerUiRoute(sctx, service) {
     // 否则会把状态目录登记成独立工作区，并生成嵌套的 .continue-learning。
     // 单一判定：所有「会话/工作区/启用状态」的决策都走 workspace-resolve，不在路由里各写一套。
 
+    const readScopeFile = async (dir) => {
+      const file = path.join(dir, ".continue-learning", "scope.jsonl");
+      const text = await fs.promises.readFile(file, "utf8");
+      const rows = [];
+      for (const line of text.split("\n")) {
+        const trimmed = line.trim();
+        if (!trimmed) continue;
+        try {
+          rows.push(JSON.parse(trimmed));
+        } catch {
+          /* 坏行跳过 */
+        }
+      }
+      return rows;
+    };
+
     const findBoundCwd = async (sessionId) => {
       if (!sessionId) return null;
       for (const entry of service.stores().values()) {
@@ -1717,9 +1733,19 @@ function registerUiRoute(sctx, service) {
           /* 单个目录读失败不影响其它候选 */
         }
       }
-      // 宿主重启后内存 stores 为空：只在已启用工作区里按会话绑定反查。
+      // 宿主重启后内存 stores 为空：先直接读各工作区的 scope.jsonl（不依赖 store 初始化，
+      // 关闭着的工作区也能命中），再退回 readyWithCwd，避免「开关开了、面板却没数据」（D59）。
       try {
         const registry = readGlobal().workspaces ?? {};
+        for (const [dir] of Object.entries(registry)) {
+          try {
+            const scope = await readScopeFile(dir);
+            const hit = scope.find((row) => row?.type === "scope_bound" && row?.data?.sessionId === sessionId);
+            if (hit) return path.resolve(dir);
+          } catch {
+            /* 没有 scope.jsonl 的工作区跳过 */
+          }
+        }
         for (const [dir] of Object.entries(registry)) {
           // 关闭着的工作区也要能识别：否则「关了之后按钮就失效」。
           try {
