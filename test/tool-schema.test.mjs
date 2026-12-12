@@ -164,6 +164,14 @@ test("面板不再自行加载 vendor 渲染库（D28）", () => {
   assert.ok(!source.includes("/api/continue-learning/vendor"), "宿主应删除 vendor 路由");
 });
 
+test("座位按钮样式只注入一次，不随面板卸载消失（D40）", () => {
+  const src = fs.readFileSync(path.join(here, "..", "client.js"), "utf8");
+  assert.match(src, /const SEAT_CSS = `/);
+  assert.match(src, /ensureSeatStyle\(\)/);
+  assert.match(src, /document\.getElementById\("cl-seat-style"\)/);
+  assert.match(src, /document\.head\.appendChild\(el\)/);
+});
+
 test("知识页面板只读且侧栏可收起（D22）", () => {
   const client = fs.readFileSync(path.join(here, "..", "client.js"), "utf8");
   assert.match(client, /localStorage\.setItem\("cl-nav"/, "侧栏开合状态没有持久化");

@@ -1771,7 +1771,8 @@ function registerUiRoute(sctx, service) {
         const context = await resolveContext(body, { init: false, allowActivityFallback: true });
         appendRuntimeLog({ ts: new Date().toISOString(), level: "info", scope: "route", event: "state-resolve", detail: JSON.stringify({ cwd: body?.cwd ?? null, sessionId: body?.sessionId ?? null, dir: context.dir, enabled: context.enabled, reason: context.reason, entry: Boolean(context.entry) }) });
         if (!context.dir) return json({ ok: true, value: uninitializedView(false) });
-        if (!context.entry || context.reason === "closed") {
+        if (!context.entry || context.reason === "closed" || context.enabled !== true) {
+          // 登记为「关闭」时即使状态目录还在，也必须回未启用视图，不能让面板继续显示数据。
           return json({ ok: true, value: uninitializedView(context.enabled === true) });
         }
         workspaceView = { dir: context.dir, enabled: true, reason: context.reason };

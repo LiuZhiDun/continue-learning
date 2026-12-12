@@ -13,12 +13,11 @@ test("client.js 的 Mark 与 icon.svg 保持同步", () => {
   assert.equal(expected, client, "图标漂移：执行 node scripts/sync-icon.mjs 重新生成");
 });
 
-test("icon.svg 是透明底的渐变箭头", () => {
+test("icon.svg 是书 + 向上波浪箭头的单色线稿", () => {
   const svg = readFileSync(join(root, "icon.svg"), "utf8");
-  assert.match(svg, /<linearGradient/);
-  assert.match(svg, /stroke="url\(#clfg\)"/);
-  assert.equal((svg.match(/stroke="url\(#clfg\)"/g) || []).length, 2);
-  assert.doesNotMatch(svg, /fill="#f6e9d3"/);
+  assert.match(svg, /viewBox="0 0 16 16"/);
+  assert.match(svg, /stroke="#35c56b"/);
+  assert.equal((svg.match(/<path /g) || []).length, 5, "两页 + 书脊 + 波浪箭头 + 箭头尖");
   assert.doesNotMatch(svg, /<rect/);
-  for (const c of ["#e9a86b", "#3f4462", "#6f8fd4", "#f6e9d3"]) assert.ok(svg.includes(c), c);
+  assert.doesNotMatch(svg, /<linearGradient/);
 });

@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // 把 icon.svg 渲染成 client.js 里的 <Mark> 组件。
 // icon.svg 是唯一的美术来源；改完图标后执行 `node scripts/sync-icon.mjs`。
+// 单色源（无渐变）会自动转成 currentColor，跟随容器颜色；带渐变源保留渐变。
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
@@ -11,34 +12,38 @@ export const END = "    // cl-icon:end\n";
 
 /** @param {string} svg */
 export function renderMark(svg) {
+  const vb = (svg.match(/viewBox="([^"]+)"/) || [])[1] || "0 0 32 32";
   const grad = svg.match(/<linearGradient\s+([^>]+)>/);
   const stops = [...svg.matchAll(/<stop\s+offset="([^"]+)"\s+stop-color="([^"]+)"/g)].map((m) => [m[1], m[2]]);
-  const rect = svg.match(/<rect[^>]*\brx="([^"]+)"/);
   const paths = [...svg.matchAll(/<path\s+d="([^"]+)"([^>]*)\/>/g)].map((m) => ({
     d: m[1],
     fill: (m[2].match(/fill="([^"]+)"/) || [])[1] || "none",
     stroke: (m[2].match(/stroke="([^"]+)"/) || [])[1] || "none",
     width: (m[2].match(/stroke-width="([^"]+)"/) || [])[1] || null,
   }));
-  if (!grad || !stops.length || paths.length < 1) throw new Error("icon.svg 结构不符合预期");
-  const gattr = (name, fallback) => (grad[1].match(new RegExp(name + '="([^"]+)"')) || [])[1] || fallback;
+  if (!paths.length) throw new Error("icon.svg 结构不符合预期");
+  const gattr = (name, fallback) => (grad ? (grad[1].match(new RegExp(name + '="([^"]+)"')) || [])[1] || fallback : fallback);
 
-  const stopLines = stops
-    .map(([offset, color]) => `            h("stop", { offset: ${JSON.stringify(offset)}, stopColor: ${JSON.stringify(color)} }),`)
-    .join("\n");
-  const gradProps = [
-    `id: gid`,
-    `gradientUnits: ${JSON.stringify(gattr("gradientUnits", "objectBoundingBox"))}`,
-    `x1: ${JSON.stringify(gattr("x1", "0"))}`, `y1: ${JSON.stringify(gattr("y1", "0"))}`,
-    `x2: ${JSON.stringify(gattr("x2", "1"))}`, `y2: ${JSON.stringify(gattr("y2", "1"))}`,
-  ].join(", ");
+  const monochrome = !grad || !stops.length;
+  const color = (value) => {
+    if (monochrome) return '"currentColor"';
+    return `\`url(#\${gid})\``;
+  };
+
+  const stopLines = monochrome
+    ? ""
+    : stops.map(([offset, c]) => `            h("stop", { offset: ${JSON.stringify(offset)}, stopColor: ${JSON.stringify(c)} }),`).join("\n");
+  const gradProps = monochrome
+    ? ""
+    : `        h("defs", null,\n` +
+      `          h("linearGradient", { id: gid, gradientUnits: ${JSON.stringify(gattr("gradientUnits", "objectBoundingBox"))}, x1: ${JSON.stringify(gattr("x1", "0"))}, y1: ${JSON.stringify(gattr("y1", "0"))}, x2: ${JSON.stringify(gattr("x2", "1"))}, y2: ${JSON.stringify(gattr("y2", "1"))} },\n` +
+      stopLines + "\n          ),\n        ),\n";
+
   const pathLines = paths
     .map((p) => {
-      const rep = (v) => v.replace("url(#clfg)", "`url(#${gid})`");
       const attrs = [`d: ${JSON.stringify(p.d)}`];
-      if (p.fill !== "none") attrs.push(`fill: ${p.fill.startsWith("url") ? rep(p.fill) : JSON.stringify(p.fill)}`);
-      else attrs.push(`fill: "none"`);
-      if (p.stroke !== "none") attrs.push(`stroke: ${p.stroke.startsWith("url") ? rep(p.stroke) : JSON.stringify(p.stroke)}`);
+      attrs.push(`fill: ${p.fill === "none" ? '"none"' : color(p.fill)}`);
+      if (p.stroke !== "none") attrs.push(`stroke: ${color(p.stroke)}`);
       if (p.width) attrs.push(`strokeWidth: ${p.width}`, `strokeLinecap: "round"`, `strokeLinejoin: "round"`);
       return `        h("path", {\n          ${attrs.join(", ")},\n        }),`;
     })
@@ -50,15 +55,10 @@ export function renderMark(svg) {
     "    function Mark({ size = 28 }) {\n" +
     "      const gid = `clfg${(clIconSeq = (clIconSeq + 1) % 100000)}`;\n" +
     "      return h(\"svg\", {\n" +
-    "        width: size, height: size, viewBox: \"0 0 32 32\",\n" +
+    `        width: size, height: size, viewBox: ${JSON.stringify(vb)},\n` +
     "        className: \"cl-mark\", \"aria-hidden\": \"true\", focusable: \"false\",\n" +
     "      },\n" +
-    "        h(\"defs\", null,\n" +
-    `          h("linearGradient", { ${gradProps} },\n` +
-    stopLines + "\n" +
-    "          ),\n" +
-    "        ),\n" +
-    (rect ? `        h("rect", { width: 32, height: 32, rx: ${JSON.stringify(rect[1])}, fill: \`url(#\${gid})\` }),\n` : "") +
+    gradProps +
     pathLines + "\n" +
     "      );\n" +
     "    }\n" +

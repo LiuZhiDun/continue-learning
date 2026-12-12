@@ -326,8 +326,9 @@ window.__ModuleLoader__.load({
         const liveId = typeof sessionsService?.current === "string" && sessionsService.current !== ""
           ? sessionsService.current
           : typeof snapshot?.current === "string" && snapshot.current !== "" ? snapshot.current : null;
-        // 只有「当前会话完全未知」时才读存储；已知会话但缺 cwd 时宁可空着，也别串到别的会话。
-        const id = liveId ?? (byId && Object.keys(byId).length === 0 ? readStoredSessionId() : null);
+        // 当前会话未知（sessions 服务还没就绪）时才读存储 id；若会话已知但缺 cwd，
+        // 下面的 entry 分支会返回 null，不会串到别的会话。
+        const id = liveId ?? readStoredSessionId();
         const entry = id && byId && typeof byId === "object" ? byId[id] : null;
         const cwd = entry?.cwd ?? entry?.header?.cwd ?? entry?.workspace?.cwd ?? null;
         // 会话存在但拿不到 cwd 时，不能退回到「上次记录的会话」——那是另一个会话的工作区。
@@ -346,7 +347,32 @@ window.__ModuleLoader__.load({
 
     const FOUR_KEYS = t("没想起来 / 有点卡 / 想起来了 / 太熟了");
 
-    const CSS = `
+    // 座位按钮样式独立于面板生命周巪：面板关掉时 <style> 会随 React 卸载消失，
+  // 座位就退回宿主默认按钮（一块发亮的胶囊）。这组规则只注入一次到 head。
+  // 尺寸/间距对齐 DSH 自己的「设计台」胶囊：24 高、6 圆角、无边框；
+  // 关闭态只有灰字，开启态才有一层极淡的底，不用粗体，避免比宿主控件更抢眼。
+  const SEAT_CSS = `
+      .cl-composer-toggle { display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 6px; border-radius: 6px; border: 0; background: transparent; color: #7f848e; font-size: 12px; font-weight: 500; line-height: 1; cursor: pointer; transition: background .15s, color .15s; }
+      .cl-composer-toggle:hover { color: #b7bcc8; background: rgba(255,255,255,.05); }
+      .cl-toggle-ico { display: inline-flex; align-items: center; justify-content: center; width: 13px; height: 13px; flex: none; opacity: .8; }
+      .cl-toggle-ico svg { display: block; }
+      .cl-composer-toggle .cl-mark path { stroke-width: 1.75; }
+      .cl-composer-toggle[data-on="1"] { background: rgba(255,255,255,.07); color: #d9dce2; }
+      .cl-composer-toggle[data-on="1"]:hover { background: rgba(255,255,255,.1); }
+      .cl-composer-toggle[data-on="1"] .cl-toggle-ico { color: #35c56b; opacity: 1; }
+      .cl-composer-toggle[data-on="0"] .cl-toggle-ico { color: #7f848e; }
+  `;
+  function ensureSeatStyle() {
+    if (typeof document === "undefined" || !document.head) return;
+    if (document.getElementById("cl-seat-style")) return;
+    const el = document.createElement("style");
+    el.id = "cl-seat-style";
+    el.textContent = SEAT_CSS;
+    document.head.appendChild(el);
+  }
+  ensureSeatStyle();
+
+  const CSS = `
       .cl-root {
         --cl-surface: var(--dsw-alias-bg-layer-1, #ffffff);
         --cl-surface2: var(--dsw-alias-bg-layer-2, #f5f6f7);
@@ -579,9 +605,6 @@ window.__ModuleLoader__.load({
       .cl-wb-wide .cl-main { padding: 26px 38px 48px; }
       .cl-wb-wide .cl-main-inner { max-width: none; }
       .cl-wb-wide .cl-hero { max-width: none; }
-      .cl-composer-toggle { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--cl-line); background: transparent; color: var(--cl-ink-2); font-size: 12.5px; cursor: pointer; }
-      .cl-composer-toggle:hover { color: var(--cl-ink); border-color: var(--cl-accent); }
-      .cl-composer-toggle[data-on="0"] { opacity: .55; }
       .cl-header { display: flex; align-items: flex-end; justify-content: space-between; gap: 14px; margin-bottom: 18px; }
       .cl-header .cl-sub { font-size: 12px; color: var(--cl-muted); margin-top: 4px; }
       .cl-controls { display: flex; align-items: center; gap: 8px; flex: none; }
@@ -726,26 +749,40 @@ window.__ModuleLoader__.load({
     function Mark({ size = 28 }) {
       const gid = `clfg${(clIconSeq = (clIconSeq + 1) % 100000)}`;
       return h("svg", {
-        width: size, height: size, viewBox: "0 0 32 32",
+        width: size, height: size, viewBox: "0 0 16 16",
         className: "cl-mark", "aria-hidden": "true", focusable: "false",
       },
-        h("defs", null,
-          h("linearGradient", { id: gid, gradientUnits: "userSpaceOnUse", x1: "3", y1: "26", x2: "29", y2: "8" },
-            h("stop", { offset: "0%", stopColor: "#e9a86b" }),
-            h("stop", { offset: "38%", stopColor: "#3f4462" }),
-            h("stop", { offset: "68%", stopColor: "#6f8fd4" }),
-            h("stop", { offset: "100%", stopColor: "#f6e9d3" }),
-          ),
-        ),
         h("path", {
-          d: "M4.20 24.80L4.29 24.76 L4.37 24.72 L4.46 24.69 L4.54 24.67 L4.63 24.65 L4.71 24.63 L4.80 24.62 L4.88 24.61 L4.97 24.61 L5.05 24.61 L5.14 24.61 L5.22 24.61 L5.31 24.61 L5.40 24.61 L5.48 24.62 L5.57 24.62 L5.65 24.62 L5.74 24.62 L5.82 24.62 L5.91 24.61 L5.99 24.60 L6.08 24.58 L6.16 24.56 L6.25 24.54 L6.33 24.51 L6.42 24.47 L6.51 24.42 L6.59 24.37 L6.68 24.31 L6.76 24.24 L6.85 24.16 L6.93 24.05 L7.02 23.92 L7.10 23.79 L7.19 23.66 L7.27 23.52 L7.36 23.37 L7.44 23.23 L7.53 23.08 L7.62 22.93 L7.70 22.78 L7.79 22.62 L7.87 22.47 L7.96 22.31 L8.04 22.16 L8.13 22.00 L8.21 21.84 L8.30 21.69 L8.38 21.53 L8.47 21.38 L8.55 21.23 L8.64 21.08 L8.73 20.93 L8.81 20.79 L8.90 20.65 L8.98 20.51 L9.07 20.38 L9.15 20.25 L9.24 20.13 L9.32 20.01 L9.41 19.89 L9.49 19.78 L9.58 19.68 L9.66 19.58 L9.75 19.48 L9.84 19.40 L9.92 19.31 L10.01 19.24 L10.09 19.17 L10.18 19.10 L10.26 19.05 L10.35 19.00 L10.43 18.95 L10.52 18.91 L10.60 18.88 L10.69 18.85 L10.77 18.83 L10.86 18.81 L10.95 18.80 L11.03 18.80 L11.12 18.79 L11.20 18.80 L11.29 18.81 L11.37 18.82 L11.46 18.84 L11.54 18.86 L11.63 18.88 L11.71 18.91 L11.80 18.94 L11.88 18.97 L11.97 19.00 L12.06 19.04 L12.14 19.08 L12.23 19.11 L12.31 19.15 L12.40 19.19 L12.48 19.23 L12.57 19.26 L12.65 19.30 L12.74 19.33 L12.82 19.37 L12.91 19.40 L12.99 19.43 L13.08 19.45 L13.17 19.47 L13.25 19.49 L13.34 19.51 L13.42 19.52 L13.51 19.52 L13.59 19.52 L13.68 19.52 L13.76 19.51 L13.85 19.50 L13.93 19.48 L14.02 19.45 L14.10 19.42 L14.19 19.38 L14.28 19.34 L14.36 19.29 L14.45 19.24 L14.53 19.17 L14.62 19.11 L14.70 19.03 L14.79 18.95 L14.87 18.87 L14.96 18.78 L15.04 18.68 L15.13 18.58 L15.21 18.47 L15.30 18.36 L15.39 18.24 L15.47 18.12 L15.56 17.99 L15.64 17.86 L15.73 17.72 L15.81 17.58 L15.90 17.44 L15.98 17.30 L16.07 17.15 L16.15 17.00 L16.24 16.85 L16.32 16.70 L16.41 16.54 L16.50 16.39 L16.58 16.23 L16.67 16.08 L16.75 15.92 L16.84 15.77 L16.92 15.62 L17.01 15.47 L17.09 15.32 L17.18 15.17 L17.26 15.03 L17.35 14.89 L17.43 14.75 L17.52 14.62 L17.61 14.49 L17.69 14.36 L17.78 14.24 L17.86 14.12 L17.95 14.01 L18.03 13.91 L18.12 13.81 L18.20 13.71 L18.29 13.62 L18.37 13.54 L18.46 13.46 L18.54 13.39 L18.63 13.32 L18.72 13.26 L18.80 13.21 L18.89 13.16 L18.97 13.11 L19.06 13.08 L19.14 13.05 L19.23 13.02 L19.31 13.00 L19.40 12.98 L19.48 12.97 L19.57 12.97 L19.65 12.97 L19.74 12.97 L19.83 12.98 L19.91 12.99 L20.00 13.00 L20.08 13.02 L20.17 13.03 L20.25 13.06 L20.34 13.08 L20.42 13.10 L20.51 13.13 L20.59 13.15 L20.68 13.18 L20.76 13.21 L20.85 13.23 L20.94 13.26 L21.02 13.28 L21.11 13.30 L21.19 13.32 L21.28 13.34 L21.36 13.35 L21.45 13.37 L21.53 13.37 L21.62 13.38 L21.70 13.38 L21.79 13.38 L21.87 13.37 L21.96 13.36 L22.05 13.35 L22.13 13.32 L22.22 13.30 L22.30 13.27 L22.39 13.23 L22.47 13.19 L22.56 13.14 L22.64 13.09 L22.73 13.04 L22.81 12.98 L22.90 12.91 L22.98 12.84 L23.07 12.76 L23.16 12.68 L23.24 12.60 L23.33 12.51 L23.41 12.42 L23.50 12.32 L23.58 12.22 L23.67 12.12 L23.75 12.01 L23.84 11.91 L23.92 11.80 L24.01 11.69 L24.09 11.58 L24.18 11.46 L24.27 11.35 L24.35 11.24 L24.44 11.13 L24.52 11.02 L24.61 10.91 L24.69 10.80 L24.78 10.69 L24.86 10.59 L24.95 10.49 L25.03 10.39 L25.12 10.30 L25.20 10.21 L25.29 10.12 L25.38 10.04 L25.46 9.96 L25.55 9.88 L25.63 9.81 L25.72 9.75 L25.80 9.69 L25.89 9.63 L25.97 9.58 L26.06 9.54 L26.14 9.50 L26.23 9.46 L26.31 9.43 L26.40 9.40", fill: "none", stroke: `url(#${gid})`, strokeWidth: 3.1, strokeLinecap: "round", strokeLinejoin: "round",
+          d: "M8 8.7C7.3 8.2 6.3 7.9 5 7.9H2.4v5.9H5c1.3 0 2.3.3 3 .8", fill: "none", stroke: "currentColor", strokeWidth: 1.35, strokeLinecap: "round", strokeLinejoin: "round",
         }),
         h("path", {
-          d: "M25.92 12.71 L27.78 8.58 L23.27 8.23", fill: "none", stroke: `url(#${gid})`, strokeWidth: 3.1, strokeLinecap: "round", strokeLinejoin: "round",
+          d: "M8 8.7c.7-.5 1.7-.8 3-.8h2.6v5.9H11c-1.3 0-2.3.3-3 .8", fill: "none", stroke: "currentColor", strokeWidth: 1.35, strokeLinecap: "round", strokeLinejoin: "round",
+        }),
+        h("path", {
+          d: "M8 8.7v5.9", fill: "none", stroke: "currentColor", strokeWidth: 1.35, strokeLinecap: "round", strokeLinejoin: "round",
+        }),
+        h("path", {
+          d: "M10 7.4c-1-.8-1-1.8 0-2.6 1-.8 1-1.8 0-2.6", fill: "none", stroke: "currentColor", strokeWidth: 1.35, strokeLinecap: "round", strokeLinejoin: "round",
+        }),
+        h("path", {
+          d: "M8.5 4.4L10 2.9l1.5 1.5", fill: "none", stroke: "currentColor", strokeWidth: 1.35, strokeLinecap: "round", strokeLinejoin: "round",
         }),
       );
     }
     // cl-icon:end
+
+    // 15px 座位里的简化书标：同一枚 mark 去掉波浪与细书脊，避免缩到 15px 糊成一团。
+    function BookMark({ size = 15 }) {
+      return h("svg", {
+        width: size, height: size, viewBox: "0 0 16 16",
+        className: "cl-mark", "aria-hidden": "true", focusable: "false",
+      },
+        h("path", { d: "M8 9C7.3 8.5 6.3 8.2 5 8.2H2.4v5.4H5c1.3 0 2.3.3 3 .8", fill: "none", stroke: "currentColor", strokeWidth: 1.7, strokeLinecap: "round", strokeLinejoin: "round" }),
+        h("path", { d: "M8 9c.7-.5 1.7-.8 3-.8h2.6v5.4H11c-1.3 0-2.3.3-3 .8", fill: "none", stroke: "currentColor", strokeWidth: 1.7, strokeLinecap: "round", strokeLinejoin: "round" }),
+        h("path", { d: "M8 9v5.4", fill: "none", stroke: "currentColor", strokeWidth: 1.7, strokeLinecap: "round", strokeLinejoin: "round" }),
+        h("path", { d: "M8 7.4V3.2", fill: "none", stroke: "currentColor", strokeWidth: 1.7, strokeLinecap: "round", strokeLinejoin: "round" }),
+        h("path", { d: "M6.6 4.6L8 3.2l1.4 1.4", fill: "none", stroke: "currentColor", strokeWidth: 1.7, strokeLinecap: "round", strokeLinejoin: "round" }));
+    }
 
     function Lockup({ big }) {
       return h(
@@ -2056,9 +2093,9 @@ window.__ModuleLoader__.load({
                 ? h(
                     Card,
                     { quiet: true },
-                    h("div", { className: "cl-h1", style: { fontSize: 16 } }, t("这个工作区没有启用「持续学习」")),
+                    h("div", { className: "cl-h1", style: { fontSize: 16 } }, t("未开启持续学习")),
                     h("div", { className: "cl-muted", style: { margin: "6px 0 10px" } },
-                      t("启用后卡片、复习与产物只存在这个工作区；不想用时可以随时关掉，数据不会删。")),
+                      t("开启后才会记录卡片、复习与产物，并且只保存在这个工作区；随时关掉不会删数据。")),
                     h(
                       "div",
                       { style: { display: "flex", gap: 8, flexWrap: "wrap" } },
@@ -2177,6 +2214,7 @@ window.__ModuleLoader__.load({
           setBusy(false);
         }
       };
+      ensureSeatStyle();
       if (!cwdRef.current && !sidRef.current) return null;
       return h(
         "button",
@@ -2187,8 +2225,8 @@ window.__ModuleLoader__.load({
           title: enabled ? t("关闭本工作区的持续学习（数据保留）") : t("在本工作区启用持续学习"),
           onClick: toggle,
         },
-        h(Icon, { name: "spark", size: 14 }),
-        t("学习"),
+        h("span", { className: "cl-toggle-ico", "aria-hidden": "true" }, h(BookMark, { size: 15 })),
+        t("持续学习"),
       );
     }
 
