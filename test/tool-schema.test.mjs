@@ -66,9 +66,9 @@ test("预填提示词的按钮统一走一个入口（D52/D53）", () => {
   const src = fs.readFileSync(new URL("../client.js", import.meta.url), "utf8");
   assert.ok(src.includes("const prefillComposer = (text) =>"), "缺少 composer 预填函数");
   // 官方通道优先：inputActions.insertText → setDraft → contenteditable 兜底
-  const insertAt = src.indexOf("composerActions.insertText");
   const draftAt = src.indexOf("composerActions.setDraft");
-  assert.ok(insertAt > 0 && draftAt > insertAt, "应先走官方 insertText，再退回 setDraft");
+  const insertAt = src.indexOf("composerActions.insertText");
+  assert.ok(draftAt > 0 && insertAt > draftAt, "预填应先整段替换（setDraft），再退回 insertText");
   assert.ok(src.includes("contenteditable=\"true\""), "DOM 兜底应找 Lexical contenteditable，而不是 textarea");
   assert.ok(src.includes("document.execCommand(\"insertText\""), "DOM 兜底需要 execCommand 插入");
   assert.ok(!src.includes("insertComposerText(text) {\n      try"), "不应再有第二套注入实现");

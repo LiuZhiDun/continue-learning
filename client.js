@@ -341,6 +341,14 @@ window.__ModuleLoader__.load({
     };
     const prefillComposer = (text) => {
       if (!text) return false;
+      // 预填语义是「替换草稿」，不是「插到光标处」：先整段替换，失败再退到插入。
+      try {
+        if (composerActions && typeof composerActions.setDraft === "function") {
+          composerActions.setDraft(text);
+          composerActions.focus?.();
+          return true;
+        }
+      } catch { /* 继续尝试其他通道 */ }
       try {
         if (composerActions && typeof composerActions.insertText === "function") {
           const span = typeof composerActions.captureInsertion === "function"
@@ -353,22 +361,21 @@ window.__ModuleLoader__.load({
         }
       } catch { /* 继续尝试其他通道 */ }
       try {
-        if (composerActions && typeof composerActions.setDraft === "function") {
-          composerActions.setDraft(text);
-          composerActions.focus?.();
-          return true;
-        }
-      } catch { /* 继续尝试其他通道 */ }
-      try {
         const editor = composerEditable();
         if (!editor) return false;
         editor.focus();
         const selection = window.getSelection();
         const range = document.createRange();
         range.selectNodeContents(editor);
-        range.collapse(false);
         selection?.removeAllRanges();
         selection?.addRange(range);
+        // 先清空原草稿，保证「预填」= 替换而不是追加。
+        document.execCommand("delete", false);
+        const caret = document.createRange();
+        caret.selectNodeContents(editor);
+        caret.collapse(false);
+        selection?.removeAllRanges();
+        selection?.addRange(caret);
         const inserted = document.execCommand("insertText", false, text);
         if (!inserted) {
           const data = new DataTransfer();
