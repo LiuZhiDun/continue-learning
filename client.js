@@ -1308,7 +1308,6 @@ window.__ModuleLoader__.load({
       );
     }
 
-    let openWorkbench = () => {};
 
     const WB_NAV = [
       ["today", "今日", "sun"],
@@ -2587,24 +2586,6 @@ window.__ModuleLoader__.load({
         uiLog("seat-ok", "sidebar-tab");
         return () => { for (const dispose of disposers) { try { dispose?.(); } catch {} } };
       }));
-      // 左侧栏一级入口：和 插件 / 自动化任务 / 上下文洞察 并列，点击选中 main 面板。
-      attempt("panellist", () => ctx.slots.inject("sidebar.panellist", () => ctx.slots.register({
-        name: "sidebar.panellist",
-        id: "continue-learning",
-        order: 31,
-        label: () => t("持续学习"),
-      }, () => h(Mark, { size: 18 }))));
-      openWorkbench = () => {
-        try {
-          ctx.get("layout")?.selectPanel?.("continue-learning");
-        } catch {
-          // 宿主的布局服务不可用时，工作台命令退化为无操作。
-        }
-      };
-      attempt("main", () => ctx.slots.inject("main", () => ctx.slots.register(
-        { name: "main", key: "continue-learning" },
-        () => h(Workbench),
-      )));
       attempt("composer-actions", () => ctx.slots.inject("conversation.input.overlay", () => ctx.slots.register({
         name: "conversation.input.overlay",
         id: "continue-learning-composer-actions",
@@ -2632,7 +2613,7 @@ window.__ModuleLoader__.load({
           name: "continue-learning",
           description: () => t("打开持续学习工作台"),
           available: () => true,
-          ui: { kind: "action", run: () => openWorkbench() },
+          ui: { kind: "action", run: () => { try { ctx.get("layout")?.openConversationView?.("continue-learning"); } catch { /* 忽略 */ } } },
         }), "continue-learning: workbench command");
         uiLog("seat-ok", "command");
       }));

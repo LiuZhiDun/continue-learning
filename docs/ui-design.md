@@ -6,14 +6,14 @@
 
 ## 0. 品牌与实现状态（0.4.5）
 
-- 名称：中文「持续学习」，英文 `continue-learning`；左栏入口、会话顶部视图、右栏 tab 三处同名同貌。
+- 名称：中文「持续学习」，英文 `continue-learning`；会话顶部视图、右栏 tab 两处同名同貌（左栏一级入口已移除）。
 - 输入框左侧有一个「学习」开关（与「设计台」同类位置）：按工作区启用/关闭；关闭后侧栏只显示“一键启用”，不提示初始化，数据保留。
 - 语言：界面支持中英切换（跟随系统语言初始化，记忆在本地；工作台右上角 `EN / 中` 或「设置」屏切换），切换即时生效。
 - Logo：**书 + 向上生长**——摊开的书（两页加书脊）作底座，一道波浪箭头从书脊正中向上抛出，末端 V 形箭头朝右上（学习在累积、认识在上升）；线稿单色，`icon.svg` 里是品牌绿，界面内的 `Mark` 由 `scripts/sync-icon.mjs` 转成 `currentColor` 以跟随开关状态；透明底，不画底板；座位胶囊、面板标题、插件市场共用同一枚，改图标执行 `npm run icon:gen`，测试会拦住两边不一致。
 
 已实现为 `client.js`（真实 UI API，数据来自插件只读路由 `POST /api/continue-learning/state`，10s 轻轮询 + 窗口回前台立即刷新）：
 
-- 三个入口渲染同一个 `Workbench`：左侧栏「学习」（`sidebar.panellist` 图标 + root `main` 面板）、会话顶部「学习」视图（`conversation.view`）、右侧栏「学习」tab（`sidebarRightTabs` + `sidebar.right.pane.tab`）；`/continue-learning` 命令直达。
+- 两个入口渲染同一个 `Workbench`：会话顶部「持续学习」视图（`conversation.view`）与右侧栏 tab（`sidebar.right.pane.tab`）；命令面板保留命令直达会话视图。
 - 八个屏：今日 / 待复习 / 知识页 / 想法 / 错题 / 趋势 / 收尾 / 工作区设置；**全局设置**（外观 / 语言 / 调试与记忆）不占左栏，放在工作台右上角，与语言切换同组（刷新右侧，`全局设置` → `EN / 中`），不随工作区变化。右侧栏限宽，用顶部横向导航变体（`.cl-wb-narrow`），不重复左栏。
 - 宿主自适应（rc.79）：按宿主容器宽度取三档——`cl-wb-wide`（左导航 + 主区 26px 边距）、`cl-wb-mid`（178px 窄导航）、`cl-wb-narrow`（顶部横排导航、右栏限宽）；宽/中两档页头可换行。会话视图内按流布局撑满，高度计算只作用于 `conversation.view`，不改宿主其余界面。
 - 主题跟随 DSH：表面/文字/边框用 `--dsw-alias-*` token，深色用 `body[data-ds-dark-theme]` 覆盖，字号随 `--dsh-content-font-size`。
@@ -34,8 +34,7 @@
 ## 2. 屏幕地图
 
 ```
-三个入口（同一 Workbench）
-├── 左栏「持续学习」panellist
+两个入口（同一 Workbench）
 ├── 会话顶部「持续学习」conversation.view
 └── 右栏「持续学习」side panel（限宽 .cl-wb-narrow）
 

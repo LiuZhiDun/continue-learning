@@ -118,7 +118,7 @@
 
 - 作为 DSH bundle 安装（`dsh.bundle.patch` 指向 `cordis.patch.yml`）。
 - 插件 `apply(ctx, config)` 中通过 `ctx.effect()` 管理注册与清理；配置用 `Config` schema。
-- 暴露：40 个工具（8 个状态/会话 + 8 个 M2 + 5 个页面 + 11 个 M4/M5（周摘要/错题视图/提醒/合并候选/页面导出/图谱/健康/阅读/代码地图/学习目录/Obsidian 导入）+ 8 个闭环与沉淀（目标/今日/诊断/计划/阶段回顾/沉淀/想法/九步自检），见 §7）；一段 `systemPrompt.section`；三个 UI 入口（左栏 panellist、会话顶部 `conversation.view`、右栏 tab）渲染同一工作台（八屏 + 全局设置），见 ui-design.md。
+- 暴露：40 个工具（8 个状态/会话 + 8 个 M2 + 5 个页面 + 11 个 M4/M5（周摘要/错题视图/提醒/合并候选/页面导出/图谱/健康/阅读/代码地图/学习目录/Obsidian 导入）+ 8 个闭环与沉淀（目标/今日/诊断/计划/阶段回顾/沉淀/想法/九步自检），见 §7）；一段 `systemPrompt.section`；两个 UI 入口（会话顶部 `conversation.view`、右栏 tab）渲染同一工作台（左栏 panellist 已于 2026-12-12 移除）（八屏 + 全局设置），见 ui-design.md。
 - 生命周期钩子只用于注入提示与温和提醒，不读取会话内容。
 
 ### 3.2.1 会话框按钮链路（0.4.5 起，强制）
