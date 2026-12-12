@@ -2021,14 +2021,30 @@ window.__ModuleLoader__.load({
       const narrow = variant === "sidebar";
       const { project, following, state, toast, load, onCopy } = useLearningState(sessionId);
       // 切回对话，并把一句起步话放进输入框（用户自己按发送）。
+      const showFilledToast = () => {
+        setToast(t("已放进输入框，检查后发送即可"));
+        setTimeout(() => setToast(""), 2500);
+      };
       const goChat = (text) => {
         try { openView?.("chat"); } catch { /* 右栏面板里可能没有 openView */ }
         if (!text) return;
         let tries = 0;
         const attempt = () => {
-          if (prefillComposer(text)) return;
-          if (tries++ < 8) setTimeout(attempt, 180);
-          else uiLog("prefill-fail", "composer not found");
+          if (prefillComposer(text)) {
+            showFilledToast();
+            return;
+          }
+          if (tries++ < 8) {
+            setTimeout(attempt, 180);
+            return;
+          }
+          uiLog("prefill-fail", "composer not found");
+          // 兜底：输入框没找到时复制到剪贴板，并明确告诉用户怎么继续。
+          try {
+            navigator.clipboard?.writeText?.(text);
+            setToast(t("没找到输入框，已复制，粘贴到对话里即可"));
+            setTimeout(() => setToast(""), 2500);
+          } catch { /* 忽略 */ }
         };
         attempt();
       };

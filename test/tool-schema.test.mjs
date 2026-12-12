@@ -74,6 +74,8 @@ test("预填提示词的按钮统一走一个入口（D52/D53）", () => {
   assert.ok(!src.includes("insertComposerText(text) {\n      try"), "不应再有第二套注入实现");
   assert.ok(src.includes("const rememberComposerActions"), "槽位里要捕获宿主 inputActions");
   assert.ok(src.includes("const goChat = (text) =>"), "缺少切回对话并预填的入口");
+  assert.ok(src.includes("const showFilledToast"), "预填成功要有统一提示");
+  assert.ok(src.includes('t("已放进输入框，检查后发送即可")'), "预填成功的提示文案应统一");
   assert.ok(src.includes('goChat(t("开始学习"))'), "两个开始按钮应走 goChat");
   // 所有「要求预填」的按钮都应走 onFill，而不是复制
   const promptButtons = [
