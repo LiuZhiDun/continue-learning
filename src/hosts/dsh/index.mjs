@@ -1983,7 +1983,22 @@ function registerUiRoute(sctx, service) {
               reviewedToday: today.some((log) => log.cardId === card.id),
             })),
           },
-          today: { reviews: today.length },
+          today: {
+            reviews: today.length,
+            cards: (() => {
+              const seen = new Set();
+              const rows = [];
+              for (const log of today) {
+                if (seen.has(log.cardId)) continue;
+                seen.add(log.cardId);
+                const card = store.card(log.cardId);
+                if (!card) continue;
+                rows.push({ cardId: log.cardId, front: card.front, rating: log.rating ?? null });
+                if (rows.length >= 10) break;
+              }
+              return rows;
+            })(),
+          },
           todayPlan: buildToday(store, { project, now }),
           loop: (() => {
             const progress = loopProgress(store, { project, now });
