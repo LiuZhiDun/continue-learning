@@ -130,6 +130,14 @@ test("工作区设置可在面板内直接修改（settings-set 路由 + 数字�
   assert.match(host, /setConfigValue\(entry\.store, \{ key/);
 });
 
+test("学习目录可在面板里显式配置，且不再显示「默认项目」（D49）", () => {
+  const src = fs.readFileSync(new URL("../client.js", import.meta.url), "utf8");
+  assert.match(src, /save\("project\.artifactsDir"/);
+  assert.match(src, /lbl\(t\("学习目录"\)/);
+  assert.ok(!src.includes('lbl(t("默认项目")'), "默认项目行应已移除");
+  assert.match(source, /artifactsDir: store\.config\.project\?\.artifactsDir/);
+});
+
 test("工具错误统一补「为什么/怎么办」提示表", () => {
   assert.ok(source.includes("ERROR_HINTS"), "缺少错误提示表");
   for (const code of ["E_VALIDATE", "E_NOT_FOUND", "E_STATE", "E_CONFLICT", "E_READ_ONLY", "E_STORE", "E_LIMIT", "E_INTERNAL"]) {

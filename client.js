@@ -175,7 +175,8 @@ const EN = {
   "长期": "Long term",
   "队列": "Queue",
   "页面只在对话里经 cl_page_* 起草/发布；工作台只读。": "Notes are drafted/published only via cl_page_* in the chat; the workbench is read-only.",
-  "默认项目": "Default project",
+  "学习目录": "Learning folder",
+  "卡片/页面产物写到哪里；留空用默认（状态目录下的 learning/）。可填绝对路径，或相对工作区的 my-learning。": "Where cards/pages are written; leave blank for the default (learning/ inside the state dir). Absolute path, or a relative my-learning folder.",
   "轻度": "Light",
   "标准": "Standard",
   "深度": "Deep",
@@ -1129,8 +1130,19 @@ window.__ModuleLoader__.load({
                 onClick: () => value !== guidance && save("guidance", value),
               }, label)))),
           h("div", { className: "cl-row" },
-            lbl(t("默认项目"), t("没显式指定项目时用的名字；留空则按会话与工作区目录名推断。")),
-            h("span", { className: "cl-mono" }, String(config.projectDefault ?? t("未设置")))),
+            lbl(t("学习目录"), t("卡片/页面产物写到哪里；留空用默认（状态目录下的 learning/）。可填绝对路径，或相对工作区的 my-learning。")),
+            h("input", {
+              type: "text", defaultValue: String(config.artifactsDir ?? ""),
+              placeholder: String(config.learningDefault ?? ""),
+              className: "cl-num", style: { minWidth: 220 }, key: `artifacts-${config.artifactsDir ?? ""}`,
+              disabled: config.readOnly === true || busy === "project.artifactsDir",
+              onBlur: (event) => {
+                const next = event.target.value.trim();
+                if (next === String(config.artifactsDir ?? "")) return;
+                save("project.artifactsDir", next);
+              },
+              onKeyDown: (event) => { if (event.key === "Enter") event.currentTarget.blur(); },
+            })),
           switchRow(t("提醒"), "reminder.enabled", config.reminder?.enabled === true, { on: "开", off: "关" }, t("是否允许每日提醒：每天至多一条，命中到期或新卡才说，可随时关掉。")),
           switchRow(t("页面写入学习目录"), "pages.syncFiles", config.pages?.syncFiles === true, { on: "开", off: "关" }, t("页面起草/发布时同步写一份 Markdown 到学习目录，方便 Obsidian 或 Git 管理。")),
         ),

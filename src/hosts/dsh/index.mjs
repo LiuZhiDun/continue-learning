@@ -1912,6 +1912,8 @@ function registerUiRoute(sctx, service) {
             guidance: store.config.guidance ?? "standard",
             pages: { syncFiles: store.config.pages?.syncFiles !== false },
             projectDefault: store.config.project?.default ?? null,
+            artifactsDir: store.config.project?.artifactsDir ?? null,
+            learningDefault: store.artifactsDir ?? null,
           },
         },
       });

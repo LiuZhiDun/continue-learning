@@ -824,7 +824,7 @@ M3 收敛时为"今日 + 复习 + 收尾 + 设置"四屏 + 知识页审阅最小
 
 ## 11. 项目隔离与工作区
 
-- `project` 优先**显式传入**；省略时按「本会话绑定 → 工作区目录名 → `config.project.default`」解析；空值 = 通用区。
+- `project` 优先**显式传入**；省略时按「本会话绑定（限当前工作区）→ 工作区目录名 → `config.project.default`」解析；空值 = 通用区。默认项目不再在面板出现，只作工具兜底。
 - 会话开始解析 project：显式 → 工作区目录名（如 `hot100`）→ `config.project.default` → 最近绑定；仍无法确定时 agent 必须问一句"这次在哪个项目"，不猜。
 - 运行日志：客户端与宿主诊断事件写入 `~/.continue-learning/log.jsonl`（JSONL，级别 debug/info/warn/error，512KB 轮转，保留 7 天），不含对话与卡片内容；设置页可导出到 `~/.continue-learning/exports/`。
 - 全局配置：`~/.continue-learning/global.json` 只保存插件系统级配置（外观、语言、背景、调试开关与「最近使用的项目名」展示兜底），实现集中在 `src/core/global.mjs`；旧版 `shared.json` / `ui-state.json` 在首次读取时自动迁移。学习数据、卡片、复习记录一律不写这个目录。
