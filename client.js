@@ -2329,7 +2329,7 @@ window.__ModuleLoader__.load({
                     { quiet: true },
                     h("div", { className: "cl-h1", style: { fontSize: 16 } }, t("未开启持续学习")),
                     h("div", { className: "cl-muted", style: { margin: "6px 0 10px" } },
-                      t("开启后才会记录卡片、复习与产物，并且只保存在这个工作区；随时关掉不会删数据。")),
+                      t("开启后才会记录卡片、复习与产物（第一次真正开始学习时也会自动启用），只保存在这个工作区；随时关掉不会删数据。")),
                     h(
                       "div",
                       { style: { display: "flex", gap: 8, flexWrap: "wrap" } },
