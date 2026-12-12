@@ -2319,8 +2319,8 @@ window.__ModuleLoader__.load({
                   h(ProjectPicker, { data, project, onChange: (value) => load(value) }),
                   following === "session"
                     ? h("span", { className: "cl-muted", style: { fontSize: 11 } }, t("跟随会话"))
-                    : following === "cwd"
-                      ? h("span", { className: "cl-muted", style: { fontSize: 11 } }, t("跟随工作区"))
+                    : following === "workspace"
+                      ? h("span", { className: "cl-muted", style: { fontSize: 11 } }, t("跟随会话所属工作区"))
                       : null,
                   h(Btn, { variant: "ghost", icon: "refresh", onClick: () => load("") }, t("刷新")),
                   h(Btn, { variant: "ghost", icon: "spark", onClick: () => setScreen("look") }, t("全局设置")),
@@ -2371,7 +2371,7 @@ window.__ModuleLoader__.load({
                 following === "session"
                   ? h("span", { className: "cl-muted", style: { fontSize: 11.5 } }, t("跟随会话"))
                   : following === "cwd"
-                    ? h("span", { className: "cl-muted", style: { fontSize: 11.5 } }, t("跟随工作区"))
+                    ? h("span", { className: "cl-muted", style: { fontSize: 11.5 } }, t("跟随会话所属工作区"))
                     : null,
                 h(Btn, { variant: "ghost", icon: "refresh", onClick: () => load("") }, t("刷新")),
                 h(Btn, { variant: "ghost", icon: "spark", onClick: () => setScreen("look") }, t("全局设置")),

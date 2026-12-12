@@ -313,3 +313,10 @@ test("有会话 id 时不猜项目（D63：不跨工作区兜底）", () => {
   assert.match(src, /const hasSession = typeof body\?\.sessionId === "string"/);
   assert.match(src, /if \(!project && !hasSession\) \{\s*\n\s*\/\/ UI 拿不到会话 id/);
 });
+
+test("跟随会话=跟随会话所属工作区（D63 收敛）", () => {
+  const src = fs.readFileSync(sourcePath, "utf8");
+  assert.match(src, /const workspaceBase = workspaceView\?\.dir/);
+  assert.match(src, /bound \?\? workspaceBase \?\? cwdBase/);
+  assert.match(src, /workspaceBase \? "workspace" : "default"/);
+});
