@@ -1027,6 +1027,7 @@ M3 收敛时为"今日 + 复习 + 收尾 + 设置"四屏 + 知识页审阅最小
 | 0.4.3 | 2026-12-11 | 稳定发布：去掉 `-rc.N`，版本只在发版时递增 |
 | 0.4.3 | 2026-12-11 | 页面修订正文 diff（`page-detail` 路由）；文档收敛：归档 M0–M5 规格、DESIGN 指向代码 |
 | 0.4.3-rc.64 | 2026-12-11 | 想法看板四列拖拽改状态；知识页修订历史入口 |
+| 0.4.5 | 2026-12-12 | 单一工作区判定（`workspace-resolve.mjs`）+ toggle 路由日志；座位样式注入 head（D40）；会话页签工作台白屏修复（D41）；logo 统一 |
 | 0.4.4 | 2026-12-11 | 面板只读 + 页面自动投影（`pages.syncFiles`/`exportDir`，Obsidian 兼容 md，只写不回读）；正文改用官方 `MarkdownText`（D28） |
 | 0.4.3-rc.63 | 2026-12-11 | `scripts/selftest-loop.mjs`：九步闭环可回归（`npm run loop`） |
 | 0.4.3-rc.62 | 2026-12-11 | 阶段回顾（`cl_stage_review`）、九步自检（`cl_loop_check`）、提示策略三档与 `config.loop` |
