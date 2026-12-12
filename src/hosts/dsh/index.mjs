@@ -1980,6 +1980,7 @@ function registerUiRoute(sctx, service) {
               front: card.front,
               tags: card.tags ?? [],
               state: card.state,
+              reviewedToday: today.some((log) => log.cardId === card.id),
             })),
           },
           today: { reviews: today.length },

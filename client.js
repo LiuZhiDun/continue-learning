@@ -1002,7 +1002,8 @@ window.__ModuleLoader__.load({
                     h("li", { key: item.cardId },
                       h("div", { style: { display: "flex", gap: 8, alignItems: "baseline" } },
                         h("span", { className: "cl-mono cl-faint", style: { fontSize: 11, flex: "none" } }, String(index + 1).padStart(2, "0")),
-                        h("span", { style: { fontSize: 12.5 } }, item.front))))),
+                        h("span", { style: { fontSize: 12.5 } }, item.front),
+                        item.reviewedToday ? h(Chip, { tone: "good" }, t("今天已过")) : null)))),
                 (data.queue?.cards ?? []).length > 5
                   ? h("div", { className: "cl-faint", style: { fontSize: 11.5, marginTop: 4 } }, t("还有 {0} 张，去「待复习」看全部", [(data.queue?.cards ?? []).length - 5]))
                   : null)
@@ -1146,7 +1147,8 @@ window.__ModuleLoader__.load({
                   h("li", { key: item.cardId },
                     h("div", { style: { display: "flex", gap: 8, alignItems: "baseline" } },
                       h("span", { className: "cl-mono cl-faint", style: { fontSize: 11, flex: "none" } }, String(index + 1).padStart(2, "0")),
-                      h("span", { style: { fontSize: 12.5 } }, item.front)),
+                      h("span", { style: { fontSize: 12.5 } }, item.front),
+                      item.reviewedToday ? h(Chip, { tone: "good" }, t("今天已过")) : null),
                     (item.tags ?? []).length
                       ? h("div", { style: { marginTop: 4, paddingLeft: 22 } }, (item.tags ?? []).map((tag) => h(Chip, { key: tag }, tag)))
                       : null)))
