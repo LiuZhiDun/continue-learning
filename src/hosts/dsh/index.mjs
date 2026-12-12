@@ -1975,7 +1975,7 @@ function registerUiRoute(sctx, service) {
             due: queue.due,
             newQuotaLeft: queue.new.quotaLeft,
             capped: queue.capped,
-            cards: queue.items.slice(0, 10).map((card) => ({
+            cards: queue.items.slice(0, 50).map((card) => ({
               cardId: card.id,
               front: card.front,
               tags: card.tags ?? [],
