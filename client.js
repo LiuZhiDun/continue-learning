@@ -1891,13 +1891,6 @@ window.__ModuleLoader__.load({
         });
       };
       useLangTick();
-      // 工作区关闭时按默认布局呈现，不隐藏输入框座位
-      const fullView = variant === "view" && data?.enabled !== false;
-      useEffect(() => {
-        if (!fullView) return undefined;
-        document.body.setAttribute("data-cl-view", "1");
-        return () => document.body.removeAttribute("data-cl-view");
-      }, [fullView]);
       const narrow = variant === "sidebar";
       const { project, following, state, toast, load, onCopy } = useLearningState(sessionId);
       const enableHere = async () => {
@@ -1923,6 +1916,13 @@ window.__ModuleLoader__.load({
       const [screen, setScreen] = useState("today");
       const [bgTick, setBgTick] = useState(0);
       const data = state.data;
+      // 工作区关闭时按默认布局呈现，不隐藏输入框座位
+      const fullView = variant === "view" && data?.enabled !== false;
+      useEffect(() => {
+        if (!fullView) return undefined;
+        document.body.setAttribute("data-cl-view", "1");
+        return () => document.body.removeAttribute("data-cl-view");
+      }, [fullView]);
       useEffect(() => {
         const next = data?.ui?.language;
         if ((next === "zh" || next === "en") && next !== LANG) setLang(next, { persist: false });

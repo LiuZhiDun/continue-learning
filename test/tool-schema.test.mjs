@@ -110,6 +110,15 @@ test("面板脚本用到 postJson 时必须有定义（D19）", () => {
   assert.match(src, /const postJson = async \(url, body\) => \{/);
 });
 
+test("工作台视图先声明 state 再使用（D41）", () => {
+  const src = fs.readFileSync(path.join(here, "..", "client.js"), "utf8");
+  const wb = src.indexOf("function Workbench(");
+  const decl = src.indexOf("const data = state.data;", wb);
+  const use = src.indexOf('variant === "view" && data?.enabled', wb);
+  assert.ok(wb >= 0 && decl > wb, "Workbench 里应先声明 const data = state.data");
+  assert.ok(use > decl, "fullView 判断必须放在 data 声明之后，否则视图页签会白屏");
+});
+
 test("工具错误统一补「为什么/怎么办」提示表", () => {
   assert.ok(source.includes("ERROR_HINTS"), "缺少错误提示表");
   for (const code of ["E_VALIDATE", "E_NOT_FOUND", "E_STATE", "E_CONFLICT", "E_READ_ONLY", "E_STORE", "E_LIMIT", "E_INTERNAL"]) {
