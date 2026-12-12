@@ -8,7 +8,7 @@ import { defineTool } from "@deepseek-ai/dsh-tools";
 import { ClError, ERROR_CODES, normalizeProject } from "../../contracts.mjs";
 import { resolveStateDir, ensureStateDir, defaultArtifactsDir, setConfigValue, SETTINGS_SPEC, assertWritable } from "../../core/config.mjs";
 import { openStore } from "../../core/store.mjs";
-import { resolveWorkspaceTarget } from "../../core/workspace-resolve.mjs";
+import { normalizeWorkspaceCwd, resolveWorkspaceTarget } from "../../core/workspace-resolve.mjs";
 import { readLastProject, rememberLastProject, readGlobal, updateGlobal, readGlobalBackground, saveGlobalBackground, clearGlobalBackground, setWorkspaceEnabled, globalStateDir } from "../../core/config.mjs";
 import { addCards, rescheduleCards } from "../../core/cards.mjs";
 import { createScheduler } from "../../core/fsrs.mjs";
@@ -1767,6 +1767,7 @@ function registerUiRoute(sctx, service) {
   const handler = async (request) => {
     try {
       const body = await request.json().catch(() => ({}));
+      const cwdHint = normalizeWorkspaceCwd(typeof body?.cwd === "string" ? body.cwd : null);
       let store;
       let sessions;
       let workspaceView = null;
@@ -1776,11 +1777,11 @@ function registerUiRoute(sctx, service) {
         // 面板刚打开时可能既没有 cwd 也没有 sessionId：用刚活跃的已启用工作区兜底。
         const context = await resolveContext(body, { init: false, allowActivityFallback: true });
         appendRuntimeLog({ ts: new Date().toISOString(), level: "info", scope: "route", event: "state-resolve", detail: JSON.stringify({ cwd: body?.cwd ?? null, sessionId: body?.sessionId ?? null, dir: context.dir, enabled: context.enabled, reason: context.reason, entry: Boolean(context.entry) }) });
-        if (!context.dir) return json({ ok: true, value: uninitializedView(false) });
+        if (!context.dir) return json({ ok: true, value: uninitializedView(false, cwdHint) });
         workspaceDir = context.dir;
         if (!context.entry || context.reason === "closed" || context.enabled !== true) {
           // 登记为「关闭」时即使状态目录还在，也必须回未启用视图，不能让面板继续显示数据。
-          return json({ ok: true, value: uninitializedView(context.enabled === true, context.dir) });
+          return json({ ok: true, value: uninitializedView(context.enabled === true, context.dir ?? cwdHint) });
         }
         workspaceView = { dir: context.dir, enabled: true, reason: context.reason };
         workspaceDirCandidate = context.dir;
@@ -1788,7 +1789,7 @@ function registerUiRoute(sctx, service) {
       } catch (error) {
         // 没有工作区时不要抛「参数不合法」，改成可操作的初始化提示。
         if (error?.code === ERROR_CODES.VALIDATE) {
-          return json({ ok: true, value: uninitializedView() });
+          return json({ ok: true, value: uninitializedView(false, cwdHint) });
         }
         throw error;
       }
@@ -1918,7 +1919,7 @@ function registerUiRoute(sctx, service) {
             pages: { syncFiles: store.config.pages?.syncFiles !== false },
             projectDefault: store.config.project?.default ?? null,
             artifactsDir: store.config.project?.artifactsDir ?? null,
-            learningDefault: workspaceDir ?? workspaceDirCandidate ?? store.artifactsDir ?? null,
+            learningDefault: workspaceDir ?? workspaceDirCandidate ?? cwdHint ?? store.artifactsDir ?? null,
           },
         },
       });
