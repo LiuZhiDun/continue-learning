@@ -90,6 +90,17 @@ export function coachStatus(store, opts = {}) {
     });
   }
 
+  // 来源可靠性：自评来源的卡越多，判分的「事实锚点」越少，需要提醒补真实资料。
+  const sourceQuality = { self: 0, external: 0, unknown: 0, cardsWithCriteria: 0 };
+  for (const card of cards) {
+    const kind = card.source?.kind ?? "self";
+    if (kind === "self") sourceQuality.self += 1;
+    else if (kind) sourceQuality.external += 1;
+    else sourceQuality.unknown += 1;
+    if ((card.criteria ?? []).length > 0) sourceQuality.cardsWithCriteria += 1;
+  }
+  sourceQuality.total = cards.length;
+
   return {
     windowDays,
     project,
@@ -100,6 +111,7 @@ export function coachStatus(store, opts = {}) {
     errorTypes,
     mastery,
     days,
+    sourceQuality,
   };
 }
 

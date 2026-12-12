@@ -91,6 +91,7 @@ export function addCards(store, args) {
   const updated = [];
   const deleted = [];
   const skipped = [];
+  const warnings = [];
 
   if (mode === "delete") {
     if (args.confirm !== true) fail(ERROR_CODES.VALIDATE, "删除必须带 confirm: true");
@@ -113,7 +114,7 @@ export function addCards(store, args) {
       store.appendCardDeleted(id);
       deleted.push(id);
     }
-    return { created, updated, deleted, skipped };
+    return { created, updated, deleted, skipped, warnings };
   }
 
   if (mode === "update") {
@@ -131,6 +132,9 @@ export function addCards(store, args) {
         next.criteria = Array.isArray(item.criteria)
           ? item.criteria.map((entry) => assertString(entry, "criteria[]", { max: 300 }))
           : [];
+        if (next.criteria.length === 0) {
+          warnings.push({ id: next.id, front: next.front, issues: ["这张卡变成没有判据要点（criteria），后续判分只能按 back/source 对照"] });
+        }
       }
       if (item.tags !== undefined) next.tags = normalizeTags(item.tags);
       if (item.source !== undefined) next.source = assertSource(item.source);
@@ -138,7 +142,7 @@ export function addCards(store, args) {
       store.appendCardEvent(next, "card_updated");
       updated.push(id);
     }
-    return { created, updated, deleted, skipped };
+    return { created, updated, deleted, skipped, warnings };
   }
 
   // create
@@ -169,8 +173,16 @@ export function addCards(store, args) {
     if (card.sessionId === undefined) delete card.sessionId;
     store.appendCardEvent(card, "card_created");
     created.push(card.id);
+    const issues = [];
+    if ((card.criteria ?? []).length === 0) {
+      issues.push("没有判据要点（criteria）：判分只能按 back/source 对照，建议补上「答案应覆盖什么」");
+    }
+    if ((card.source?.kind ?? "self") === "self") {
+      issues.push("来源是自评（self）：可靠性有限，补到真实资料/页面后用 update 升级来源");
+    }
+    if (issues.length) warnings.push({ id: card.id, front: card.front, issues });
   }
-  return { created, updated, deleted, skipped };
+  return { created, updated, deleted, skipped, warnings };
 }
 
 /** 给 agent 的卡片视图：不暴露 stability/difficulty。 */

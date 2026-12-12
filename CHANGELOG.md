@@ -7,6 +7,11 @@
 
 ## [Unreleased]
 
+### 变更
+- 判分口径（有效性）：systemPrompt 新增「判分口径」硬约束——先复述再给差距、判据不清就追问、卡带 `criteria` 时逐条对照、`source.kind=self` 时提示「这是你自己的解释，可再验证」、不编造「你应该记得」。
+- 建卡可靠性：`cl_add_cards` 在缺 `criteria` 或 `source.kind=self` 时返回 `warnings`（照实转述），不再静默建不可判分的卡。
+- 教练视图补来源质量：`cl_coach_status` 新增 `sourceQuality {self, external, unknown, cardsWithCriteria, total}`。
+
 ### 修复
 - 很多「填充提示词」的按钮点了没反应（D62）：`Workbench` 调 `setToast` 但该作用域没有声明（提示状态在 hook 里），点击时抛 `ReferenceError` 被 React 事件吞掉，所以既没填也没提示。
   - 提示收敛成**唯一通道**：`useLearningState(explicitSessionId, notify)`，`Workbench` 自持提示状态并注入。

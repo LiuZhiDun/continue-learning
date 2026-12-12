@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { coachStatus } from "../src/core/status.mjs";
+import { addCards } from "../src/core/cards.mjs";
 import { cardFixture, tempStore, NOW } from "./helpers.mjs";
 
 function review(store, cardId, rating, when, errorType) {
@@ -36,4 +37,20 @@ test("首轮通过率、盲区、错题类型、掌握度", async () => {
   assert.equal(status.errorTypes.concept, 2);
   assert.equal(status.mastery.unstable + status.mastery.growing + status.mastery.stable, 2);
   assert.equal(status.days.length, 30);
+});
+
+test("coachStatus 统计来源质量：self 与外部来源分开计", async () => {
+  const { store } = await tempStore();
+  addCards(store, {
+    project: "p1",
+    cards: [
+      { front: "外部来源卡", back: "a", criteria: ["x"], source: { kind: "web", ref: "https://example.com", title: "w" } },
+      { front: "自查卡", back: "b", source: { kind: "self" } },
+    ],
+  });
+  const status = coachStatus(store, { now: NOW, windowDays: 30, project: "p1" });
+  assert.equal(status.sourceQuality.external, 1);
+  assert.equal(status.sourceQuality.self, 1);
+  assert.equal(status.sourceQuality.cardsWithCriteria, 1);
+  assert.equal(status.sourceQuality.total, 2);
 });

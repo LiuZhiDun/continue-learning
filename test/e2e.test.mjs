@@ -52,3 +52,20 @@ test("M0 端到端：建卡 → 会话 → 评分 → 统计", async () => {
   assert.equal(status.firstReviewPassRate, 0.5);
   assert.equal(status.errorTypes.concept, 1);
 });
+
+test("建卡时缺 criteria 或 self 来源会返回 warnings", async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "cl-warn-"));
+  const store = await openStore(dir, { fsync: false });
+  const batch = addCards(store, {
+    project: "p1",
+    cards: [
+      { front: "没有判据的卡", back: "x", source: { kind: "self" } },
+      { front: "有判据的卡", back: "y", criteria: ["能说出核心差别"], source: { kind: "web", ref: "https://e.com/a", title: "A" } },
+    ],
+  });
+  const warnings = batch.warnings ?? [];
+  const issues = warnings.flatMap((w) => w.issues ?? []);
+  assert.ok(issues.some((w) => w.includes("criteria")));
+  assert.ok(issues.some((w) => w.includes("self")));
+  assert.equal(warnings.length, 1);
+});
