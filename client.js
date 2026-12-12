@@ -1005,8 +1005,8 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
                         h("span", { className: "cl-mono cl-faint", style: { fontSize: 11, flex: "none" } }, String(index + 1).padStart(2, "0")),
                         h("span", { style: { fontSize: 12.5 } }, item.front),
                         item.reviewedToday ? h(Chip, { tone: "good" }, t("今天已过")) : null)))),
-                (data.queue?.cards ?? []).length > 5
-                  ? h("div", { className: "cl-faint", style: { fontSize: 11.5, marginTop: 4 } }, t("还有 {0} 张，去「待复习」看全部", [(data.queue?.cards ?? []).length - 5]))
+                (data.queue?.cards ?? []).length < (due.total || 0)
+                  ? h("div", { className: "cl-faint", style: { fontSize: 11.5, marginTop: 4 } }, t("一起去「待复习」看全部 {0} 张", [due.total]))
                   : null)
             : null,
           (data.today?.cards ?? []).length
@@ -1020,7 +1020,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
                         h("span", { style: { fontSize: 12.5 } }, item.front),
                         h(Chip, { tone: (item.rating ?? 0) <= 2 ? "muted" : "good" }, t(RATING_TEXT_4[item.rating ?? 3] ?? "已过")))))),
                 (data.today?.cards ?? []).length > 5
-                  ? h("div", { className: "cl-faint", style: { fontSize: 11.5, marginTop: 4 } }, t("还有 {0} 张", [(data.today?.cards ?? []).length - 5]))
+                  ? h("div", { className: "cl-faint", style: { fontSize: 11.5, marginTop: 4 } }, t("列表只显示最近 10 张"))
                   : null)
             : null,
           data.todayPlan
@@ -1126,15 +1126,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
             h(Btn, { icon: "layers", onClick: () => onCopy(t("开始学习，今天过 5 张就好"), "quick") }, t("复制一句起步话"))),
           h("div", { style: { marginTop: 8 } },
             h(Btn, { variant: "ghost", onClick: () => onFill(t("今天先不学，帮我推到明天")) }, t("今天先不学"))),
-          h("div", { style: { marginTop: 10, display: "flex", flexDirection: "column", gap: 6 } },
-              [["new", "待学习"], ["learning", "学习中"], ["review", "待复习"]].map(([key, label]) => {
-                const rows = data.stages?.[key] ?? [];
-                if (!rows.length) return null;
-                return h("div", { key },
-                  h("div", { className: "cl-faint", style: { fontSize: 11, marginBottom: 2 } }, `${t(label)} · ${rows.length}`),
-                  ...rows.map((row) => h("div", { key: row.cardId, style: { fontSize: 12.5 } }, row.front)));
-              }).filter(Boolean)),
-            h("div", { className: "cl-faint", style: { fontSize: 11, marginTop: 6 } }, t("评分由 agent 按你的回答判定；想自己定档，直接说「没想起来 / 有点卡 / 想起来了 / 太熟了」。")),
+          h("div", { className: "cl-faint", style: { fontSize: 11, marginTop: 6 } }, t("评分由 agent 按你的回答判定；想自己定档，直接说「没想起来 / 有点卡 / 想起来了 / 太熟了」。")),
         ),
         h(
           Card,
@@ -1165,8 +1157,29 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
           h("div", { className: "cl-faint", style: { fontSize: 11.5, margin: "4px 0 8px" } },
             t("在对话里一张张来；先自己想，再看判据。")),
           cards.length
-            ? h("ul", { className: "cl-list" },
-                cards.map((item, index) =>
+            ? (() => {
+                const groups = [["new", "待学习"], ["learning", "学习中"], ["review", "待复习"]];
+                let seq = 0;
+                return h("div", null, ...groups.map(([key, label]) => {
+                  const rows = cards.filter((item) => key === "review" ? item.state === "review" || item.state === "relearning" : item.state === key);
+                  if (!rows.length) return null;
+                  return h("div", { key, style: { marginTop: 8 } },
+                    h("div", { className: "cl-kicker" }, t("{0} · {1}", [t(label), rows.length])),
+                    h("ul", { className: "cl-list", style: { marginTop: 4 } },
+                      rows.map((item) => {
+                        seq += 1;
+                        return h("li", { key: item.cardId },
+                          h("div", { style: { display: "flex", gap: 8, alignItems: "baseline" } },
+                            h("span", { className: "cl-mono cl-faint", style: { fontSize: 11, flex: "none" } }, String(seq).padStart(2, "0")),
+                            h("span", { style: { fontSize: 12.5 } }, item.front),
+                            item.reviewedToday ? h(Chip, { tone: "good" }, t("今天已过")) : null),
+                          (item.tags ?? []).length
+                            ? h("div", { style: { marginTop: 4, paddingLeft: 22 } }, (item.tags ?? []).map((tag) => h(Chip, { key: tag }, tag)))
+                            : null);
+                      })));
+                }));
+              })()
+            : h("div", { className: "cl-empty" }, t("空队列也很好；去聊点东西再回来。")),
                   h("li", { key: item.cardId },
                     h("div", { style: { display: "flex", gap: 8, alignItems: "baseline" } },
                       h("span", { className: "cl-mono cl-faint", style: { fontSize: 11, flex: "none" } }, String(index + 1).padStart(2, "0")),
