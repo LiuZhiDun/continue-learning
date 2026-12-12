@@ -2036,6 +2036,66 @@ function registerUiRoute(sctx, service) {
     }
   };
 
+  // 学习目录的目录操作：新建 / 删除（仅空目录）/ 重命名；只允许在工作区内操作，避免误删别处。
+  const dirOpsHandler = async (request) => {
+    try {
+      const body = await request.json().catch(() => ({}));
+      const context = await resolveContext(body, { init: false });
+      if (!context?.entry) return json({ ok: false, error: { code: ERROR_CODES.VALIDATE, message: MISSING_WORKSPACE_HINT } });
+      const root = typeof context.dir === "string" ? context.dir : null;
+      if (!root) return json({ ok: false, error: { code: ERROR_CODES.VALIDATE, message: MISSING_WORKSPACE_HINT } });
+      const op = String(body?.op ?? "");
+      const base = path.resolve(typeof body?.path === "string" && body.path.trim() !== "" ? body.path.trim() : root);
+      const inside = (candidate) => {
+        const rel = path.relative(root, candidate);
+        return rel === "" || (!rel.startsWith("..") && !path.isAbsolute(rel));
+      };
+      if (!inside(base)) {
+        return json({ ok: false, error: { code: ERROR_CODES.VALIDATE, message: "只能选择工作区内的目录（为什么：防止误删/误改别处；怎么办：先在「工作区目录」下操作）" } });
+      }
+      const badName = (name) => !name || name.includes("/") || name.includes("\\") || name === "." || name === "..";
+      if (op === "mkdir") {
+        const name = String(body?.name ?? "").trim();
+        if (badName(name)) return json({ ok: false, error: { code: ERROR_CODES.VALIDATE, message: "目录名不合法（不能为空、不能带 / 或 \\、不能是 . 或 ..）" } });
+        const target = path.join(base, name);
+        try { await fs.mkdir(target); } catch (error) {
+          if (error?.code === "EEXIST") return json({ ok: true, value: { path: target, created: false } });
+          return json({ ok: false, error: { code: ERROR_CODES.IO, message: `新建失败：${error?.code ?? error?.message ?? "未知原因"}（为什么：权限不足或路径不可写；怎么办：换位置或检查权限）` } });
+        }
+        return json({ ok: true, value: { path: target, created: true } });
+      }
+      const name = String(body?.name ?? "").trim();
+      if (badName(name)) return json({ ok: false, error: { code: ERROR_CODES.VALIDATE, message: "目录名不合法（不能为空、不能带 / 或 \\、不能是 . 或 ..）" } });
+      const target = path.join(base, name);
+      if (!fs.existsSync(target)) return json({ ok: false, error: { code: ERROR_CODES.NOT_FOUND, message: `目录不存在：${target}` } });
+      if (op === "rmdir") {
+        if (target === root || root.startsWith(target)) {
+          return json({ ok: false, error: { code: ERROR_CODES.VALIDATE, message: "不能删除当前工作区根目录" } });
+        }
+        try { await fs.rmdir(target); } catch (error) {
+          if (error?.code === "ENOTEMPTY" || error?.code === "EEXIST") {
+            return json({ ok: false, error: { code: ERROR_CODES.VALIDATE, message: "目录不是空的（为什么：删除只允许空目录，避免误删内容；怎么办：先清空再用系统方式删除）" } });
+          }
+          return json({ ok: false, error: { code: ERROR_CODES.IO, message: `删除失败：${error?.code ?? error?.message ?? "未知原因"}` } });
+        }
+        return json({ ok: true, value: { path: target, deleted: true } });
+      }
+      if (op === "rename") {
+        const to = String(body?.to ?? "").trim();
+        if (badName(to)) return json({ ok: false, error: { code: ERROR_CODES.VALIDATE, message: "新目录名不合法（不能为空、不能带 / 或 \\、不能是 . 或 ..）" } });
+        const next = path.join(base, to);
+        if (fs.existsSync(next)) return json({ ok: false, error: { code: ERROR_CODES.VALIDATE, message: `目标已存在：${next}` } });
+        try { await fs.rename(target, next); } catch (error) {
+          return json({ ok: false, error: { code: ERROR_CODES.IO, message: `重命名失败：${error?.code ?? error?.message ?? "未知原因"}` } });
+        }
+        return json({ ok: true, value: { path: next, renamed: true } });
+      }
+      return json({ ok: false, error: { code: ERROR_CODES.VALIDATE, message: "未知操作（op 只能是 mkdir / rmdir / rename）" } });
+    } catch (error) {
+      return json({ ok: false, error: { code: error?.code ?? ERROR_CODES.STORE, message: error?.message ?? "目录操作失败" } });
+    }
+  };
+
   const pageDetailHandler = async (request) => {
     try {
       const body = await request.json().catch(() => ({}));
@@ -2280,6 +2340,12 @@ function registerUiRoute(sctx, service) {
           methods: ["POST"],
           requestBody: "buffered",
           fetch: withRouteLog("dirs", dirsHandler),
+        }),
+        () => connection.fetch.register({
+          path: "/api/continue-learning/dir-ops",
+          methods: ["POST"],
+          requestBody: "buffered",
+          fetch: withRouteLog("dir-ops", dirOpsHandler),
         }),
         "continue-learning: dirs route",
       );
