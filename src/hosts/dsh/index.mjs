@@ -1630,20 +1630,64 @@ function registerTools(sctx, service) {
     throw error;
   }
 
-  // prompt 注入：systemPrompt 不存在时静默跳过（只影响引导，不影响工具）。
-  try {
-    const sp = sctx.systemPrompt;
-    if (sp && typeof sp.section === "function") {
-      const base = typeof sp.getSectionOrder === "function" ? sp.getSectionOrder("TOOLS_SDK") : 5000;
-      sp.section({ name: "continue-learning:protocol", order: base + 1, text: PROMPT_TEXT, interpolate: false });
-    }
-  } catch (error) {
-    sctx.logger?.warn?.(`continue-learning: prompt 注入失败：${error?.message ?? error}`);
-  }
-
   return () => {
     for (const dispose of disposers) dispose();
   };
+}
+
+/** 协议段随开关增删：关闭时宿主会提示「continue-learning:protocol no longer apply」。 */
+function registerProtocol(sctx) {
+  try {
+    const sp = sctx.systemPrompt;
+    if (!sp || typeof sp.section !== "function") return () => {};
+    const base = typeof sp.getSectionOrder === "function" ? sp.getSectionOrder("TOOLS_SDK") : 5000;
+    const dispose = sp.section({ name: "continue-learning:protocol", order: base + 1, text: PROMPT_TEXT, interpolate: false });
+    return () => {
+      try {
+        dispose?.();
+      } catch {
+        /* 已释放 */
+      }
+    };
+  } catch (error) {
+    sctx.logger?.warn?.(`continue-learning: prompt 注入失败：${error?.message ?? error}`);
+    return () => {};
+  }
+}
+
+// 开关即插件生效/失效：有任一工作区开启就注册工具与协议段，全部关闭时整包撤掉。
+const runtimeGate = { sctx: null, tools: null, protocol: null, service: null };
+
+function anyWorkspaceEnabled() {
+  try {
+    const workspaces = readGlobal()?.workspaces ?? {};
+    return Object.values(workspaces).some((entry) => entry && entry.enabled === true);
+  } catch {
+    return false;
+  }
+}
+
+function syncRuntimeGate(service) {
+  runtimeGate.service = service ?? runtimeGate.service;
+  const sctx = runtimeGate.sctx;
+  if (!sctx) return;
+  if (anyWorkspaceEnabled()) {
+    if (!runtimeGate.tools) runtimeGate.tools = registerTools(sctx, service);
+    if (!runtimeGate.protocol) runtimeGate.protocol = registerProtocol(sctx);
+  } else {
+    try {
+      runtimeGate.tools?.();
+    } catch {
+      /* ignore */
+    }
+    try {
+      runtimeGate.protocol?.();
+    } catch {
+      /* ignore */
+    }
+    runtimeGate.tools = null;
+    runtimeGate.protocol = null;
+  }
 }
 
 /** @param {object} ctx @param {object} [config] */
@@ -2003,6 +2047,7 @@ function registerUiRoute(sctx, service) {
         if (typeof body?.sessionId === "string" && body.sessionId !== "") {
           setSessionToggle(body.sessionId, enabled);
           appendRuntimeLog({ ts: new Date().toISOString(), level: "info", scope: "route", event: "toggle-pending", detail: JSON.stringify({ sessionId: body.sessionId, enabled }) });
+          syncRuntimeGate(service);
           return json({ ok: true, value: { cwd: null, enabled, pending: true } });
         }
         appendRuntimeLog({ ts: new Date().toISOString(), level: "warn", scope: "route", event: "toggle-missing-cwd", detail: JSON.stringify({ hasCwd: !!body?.cwd, hasSession: !!body?.sessionId }) });
@@ -2016,6 +2061,7 @@ function registerUiRoute(sctx, service) {
         }
       }
       setWorkspaceEnabled(context.dir, enabled);
+      syncRuntimeGate(service);
       return json({ ok: true, value: { cwd: context.dir, enabled, reason: context.reason } });
     } catch (error) {
       return json({ ok: false, error: { code: error?.code ?? "E_INTERNAL", message: error?.message ?? "启停状态保存失败" } });
@@ -2382,15 +2428,18 @@ function appendRuntimeLog(entry) {
 export function apply(ctx, config) {
   const service = createService(config ?? {});
   const cleanup = ctx.effect(() => {
-    let dispose = null;
     const off = ctx.inject(["tools"], (sctx) => {
-      dispose = registerTools(sctx, service);
-      return () => dispose?.();
+      runtimeGate.sctx = sctx;
+      syncRuntimeGate(service);
+      return () => {
+        runDisposer(runtimeGate.tools);
+        runDisposer(runtimeGate.protocol);
+        runtimeGate.tools = null;
+        runtimeGate.protocol = null;
+        runtimeGate.sctx = null;
+      };
     });
-    return () => {
-      runDisposer(off);
-      runDisposer(dispose);
-    };
+    return () => runDisposer(off);
   }, "continue-learning: register tools");
   let routeCleanup = () => {};
   try {

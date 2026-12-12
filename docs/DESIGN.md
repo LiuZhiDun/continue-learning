@@ -133,6 +133,7 @@
 6. **点击**：`POST /api/continue-learning/toggle` → `toggleHandler` 写全局 `global.json` 的 `workspaces[dir].enabled`，并落 `toggle-args` 日志；**工作区还没解析出来时（刚重启、会话未绑定）不报错**，先写 `global.json` 的 `sessionToggles[sessionId]` 并回 `{pending:true}`，等下一次状态请求解析出目录后落地到 `workspaces[dir].enabled` 再清掉会话开关（日志 `toggle-materialized`）。
 7. **回刷**：toggle 成功后立即重拉 state；另有 15s 轮询兜底。
 8. **视图联动**：`conversation.view` 注册给 `body` 打 `data-cl-view`，CSS 在页签态铺满并收起起草位；关闭后回默认布局。
+9. **生效/失效（D57）**：`runtimeGate` 按「是否有任一工作区开启」决定注册还是释放 40 个 `cl_*` 工具与协议段 `continue-learning:protocol`；释放时宿主提示「工具已更新」「协议不再适用」，与「电脑控制」一致。
 
 ### 3.3 技术栈与关键决策
 

@@ -54,3 +54,13 @@ test("宿主：无 cwd 时按会话记开关，解析到目录后落地（D56 �
   assert.match(src, /toggle-materialized/, "落地应留日志");
   assert.doesNotMatch(src, /toggle-missing-cwd[\s\S]{0,400}?缺少工作区目录（cwd），无法启用或关闭持续学习/, "不再用「缺少 cwd」直接拒绝");
 });
+
+test("宿主：开关驱动工具与协议段增删（D57 源码守卫）", () => {
+  const src = fs.readFileSync(new URL("../src/hosts/dsh/index.mjs", import.meta.url), "utf8");
+  assert.match(src, /function anyWorkspaceEnabled\(/, "应能判定是否有任一工作区开启");
+  assert.match(src, /function syncRuntimeGate\(service\)/, "应有统一的 gate 同步入口");
+  assert.match(src, /registerProtocol\(sctx\)/, "协议段应可单独注册/释放");
+  assert.match(src, /syncRuntimeGate\(service\);/, "toggle 落地后应同步 gate");
+  assert.match(src, /runtimeGate\.tools/, "工具注册应由 gate 持有");
+  assert.doesNotMatch(src, /sctx\.systemPrompt;[\s\S]{0,40}sp\.section\(\{ name: "continue-learning:protocol"/, "协议段不应在 registerTools 内一次性注册");
+});
