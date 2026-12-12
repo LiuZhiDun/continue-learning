@@ -255,6 +255,12 @@ test("面板不再自行加载 vendor 渲染库（D28）", () => {
   assert.ok(!source.includes("/api/continue-learning/vendor"), "宿主应删除 vendor 路由");
 });
 
+test("pending 开关落地后立刻按新状态取数据（D60）", () => {
+  const src = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "src", "hosts", "dsh", "index.mjs"), "utf8");
+  assert.match(src, /let context = await resolveContext/);
+  assert.match(src, /context = await resolveContext\(body, \{ init: pending === true/);
+});
+
 test("会话 cwd 缺失时先读 scope.jsonl 反查工作区（D59）", () => {
   const src = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "src", "hosts", "dsh", "index.mjs"), "utf8");
   assert.match(src, /const readScopeFile = async \(dir\) =>/);

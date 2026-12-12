@@ -1845,7 +1845,7 @@ function registerUiRoute(sctx, service) {
       let workspaceDirCandidate = null;
       try {
         // 面板刚打开时可能既没有 cwd 也没有 sessionId：用刚活跃的已启用工作区兜底。
-        const context = await resolveContext(body, { init: false, allowActivityFallback: true });
+        let context = await resolveContext(body, { init: false, allowActivityFallback: true });
         appendRuntimeLog({ ts: new Date().toISOString(), level: "info", scope: "route", event: "state-resolve", detail: JSON.stringify({ cwd: body?.cwd ?? null, sessionId: body?.sessionId ?? null, dir: context.dir, enabled: context.enabled, reason: context.reason, entry: Boolean(context.entry) }) });
         if (!context.dir) {
           const pending = typeof body?.sessionId === "string" ? getSessionToggle(body.sessionId) : undefined;
@@ -1860,6 +1860,8 @@ function registerUiRoute(sctx, service) {
               setWorkspaceEnabled(context.dir, pending);
               clearSessionToggle(body.sessionId);
               appendRuntimeLog({ ts: new Date().toISOString(), level: "info", scope: "route", event: "toggle-materialized", detail: JSON.stringify({ dir: context.dir, enabled: pending }) });
+              // 刚落地开关就要立刻按新状态取数据：否则「按钮已开、面板还是未开始」（D60）。
+              context = await resolveContext(body, { init: pending === true, allowActivityFallback: true });
             } catch { /* 落盘失败不影响读状态 */ }
           }
         }
