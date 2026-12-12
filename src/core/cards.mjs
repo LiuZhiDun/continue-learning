@@ -22,9 +22,15 @@ export const MAX_CARDS_PER_CALL = 10;
 export const EXTERNAL_FACT_KINDS = ["web", "skill", "preset"];
 
 /** 证据强度三档：external-verified / external-unverified / self。 */
+// 外部来源 = 有外部事实主张的 web/skill/preset；note/loose/node 等本地来源算 local（可核对，但不算外部证据）。
+const EXTERNAL_KINDS = new Set(["web", "skill", "preset"]);
+
+export const isExternalSource = (kind) => EXTERNAL_KINDS.has(kind ?? "");
+
 export function evidenceTier(card) {
   const kind = card?.source?.kind ?? "self";
   if (kind === "self") return "self";
+  if (!EXTERNAL_KINDS.has(kind)) return "local";
   const evidence = card?.evidence ?? {};
   const hasQuote = typeof evidence.quote === "string" && evidence.quote.trim() !== "";
   const hasUrl = (typeof evidence.url === "string" && /^https?:\/\//i.test(evidence.url)) ||

@@ -58,6 +58,15 @@ test("证据强度三档：self / external-unverified / external-verified", asyn
   assert.equal(view.evidence.quote, "原文引文");
 });
 
+test("本地来源算 local：不再误报「外部来源缺证据」（D78）", async () => {
+  const store = await freshStore();
+  const res = await addCards(store, { project: "p1", cards: [{ front: "本地笔记卡", source: { kind: "note", ref: "notes/a.md", title: "a" } }] });
+  const card = store.cards.get(res.created[0]);
+  assert.equal(evidenceTier(card), "local");
+  const issues = (res.warnings ?? []).flatMap((w) => w.issues).join(" ");
+  assert.ok(!issues.includes("外部来源缺证据"), "本地来源不应提示外部证据缺失");
+});
+
 test("coachStatus 的 sourceQuality 分出 verified/unverified", async () => {
   const store = await freshStore();
   addCards(store, {

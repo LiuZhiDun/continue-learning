@@ -3,6 +3,22 @@ import assert from "node:assert/strict";
 import { openStore } from "../src/core/store.mjs";
 import { cardFixture, tempStore } from "./helpers.mjs";
 
+test("损坏的 JSONL 行被跳过并记警告，其余数据照常加载（X04）", async () => {
+  const fs = await import("node:fs/promises");
+  const path = await import("node:path");
+  const { mkdtemp } = await import("node:fs/promises");
+  const os = await import("node:os");
+  const dir = await mkdtemp(path.join(os.tmpdir(), "cl-badjsonl-"));
+  const store = await openStore(dir, { fsync: false });
+  const good = cardFixture({ id: "good-1" });
+  store.appendCardEvent(good, "card_created");
+  await fs.appendFile(path.join(dir, "cards.jsonl"), '{"type":"card_created","data":' + "\n");
+  const reopened = await openStore(dir, { fsync: false });
+  assert.equal(reopened.cards.size, 1, "好行仍然加载");
+  assert.ok(reopened.cards.has("good-1"));
+  assert.ok(reopened.warnings.some((w) => w.code === "W_JSONL"), "坏行应记 W_JSONL 警告");
+});
+
 test("建卡与复习落盘，重载后可重放", async () => {
   const { dir, store } = await tempStore();
   const card = cardFixture({ id: "c1", state: "new", due: new Date().toISOString() });

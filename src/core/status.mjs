@@ -1,7 +1,7 @@
 // 教练状态（只读派生）：盲区、首轮通过率、错题类型、掌握度、按天趋势。
 // 全部由 cards + reviews 聚合，不落新表（DESIGN §9.1）。
 
-import { evidenceTier } from "./cards.mjs";
+import { evidenceTier, isExternalSource } from "./cards.mjs";
 import { pageHealth } from "./pages.mjs";
 import { cardInProject } from "./queue.mjs";
 import { dayKey, localIso, startOfToday, toDate } from "./time.mjs";
@@ -94,6 +94,7 @@ export function coachStatus(store, opts = {}) {
   // 来源可靠性：自评来源的卡越多，判分的「事实锚点」越少，需要提醒补真实资料。
   const sourceQuality = {
     self: 0,
+    local: 0,
     external: 0,
     externalVerified: 0,
     externalUnverified: 0,
@@ -103,7 +104,8 @@ export function coachStatus(store, opts = {}) {
   for (const card of cards) {
     const kind = card.source?.kind ?? "self";
     if (kind === "self") sourceQuality.self += 1;
-    else if (kind) sourceQuality.external += 1;
+    else if (isExternalSource(kind)) sourceQuality.external += 1;
+    else if (kind) sourceQuality.local += 1;
     else sourceQuality.unknown += 1;
     const tier = evidenceTier(card);
     if (tier === "external-verified") sourceQuality.externalVerified += 1;
