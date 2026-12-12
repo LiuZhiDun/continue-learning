@@ -711,11 +711,11 @@ window.__ModuleLoader__.load({
         background-size: 4px 4px; background-repeat: no-repeat;
       }
       .cl-toast {
-        position: sticky; bottom: 12px; margin-top: 14px;
-        display: inline-flex; align-items: center; gap: 6px;
+        position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%); z-index: 80;
+        display: inline-flex; align-items: center; gap: 6px; max-width: min(520px, 88vw);
         background: var(--cl-surface); border: 1px solid var(--cl-border);
-        border-radius: 999px; padding: 5px 12px; font-size: 11.5px; color: var(--cl-muted);
-        box-shadow: 0 6px 20px rgba(0,0,0,.25);
+        border-radius: 999px; padding: 6px 14px; font-size: 11.5px; color: var(--cl-fg);
+        box-shadow: 0 8px 24px rgba(0,0,0,.35);
       }
       .cl-kanban { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
       .cl-lane { background: var(--cl-surface2); border: 1px solid var(--cl-border); border-radius: 12px; padding: 10px; min-height: 140px; display: flex; flex-direction: column; gap: 8px; }
@@ -1505,7 +1505,7 @@ window.__ModuleLoader__.load({
         );
         const ok = insertComposerText(prompt);
         if (!ok) onToast?.(t("扩写指令已复制：粘贴到对话框发我即可"));
-        else onToast?.(t("扩写指令已放进输入框，发送即可"));
+        else onToast?.(t("已填入输入框，按 Enter 发送"));
       };
 
       const exportPage = async (slug, format) => {
@@ -1785,11 +1785,11 @@ window.__ModuleLoader__.load({
 
       const onCopy = useCallback(async (value) => {
         if (insertComposerText(value)) {
-          setToast(t("已放进输入框，检查后发送即可"));
+          setToast(t("已填入输入框，按 Enter 发送"));
         } else {
           try {
             await navigator.clipboard.writeText(value);
-            setToast(t("已复制，粘贴到对话里即可"));
+            setToast(t("已复制到剪贴板，粘贴到对话里发送"));
           } catch {
             setToast(t("复制失败，请手动输入"));
           }
@@ -2046,7 +2046,7 @@ window.__ModuleLoader__.load({
       const { project, following, state, toast, load, onCopy } = useLearningState(sessionId);
       // 切回对话，并把一句起步话放进输入框（用户自己按发送）。
       const showFilledToast = () => {
-        setToast(t("已放进输入框，检查后发送即可"));
+        setToast(t("已填入输入框，按 Enter 发送"));
         setTimeout(() => setToast(""), 2500);
       };
       const goChat = (text) => {
@@ -2058,15 +2058,15 @@ window.__ModuleLoader__.load({
             showFilledToast();
             return;
           }
-          if (tries++ < 8) {
-            setTimeout(attempt, 180);
+          if (tries++ < 12) {
+            setTimeout(attempt, 200);
             return;
           }
           uiLog("prefill-fail", "composer not found");
           // 兜底：输入框没找到时复制到剪贴板，并明确告诉用户怎么继续。
           try {
             navigator.clipboard?.writeText?.(text);
-            setToast(t("没找到输入框，已复制，粘贴到对话里即可"));
+            setToast(t("输入框还没就绪，已复制到剪贴板，粘贴后发送"));
             setTimeout(() => setToast(""), 2500);
           } catch { /* 忽略 */ }
         };
