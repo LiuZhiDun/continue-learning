@@ -98,6 +98,14 @@ test("预填提示词的按钮统一走一个入口（D52/D53）", () => {
   }
 });
 
+test("会话 cwd 缺失时按工作区登记反查（重启后按钮失效回归）", () => {
+  const src = fs.readFileSync(path.join(here, "..", "client.js"), "utf8");
+  assert.match(src, /ctx\.get\?\.\("workspaces"\)/, "必须拿到 workspaces 服务");
+  assert.match(src, /session-workspace-lookup/, "反查后要留日志，便于定位");
+  assert.match(src, /sessionIds\.includes\(id\)/, "按 sessionId 找所属工作区");
+  assert.match(src, /resolved\.cwd = dir/, "反查到的目录要写回 cwd");
+});
+
 test("用 onFill 的组件必须真正接到 onFill（D53 回归）", () => {
   const src = fs.readFileSync(new URL("../client.js", import.meta.url), "utf8");
   const users = ["ScreenToday", "ScreenReview", "ScreenFinish", "ScreenIdeas"];

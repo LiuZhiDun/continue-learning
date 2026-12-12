@@ -300,6 +300,7 @@ window.__ModuleLoader__.load({
     const h = React.createElement;
     // 宿主 sessions 服务在 apply 时注入；会话 id / cwd 供状态路由做默认作用域。
     let sessionsService = null;
+    let workspacesService = null;
     const MODE_LABELS = { light: "轻度", standard: "标准", deep: "深度" };
     function useLangTick() {
       const [, force] = React.useState(0);
@@ -406,6 +407,21 @@ window.__ModuleLoader__.load({
           sessionId: id,
           cwd: typeof cwd === "string" && cwd !== "" ? cwd : null,
         };
+        if (!resolved.cwd) {
+          // DSH 把「会话属于哪个工作区」记在 workspace registry，而不是 session header；
+          // header.cwd 缺失时按 sessionId 反查工作区路径，避免开关/面板各自猜。
+          try {
+            const ws = workspacesService;
+            const fromList = typeof ws?.workspaces === "function" ? ws.workspaces() : null;
+            const items = Array.isArray(fromList) ? fromList : Array.isArray(ws?.items) ? ws.items : [];
+            const mine = items.find((item) => Array.isArray(item?.sessionIds) && item.sessionIds.includes(id));
+            const dir = mine?.path ?? mine?.directory ?? mine?.cwd ?? null;
+            if (typeof dir === "string" && dir !== "") resolved.cwd = dir;
+            uiLog("session-workspace-lookup", JSON.stringify({ id, hit: Boolean(mine), keys: mine ? Object.keys(mine).join(",") : "", dir: resolved.cwd }));
+          } catch (error) {
+            uiLog("session-workspace-lookup-fail", String(error && error.message ? error.message : error));
+          }
+        }
         if (!resolved.cwd && entry) uiLog("session-cwd-missing-with-entry", JSON.stringify({ id }));
         if (!resolved.cwd) uiLog("session-cwd-missing", JSON.stringify({ id, hasBy: Boolean(byId), hasEntry: Boolean(entry) }));
         return resolved;
@@ -2452,6 +2468,7 @@ window.__ModuleLoader__.load({
       // conversation.view 的 props 自带 sessionId；侧栏/命令没有，就查宿主 sessions 服务。
       try {
         sessionsService = ctx.get?.("sessions") ?? null;
+        workspacesService = ctx.get?.("workspaces") ?? null;
       } catch {
         sessionsService = null;
       }
