@@ -1991,7 +1991,7 @@ function registerUiRoute(sctx, service) {
               for (const log of today) {
                 if (seen.has(log.cardId)) continue;
                 seen.add(log.cardId);
-                const card = store.card(log.cardId);
+                const card = store.getCard(log.cardId);
                 if (!card) continue;
                 rows.push({ cardId: log.cardId, front: card.front, rating: log.rating ?? null });
                 if (rows.length >= 10) break;
