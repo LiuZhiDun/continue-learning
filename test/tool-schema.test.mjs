@@ -373,6 +373,16 @@ test("每屏都有「还能做什么」提示行（D78）", () => {
   }
 });
 
+test("用户可见文案统一用「该复习」，不再出现旧词「到期」", async () => {
+  const files = ["client.js", "src/hosts/dsh/index.mjs", "src/core/today.mjs", "src/core/stage.mjs", "src/core/status.mjs"];
+  for (const file of files) {
+    const text = fs.readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
+    assert.ok(!text.includes("到期"), `${file} 里仍有旧词「到期」`);
+  }
+  const client = fs.readFileSync(new URL("../client.js", import.meta.url), "utf8");
+  assert.ok(client.includes("该复习"), "client.js 缺少新词「该复习」");
+});
+
 test("默认首屏是「启动」（A09）", () => {
   const client = fs.readFileSync(new URL("../client.js", import.meta.url), "utf8");
   assert.ok(/useState\("start"\)/.test(client), "默认屏应落在 start");

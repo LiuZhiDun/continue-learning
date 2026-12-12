@@ -778,6 +778,8 @@ v1 实现前 8 个；M2 加设置/改期/列表/检索/导出/导入/拟合/来�
 }
 ```
 
+术语：界面与对话统一说「该复习」（= 排期时间已到的卡，含逾期）；「到期」只作内部字段名 `due` 的注释沿用，不再出现在用户可见文案里。
+
 口径：`due.total` 含逾期；`overdue` 是其中已过 `due` 的部分，两者不重复计数。今日页显示「到期 12 · 其中逾期 4」（弱提示，不主动弹）；`cl_coach_status` 与 `cl_review_queue` 同口径。
 
 掌握度（派生）：按卡三档——`不稳`（state=new/learning 或近 5 次均分 < 2.5）、`在长`（review 且 2.5–4）、`已稳`（review 且均分 ≥ 4 且 lapses ≤ 1）。证据链 = 最近 N 次 review 的 `rating`/`source`/`errorType`，随 `cl_coach_status` 返回；不落新表、不进复习界面。

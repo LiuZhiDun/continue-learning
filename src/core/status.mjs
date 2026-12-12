@@ -178,7 +178,7 @@ export function errorView(store, opts = {}) {
 }
 
 /**
- * 学习目标进度（只读派生，M1）：目标不改变到期口径，只在队列/今日页展示。
+ * 学习目标进度（只读派生，M1）：目标不改变该复习的口径，只在队列/今日页展示。
  * @param {import("./store.mjs").Store} store
  * @param {{now?: Date}} [opts]
  */
@@ -250,7 +250,7 @@ export function weeklySummary(store, opts = {}) {
     .filter((card) => inProject(card.project) && toDate(card.createdAt ?? card.due).getTime() >= since).length;
   const total = new Set(reviews.map((log) => log.cardId)).size;
   const recommendations = [];
-  if (total === 0) recommendations.push("这周还没复习；从 3 张到期卡开始就够了。");
+  if (total === 0) recommendations.push("这周还没复习；从 3 张该复习的卡开始就够了。");
   else if ([...weakTags.values()].some((count) => count >= 2)) {
     recommendations.push(`弱项集中在「${[...weakTags.entries()].sort((a, b) => b[1] - a[1])[0][0]}」，下周优先复习。`);
   } else recommendations.push("这周比较均匀；保持节奏即可。");

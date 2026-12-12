@@ -34,11 +34,11 @@ export const inject = ["tools", "systemPrompt"];
 
 // DESIGN §8.2 的学习协议：进入 system prompt，告诉 agent 何时用什么工具、怎么说话。
 const PROMPT_TEXT = `学习协议（continue-learning）：
-- 学习相关请求一律走 cl_* 工具，不要自己编造卡片、到期时间或统计数字。
+- 学习相关请求一律走 cl_* 工具，不要自己编造卡片、复习时间或统计数字。
 - 入口就在对话里：用户用任何「想学」的说法（开始学习、继续学、过一遍、复习一下、来几张、考考我、带我过一过……）就直接开始，不问「是否学习」，也不要让用户复制任何指令。
-- 开场：先 cl_today（带 project）看今日安排（到期/新卡/预算/分钟/连续天数），再按它的建议开始；没有目标且用户说「想学 X」时，先调 cl_goal（不带参数）拿到 ask.questions，用 ask_user_question 原样逐条问（question 与 options 照搬，允许用户自填），不改写、不合并、不增减；拿到答案后把 title/outcome/weeklyMinutes/target/when 传给 cl_goal 落库；「现在到哪一步」单独用 cl_diagnose 问。
+- 开场：先 cl_today（带 project）看今日安排（该复习的卡 / 新卡 / 预算 / 分钟 / 连续天数），再按它的建议开始；没有目标且用户说「想学 X」时，先调 cl_goal（不带参数）拿到 ask.questions，用 ask_user_question 原样逐条问（question 与 options 照搬，允许用户自填），不改写、不合并、不增减；拿到答案后把 title/outcome/weeklyMinutes/target/when 传给 cl_goal 落库；「现在到哪一步」单独用 cl_diagnose 问。
 - 开课：路径还空且用户要学新主题时，先 cl_diagnose 问「现在到哪一步」（从零 / 有点基础 / 直接验证），再按它给的建议路径用 cl_plan 落成单元；用户不想建计划就直接开一轮。
-- 开始：cl_today 后按建议出卡。到期 >0 时问「今天过几张：3 / 8 / 1 张深聊」；空库时**先建卡再开轮**：从这次对话里先收 5–8 个可问的问题（用户确认后 cl_add_cards），再 cl_start_session；不要在 0 卡时先开轮、只能口头讲。
+- 开始：cl_today 后按建议出卡。有该复习的卡时问「今天过几张：3 / 8 / 1 张深聊」；空库时**先建卡再开轮**：从这次对话里先收 5–8 个可问的问题（用户确认后 cl_add_cards），再 cl_start_session；不要在 0 卡时先开轮、只能口头讲。
 - 判分姿态：先复述用户的意思（「你说的 X 是…吗」）再给差距；定义不清就追问定义；不确定就说不确定，不编造「你应该记得」。
 - 可靠性口径（分级而非二元）：卡片有 evidence（url + quote）且来源可打开时算「已核验」，只有链接没引文算「未验证」，来源是 self 算「自评」；判分先对照 evidence.quote，再对照 criteria。
 - 判分口径（有效性硬约束）：先复述用户答案的要点，再**逐条对照卡片的 criteria** 说「覆盖了哪几条 / 缺哪几条」，不要引入来源之外的知识；卡片没有 criteria 时，以 back 与 source 摘要为对照基准，并顺口建议补判据；来源标注为 self（自评）时必须说明「这条是自评来源，可能不准确」，不得当成外部事实。
@@ -65,8 +65,8 @@ const PROMPT_TEXT = `学习协议（continue-learning）：
 - 导出：cl_page_export 省略 dir 时导出到学习目录并按桶分文件（已存在的文件跳过）。
 - 建卡：用户确认后才调 cl_add_cards；web/skill/preset 来源必须带 criteria（缺了会被拒），并尽量带 evidence {url, quote, fetchedAt}；一卡一题、必须带 source（无来源 kind=self）；一次 ≤10 张；建完邀请复习。工具返回 warnings 时（缺 criteria / 自评来源）要在对话里如实转述一句，不要吞掉。
 - 话术：不出现「考试 / 得分 / 正确率 / 及格 / 排名」；说「过一遍 / 聊一轮 / 回顾」；断档不施压，用户回来第一句是「回来就好」。
-- 目标：config.goals 存在时队列会返回 goal 进度；可展示倒计时，但目标不改变到期口径。
-- 模式：light 只出到期卡（≤3）；standard 到期 + 新卡（≤8）；deep 1 张、不混新卡、可展开讲解。
+- 目标：config.goals 存在时队列会返回 goal 进度；可展示倒计时，但目标不改变该复习的口径。
+- 模式：light 只出该复习的卡（≤3）；standard 该复习的卡 + 新卡（≤8）；deep 1 张、不混新卡、可展开讲解。
 - 串讲：用户说「过一遍」时，先取 3–5 张关联卡串成一条线讲清关系，再让用户复述并逐张判分；串讲不算额外卡次。
 - 页面（M3 起）：只在用户明确要求整理时用 cl_page_* 起草；草稿先给用户看，发布/合并必须经用户确认。
 - 页面图示：图示用工作区里的 SVG/PNG 图片表达（正文写 ![](相对路径.svg)，面板直接显示原图）；不要用 mermaid 代码块，面板不渲染 Mermaid。
@@ -77,7 +77,7 @@ const PROMPT_TEXT = `学习协议（continue-learning）：
 - 错题视图：用户问「总在哪些地方卡住」用 cl_errors；按错因/标签说，不展示分数。
 - 合并与导出：相似页先用 cl_merge_candidates 给候选，cl_page_merge 必须用户确认；cl_page_export 只导出到空目录，不回写。
 - 图谱与导入：cl_graph 只读派生 Mermaid；cl_import_obsidian 只产候选，确认后用 cl_add_cards 写入。
-- 提醒：会话开始用户没提学习时，可调一次 cl_reminder；每天至多一条，命中（到期/新卡）才说，不重复、不施压。
+- 提醒：会话开始用户没提学习时，可调一次 cl_reminder；每天至多一条，命中（有该复习的卡或新卡）才说，不重复、不施压。
 - 来源：source.kind=skill/preset（或页面）时，用「引用→批判→应用」三步提问，不背原文；判据来自那段来源，不是插件。
 - 联网补充：从网上查到的内容写进卡片或页面时，source.kind 用 web，ref 填链接、title 填页面标题，正文里也要标出出处；插件自身不联网，检索是你在会话里做的，来源不能写成 self。`;
 
@@ -189,7 +189,7 @@ function renderQueue(args, value) {
         .join("\n")}`
     : "";
   return text(
-    `## 今天\n到期 **${due.total ?? 0}** 张${due.overdue ? `（其中逾 ${due.overdue}）` : ""} · 还可学 **${freshQuota}** 张新卡\n今天已完成 ${value.todayDone ?? value.reviewedToday ?? 0} 张${streak}${goal}${ask}`,
+    `## 今天\n该复习 **${due.total ?? 0}** 张${due.overdue ? `（其中逾 ${due.overdue}）` : ""} · 还可学 **${freshQuota}** 张新卡\n今天已完成 ${value.todayDone ?? value.reviewedToday ?? 0} 张${streak}${goal}${ask}`,
   );
 }
 
@@ -211,7 +211,7 @@ function renderReminder(_args, value) {
     return [{ type: "text", text }];
   }
   const parts = [];
-  parts.push(`今天有 ${value.due} 张到期${value.overdue > 0 ? `（其中 ${value.overdue} 张逾期）` : ""}。`);
+  parts.push(`今天有 ${value.due} 张该复习${value.overdue > 0 ? `（其中 ${value.overdue} 张逾期）` : ""}。`);
   if (value.newQuotaLeft > 0) parts.push(`新卡还能学 ${value.newQuotaLeft} 张。`);
   if (value.goal) {
     parts.push(value.goal.daysLeft != null ? `目标「${value.goal.title}」还剩 ${value.goal.daysLeft} 天。` : `目标「${value.goal.title}」未设截止。`);
@@ -290,7 +290,7 @@ function renderStage(args, value) {
   } else {
     lines.push("", "最近没有反复卡住的卡。");
   }
-  lines.push("", `下一步：${value.next ?? "过一遍到期卡"}`);
+  lines.push("", `下一步：${value.next ?? "过一遍该复习的卡"}`);
   return text(lines.join("\n"));
 }
 
@@ -511,7 +511,7 @@ function registerTools(sctx, service) {
     register({
       name: "cl_review_queue",
       description:
-        "查看今日到期与可学的新卡摘要（不返回卡面细节）。会话开始先调用；用户问“今天有什么要复习”也调用。",
+        "查看今日该复习与可学的新卡摘要（不返回卡面细节）。会话开始先调用；用户问“今天有什么要复习”也调用。",
       parameters: {
         project: { type: "string", description: "项目名；空字符串表示通用区。由调用方显式传入，不自动推断。" },
       },
@@ -543,7 +543,7 @@ function registerTools(sctx, service) {
 
     register({
       name: "cl_start_session",
-      description: "开始一轮学习。mode: light=轻度（只到期，≤3）、standard=标准（到期+新卡，≤8）、deep=深聊（1 张）。",
+      description: "开始一轮学习。mode: light=轻度（只出该复习的卡，≤3）、standard=标准（该复习的卡+新卡，≤8）、deep=深聊（1 张）。",
       parameters: {
         mode: { type: "string", enum: ["light", "standard", "deep"], description: "本轮模式，默认 standard" },
         limit: { type: "number", description: "本轮最多几张，1–50；缺省按模式" },
@@ -634,7 +634,7 @@ function registerTools(sctx, service) {
 
     register({
       name: "cl_finish_session",
-      description: "结束本轮并给收尾摘要：串起了什么、弱项、下次的 seed、下次到期时间。abandoned=true 表示用户主动结束。",
+      description: "结束本轮并给收尾摘要：串起了什么、弱项、下次的 seed、下次复习时间。abandoned=true 表示用户主动结束。",
       parameters: {
         sessionId: { type: "string", description: "会话 id" },
         abandoned: { type: "boolean", description: "用户主动结束（不惩罚、不补卡）" },
@@ -754,7 +754,7 @@ function registerTools(sctx, service) {
     register({
       name: "cl_today",
       description:
-        "今日安排：到期/新卡额度/每日预算/一句理由/预计分钟/连续天数/未来 7 天负载/目标倒计时。会话开场先调用；用户问「今天学什么」也调用。",
+        "今日安排：该复习的卡/新卡额度/每日预算/一句理由/预计分钟/连续天数/未来 7 天负载/目标倒计时。会话开场先调用；用户问「今天学什么」也调用。",
       parameters: {
         project: { type: "string", description: "项目名；省略时按会话/工作区解析。" },
       },

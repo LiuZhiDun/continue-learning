@@ -1,4 +1,4 @@
-// 队列：到期/新卡/配额/模式/交错；以及 heartbeat 口径的队列摘要。
+// 队列：该复习/新卡/配额/模式/交错；以及 heartbeat 口径的队列摘要。
 // 全部由 cards + reviews 计算，不落新表（DESIGN §9.1）。
 
 import { dayKey, startOfToday, toDate, localIso } from "./time.mjs";
@@ -94,7 +94,7 @@ export function buildQueue(store, opts) {
     due = dueAll.slice(0, Math.min(limit, 3));
     fresh = [];
   } else if (mode === "deep") {
-    // 深聊：只取 1 张，优先到期卡；不混新卡。
+    // 深聊：只取 1 张，优先该复习的卡；不混新卡。
     due = dueAll.slice(0, 1);
     fresh = [];
     if (due.length === 0) fresh = newAll.slice(0, 1);

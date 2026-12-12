@@ -40,7 +40,7 @@ export function computeStreak(reviews, opts = {}) {
   return { current: streak, graceUsed: usedGrace, graceDays };
 }
 
-/** 未来 n 天每天到期的卡片数（含逾期归到第 0 天）。 */
+/** 未来 n 天每天要复习的卡片数（含逾期归到第 0 天）。 */
 export function forecastDue(store, { now = new Date(), project = null, days = 7, dayStartHour = 4 } = {}) {
   const start = startOfDay(dayKey(now, dayStartHour), dayStartHour).getTime();
   const buckets = Array.from({ length: days }, (_, index) => {
@@ -61,7 +61,7 @@ export function forecastDue(store, { now = new Date(), project = null, days = 7,
 }
 
 /**
- * 今日安排：到期 + 新卡 + 预算 + 一句理由 + 7 天预报 + streak + 目标倒计时。
+ * 今日安排：该复习 + 新卡 + 预算 + 一句理由 + 7 天预报 + streak + 目标倒计时。
  * @param {ReturnType<import("./store.mjs").Store>} store
  * @param {{now?: Date, project?: string|null, dayStartHour?: number, dailyCap?: number, newPerDay?: number}} opts
  */
@@ -88,10 +88,10 @@ export function buildToday(store, opts = {}) {
   const minutes = planned === 0 ? 0 : Math.max(3, Math.min(budgetMinutes, planned * 2));
 
   const parts = [];
-  if (dueCards.length > 0) parts.push(`到期 ${dueCards.length} 张`);
+  if (dueCards.length > 0) parts.push(`该复习 ${dueCards.length} 张`);
   if (newQuota > 0) parts.push(`新卡 ${newQuota} 张额度`);
   if (remainingCap === 0) parts.push("今日已到上限");
-  const reason = parts.length ? parts.join(" · ") : "今天没有到期卡，按自己的节奏来";
+  const reason = parts.length ? parts.join(" · ") : "今天没有该复习的卡，按自己的节奏来";
 
   let daysLeft = null;
   if (goal?.target) {

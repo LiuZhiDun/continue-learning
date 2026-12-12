@@ -54,7 +54,7 @@ const EN = {
   " · {0} 草稿": " · {0} draft",
   "{0} · 已过 {1}/{2} 张": "{0} · {1}/{2} done",
   "{0} 张": "{0} cards",
-  "{0} 张到期": "{0} due",
+  "{0} 张该复习": "{0} to review",
   "{0} 点": "{0}:00",
   "{0} 逾期": "{0} overdue",
   "{0} 页": "{0} pages",
@@ -63,9 +63,9 @@ const EN = {
   "今天先不学": "Not today",
   "今天先不学，帮我推到明天": "Skip today; push it to tomorrow",
   "今天先过这些（{0}）": "Today’s cards ({0})",
-  "今天到期多少、目标到哪了": "Due today and goal progress",
+  "今天该复习多少、目标到哪了": "Due today and goal progress",
   "今天已经过了 {0} 次": "{0} reviews today",
-  "今天没有到期的卡": "Nothing due today",
+  "今天没有该复习的卡": "Nothing to review today",
   "今日": "Today",
   "今日复习": "Reviews today",
   "今日已过": "Reviewed today",
@@ -74,7 +74,7 @@ const EN = {
   "其中 {0} 张逾期，不催，回来就好。": "{0} overdue — no rush; just come back when you can.",
   "该复习的卡": "To review",
   "排期在今天或更早": "Scheduled today or earlier",
-  "到期 = 排期时间到了的卡（含逾期）；新卡在下面单独列，不算到期。": "Due means its scheduled review time has arrived (overdue included). New cards are listed separately and are not due.",
+  "该复习 = 排期时间到了的卡（含逾期）；新卡在下面单独列，不算该复习。": "Due means its scheduled review time has arrived (overdue included). New cards are listed separately and are not due.",
   "{0} 张该复习": "{0} to review",
   "今天没有该复习的卡": "Nothing to review today",
   "刷新": "Refresh",
@@ -117,7 +117,7 @@ const EN = {
   "打开持续学习工作台": "Open the Continue Learning workbench",
   "把今天串起来": "Tie today together",
   "持续学习": "Continue Learning",
-  "持续学习工作台：今天到期、目标进度、知识页与趋势。": "Workbench: due today, goal progress, notes and trends.",
+  "持续学习工作台：今天该复习、目标进度、知识页与趋势。": "Workbench: due today, goal progress, notes and trends.",
   "按自己的节奏来，三五张就够。": "At your own pace — three to five is plenty.",
   "提醒": "Reminder",
   "收尾": "Wrap up",
@@ -128,7 +128,7 @@ const EN = {
   "最近 30 天没有明显卡点": "No clear sticking points in the last 30 days",
   "最近卡住的几张": "Recently stuck cards",
   "未设置": "Not set",
-  "近 7 天过了 {0} 张（{2} 次）· 范围内到期 {1} 张": "{0} cards in the last 7 days ({2} reviews) · {1} due in scope",
+  "近 7 天过了 {0} 张（{2} 次）· 范围内该复习 {1} 张": "{0} cards in the last 7 days ({2} reviews) · {1} due in scope",
   "次": "times",
   "每天新卡": "New cards per day",
   "每日上限": "Daily cap",
@@ -224,7 +224,7 @@ const EN = {
   "秋日落叶": "Autumn leaves",
   "羊皮纸 · 赭色": "Parchment · ochre",
   "自定义": "Custom",
-  "这周还没复习；从 3 张到期卡开始就够了。": "No reviews yet this week — start with 3 due cards.",
+  "这周还没复习；从 3 张该复习的卡开始就够了。": "No reviews yet this week — start with 3 due cards.",
   "这周比较均匀；保持节奏即可。": "A steady week — keep the rhythm.",
   "弱项集中在「{0}」，下周优先复习。": "Weak spots cluster around “{0}” — review it first next week.",
   "保存": "Save",
@@ -1054,7 +1054,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
 
     // 「能力」屏：分「你会用到 / 你可能会用到」两档，每项一句「什么时候用」。
     const CAP_ITEMS = [
-      ["core", "今日安排", "每天开场先看到期和额度", "看一下今天的安排"],
+      ["core", "今日安排", "每天开场先看该复习和额度", "看一下今天的安排"],
       ["core", "开一轮", "按模式出卡（轻 3 / 标准 8 / 深聊 1）", "开始学习，今天过 5 张"],
       ["core", "记判定", "我按你的回答判，你也可以直接定档", "这次按「有点卡」记"],
       ["core", "收尾", "一天结束，留下次的第一件事", "今天先到这里，帮我收个尾"],
@@ -1108,7 +1108,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
                 h(Chip, { tone: "warm" }, goal.daysLeft !== null && goal.daysLeft !== undefined ? t("还剩 {0} 天", [goal.daysLeft]) : t("长期"))),
               h("div", { className: "cl-bar", style: { marginTop: 10 } }, h("i", { style: { width: Math.round(progress * 100) + "%" } })),
               h("div", { className: "cl-faint", style: { marginTop: 6, fontSize: 11.5 } },
-                t("近 7 天过了 {0} 张（{2} 次）· 范围内到期 {1} 张", [goal.doneThisWeek ?? 0, goal.dueInScope ?? 0, goal.doneWeekReviews ?? 0])),
+                t("近 7 天过了 {0} 张（{2} 次）· 范围内该复习 {1} 张", [goal.doneThisWeek ?? 0, goal.dueInScope ?? 0, goal.doneWeekReviews ?? 0])),
             )
           : null,
         data.diagnosis && data.diagnosis.phase
@@ -1236,7 +1236,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
           h("div", { className: "cl-faint", style: { fontSize: 11.5, margin: "4px 0 8px" } },
             t("在对话里一张张来；先自己想，再看判据。")),
           h("div", { className: "cl-faint", style: { fontSize: 11.5, margin: "0 0 6px" } },
-            t("到期 = 排期时间到了的卡（含逾期）；新卡在下面单独列，不算到期。")),
+            t("该复习 = 排期时间到了的卡（含逾期）；新卡在下面单独列，不算该复习。")),
           (() => {
             const stages = data.stages ?? null;
             const groups = stages
@@ -1393,8 +1393,8 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
                 save("readOnly", !config.readOnly, !config.readOnly);
               },
             }, config.readOnly ? t("开（任何工具都不写盘）") : armReadOnly ? t("再点一次确认") : t("关"))),
-          numberRow(t("一天开始于（点）"), "dayStartHour", config.dayStartHour ?? 4, 0, 23, t("几点算「新的一天」：影响到期卡与今日额度的切分，0–23 点。")),
-          numberRow(t("每日上限（张）"), "dailyCap", config.dailyCap ?? 20, 1, 500, t("一天最多复习多少张到期卡，防止一口气堆太多；1–500。")),
+          numberRow(t("一天开始于（点）"), "dayStartHour", config.dayStartHour ?? 4, 0, 23, t("几点算「新的一天」：影响该复习的卡与今日额度的切分，0–23 点。")),
+          numberRow(t("每日上限（张）"), "dailyCap", config.dailyCap ?? 20, 1, 500, t("一天最多复习多少张该复习的卡，防止一口气堆太多；1–500。")),
           numberRow(t("每天新卡（张）"), "newPerDay", config.newPerDay ?? 5, 0, 100, t("每天最多引入多少张新卡；0 表示只复习、不学新卡。")),
           h("div", { className: "cl-row" },
             lbl(t("提示模式"), t("安静=只在被问时答；标准=每次会话最多一条自然提示；主动=最多两条，可随时叫停。")),
@@ -1424,7 +1424,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
               h("div", null))),
           h("div", { style: { fontSize: 11, lineHeight: 1.6, color: "rgba(199,206,216,.72)", wordBreak: "break-all", marginLeft: 96 } },
             t("当前写入：") + String(config.artifactsDir || config.learningDefault || data.learningDefault || cwdRef.current || "—")),
-          switchRow(t("提醒"), "reminder.enabled", config.reminder?.enabled === true, { on: "开", off: "关" }, t("是否允许每日提醒：每天至多一条，命中到期或新卡才说，可随时关掉。")),
+          switchRow(t("提醒"), "reminder.enabled", config.reminder?.enabled === true, { on: "开", off: "关" }, t("是否允许每日提醒：每天至多一条，命中该复习的卡或新卡才说，可随时关掉。")),
           switchRow(t("页面写入学习目录"), "pages.syncFiles", config.pages?.syncFiles === true, { on: "开", off: "关" }, t("页面起草/发布时同步写一份 Markdown 到学习目录，方便 Obsidian 或 Git 管理。")),
         ),
         error ? h(Card, { quiet: true }, h("div", { style: { color: "var(--cl-warn)", fontSize: 12 } }, error)) : null,
@@ -1870,7 +1870,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
 
     function localizeRec(line) {
       const text = String(line ?? "");
-      if (text.startsWith("这周还没复习")) return t("这周还没复习；从 3 张到期卡开始就够了。");
+      if (text.startsWith("这周还没复习")) return t("这周还没复习；从 3 张该复习的卡开始就够了。");
       if (text.startsWith("这周比较均匀")) return t("这周比较均匀；保持节奏即可。");
       const match = /「(.+?)」/.exec(text);
       if (text.startsWith("弱项集中在") && match) return t("弱项集中在「{0}」，下周优先复习。", [match[1]]);
@@ -2434,7 +2434,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
       }, [data?.ui?.theme, data?.ui?.veil, data?.ui?.background]);
       const labels = { ...Object.fromEntries(WB_NAV.map(([key, label]) => [key, label])), look: t("全局设置") };
       const subs = {
-        today: t("今天到期多少、目标到哪了"),
+        today: t("今天该复习多少、目标到哪了"),
         review: t("在对话里一张张过"),
         pages: t("已发布的理解与来源"),
         errors: t("总卡住的地方"),
@@ -2700,7 +2700,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
             id: "continue-learning",
             order: 25,
             title: () => t("持续学习"),
-            description: () => t("持续学习工作台：今天到期、目标进度、知识页与趋势。"),
+            description: () => t("持续学习工作台：今天该复习、目标进度、知识页与趋势。"),
             icon: () => h(Mark, { size: 18 }),
           }],
         }));

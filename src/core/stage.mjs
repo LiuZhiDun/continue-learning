@@ -54,7 +54,7 @@ export function buildStageReview(store, { now = new Date(), project = null, dayS
   } else if (weakest.length > 0) {
     next = `下次先挑「${weakest[0].front.slice(0, 24)}」这类卡再想一遍`;
   } else {
-    next = "下次先过一遍到期卡，再决定要不要建新页面";
+    next = "下次先过一遍该复习的卡，再决定要不要建新页面";
   }
 
   return {
