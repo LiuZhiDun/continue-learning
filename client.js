@@ -2286,7 +2286,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
         window.addEventListener("cl-refresh", refresh);
         return () => window.removeEventListener("cl-refresh", refresh);
       }, [load]);
-      const [screen, setScreen] = useState("today");
+      const [screen, setScreen] = useState("start");
       const [bgTick, setBgTick] = useState(0);
       const data = state.data;
       // 会话视图本身就是一整页：始终铺满并收起宿主输入框（A02）。

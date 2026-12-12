@@ -351,3 +351,33 @@ test("UI：今日/待复习列表不再写死 5 张上限", async () => {
   const source = await fs.readFile(new URL("../client.js", import.meta.url), "utf8");
   assert.doesNotMatch(source, /\.slice\(0, 5\)/, "列表上限不要写死 5 张");
 });
+
+
+test("能力一览每一项都能放进输入框（D77）", () => {
+  const client = fs.readFileSync(new URL("../client.js", import.meta.url), "utf8");
+  const block = client.slice(client.indexOf("const CAP_ITEMS"), client.indexOf("// 每屏底部的"));
+  assert.ok(block.length > 200, "没找到能力清单定义");
+  const rows = block.match(/\["[a-z]+", "[^"]+", "[^"]+", "[^"]*"\]/g) ?? [];
+  assert.ok(rows.length >= 19, `能力清单项数异常：${rows.length}`);
+  for (const row of rows) {
+    const prompt = row.match(/"([^"]*)"\]$/);
+    assert.ok(prompt && prompt[1].trim() !== "", `能力项缺少放进输入框的说法：${row}`);
+  }
+});
+
+test("每屏都有「还能做什么」提示行（D78）", () => {
+  const client = fs.readFileSync(new URL("../client.js", import.meta.url), "utf8");
+  const block = client.slice(client.indexOf("const SCREEN_HINTS"), client.indexOf("function ScreenStart"));
+  for (const key of ["today", "review", "pages", "ideas", "errors", "trends", "finish", "settings"]) {
+    assert.ok(new RegExp(`\\b${key}: \\[`).test(block), `缺少 ${key} 屏的提示行`);
+  }
+});
+
+test("默认首屏是「启动」（A09）", () => {
+  const client = fs.readFileSync(new URL("../client.js", import.meta.url), "utf8");
+  assert.ok(/useState\("start"\)/.test(client), "默认屏应落在 start");
+  const nav = client.slice(client.indexOf(`["start", "启动"`), client.indexOf(`["start", "启动"`) + 1600);
+  const startAt = nav.indexOf(`["start"`);
+  const todayAt = nav.indexOf(`["today"`);
+  assert.ok(startAt !== -1 && todayAt !== -1 && startAt < todayAt, "导航第一项应为「启动」");
+});
