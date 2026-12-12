@@ -298,6 +298,24 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = require("react");
     const h = React.createElement;
+
+    // 提示条就近显示：记住最近一次按下指针的位置，提示条锚到那里（键盘触发时退回底部居中）。
+    let lastPointer = null;
+    try {
+      if (typeof document !== "undefined") {
+        document.addEventListener("pointerdown", (event) => {
+          lastPointer = { x: event.clientX, y: event.clientY };
+        }, true);
+      }
+    } catch { /* 忽略 */ }
+    const toastAnchor = () => {
+      if (!lastPointer) return null;
+      const width = typeof window !== "undefined" ? window.innerWidth : 1200;
+      const height = typeof window !== "undefined" ? window.innerHeight : 800;
+      const left = Math.min(Math.max(lastPointer.x, 120), Math.max(120, width - 120));
+      const top = Math.min(Math.max(lastPointer.y - 10, 56), Math.max(56, height - 16));
+      return { left: left + "px", top: top + "px" };
+    };
     // 宿主 sessions 服务在 apply 时注入；会话 id / cwd 供状态路由做默认作用域。
     let sessionsService = null;
     let workspacesService = null;
@@ -711,12 +729,13 @@ window.__ModuleLoader__.load({
         background-size: 4px 4px; background-repeat: no-repeat;
       }
       .cl-toast {
-        position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%); z-index: 80;
+        position: fixed; z-index: 80; left: 50%; bottom: 26px; transform: translateX(-50%);
         display: inline-flex; align-items: center; gap: 6px; max-width: min(520px, 88vw);
         background: var(--cl-surface); border: 1px solid var(--cl-border);
         border-radius: 999px; padding: 6px 14px; font-size: 11.5px; color: var(--cl-fg);
-        box-shadow: 0 8px 24px rgba(0,0,0,.35);
+        box-shadow: 0 8px 24px rgba(0,0,0,.35); pointer-events: none;
       }
+      .cl-toast.is-anchored { transform: translate(-50%, -100%); bottom: auto; }
       .cl-kanban { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
       .cl-lane { background: var(--cl-surface2); border: 1px solid var(--cl-border); border-radius: 12px; padding: 10px; min-height: 140px; display: flex; flex-direction: column; gap: 8px; }
       .cl-lane.is-over { border-color: var(--cl-accent); background: var(--cl-surface); }
@@ -1505,7 +1524,7 @@ window.__ModuleLoader__.load({
         );
         const ok = insertComposerText(prompt);
         if (!ok) onToast?.(t("扩写指令已复制：粘贴到对话框发我即可"));
-        else onToast?.(t("已填入输入框，按 Enter 发送"));
+        else onToast?.(t("提示词已填入输入框，按 Enter 发送"));
       };
 
       const exportPage = async (slug, format) => {
@@ -1785,7 +1804,7 @@ window.__ModuleLoader__.load({
 
       const onCopy = useCallback(async (value) => {
         if (insertComposerText(value)) {
-          setToast(t("已填入输入框，按 Enter 发送"));
+          setToast(t("提示词已填入输入框，按 Enter 发送"));
         } else {
           try {
             await navigator.clipboard.writeText(value);
@@ -2024,7 +2043,7 @@ window.__ModuleLoader__.load({
               },
             }, t("导出运行日志"))),
         ),
-        toast ? h("div", { className: "cl-toast" }, toast) : null,
+        toast ? h("div", { className: "cl-toast" + (toastAnchor() ? " is-anchored" : ""), style: toastAnchor() || undefined }, toast) : null,
       );
     }
 
@@ -2046,7 +2065,7 @@ window.__ModuleLoader__.load({
       const { project, following, state, toast, load, onCopy } = useLearningState(sessionId);
       // 切回对话，并把一句起步话放进输入框（用户自己按发送）。
       const showFilledToast = () => {
-        setToast(t("已填入输入框，按 Enter 发送"));
+        setToast(t("提示词已填入输入框，按 Enter 发送"));
         setTimeout(() => setToast(""), 2500);
       };
       const goChat = (text) => {
@@ -2363,7 +2382,7 @@ window.__ModuleLoader__.load({
                       screen === "finish" ? h(ScreenFinish, { data, onCopy, onFill: goChat }) : null,
                     )
                   : null,
-            toast ? h("div", { className: "cl-toast" }, toast) : null,
+            toast ? h("div", { className: "cl-toast" + (toastAnchor() ? " is-anchored" : ""), style: toastAnchor() || undefined }, toast) : null,
           ),
         ),
       );
