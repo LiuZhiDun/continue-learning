@@ -566,6 +566,8 @@ window.__ModuleLoader__.load({
       .cl-list > li { padding: 8px 0; border-top: 1px dashed var(--cl-border); }
       .cl-list > li:first-child { border-top: 0; }
       .cl-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 0; border-top: 1px dashed var(--cl-border); font-size: 12px; }
+      .cl-help { display: inline-flex; align-items: center; justify-content: center; width: 15px; height: 15px; margin-left: 5px; font-size: 10.5px; line-height: 1; color: var(--cl-faint); border: 1px solid var(--cl-border); border-radius: 50%; cursor: help; vertical-align: 1px; }
+      .cl-help:hover { color: var(--cl-text); border-color: var(--cl-accent, #35c56b); }
       .cl-num { width: 86px; padding: 4px 8px; font: inherit; font-size: 12px; color: inherit; text-align: right; background: transparent; border: 1px solid var(--cl-border); border-radius: 7px; }
       .cl-num:focus { outline: none; border-color: var(--cl-accent, #35c56b); }
       .cl-num:disabled { opacity: 0.55; }
@@ -1072,8 +1074,10 @@ window.__ModuleLoader__.load({
           setBusy("");
         }
       };
-      const numberRow = (label, key, value, min, max) => h("div", { className: "cl-row" },
-        h("span", { className: "cl-muted" }, label),
+      const help = (text) => h("span", { className: "cl-help", title: text, "aria-label": text }, "?");
+      const lbl = (text, tip) => h("span", { className: "cl-muted" }, text, tip ? help(tip) : null);
+      const numberRow = (label, key, value, min, max, tip) => h("div", { className: "cl-row" },
+        lbl(label, tip),
         h("input", {
           type: "number", min, max, defaultValue: String(value ?? ""), key: `${key}-${value}`,
           className: "cl-num", disabled: config.readOnly === true || busy === key,
@@ -1084,8 +1088,8 @@ window.__ModuleLoader__.load({
           },
           onKeyDown: (event) => { if (event.key === "Enter") event.currentTarget.blur(); },
         }));
-      const switchRow = (label, key, on, hint) => h("div", { className: "cl-row" },
-        h("span", { className: "cl-muted" }, label),
+      const switchRow = (label, key, on, hint, tip) => h("div", { className: "cl-row" },
+        lbl(label, tip),
         h(Btn, {
           size: "sm", variant: on ? "primary" : "ghost", disabled: busy === key,
           onClick: () => save(key, !on),
@@ -1101,10 +1105,10 @@ window.__ModuleLoader__.load({
           Card,
           null,
           h("div", { className: "cl-row" },
-            h("span", { className: "cl-muted" }, t("当前项目")),
+            lbl(t("当前项目"), t("这个会话最近绑定的项目；卡片、页面、目标都挂在项目名下。")),
             h("span", { className: "cl-mono" }, String(data.project ?? ""))),
           h("div", { className: "cl-row" },
-            h("span", { className: "cl-muted" }, t("只读")),
+            lbl(t("只读"), t("打开后所有工具都不写盘：不建卡、不记复习、不改页面；只能再把它关掉。")),
             h(Btn, {
               size: "sm", variant: config.readOnly ? "primary" : "ghost", disabled: busy === "readOnly",
               onClick: () => {
@@ -1113,11 +1117,11 @@ window.__ModuleLoader__.load({
                 save("readOnly", !config.readOnly, !config.readOnly);
               },
             }, config.readOnly ? t("开（任何工具都不写盘）") : armReadOnly ? t("再点一次确认") : t("关"))),
-          numberRow(t("一天开始于（点）"), "dayStartHour", config.dayStartHour ?? 4, 0, 23),
-          numberRow(t("每日上限（张）"), "dailyCap", config.dailyCap ?? 20, 1, 500),
-          numberRow(t("每天新卡（张）"), "newPerDay", config.newPerDay ?? 5, 0, 100),
+          numberRow(t("一天开始于（点）"), "dayStartHour", config.dayStartHour ?? 4, 0, 23, t("几点算「新的一天」：影响到期卡与今日额度的切分，0–23 点。")),
+          numberRow(t("每日上限（张）"), "dailyCap", config.dailyCap ?? 20, 1, 500, t("一天最多复习多少张到期卡，防止一口气堆太多；1–500。")),
+          numberRow(t("每天新卡（张）"), "newPerDay", config.newPerDay ?? 5, 0, 100, t("每天最多引入多少张新卡；0 表示只复习、不学新卡。")),
           h("div", { className: "cl-row" },
-            h("span", { className: "cl-muted" }, t("提示模式")),
+            lbl(t("提示模式"), t("安静=只在被问时答；标准=每次会话最多一条自然提示；主动=最多两条，可随时叫停。")),
             h("div", { style: { display: "flex", gap: 6, flexWrap: "wrap" } },
               modes.map(([value, label]) => h(Btn, {
                 key: value, size: "sm", variant: guidance === value ? "primary" : "ghost",
@@ -1125,10 +1129,10 @@ window.__ModuleLoader__.load({
                 onClick: () => value !== guidance && save("guidance", value),
               }, label)))),
           h("div", { className: "cl-row" },
-            h("span", { className: "cl-muted" }, t("默认项目")),
+            lbl(t("默认项目"), t("没显式指定项目时用的名字；留空则按会话与工作区目录名推断。")),
             h("span", { className: "cl-mono" }, String(config.projectDefault ?? t("未设置")))),
-          switchRow(t("提醒"), "reminder.enabled", config.reminder?.enabled === true, { on: "开", off: "关" }),
-          switchRow(t("页面写入学习目录"), "pages.syncFiles", config.pages?.syncFiles === true, { on: "开", off: "关" }),
+          switchRow(t("提醒"), "reminder.enabled", config.reminder?.enabled === true, { on: "开", off: "关" }, t("是否允许每日提醒：每天至多一条，命中到期或新卡才说，可随时关掉。")),
+          switchRow(t("页面写入学习目录"), "pages.syncFiles", config.pages?.syncFiles === true, { on: "开", off: "关" }, t("页面起草/发布时同步写一份 Markdown 到学习目录，方便 Obsidian 或 Git 管理。")),
         ),
         error ? h(Card, { quiet: true }, h("div", { style: { color: "var(--cl-warn)", fontSize: 12 } }, error)) : null,
         h(Card, { quiet: true },
