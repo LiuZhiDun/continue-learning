@@ -1507,15 +1507,15 @@ function registerTools(sctx, service) {
       async execute(args, exec) {
         try {
           const { store } = await service.ready(exec);
-          const { mermaid } = graphMermaid(store, { project: args.project });
+          const graph = graphMermaid(store, { project: args.project });
           if (args.dir) {
             const dir = String(args.dir);
             fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
             const file = path.join(dir, "graph.md");
             fs.writeFileSync(file, pageGraphMindmap(store, { project: args.project, title: args.title ?? "知识图谱" }), { mode: 0o600 });
-            return { mermaid, file };
+            return { ...graph, file };
           }
-          return { mermaid };
+          return graph;
         } catch (error) {
           throw toolError(error);
         }
