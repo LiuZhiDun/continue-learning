@@ -1087,7 +1087,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
       settings: [["导出数据", "把学习数据导出"], ["只读模式", "开启只读模式"]],
     };
 
-    function ScreenStart({ data, onCopy, onFill, onChat }) {
+    function ScreenStart({ data, onCopy, onFill, onChat, go }) {
       const goal = data.goal;
       const progress = goal
         ? Math.min(1, (goal.doneThisWeek ?? 0) / Math.max(1, (goal.doneThisWeek ?? 0) + (goal.dueInScope ?? 0)))
@@ -1148,6 +1148,24 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
                 t("选完把指令粘贴给 agent，它会用 cl_diagnose 给出一条路径。")),
             )
           : null,
+        // 工作区设置引导：开课前顺手把节奏调好（只对这一工作区生效）。
+        h(
+          Card,
+          { quiet: true },
+          h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 10 } },
+            h("div", null,
+              Kicker({ children: t("工作区设置") }),
+              h("div", { className: "cl-h2", style: { fontSize: 13, marginTop: 3 } },
+                t("先按自己的节奏调一下，之后随时能改"))),
+            h(Btn, { size: "sm", variant: "ghost", onClick: () => go?.("settings") }, t("去设置"))),
+          h("div", { className: "cl-faint", style: { marginTop: 8, fontSize: 11.5, display: "flex", gap: 6, flexWrap: "wrap" } },
+            h(Chip, { tone: "muted" }, t("每天新卡 {0} 张", [data.config?.newPerDay ?? 5])),
+            h(Chip, { tone: "muted" }, t("每日上限 {0} 张", [data.config?.dailyCap ?? 20])),
+            h(Chip, { tone: "muted" }, t("提示模式：{0}", [data.config?.guidance === "quiet" ? t("安静") : data.config?.guidance === "proactive" ? t("主动") : t("标准")])),
+            h(Chip, { tone: "muted" }, t("学习目录：{0}", [String(data.config?.artifactsDir || data.config?.learningDefault || data.learningDefault || "默认")]))),
+          h("div", { className: "cl-faint", style: { marginTop: 6, fontSize: 11 } },
+            t("这些只影响这个工作区；换工作区不共享。")),
+        ),
 
         data.plan && data.plan.nodes.length
           ? h(
@@ -2537,7 +2555,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
                   ? h(
                       "div",
                       null,
-                      screen === "start" ? h(ScreenStart, { data, onCopy, onFill: goChat, onChat: () => goChat(t("开始学习")) })
+                      screen === "start" ? h(ScreenStart, { data, onCopy, onFill: goChat, onChat: () => goChat(t("开始学习")), go: setScreen })
                           : (screen === "today" ? h(ScreenToday, { data, onCopy, onFill: goChat, onChat: () => goChat(t("开始学习")) }) : null),
                         h(ScreenHint, { screen, onCopy: (text) => onCopy(text, "hint") }),
                       screen === "review" ? h(ScreenReview, { data, onCopy, onFill: goChat }) : null,
