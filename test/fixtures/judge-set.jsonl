@@ -1,0 +1,30 @@
+{"id": "j01", "front": "用一句话说清「短期记忆」在 Agent 里的位置", "criteria": ["短期记忆", "长期记忆", "跨会话保留"], "answer": "答：短期记忆；长期记忆；跨会话保留。", "humanRating": 4}
+{"id": "j02", "front": "用一句话说清「工具把意图变成行动」在 Agent 里的位置", "criteria": ["工具把意图变成行动", "结果回流上下文", "纠正下一轮"], "answer": "答：工具把意图变成行动；结果回流上下文；纠正下一轮。", "humanRating": 4}
+{"id": "j03", "front": "用一句话说清「Re + Act」在 Agent 里的位置", "criteria": ["Re + Act", "推理与行动交替", "不是一次问答"], "answer": "答：Re + Act；推理与行动交替；不是一次问答。", "humanRating": 4}
+{"id": "j04", "front": "用一句话说清「推理」在 Agent 里的位置", "criteria": ["推理", "感知环境", "执行"], "answer": "答：推理；感知环境；执行。", "humanRating": 4}
+{"id": "j05", "front": "用一句话说清「推理」在 Agent 里的位置", "criteria": ["推理", "感知环境", "执行"], "answer": "答：推理；感知环境；执行。", "humanRating": 4}
+{"id": "j06", "front": "用一句话说清「推理」在 Agent 里的位置", "criteria": ["推理", "感知环境", "执行"], "answer": "答：推理；感知环境；执行。", "humanRating": 4}
+{"id": "j07", "front": "用一句话说清「短期记忆」在 Agent 里的位置", "criteria": ["短期记忆", "长期记忆", "跨会话保留"], "answer": "答：短期记忆；长期记忆。", "humanRating": 3}
+{"id": "j08", "front": "用一句话说清「推理」在 Agent 里的位置", "criteria": ["推理", "感知环境", "执行"], "answer": "答：推理；感知环境。", "humanRating": 3}
+{"id": "j09", "front": "用一句话说清「工具把意图变成行动」在 Agent 里的位置", "criteria": ["工具把意图变成行动", "结果回流上下文", "纠正下一轮"], "answer": "答：工具把意图变成行动；结果回流上下文。", "humanRating": 3}
+{"id": "j10", "front": "用一句话说清「推理」在 Agent 里的位置", "criteria": ["推理", "感知环境", "执行"], "answer": "答：推理；感知环境。", "humanRating": 3}
+{"id": "j11", "front": "用一句话说清「推理」在 Agent 里的位置", "criteria": ["推理", "感知环境", "执行"], "answer": "答：推理；感知环境。", "humanRating": 3}
+{"id": "j12", "front": "用一句话说清「Re + Act」在 Agent 里的位置", "criteria": ["Re + Act", "推理与行动交替", "不是一次问答"], "answer": "答：Re + Act；推理与行动交替。", "humanRating": 3}
+{"id": "j13", "front": "用一句话说清「Re + Act」在 Agent 里的位置", "criteria": ["Re + Act", "推理与行动交替", "不是一次问答"], "answer": "答：Re + Act。", "humanRating": 2}
+{"id": "j14", "front": "用一句话说清「推理」在 Agent 里的位置", "criteria": ["推理", "感知环境", "执行"], "answer": "答：推理。", "humanRating": 2}
+{"id": "j15", "front": "用一句话说清「工具把意图变成行动」在 Agent 里的位置", "criteria": ["工具把意图变成行动", "结果回流上下文", "纠正下一轮"], "answer": "答：工具把意图变成行动。", "humanRating": 2}
+{"id": "j16", "front": "用一句话说清「推理」在 Agent 里的位置", "criteria": ["推理", "感知环境", "执行"], "answer": "答：推理。", "humanRating": 2}
+{"id": "j17", "front": "用一句话说清「Re + Act」在 Agent 里的位置", "criteria": ["Re + Act", "推理与行动交替", "不是一次问答"], "answer": "答：Re + Act。", "humanRating": 2}
+{"id": "j18", "front": "用一句话说清「推理」在 Agent 里的位置", "criteria": ["推理", "感知环境", "执行"], "answer": "答：推理。", "humanRating": 2}
+{"id": "j19", "front": "用一句话说清「推理」在 Agent 里的位置", "criteria": ["推理", "感知环境", "执行"], "answer": "完全不记得，脑子里一片空白。", "humanRating": 0}
+{"id": "j20", "front": "用一句话说清「工具把意图变成行动」在 Agent 里的位置", "criteria": ["工具把意图变成行动", "结果回流上下文", "纠正下一轮"], "answer": "完全不记得，脑子里一片空白。", "humanRating": 0}
+{"id": "j21", "front": "用一句话说清「推理」在 Agent 里的位置", "criteria": ["推理", "感知环境", "执行"], "answer": "完全不记得，脑子里一片空白。", "humanRating": 0}
+{"id": "j22", "front": "用一句话说清「Re + Act」在 Agent 里的位置", "criteria": ["Re + Act", "推理与行动交替", "不是一次问答"], "answer": "完全不记得，脑子里一片空白。", "humanRating": 0}
+{"id": "j23", "front": "用一句话说清「推理」在 Agent 里的位置", "criteria": ["推理", "感知环境", "执行"], "answer": "完全不记得，脑子里一片空白。", "humanRating": 0}
+{"id": "j24", "front": "用一句话说清「工具把意图变成行动」在 Agent 里的位置", "criteria": ["工具把意图变成行动", "结果回流上下文", "纠正下一轮"], "answer": "完全不记得，脑子里一片空白。", "humanRating": 0}
+{"id": "j25", "front": "换一种说法解释这套循环", "criteria": ["推理", "感知环境", "执行"], "answer": "就是模型先想再做，做完看看结果对不对，不对就接着调整，直到任务完成。", "humanRating": 4}
+{"id": "j26", "front": "换一种说法解释这套循环", "criteria": ["工具把意图变成行动", "结果回流上下文", "纠正下一轮"], "answer": "就是模型先想再做，做完看看结果对不对，不对就接着调整，直到任务完成。", "humanRating": 4}
+{"id": "j27", "front": "换一种说法解释这套循环", "criteria": ["短期记忆", "长期记忆", "跨会话保留"], "answer": "就是模型先想再做，做完看看结果对不对，不对就接着调整，直到任务完成。", "humanRating": 4}
+{"id": "j28", "front": "换一种说法解释这套循环", "criteria": ["Re + Act", "推理与行动交替", "不是一次问答"], "answer": "就是模型先想再做，做完看看结果对不对，不对就接着调整，直到任务完成。", "humanRating": 4}
+{"id": "j29", "front": "换一种说法解释这套循环", "criteria": ["推理", "感知环境", "执行"], "answer": "就是模型先想再做，做完看看结果对不对，不对就接着调整，直到任务完成。", "humanRating": 4}
+{"id": "j30", "front": "换一种说法解释这套循环", "criteria": ["工具把意图变成行动", "结果回流上下文", "纠正下一轮"], "answer": "就是模型先想再做，做完看看结果对不对，不对就接着调整，直到任务完成。", "humanRating": 4}

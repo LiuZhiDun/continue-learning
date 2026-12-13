@@ -1969,6 +1969,31 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
               h("div", { className: "cl-row", style: { marginTop: 8, gap: 8 } },
                 h("button", { className: "cl-btn ghost", onClick: () => onCopy?.(healthPrompt) }, t("复制健康检查指令"))))
           : null,
+        data.toolTrace && data.toolTrace.total > 0
+          ? h("div", { className: "cl-inset", style: { marginTop: 10 } },
+              h(Kicker, null, t("错误与延迟")),
+              h("div", { className: "cl-faint", style: { fontSize: 12, marginTop: 4 } },
+                t("{0} 次调用 · 错误 {1} · 错误率 {2}% · p50 {3}ms · p95 {4}ms", [
+                  data.toolTrace.total ?? 0,
+                  data.toolTrace.errors ?? 0,
+                  Math.round((data.toolTrace.errorRate ?? 0) * 100),
+                  data.toolTrace.p50 ?? 0,
+                  data.toolTrace.p95 ?? 0,
+                ])),
+              (data.toolTrace.byCode ?? []).length
+                ? h("div", { className: "cl-faint", style: { fontSize: 11.5, marginTop: 4 } },
+                    data.toolTrace.byCode.slice(0, 3).map((row) => `${row.code} × ${row.count}`).join(" · "))
+                : null,
+              (data.toolTrace.recentErrors ?? []).length
+                ? h("div", { style: { marginTop: 6, display: "grid", gap: 4 } },
+                    data.toolTrace.recentErrors.slice(0, 3).map((row) => h("div", {
+                      key: `${row.at}-${row.tool}`,
+                      className: "cl-faint",
+                      style: { fontSize: 11.5 },
+                    }, `${row.tool} · ${row.code ?? "E_UNKNOWN"} · ${String(row.error ?? "").slice(0, 60)}`)))
+                : null,
+              h("div", { className: "cl-faint", style: { fontSize: 11, marginTop: 6 } }, t("每次工具调用落一行 trace，存在本工作区 runtime/ 下；只读。")))
+          : null,
         h("div", { className: "cl-faint", style: { fontSize: 11, marginTop: 8 } }, t("页面只在对话里经 cl_page_* 起草/发布；工作台只读。")),
       );
     }

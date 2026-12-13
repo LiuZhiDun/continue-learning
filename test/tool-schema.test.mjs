@@ -49,9 +49,19 @@ test("每个 type:\"object\" 都显式声明 additionalProperties", () => {
   assert.deepEqual(failures, [], `缺少 additionalProperties 的对象: ${failures.join("、")}`);
 });
 
-test("40 个 cl_* 工具都注册了", () => {
+test("42 个 cl_* 工具都注册了", () => {
   const names = new Set([...source.matchAll(/name:\s*"(cl_[a-z_]+)"/g)].map((m) => m[1]));
-  assert.equal(names.size, 40, `实际 ${names.size} 个：${[...names].join(",")}`);
+  assert.equal(names.size, 42, `实际 ${names.size} 个：${[...names].join(",")}`);
+  for (const name of ["cl_recall", "cl_context_brief"]) {
+    assert.ok(names.has(name), `缺少 ${name}`);
+  }
+});
+
+test("检索、快照与 trace 已接入状态接口（v0.5.0）", () => {
+  assert.ok(source.includes("summarizeToolTrace(readToolTrace(store.dir))"), "状态接口缺 toolTrace");
+  assert.ok(source.includes('name: "cl_recall"'), "缺 cl_recall 工具");
+  assert.ok(source.includes('name: "cl_context_brief"'), "缺 cl_context_brief 工具");
+  assert.ok(source.includes("recordToolTrace(service, exec"), "工具执行包装缺 trace 记录");
 });
 
 test("知识页有草稿时能切到草稿预览（D11）", () => {

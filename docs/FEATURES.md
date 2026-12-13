@@ -283,7 +283,10 @@ quadrantChart
 | 富文本编辑（WYSIWYG） | 推迟 | 2026-12-11 试用后暂停：先保持 Markdown 原文编辑；要做时需解决嵌入位置（不能挡会话视图）与预览滚动 |
 | 判分依据审计 | 已做（2026-12-13，`criteriaHit`/`criteriaTotal` + 面板「判据 2/3」） | P0 落地 |
 | 来源徽标 | 已做（2026-12-13，面板列表显示已核验/未验证/本地/自评） | P0 落地 |
-| 会话上下文快照 `cl_context_brief` | 未做 | P0 候选：≤300 字今日快照，会话开始注入一次，减少每轮重复读状态 |
+| 会话上下文快照 `cl_context_brief` | 已做（2026-12-14，≤300 字，协议同步） | P0 落地 |
+| 本地检索 `cl_recall` | 已做（2026-12-14，BM25 + 可插拔向量 + RRF） | 检索缺口补齐，零依赖 |
+| 判分 eval harness | 已做（2026-12-14，κ + fixture + `scripts/judge-eval.mjs`） | 可测量性 |
+| 工具调用 trace | 已做（2026-12-14，`runtime/tool-trace.jsonl` + 面板只读卡） | 可观测性 |
 | 「继续上次」入口 | 未做 | P0 候选：启动屏按钮 = `cl_today` + `cl_loop_check` 组合指令 |
 | 子 Agent 交接说明 `cl_handoff` | 未做 | P0 候选：生成「交给子 Agent 的学习任务卡」（会话 id/项目/本轮卡/判分口径） |
 | 代码来源影响面（符号/行号漂移） | 未做 | P1 候选：`source.kind=node` 绑符号，`cl_check_sources` 扩展为符号检查 |

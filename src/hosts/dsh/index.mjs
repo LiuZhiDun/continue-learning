@@ -28,6 +28,9 @@ import { scaffoldLearningDir } from "../../core/knowledge-layout.mjs";
 import { graphMindmap as pageGraphMindmap, graphMermaidBy, TEMPLATES as pageTemplates } from "../../core/pages.mjs";
 import { addReading, backlinks as pageBacklinks, cardsChangedSince, draftPage, exportPages, findPageByContent, getPage, listPages, mergeCandidates, mergePages, pageHealth, pageRevisions, resolveLinks, reviewPage, slugify, writePageExport } from "../../core/pages.mjs";
 import { parseObsidianFlashcards } from "../../core/obsidian.mjs";
+import { buildContextBrief } from "../../core/context-brief.mjs";
+import { searchDocs, collectDocuments } from "../../core/retrieval.mjs";
+import { appendToolTrace, readToolTrace, summarizeToolTrace } from "../../core/tool-trace.mjs";
 import { weeklySummary } from "../../core/status.mjs";
 import { localIso, relativeDue } from "../../core/time.mjs";
 import { codeMap } from "../../core/code-map.mjs";
@@ -65,6 +68,7 @@ const PROMPT_TEXT = `学习协议（continue-learning）：
 - 代码仓学习意图：用户表达"想学/理解/梳理某个代码仓"时，产物直接落 <工作区>/.continue-learning/learning/（随工作区隔离）；除非用户明确要独立知识库目录，才用 cl_learning_home 绑定，不要自行另建目录或假设用户已选。
 - 代码地图：项目理解先用 cl_code_map（只读：目录树/语言/入口/顶层符号），再 cl_page_upsert 起草 overview 页；path 省略时用绑定的 source。
 - 导出：cl_page_export 省略 dir 时导出到知识库目录并按桶分文件（已存在的文件跳过）。
+- 检索与快照：开场可用 cl_context_brief 拿 ≤300 字今日快照（该复习 / 目标 / 上次 / 常卡），不必反复读状态；用户问「之前学的 / 哪张卡的原话 / 找一下旧知识」用 cl_recall（本地 BM25 + 向量混合检索，返回卡片 id 与页面 slug，不联网），拿到候选后按覆盖度挑 3–5 条。
 - 建卡：用户确认后才调 cl_add_cards；web/skill/preset 来源必须带 criteria（缺了会被拒），并尽量带 evidence {url, quote, fetchedAt}；一卡一题、必须带 source（无来源 kind=self）；一次 ≤10 张；建完邀请复习。工具返回 warnings 时（缺 criteria / 自评来源）要在对话里如实转述一句，不要吞掉。
 - 话术：不出现「考试 / 得分 / 正确率 / 及格 / 排名」；说「过一遍 / 聊一轮 / 回顾」；断档不施压，用户回来第一句是「回来就好」。
 - 目标：config.goals 存在时队列会返回 goal 进度；可展示倒计时，但目标不改变该复习的口径。
@@ -445,6 +449,17 @@ const GOAL_QUESTIONS = [
   },
 ];
 
+function recordToolTrace(service, exec, entry) {
+  try {
+    const sessionId = exec?.sessionId ?? null;
+    const scoped = sessionId ? service.stores()?.get?.(sessionId) : null;
+    const dir = scoped?.store?.dir ?? null;
+    if (dir) appendToolTrace(dir, entry);
+  } catch {
+    // trace 是旁路，不能影响工具本身。
+  }
+}
+
 function registerTools(sctx, service) {
   const disposers = [];
   const register = (definition) => {
@@ -454,22 +469,26 @@ function registerTools(sctx, service) {
         const started = Date.now();
         try {
           const result = await definition.execute(args, exec);
+          const ms = Date.now() - started;
           appendRuntimeLog({
             ts: new Date().toISOString(),
             level: "info",
             scope: "tool",
             event: definition.name,
-            detail: `${Date.now() - started}ms args=${JSON.stringify(args ?? {}).slice(0, 400)}`,
+            detail: `${ms}ms args=${JSON.stringify(args ?? {}).slice(0, 400)}`,
           });
+          recordToolTrace(service, exec, { tool: definition.name, ms, ok: true });
           return result;
         } catch (error) {
+          const ms = Date.now() - started;
           appendRuntimeLog({
             ts: new Date().toISOString(),
             level: "error",
             scope: "tool",
             event: definition.name,
-            detail: `${Date.now() - started}ms ${error?.code ?? ""} ${error?.message ?? error}`,
+            detail: `${ms}ms ${error?.code ?? ""} ${error?.message ?? error}`,
           });
+          recordToolTrace(service, exec, { tool: definition.name, ms, ok: false, code: error?.code ?? null, error: error?.message ?? String(error) });
           throw error;
         }
       };
@@ -749,6 +768,78 @@ function registerTools(sctx, service) {
           const project = resolveProjectFor(store, exec, args.project);
           bindContext(store, exec, project);
           return { ok: true, ...buildToday(store, { project, now: new Date() }) };
+        } catch (error) {
+          throw toolError(error);
+        }
+      },
+    });
+
+    register({
+      name: "cl_context_brief",
+      description:
+        "上下文快照：≤300 字的今日安排 / 目标倒计时 / 上次那条 / 常卡 / 连续天数，会话开始注入一次，省去反复读状态。只读。",
+      parameters: {
+        project: { type: "string", description: "项目名；省略时按会话/工作区解析。" },
+      },
+      output: { schema: { type: "object", additionalProperties: true }, render: renderJson },
+      async execute(args, exec) {
+        try {
+          const { store } = await service.ready(exec);
+          const project = resolveProjectFor(store, exec, args.project);
+          const brief = buildContextBrief(store, { project, now: new Date() });
+          return { ok: true, ...brief, project };
+        } catch (error) {
+          throw toolError(error);
+        }
+      },
+    });
+
+    register({
+      name: "cl_recall",
+      description:
+        "本地检索：跨卡片与已发布页面查旧知识、原话和出处（BM25 + 向量 + RRF 融合，可交给 agent 重排）。只读、不联网。",
+      parameters: {
+        query: { type: "string", description: "要查的问题或关键词" },
+        limit: { type: "number", description: "返回条数，默认 8，最多 20", default: 8 },
+        mode: { type: "string", enum: ["hybrid", "bm25", "vector"], description: "检索模式，默认 hybrid", default: "hybrid" },
+        embedder: { type: "string", enum: ["hashed", "identity"], description: "向量实现，默认 hashed（无模型、无依赖）", default: "hashed" },
+        project: { type: "string", description: "项目名；省略时按会话/工作区解析。" },
+      },
+      output: { schema: { type: "object", additionalProperties: true }, render: renderJson },
+      async execute(args, exec) {
+        try {
+          const { store } = await service.ready(exec);
+          const project = resolveProjectFor(store, exec, args.project);
+          const query = String(args.query ?? "").trim();
+          if (!query) throw new ClError(ERROR_CODES.VALIDATE, "query 不能为空；说一句要查的问题或关键词");
+          const limit = Math.max(1, Math.min(20, Number(args.limit) || 8));
+          const mode = args.mode ?? "hybrid";
+          const docs = collectDocuments(store, { project });
+          const hits = searchDocs({ docs, query, limit, mode, embedder: args.embedder ?? "hashed" });
+          const byId = new Map(docs.map((doc) => [doc.id, doc]));
+          const results = hits.map((hit) => {
+            const doc = byId.get(hit.id);
+            return {
+              id: hit.id,
+              kind: doc?.kind ?? null,
+              text: String(doc?.text ?? "").slice(0, 220),
+              source: doc?.kind === "card" ? (store.getCard(hit.id)?.source ?? null) : null,
+              pageSlug: doc?.kind === "page" ? (doc.meta?.slug ?? null) : null,
+              score: Math.round(hit.score * 10000) / 10000,
+              bm25: hit.bm25,
+              vector: hit.vector,
+            };
+          });
+          return {
+            ok: true,
+            query,
+            mode,
+            total: docs.length,
+            results,
+            hint: results.length
+              ? "按覆盖度挑 3–5 条用；引用时带上卡片 id 或页面 slug"
+              : "库里没有相近内容；换个说法，或先建卡 / 页面再查",
+          };
         } catch (error) {
           throw toolError(error);
         }
@@ -2073,6 +2164,7 @@ function registerUiRoute(sctx, service) {
             return { pages: scoped.length, links, isolated, unresolved, hubs };
           })(),
           errors,
+          toolTrace: summarizeToolTrace(readToolTrace(store.dir)),
           weekly,
           goal: scopedGoal,
           goalMeta: store.config.goals ?? null,
