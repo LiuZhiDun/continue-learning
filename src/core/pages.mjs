@@ -170,7 +170,9 @@ export function pageRevisions(store, pageId, limit = 5) {
       // 跳过坏行
     }
   }
-  return rows.slice(-Math.max(1, Math.min(50, limit)));
+  // 面板按「最近的版本在前」展示（D82）：升序会让最新一版沉到列表底部。
+  rows.sort((a, b) => (Number(b.revision) || 0) - (Number(a.revision) || 0) || String(b.at ?? "").localeCompare(String(a.at ?? "")));
+  return rows.slice(0, Math.max(1, Math.min(50, limit)));
 }
 
 export function getPage(store, { id, slug, project } = {}) {

@@ -41,7 +41,7 @@ test("草稿每写一次修订号递增（D4）", async () => {
   assert.deepEqual(pageRevisions(store, first.id, 10).map((row) => row.revision), [1]);
   const third = draftPage(store, { id: first.id, title: "修订号递增", body: "第三版正文", project: "p4" });
   assert.equal(third.revision, 3);
-  assert.deepEqual(pageRevisions(store, first.id, 10).map((row) => row.revision), [1, 2]);
+  assert.deepEqual(pageRevisions(store, first.id, 10).map((row) => row.revision), [2, 1]); // D82：最近版本在前
 });
 
 test("修订草稿替换旧草稿、驳回后可再改", async () => {

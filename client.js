@@ -1801,6 +1801,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
                             h(Btn, { size: "sm", variant: "ghost", onClick: () => exportPage(page.slug, "md"), disabled: busy[page.slug] === "export-md" }, t("导出 MD")),
                             h(Btn, { size: "sm", variant: "ghost", onClick: () => expandPage(page) }, t("扩写"))),
                           h(Kicker, null, t("修订历史")),
+                          h("span", { className: "cl-faint", style: { marginLeft: 8, fontSize: 11.5 } }, t("当前 · 第 {0} 版", [String(info.page.revision ?? 1)])),
                           rows.length === 0
                             ? h("div", { className: "cl-faint", style: { fontSize: 11.5 } }, t("还没有修订记录。"))
                             : h("div", { style: { marginTop: 4 } },
