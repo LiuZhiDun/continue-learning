@@ -621,11 +621,11 @@ v1 实现前 8 个；M2 加设置/改期/列表/检索/导出/导入/拟合/来�
   "readOnly": false,
   "project": { "default": null, "autoTag": "project/" },
   "reminder": { "enabled": true, "time": "09:00", "maxPerDay": 1 },
-  "pages": { "enabled": true, "exportDir": null, "syncFiles": true }
+  "pages": { "enabled": true, "syncFiles": true }
 }
 ```
 
-所有键有默认值；配置文件损坏时使用默认值并警告（不 fail-closed 到不可用）。`pages.enabled=false` 时页面工具返回 `E_STATE`。`pages.exportDir` 非 null 时作为投影目录（覆盖默认学习目录）；`pages.syncFiles=false` 时不投影（默认 true）。投影见 §12。
+所有键有默认值；配置文件损坏时使用默认值并警告（不 fail-closed 到不可用）。`pages.enabled=false` 时页面工具返回 `E_STATE`。投影目录就是「学习目录」（`project.artifactsDir`，面板「工作区设置 → 学习目录」可改）；`pages.syncFiles=false` 时不投影（默认 true）。旧的 `pages.exportDir` 已废弃：读取配置时自动并入 `project.artifactsDir` 并删除该键。投影见 §12。
 
 ---
 
@@ -1044,7 +1044,7 @@ M3 收敛时为"今日 + 复习 + 收尾 + 设置"四屏 + 知识页审阅最小
 | 0.4.3 | 2026-12-11 | 页面修订正文 diff（`page-detail` 路由）；文档收敛：归档 M0–M5 规格、DESIGN 指向代码 |
 | 0.4.3-rc.64 | 2026-12-11 | 想法看板四列拖拽改状态；知识页修订历史入口 |
 | 0.4.5 | 2026-12-12 | 单一工作区判定（`workspace-resolve.mjs`）+ toggle 路由日志；座位样式注入 head（D40）；会话页签工作台白屏修复（D41）；logo 统一 |
-| 0.4.4 | 2026-12-11 | 面板只读 + 页面自动投影（`pages.syncFiles`/`exportDir`，Obsidian 兼容 md，只写不回读）；正文改用官方 `MarkdownText`（D28） |
+| 0.4.4 | 2026-12-11 | 面板只读 + 页面自动投影（`pages.syncFiles`，Obsidian 兼容 md，只写不回读）；正文改用官方 `MarkdownText`（D28） |
 | 0.4.3-rc.63 | 2026-12-11 | `scripts/selftest-loop.mjs`：九步闭环可回归（`npm run loop`） |
 | 0.4.3-rc.62 | 2026-12-11 | 阶段回顾（`cl_stage_review`）、九步自检（`cl_loop_check`）、提示策略三档与 `config.loop` |
 | 0.4.3-rc.60 | 2026-12-11 | 沉淀与想法：`cl_capture`/`cl_ideas`、页面修订记录、想法屏 |

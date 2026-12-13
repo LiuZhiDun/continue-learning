@@ -15,7 +15,7 @@ export const DEFAULT_CONFIG = Object.freeze({
   readOnly: false,
   project: { default: null, autoTag: "project/", subdir: ".learning", artifacts: "state", artifactsDir: null },
   reminder: { enabled: true, time: "09:00", maxPerDay: 1 },
-  pages: { enabled: true, exportDir: null, syncFiles: true },
+  pages: { enabled: true, syncFiles: true },
   goals: null,
   ui: { theme: "auto", mode: "auto", custom: null, veil: 45, backgroundFit: "cover" },
 });
@@ -167,6 +167,16 @@ export function loadConfig(dir) {
     if (Number(parsed.schemaVersion) !== 1) {
       warnings.push(`config.schemaVersion=${parsed.schemaVersion} 与当前实现不一致，按默认值继续`);
     }
+  }
+  // 旧键迁移：pages.exportDir 与 project.artifactsDir 语义重叠，统一到后者（D80）。
+  if (config.pages && Object.prototype.hasOwnProperty.call(config.pages, "exportDir")) {
+    const legacy = config.pages.exportDir;
+    if (legacy && !config.project?.artifactsDir) {
+      config.project = { ...(config.project ?? {}), artifactsDir: legacy };
+      warnings.push(`pages.exportDir 已迁移到 project.artifactsDir（${legacy}）`);
+    }
+    const { exportDir: _legacyExportDir, ...rest } = config.pages;
+    config.pages = rest;
   }
   // 外观只从 global.json 读取（见 global.mjs），工作区配置里不再合并全局外观。
   return { config, warnings, exists: parsed !== null };

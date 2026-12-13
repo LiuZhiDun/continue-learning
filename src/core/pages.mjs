@@ -357,7 +357,7 @@ export function syncPageFile(store, page) {
   if (!page || !page.slug) return null;
   if (store.config?.readOnly) return null;
   if (store.config?.pages?.syncFiles === false) return null;
-  const base = store.config?.pages?.exportDir || store.artifactsDir || null;
+  const base = store.artifactsDir || null;
   if (!base) return null;
   try {
     const dir = path.join(base, syncBucket(page));

@@ -119,3 +119,21 @@ test("学习目录：不存在则创建，同名文件则拒绝", async () => {
   fs.writeFileSync(blocker, "x", "utf8");
   assert.throws(() => setConfigValue(store, { key: "project.artifactsDir", value: blocker }), /不是文件夹/);
 });
+
+test("旧键 pages.exportDir 迁移到 project.artifactsDir（D80）", async () => {
+  const fs = await import("node:fs");
+  const os = await import("node:os");
+  const pathMod = await import("node:path");
+  const { loadConfig } = await import("../src/core/config.mjs");
+  const root = fs.mkdtempSync(pathMod.join(os.tmpdir(), "cl-mig-"));
+  const dir = pathMod.join(root, "state");
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(pathMod.join(dir, "config.json"), JSON.stringify({
+    schemaVersion: 1,
+    pages: { enabled: true, syncFiles: true, exportDir: "/tmp/legacy-export" },
+  }), "utf8");
+  const { config, warnings } = loadConfig(dir);
+  assert.equal(config.project.artifactsDir, "/tmp/legacy-export");
+  assert.equal("exportDir" in config.pages, false, "旧键应被删除");
+  assert.ok(warnings.some((w) => w.includes("pages.exportDir")), "迁移要留提示");
+});
