@@ -10,7 +10,7 @@ import { resolveStateDir, ensureStateDir, defaultArtifactsDir, setConfigValue, S
 import { openStore } from "../../core/store.mjs";
 import { normalizeWorkspaceCwd, resolveWorkspaceTarget } from "../../core/workspace-resolve.mjs";
 import { readLastProject, rememberLastProject, readGlobal, updateGlobal, readGlobalBackground, saveGlobalBackground, clearGlobalBackground, setWorkspaceEnabled, getSessionToggle, setSessionToggle, clearSessionToggle, globalStateDir } from "../../core/config.mjs";
-import { addCards, rescheduleCards } from "../../core/cards.mjs";
+import { addCards, evidenceTier, rescheduleCards } from "../../core/cards.mjs";
 import { createScheduler } from "../../core/fsrs.mjs";
 import { exportState, importState } from "../../core/transfer.mjs";
 import { fitStabilityScale } from "../../core/optimize.mjs";
@@ -585,6 +585,7 @@ function registerTools(sctx, service) {
         reviewKind: { type: "string", enum: ["learn", "relearn", "review"], description: "可省略，插件按卡状态推断" },
         durationMs: { type: "number", description: "从出题到回答的毫秒数（可选）" },
         answerSummary: { type: "string", description: "一句判分理由，≤200 字；不带对话原文" },
+        criteriaHit: { type: "array", items: { type: "integer" }, description: "这次命中了哪几条判据（0 开始的下标，可省略）" },
         method: { type: "string", description: "本次用的教学法（可选，只记录）" },
         confidence: { type: "number", description: "用户当场把握度 1–3（低/中/高，可选）" },
         errorType: {
@@ -604,6 +605,7 @@ function registerTools(sctx, service) {
             reviewKind: args.reviewKind,
             durationMs: args.durationMs,
             answerSummary: args.answerSummary,
+            criteriaHit: args.criteriaHit,
             method: args.method,
             confidence: args.confidence,
             errorType: args.errorType,
@@ -1984,7 +1986,7 @@ function registerUiRoute(sctx, service) {
           },
           stages: (() => {
             const scoped = store.listCards().filter((card) => project === "default" || (card.project ?? "default") === project);
-            const row = (card) => ({ cardId: card.id, front: card.front, state: card.state, due: card.due ?? null });
+            const row = (card) => ({ cardId: card.id, front: card.front, state: card.state, due: card.due ?? null, sourceTier: evidenceTier(card) });
             const fresh = scoped.filter((card) => card.state === "new");
             const learning = scoped.filter((card) => card.state === "learning");
             const dueList = scoped
@@ -2016,7 +2018,7 @@ function registerUiRoute(sctx, service) {
                 seen.add(log.cardId);
                 const card = store.getCard(log.cardId);
                 if (!card) continue;
-                rows.push({ cardId: log.cardId, front: card.front, rating: log.rating ?? null, due: card.due ?? null, reviewedAt: log.reviewedAt ?? null });
+                rows.push({ cardId: log.cardId, front: card.front, rating: log.rating ?? null, due: card.due ?? null, reviewedAt: log.reviewedAt ?? null, sourceTier: evidenceTier(card), criteriaHit: log.criteriaHit ?? null, criteriaTotal: log.criteriaTotal ?? (card.criteria ?? []).length });
                 if (rows.length >= 10) break;
               }
               return rows;

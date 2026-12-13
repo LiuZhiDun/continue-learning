@@ -974,6 +974,8 @@ window.__ModuleLoader__.load({
 
     const TYPE_LABEL = { concept: "概念", moc: "地图", index: "索引", project: "项目", problem: "题目", review: "复盘" };
 const RATING_TEXT_4 = ["没想起来", "没想起来", "有点卡", "想起来了", "太熟了", "太熟了"];
+
+const TIER_LABEL = { "external-verified": "已核验", "external-unverified": "未验证", local: "本地", self: "自评" };
 const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), solid: t("先验证") };
 
     function ScreenToday({ data, onCopy, onFill, onChat, go }) {
@@ -1032,6 +1034,8 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
                       h("div", { style: { display: "flex", gap: 8, alignItems: "baseline" } },
                         h("span", { className: "cl-mono cl-faint", style: { fontSize: 11, flex: "none" } }, String(index + 1).padStart(2, "0")),
                         h("span", { style: { fontSize: 12.5 } }, item.front),
+                        item.criteriaTotal > 0 ? h(Chip, { tone: "muted" }, t("判据 {0}/{1}", [Array.isArray(item.criteriaHit) ? item.criteriaHit.length : 0, item.criteriaTotal])) : null,
+                        TIER_LABEL[item.sourceTier ?? "self"] ? h(Chip, { tone: item.sourceTier && item.sourceTier !== "self" ? "good" : "muted" }, t(TIER_LABEL[item.sourceTier ?? "self"])) : null,
                         h(Chip, { tone: (item.rating ?? 0) <= 2 ? "muted" : "good" }, t(RATING_TEXT_4[item.rating ?? 3] ?? "已过")),
                         h("span", { className: "cl-faint cl-mono", style: { fontSize: 11, marginLeft: "auto" } },
                           item.due ? t("下次 {0}", [new Date(item.due).toLocaleDateString("zh-CN", { month: "numeric", day: "numeric" })]) : ""))))),
@@ -1296,6 +1300,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
                         h("span", { className: "cl-mono cl-faint", style: { fontSize: 11, flex: "none" } }, String(index + 1).padStart(2, "0")),
                         h("span", { style: { fontSize: 12.5 } }, item.front),
                         item.state === "new" ? h(Chip, { tone: "muted" }, t("新卡")) : null,
+                        TIER_LABEL[item.sourceTier ?? "self"] ? h(Chip, { tone: item.sourceTier && item.sourceTier !== "self" ? "good" : "muted" }, t(TIER_LABEL[item.sourceTier ?? "self"])) : null,
                         h("span", { className: "cl-faint cl-mono", style: { fontSize: 10.5, marginLeft: "auto" } }, item.due ? String(item.due).slice(0, 10) : "—"))))));
             }
             const stages = data.stages ?? null;
@@ -1317,6 +1322,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
                       h("div", { style: { display: "flex", gap: 8, alignItems: "baseline" } },
                         h("span", { className: "cl-mono cl-faint", style: { fontSize: 11, flex: "none" } }, String(seq).padStart(2, "0")),
                         h("span", { style: { fontSize: 12.5 } }, item.front),
+                        TIER_LABEL[item.sourceTier ?? "self"] ? h(Chip, { tone: item.sourceTier && item.sourceTier !== "self" ? "good" : "muted" }, t(TIER_LABEL[item.sourceTier ?? "self"])) : null,
                         item.tier === "fragile" ? h(Chip, { tone: "muted" }, t("易忘")) : null,
                         item.tier === "stable" ? h(Chip, { tone: "good" }, t("稳了")) : null,
                         item.due ? h("span", { className: "cl-faint", style: { fontSize: 10.5, marginLeft: "auto" } }, String(item.due).slice(0, 10)) : null));

@@ -23,6 +23,18 @@ const MAX_RETRY = 2;
 const SHORT_REVIEW_MS = 30 * 60 * 1000;
 
 /** 30 分钟内刚复习过的卡再次出现，标记为「短复习」，让 agent 换一种问法而不是当新卡判分。 */
+
+function normalizeCriteriaHit(value, total) {
+  if (!Array.isArray(value)) fail(ERROR_CODES.VALIDATE, "criteriaHit 必须是数组（命中判据的下标，从 0 开始）");
+  const seen = new Set();
+  for (const item of value) {
+    if (!Number.isInteger(item) || item < 0) fail(ERROR_CODES.VALIDATE, "criteriaHit 只能是非负整数下标");
+    if (total > 0 && item >= total) fail(ERROR_CODES.VALIDATE, `criteriaHit 下标 ${item} 超出这张卡的判据数（${total} 条）`);
+    seen.add(item);
+  }
+  return [...seen].sort((a, b) => a - b);
+}
+
 function shortReviewFlag(card, now) {
   if (!card?.lastReview || !card?.reps) return {};
   const last = toDate(card.lastReview);
@@ -139,6 +151,7 @@ export class Sessions {
     reviewKind,
     durationMs,
     answerSummary,
+    criteriaHit,
     method,
     confidence,
     errorType,
@@ -188,6 +201,9 @@ export class Sessions {
       stabilityBefore: card.stability,
       elapsedDaysBefore: card.elapsedDays,
       answerSummary: answerSummary ? truncate(assertString(answerSummary, "answerSummary", { max: 200, required: false }), 200) : "",
+      // 判分审计（P0）：记下这次命中了哪几条判据，面板可显示「覆盖 2/3 条」。
+      ...(criteriaHit !== undefined ? { criteriaHit: normalizeCriteriaHit(criteriaHit, (card.criteria ?? []).length) } : {}),
+      criteriaTotal: (card.criteria ?? []).length,
       source: card.source,
       ...(confidence !== undefined ? { confidence } : {}),
       ...(errorType !== undefined ? { errorType } : {}),

@@ -37,6 +37,33 @@ test("完整会话：出题 → 评分 → 下一张 → 收尾", async () => {
   assert.equal(store.reviews.length, 2);
 });
 
+
+test("判分审计：criteriaHit 落库并校验越界", async () => {
+  const { store } = await tempStore();
+  store.appendCardEvent(
+    cardFixture({ id: "k1", due: new Date(NOW.getTime() - 1000).toISOString(), front: "Q", criteria: ["甲", "乙", "丙"] }),
+    "card_created",
+  );
+  const sessions = new Sessions({ store, now: () => NOW });
+  const s = sessions.create({ mode: "deep", project: "p1" });
+  const first = sessions.next({ sessionId: s.sessionId });
+  sessions.review({ sessionId: s.sessionId, cardId: first.card.cardId, rating: 3, criteriaHit: [2, 0, 2] });
+  const log = store.reviews[0];
+  assert.deepEqual(log.criteriaHit, [0, 2], "criteriaHit 应去重升序落库");
+  assert.equal(log.criteriaTotal, 3, "应记下当时的判据条数");
+
+  store.appendCardEvent(
+    cardFixture({ id: "k2", due: new Date(NOW.getTime() - 3000).toISOString(), front: "Q2", criteria: ["甲", "乙"] }),
+    "card_created",
+  );
+  const s2 = sessions.create({ mode: "deep", project: "p1" });
+  sessions.next({ sessionId: s2.sessionId });
+  assert.throws(
+    () => sessions.review({ sessionId: s2.sessionId, rating: 3, criteriaHit: [5] }),
+    /超出这张卡的判据数/,
+  );
+});
+
 test("上一张未评分时再取卡报错", async () => {
   const { sessions } = await setup();
   const s = sessions.create({ mode: "standard", project: "p1" });

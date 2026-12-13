@@ -408,3 +408,11 @@ test("面板可感知项：状态带版本与更新时间、待复习可切排�
   assert.ok(client.includes("复制收尾摘要"), "收尾屏缺少复制收尾摘要");
   assert.ok(host.includes("backlinks: pageBacklinks("), "页面详情接口缺少反向链接");
 });
+
+test("判分审计与来源徽标：criteriaHit 通道 + 面板徽标（P0）", async () => {
+  const client = fs.readFileSync(new URL("../client.js", import.meta.url), "utf8");
+  const host = fs.readFileSync(new URL("../src/hosts/dsh/index.mjs", import.meta.url), "utf8");
+  assert.ok(host.includes("criteriaHit"), "cl_record_review 缺少 criteriaHit 参数");
+  assert.ok(client.includes("TIER_LABEL"), "面板缺少来源徽标映射");
+  assert.ok(client.includes('t("判据 {0}/{1}"'), "今日已过缺少判据覆盖显示");
+});

@@ -237,6 +237,7 @@ prompt 只在会话开始时注入一次（`ctx.effect` 注册），不随每轮
 | `durationMs` | number | |
 | `dayStartHour` | int | 记下当时口径，避免时区/口径变化导致回放不一致 |
 | `answerSummary` | string | 截断 200 字；绝不带对话原文 |
+| `criteriaHit` | number[] | 本次命中的判据下标（升序、去重）；`criteriaTotal` 记当时的判据条数；用于判分审计 |
 | `source` | object | 冗余写入，防卡被删后丢来源 |
 | `confidence` | int 1–3 | 可选：用户当场把握度（低/中/高），agent 判分时顺手记；只做校准与掌握度，不出第五键 |
 | `errorType` | enum(concept/step/boundary/expression) | 可选：仅 `rating ≤ 2` 时记；错题本由该字段聚合派生，不建新表（P3） |
@@ -514,7 +515,7 @@ S' = S + (S'f - S)·(I/S) 或 S + (S'r - S)·(I/S)
 |---|---|---|---|
 | `cl_start_session` | M0 | 开始一轮学习 | `mode?` `limit?` `project?` `method?` |
 | `cl_next_card` | M0 | 取下一张卡出题（可跳过/重出） | `sessionId` `skip?` `retry?` |
-| `cl_record_review` | M0 | 记录一次回忆/复习 | `sessionId` `cardId` `rating(0–5)` `reviewKind` `durationMs?` `answerSummary?` |
+| `cl_record_review` | M0 | 记录一次回忆/复习 | `sessionId` `cardId` `rating(0–5)` `reviewKind` `durationMs?` `answerSummary?` `criteriaHit?` |
 | `cl_finish_session` | M0 | 结束并给收尾摘要 | `sessionId` `abandoned?` |
 | `cl_review_queue` | M0 | 今日到期/候选摘要 | `project?` |
 | `cl_coach_status` | M0 | 盲区/趋势/统计口径 | `windowDays?` |
