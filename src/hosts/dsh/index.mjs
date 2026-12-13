@@ -24,6 +24,8 @@ import { buildDiagnosis, readDiagnosis } from "../../core/diagnose.mjs";
 import { addIdea, listIdeas, updateIdea } from "../../core/ideas.mjs";
 import { Sessions } from "../../core/sessions.mjs";
 import { coachStatus, errorView, goalStatus, reminderCheck } from "../../core/status.mjs";
+import { scaffoldLearningDir } from "../../core/knowledge-layout.mjs";
+import { graphMindmap as pageGraphMindmap, TEMPLATES as pageTemplates } from "../../core/pages.mjs";
 import { addReading, backlinks as pageBacklinks, cardsChangedSince, draftPage, exportPages, findPageByContent, getPage, graphMermaid, listPages, mergeCandidates, mergePages, pageHealth, pageMarkdown, pageRevisions, resolveLinks, reviewPage, slugify } from "../../core/pages.mjs";
 import { parseObsidianFlashcards } from "../../core/obsidian.mjs";
 import { weeklySummary } from "../../core/status.mjs";
@@ -390,27 +392,6 @@ function createService(config = {}) {
 
 /** @param {object} sctx @param {ReturnType<typeof createService>} service */
 /** 知识库目录的分层脚手架（只建缺失文件，不覆盖已有内容）。 */
-function scaffoldLearningDir(dir) {
-  const created = [];
-  const writeIfMissing = (relative, content) => {
-    const file = path.join(dir, relative);
-    if (fs.existsSync(file)) return;
-    fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
-    fs.writeFileSync(file, content, { mode: 0o600 });
-    created.push(relative);
-  };
-  const readme = (title, body) => `# ${title}\n\n${body}\n`;
-  writeIfMissing(
-    "README.md",
-    readme("知识库目录", "本目录由 continue-learning 维护知识库产物：\n\n- `00-index.md`：总索引（先看这里）\n- `10-knowledge/`：概念与知识域\n- `20-projects/`：项目/代码仓理解\n- `30-problems/`：题目与解法\n- `90-reviews/`：周报、复盘\n\n规则：一页一概念；卡片必须能指回页面或来源。")
-  );
-  writeIfMissing("00-index.md", "# 总索引\n\n> 按域列出入口；复习在对话里进行，这里只放理解。\n");
-  writeIfMissing("10-knowledge/README.md", readme("知识域", "按主题分目录：一个主题一个文件夹，概念页放其中。"));
-  writeIfMissing("20-projects/README.md", readme("项目理解", "一个代码仓一个子目录：overview.md 讲地图，modules/ 讲模块职责与调用关系。"));
-  writeIfMissing("30-problems/README.md", readme("题目与解法", "一题一页：题意、关键步骤、易错点、可迁移模式。"));
-  writeIfMissing("90-reviews/README.md", readme("复盘", "周报与阶段性复盘快照，由 cl_weekly / cl_page_export 写入。"));
-  return created;
-}
 
 
 function withRouteLog(name, fn) {
@@ -1189,6 +1170,7 @@ function registerTools(sctx, service) {
         kind: { type: "string", enum: ["concept", "moc", "index"], description: "默认 concept" },
         project: { type: "string", description: "项目名；空字符串=通用区" },
         body: { type: "string", description: "Markdown 正文（必填），允许 [[slug]]" },
+        template: { type: "string", enum: ["concept", "project", "problem", "review", "source"], description: "新建页面时套用结构化骨架（body 为空时生效）" },
         tags: { type: "array", items: { type: "string" }, description: "标签" },
         cardIds: { type: "array", items: { type: "string" }, description: "关联卡 id" },
         sources: { type: "array", items: { type: "object", additionalProperties: false }, description: "页面来源（结构同卡片的 source）" },
@@ -1197,13 +1179,16 @@ function registerTools(sctx, service) {
       async execute(args, exec) {
         try {
           const { store } = await service.ready(exec);
+          const templateBody = !args.id && !(typeof args.body === "string" && args.body.trim())
+            ? (pageTemplates[args.template] ?? null)
+            : null;
           const page = draftPage(store, {
             id: args.id,
             title: args.title,
             slug: args.slug,
             kind: args.kind,
             project: args.project,
-            body: args.body,
+            body: templateBody ?? args.body,
             tags: args.tags,
             cardIds: args.cardIds,
             sources: args.sources,
@@ -1429,18 +1414,20 @@ function registerTools(sctx, service) {
       parameters: {
         dir: { type: "string", description: "目标目录（空或不存在）" },
         project: { type: "string", description: "项目名；省略=全部" },
+        format: { type: "string", enum: ["md", "okf"], description: "md=普通 Markdown（默认）；okf=OKF v0.3 知识包（type 必填 + bundle 根 index.md/log.md）" },
       },
       output: { schema: { type: "object", additionalProperties: true }, render: renderJson },
       async execute(args, exec) {
         try {
           const { store } = await service.ready(exec);
           const explicitDir = typeof args.dir === "string" && args.dir.trim() !== "" ? args.dir : null;
-          if (explicitDir) return exportPages(store, { dir: explicitDir, project: args.project });
+          const format = args.format === "okf" ? "okf" : "md";
+          if (explicitDir) return exportPages(store, { dir: explicitDir, project: args.project, format });
           const project = resolveProjectFor(store, exec, args.project);
           const entry = project ? store.workspaceEntry(project) : null;
           const dir = entry?.dir ?? defaultArtifactsDir(store.dir, store.config);
           if (dir) {
-            const result = exportPages(store, { dir, project, merge: true, split: true });
+            const result = exportPages(store, { dir, project, merge: true, split: true, format });
             return { ...result, learningDir: dir, source: entry?.source ?? null };
           }
           throw new ClError("E_VALIDATE", "还没有知识库目录：先用 cl_learning_home 绑定，或显式传 dir");
@@ -1509,15 +1496,25 @@ function registerTools(sctx, service) {
 
     register({
       name: "cl_graph",
-      description: "知识图谱（M5，只读）：由页面 [[链接]] 派生 Mermaid flowchart；未解析链接画成虚线。",
+      description: "知识图谱（M5）：由页面 [[链接]] 派生 Mermaid flowchart；未解析链接画成虚线。传 dir 时另写一份 OKF `type: mindmap` 的 graph.md（C2）。",
       parameters: {
         project: { type: "string", description: "项目名；省略=全部" },
+        dir: { type: "string", description: "可选：把图谱写成 graph.md 的目录（OKF mindmap）" },
+        title: { type: "string", description: "图谱标题（导出时用）" },
       },
       output: { schema: { type: "object", additionalProperties: true }, render: renderGraph },
       async execute(args, exec) {
         try {
           const { store } = await service.ready(exec);
-          return graphMermaid(store, { project: args.project });
+          const mermaid = graphMermaid(store, { project: args.project });
+          if (args.dir) {
+            const dir = String(args.dir);
+            fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+            const file = path.join(dir, "graph.md");
+            fs.writeFileSync(file, pageGraphMindmap(store, { project: args.project, title: args.title ?? "知识图谱" }), { mode: 0o600 });
+            return { mermaid, file };
+          }
+          return { mermaid };
         } catch (error) {
           throw toolError(error);
         }

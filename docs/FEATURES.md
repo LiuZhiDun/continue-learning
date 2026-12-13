@@ -279,3 +279,17 @@ quadrantChart
 | 交叉验证（≥2 独立来源才算 verified） | 未做 | 规则可先写进协议由 agent 执行；代码侧等有真实需要再加 `evidence.sources[]` 与冲突标记 |
 | 外部来源失效巡检（URL 过期/改版） | 未做 | 现在 `cl_check_sources` 只查本地文件 sha256；web 链接需要 agent 定期重抓并更新 `evidence` |
 | 富文本编辑（WYSIWYG） | 推迟 | 2026-12-11 试用后暂停：先保持 Markdown 原文编辑；要做时需解决嵌入位置（不能挡会话视图）与预览滚动 |
+
+### K.5 知识体系标准化（2026-12-13 已采纳）
+
+- 采纳 OKF v0.3：`type`/`sources`/`index.md`/`log.md`/`# Citations`（`docs/KNOWLEDGE-SYSTEM.md`）。
+- 采纳 LLM Wiki 结构：`00-raw/` 原始层 + 编译页 + 索引/日志 + `AGENTS.md` 目录宪法。
+- 新增 `cl_page_upsert.template`（concept/project/problem/review/source 骨架）与 `cl_graph.dir`（OKF mindmap）。
+- 卡片导出 `cards/<id>.md` 带 `sources` / `verified`（`external-verified` 才写）。
+
+### K.6 明确不做（2026-12-13）
+
+- 不做 vault 操作工具集（读/改 Obsidian 笔记）：那是 dsh-obsidian 的职责。
+- 不做个人工作台/任务管理（Apex Dashboard、FLO.W 的路线）。
+- 不做本体/知识推理（open-ontologies 的路线）。
+- 不做云同步/多端（与「本地磁盘、单写者」冲突）。

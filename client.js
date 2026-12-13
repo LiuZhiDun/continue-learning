@@ -972,7 +972,8 @@ window.__ModuleLoader__.load({
       );
     }
 
-    const RATING_TEXT_4 = ["没想起来", "没想起来", "有点卡", "想起来了", "太熟了", "太熟了"];
+    const TYPE_LABEL = { concept: "概念", moc: "地图", index: "索引", project: "项目", problem: "题目", review: "复盘" };
+const RATING_TEXT_4 = ["没想起来", "没想起来", "有点卡", "想起来了", "太熟了", "太熟了"];
 const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), solid: t("先验证") };
 
     function ScreenToday({ data, onCopy, onFill, onChat }) {
@@ -1752,7 +1753,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
                     h("span", { style: { fontSize: 13 } }, page.title),
                     h("div", { style: { display: "flex", gap: 6, alignItems: "center" } },
                       revisions.length ? h("span", { className: "cl-faint", style: { fontSize: 11 } }, t("修订 {0}", [revisions.length])) : null,
-                      h(Chip, null, page.kind ?? "concept"))),
+                      h(Chip, null, TYPE_LABEL[page.kind] ?? t(page.kind ?? "concept")))),
                   h("div", { className: "cl-faint", style: { fontSize: 11, marginTop: 2 } },
                     page.slug + (page.updatedAt ? " · " + fmtTime(page.updatedAt) : "")),
                   isOpen
@@ -1792,6 +1793,15 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
                                     t("正文没加载出来，点「重试」再试一次。"), " ",
                                     h(Btn, { size: "sm", variant: "ghost", onClick: () => loadDetail(page.slug, info.view ?? "published") }, t("重试")))
                                 : h(MdBody, { text: bodyNow, cwd: session.cwd, title: page.title, style: { marginTop: 8 } }),
+                          (info?.page?.sources ?? []).length
+                            ? h("div", { style: { marginTop: 8 } },
+                                h("div", { className: "cl-faint", style: { fontSize: 11 } }, t("来源")),
+                                h("ul", { className: "cl-list", style: { marginTop: 4 } },
+                                  (info.page.sources ?? []).map((src, index) =>
+                                    h("li", { key: index, className: "cl-faint", style: { fontSize: 11.5 } },
+                                      h("a", { href: src?.url ?? src?.ref ?? "#", target: "_blank", rel: "noreferrer" },
+                                        src?.title ?? src?.ref ?? src?.url ?? t("来源"))))))
+                            : null,
                           h("div", { className: "cl-row", style: { gap: 6, marginTop: 8, flexWrap: "wrap" } },
                             h(Btn, { size: "sm", variant: "ghost", onClick: () => exportPage(page.slug, "md"), disabled: busy[page.slug] === "export-md" }, t("导出 MD")),
                             h(Btn, { size: "sm", variant: "ghost", onClick: () => expandPage(page) }, t("扩写")),

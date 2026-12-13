@@ -1,0 +1,65 @@
+# 知识体系（OKF v0.3 + LLM Wiki）（0.4.5）
+
+> 本文是知识库目录的**唯一权威说明**：UI、目录文件、Obsidian 三处看到的内容与结构必须与本文一致。
+
+## 1. 目录结构（`scaffoldLearningDir` 生成）
+
+```
+<知识库目录>/
+├── AGENTS.md            # 目录宪法：OKF frontmatter 契约 + LLM Wiki 维护规则（给 Obsidian 里的 agent 看）
+├── README.md            # 怎么用（人读）
+├── 00-index.md          # 总入口（目录导航）
+├── log.md               # 追加式操作日志（谁在什么时候改了哪页）
+├── 00-index/index.md    # 索引页（kind=index / moc）
+├── 00-raw/              # 原始资料（LLM Wiki 的 raw 层；agent 摘录进这里，编译成知识页）
+├── 10-knowledge/        # 概念页（一页一概念）
+├── 20-projects/         # 项目页
+├── 30-problems/         # 问题页
+└── 90-reviews/          # 复盘页
+```
+
+脚手架只建缺失文件、不覆盖已有内容；写文件统一 `wx`（已存在即跳过）。
+
+## 2. OKF v0.3 字段映射（[Open Knowledge Format](https://okf.md/spec)）
+
+| OKF 字段 | 本项目来源 |
+|---|---|
+| `type` | 由 `kind` 派生：`concept` / `index` / `moc`；前端显示中文（概念页 / 索引 / 地图） |
+| `title` | 页面标题 |
+| `description` | 页面摘要（`summary`） |
+| `tags` | 页面标签 |
+| `aliases` | 标题（便于 Obsidian 别名检索） |
+| `sources` | 页面 `sources[].ref`（有 `url` 时优先） |
+| `verified` | 来源 `external-verified` 时写入 |
+| `# Citations` | 页面 `sources` 的引文（无则省略） |
+
+**硬规则**：`type` 必填；`index.md` 只做导航；`log.md` 只追加。
+
+## 3. LLM Wiki 维护环（[llm-wiki 模式](https://github.com/zosmaai/pi-llm-wiki)）
+
+1. **raw**：来源原文/摘录进 `00-raw/`（`cl_reading_add` 或手动）；
+2. **compile**：agent 把 raw 编译成一页一概念的知识页（`cl_page_upsert` 起草 → 用户确认 → 发布）；
+3. **index/log**：每次发布/导出自动维护 `index.md` 与 `log.md`（幂等，不重复追加）；
+4. **maintain**：`cl_page_health` 查断链/孤儿/久未更新；`cl_merge_candidates` 合并重复页；
+5. **export**：`cl_page_export`（`format:"okf"`）产出可被 Obsidian / OKF 工具直接读取的 bundle。
+
+## 4. 三处一致（UI / 目录 / Obsidian）
+
+| 项 | UI | 目录文件 | Obsidian |
+|---|---|---|---|
+| 页面标题 | 列表标题 | `title` | 笔记标题 |
+| 类型 | 中文 chip（概念页/索引/地图） | `type` | 属性 `type` |
+| 来源 | 「来源」小节 | `sources` + `# Citations` | 属性 + 引文段 |
+| 分类目录 | 不单独展示 | `00-index` / `10-knowledge` / `20-projects` / `30-problems` / `90-reviews` | 同左 |
+| 变更 | 修订历史 | `log.md` + 每页 `revision` | 文件历史 |
+
+## 5. 导出
+
+```bash
+cl_page_export({ dir: "<空目录>", format: "okf" })   # bundle：index.md / log.md / cards/
+cl_graph({ dir: "<目录>" })                          # OKF mindmap（graph.md）
+```
+
+## 6. 不做清单（见 `docs/FEATURES.md` 附录 K）
+
+不做 vault 操作工具集、不做个人工作台、不做本体推理、不做云同步。

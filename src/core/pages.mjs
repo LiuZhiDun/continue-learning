@@ -4,6 +4,7 @@
 
 import crypto from "node:crypto";
 import fs from "node:fs";
+import { appendIndexEntry, appendLogEntry, bucketForPage, TEMPLATES } from "./knowledge-layout.mjs";
 import path from "node:path";
 import { ERROR_CODES, ClError, fail, isClError } from "../contracts.mjs";
 import { localIso } from "./time.mjs";
@@ -309,16 +310,12 @@ export function mergePages(store, { fromId, intoId, confirm } = {}) {
 
 /** 正文里的 [[slug]]（去重，保持出现顺序）。 */
 /** 以 Obsidian 兼容的 Markdown 导出页面：frontmatter + 正文（保留 [[链接]]）。 */
-const SYNC_BUCKETS = Object.freeze({ index: "00-index", moc: "00-index", project: "20-projects" });
-
-/** 投影分桶：与 exportPages 口径一致（problem 标签 → 30-problems；index/moc → 00-index）。 */
+/** 投影分桶：统一由 knowledge-layout 决定（problem 标签 → 30-problems；index/moc → 00-index）。 */
 function syncBucket(page) {
-  const tags = page.tags ?? [];
-  if (tags.some((tag) => tag === "problem" || (typeof tag === "string" && tag.startsWith("problem/")))) {
-    return "30-problems";
-  }
-  return SYNC_BUCKETS[page.kind] ?? "10-knowledge";
+  return bucketForPage(page);
 }
+
+export { TEMPLATES };
 
 const yamlQuote = (value) => JSON.stringify(String(value ?? ""));
 
@@ -328,12 +325,19 @@ const yamlQuote = (value) => JSON.stringify(String(value ?? ""));
  */
 export function obsidianMarkdown(page) {
   const tags = (page.tags ?? []).map((tag) => yamlQuote(tag)).join(", ");
+  const kind = page.kind ?? "concept";
+  const sources = Array.isArray(page.sources) ? page.sources : [];
+  const cite = sources
+    .map((src) => `- ${typeof src?.title === "string" && src.title ? src.title : "来源"}${src?.url ? ` — ${src.url}` : src?.ref ? ` — ${src.ref}` : ""}`)
+    .join("\n");
   const lines = [
     "---",
+    `type: ${yamlQuote(kind)}`,
     `id: ${yamlQuote(page.id)}`,
     `title: ${yamlQuote(page.title)}`,
+    `aliases: [${yamlQuote(page.title)}]`,
     `slug: ${yamlQuote(page.slug)}`,
-    `kind: ${yamlQuote(page.kind ?? "concept")}`,
+    `kind: ${yamlQuote(kind)}`,
     `project: ${yamlQuote(page.project ?? "")}`,
     `status: ${yamlQuote(page.status ?? "draft")}`,
     `revision: ${Number(page.revision ?? 0)}`,
@@ -341,10 +345,12 @@ export function obsidianMarkdown(page) {
     `updated: ${yamlQuote(page.updatedAt ?? "")}`,
     `tags: [${tags}]`,
     "source: continue-learning",
+    ...(sources.length ? ["sources:", ...sources.map((src) => `  - ${yamlQuote(src?.url ?? src?.ref ?? "")}`)] : []),
     "---",
     "",
     String(page.body ?? "").replace(/\s+$/, ""),
     "",
+    ...(cite ? ["# Citations", "", cite, ""] : []),
   ];
   return lines.join("\n");
 }
@@ -368,6 +374,8 @@ export function syncPageFile(store, page) {
     const tmp = `${file}.tmp`;
     fs.writeFileSync(tmp, obsidianMarkdown(page), { mode: 0o600 });
     fs.renameSync(tmp, file);
+    appendIndexEntry(base, syncBucket(page), page);
+    appendLogEntry(base, { action: "page", slug: page.slug, revision: page.revision ?? 0, at: page.updatedAt ?? new Date().toISOString() });
     return file;
   } catch (error) {
     store.warnings.push({ code: "W_SYNC", message: `页面投影写入知识库目录失败：${error.message}` });
@@ -588,7 +596,7 @@ export function addReading(store, input = {}) {
 }
 
 /** 页面导出到目录（只读快照）。split=true 时按 10-knowledge/20-projects/30-problems 分桶。 */
-export function exportPages(store, { dir, project, split = false, merge = false } = {}) {
+export function exportPages(store, { dir, project, split = false, merge = false, format = "md" } = {}) {
   if (!dir) fail(ERROR_CODES.VALIDATE, "dir 必填（导出到哪个目录）");
   const target = path.resolve(dir);
   if (!merge && fs.existsSync(target) && fs.readdirSync(target).length > 0) {
@@ -605,12 +613,7 @@ export function exportPages(store, { dir, project, split = false, merge = false 
       .map((id) => store.getCard(id))
       .filter(Boolean)
       .map((card) => `- ${card.front}`);
-    const tags = page.tags ?? [];
-    const bucket = split
-      ? tags.some((tag) => tag === "problem" || (typeof tag === "string" && tag.startsWith("problem/")))
-        ? "30-problems"
-        : page.kind === "index" || page.kind === "moc" ? "00-index" : "10-knowledge"
-      : null;
+    const bucket = split ? syncBucket(page) : null;
     const dirPath = bucket ? path.join(target, bucket) : target;
     fs.mkdirSync(dirPath, { recursive: true, mode: 0o700 });
     const file = path.join(dirPath, `${page.slug}.md`);
@@ -618,26 +621,81 @@ export function exportPages(store, { dir, project, split = false, merge = false 
       skipped.push(page.slug);
       continue;
     }
-    const frontmatter = [
+    // 页面文件统一走 obsidianMarkdown（type/aliases/[[链接]]/# Citations），保证投影与导出同构。
+    const body = `${obsidianMarkdown(page)}\n${related.length ? `\n## 关联卡\n\n${related.join("\n")}\n` : ""}`;
+    fs.writeFileSync(file, body, { mode: 0o600 });
+    if (merge) appendIndexEntry(target, syncBucket(page), page);
+    written.push({ slug: page.slug, file, revision: page.revision ?? 0 });
+  }
+  if (format === "okf") {
+    const stamp = new Date().toISOString();
+    const index = [
       "---",
-      `id: ${page.id}`,
-      `title: ${JSON.stringify(page.title)}`,
-      `kind: ${page.kind}`,
-      `project: ${page.project ?? "null"}`,
-      `tags: [${tags.map((tag) => JSON.stringify(tag)).join(", ")}]`,
+      'okf_version: "0.3"',
+      `title: ${JSON.stringify(project ?? "continue-learning")}`,
+      'source: continue-learning',
+      `generated: ${stamp}`,
       "---",
       "",
+      "# 知识库索引",
+      "",
+      ...pages.map((page) => `- [[${page.slug}]]${page.title ? ` — ${page.title}` : ""}`),
+      "",
     ].join("\n");
-    const body = `${frontmatter}${page.body}\n${related.length ? `\n## 关联卡\n\n${related.join("\n")}\n` : ""}`;
-    fs.writeFileSync(file, body, { mode: 0o600 });
-    written.push({ slug: page.slug, file });
+    fs.writeFileSync(path.join(target, "index.md"), index, { mode: 0o600 });
+    const log = [
+      "# Log",
+      "",
+      ...written.map((item) => `- ${stamp} · export · [[${item.slug}]] · r${item.revision ?? 0}`),
+      "",
+    ].join("\n");
+    fs.writeFileSync(path.join(target, "log.md"), log, { mode: 0o600 });
+    // D1：卡片证据导出成 OKF 可读的信任字段（sources / verified）。
+    const cardDir = path.join(target, "cards");
+    fs.mkdirSync(cardDir, { recursive: true, mode: 0o700 });
+    for (const card of store.cards?.values?.() ?? []) {
+      if (project !== undefined && (card.project ?? null) !== (project ?? null)) continue;
+      fs.writeFileSync(path.join(cardDir, `${card.id}.md`), cardExportMarkdown(card), { mode: 0o600 });
+    }
   }
   return {
     dir: target,
     pages: written.length,
     files: written.map((item) => item.slug),
     skipped,
+    format: format === "okf" ? "okf" : "md",
   };
+}
+
+/** 卡片导出：frontmatter 带 sources/verified，正文带判据与证据引文（D1）。 */
+function cardExportMarkdown(card) {
+  const source = card.source ?? null;
+  const sources = [source?.ref ?? source?.url].filter(Boolean);
+  const tier = card.sourceTier ?? "self";
+  const lines = [
+    "---",
+    'type: card',
+    `title: ${JSON.stringify(String(card.front ?? "").slice(0, 120))}`,
+    `x-cl-card: ${JSON.stringify(card.id ?? "")}`,
+    `x-cl-source: ${JSON.stringify(source?.kind ?? "self")}`,
+    `tags: [${(card.tags ?? []).map((tag) => JSON.stringify(tag)).join(", ")}]`,
+    ...(sources.length ? ["sources:", ...sources.map((item) => `  - ${JSON.stringify(item)}`)] : []),
+    ...(tier === "external-verified" ? [`verified: ${JSON.stringify(card.verifiedAt ?? new Date().toISOString())}`] : []),
+    "---",
+    "",
+    String(card.front ?? ""),
+    "",
+    ...(card.criteria?.length ? ["## 判据", "", ...card.criteria.map((item) => `- ${item}`), ""] : []),
+    ...(card.back ? ["## 参考要点", "", String(card.back), ""] : []),
+    ...(card.evidence?.quote ? ["# Citations", "", `> ${String(card.evidence.quote).replace(/\n/g, "\n> ")}`, "", card.evidence.url ? `- ${card.evidence.url}` : "", ""] : []),
+  ];
+  return lines.join("\n");
+}
+
+/** OKF mindmap 视图：把 cl_graph 的 Mermaid 结果包成 `type: mindmap`（C2）。 */
+export function graphMindmap(store, { project, title = "知识图谱" } = {}) {
+  const mermaid = graphMermaid(store, { project });
+  return ["---", "type: mindmap", `title: ${JSON.stringify(title)}`, "x-cl-graph: mermaid-flowchart", "---", "", "```mermaid", mermaid, "```", ""].join("\n");
 }
 
 /** 知识图谱（M5，只读）：Mermaid flowchart，由页面链接派生。 */
