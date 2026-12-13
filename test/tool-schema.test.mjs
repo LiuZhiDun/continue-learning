@@ -416,3 +416,9 @@ test("判分审计与来源徽标：criteriaHit 通道 + 面板徽标（P0）", 
   assert.ok(client.includes("TIER_LABEL"), "面板缺少来源徽标映射");
   assert.ok(client.includes('t("判据 {0}/{1}"'), "今日已过缺少判据覆盖显示");
 });
+
+test("状态接口不调用不存在的 store 方法（D84 回归）", () => {
+  const host = fs.readFileSync(new URL("../src/hosts/dsh/index.mjs", import.meta.url), "utf8");
+  assert.doesNotMatch(host, /store\.listReviews\(/, "store 没有 listReviews，应该用 store.reviews");
+  assert.match(host, /Array\.isArray\(store\.reviews\)/, "updatedAt 应从 store.reviews 取最后一条");
+});
