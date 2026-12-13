@@ -2091,7 +2091,7 @@ function registerUiRoute(sctx, service) {
               try { return JSON.parse(fs.readFileSync(new URL("../../../package.json", import.meta.url), "utf8")).version ?? null; } catch { return null; }
             })(),
             updatedAt: (() => {
-              const logs = store.listReviews();
+              const logs = Array.isArray(store.reviews) ? store.reviews : [];
               const last = logs.length ? logs[logs.length - 1].reviewedAt ?? null : null;
               return last ?? store.config.updatedAt ?? null;
             })(),

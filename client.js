@@ -2076,7 +2076,9 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
           setProject(payload.value.project ?? "");
           setFollowing(payload.value.scope?.source ?? "");
         } catch (error) {
-          setState({ loading: false, error: errorText(error), data: null });
+          // 面板错误要能自证：带上错误码与原始信息，避免只显示「出了点问题」。
+          const detail = [error?.code, error?.message].filter(Boolean).join(": ");
+          setState({ loading: false, error: detail ? t("出了点问题") + "（" + detail + "）" : t("出了点问题"), data: null });
         }
       }, [explicitSessionId]);
 
