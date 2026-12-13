@@ -1796,9 +1796,9 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
                             h(Btn, { size: "sm", variant: "ghost", onClick: () => exportPage(page.slug, "md"), disabled: busy[page.slug] === "export-md" }, t("导出 MD")),
                             h(Btn, { size: "sm", variant: "ghost", onClick: () => expandPage(page) }, t("扩写")),
                             h("span", { className: "cl-faint", style: { fontSize: 11, overflowWrap: "anywhere" } },
-                              info.export?.path
+                              info?.export?.path
                                 ? t("已导出：{0}", [info.export.path])
-                                : info.exportPath
+                                : info?.exportPath
                                   ? t("从未导出过（将写入 {0}）", [info.exportPath])
                                   : t("从未导出过"))),
                           h(Kicker, null, t("修订历史")),
