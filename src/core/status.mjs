@@ -157,7 +157,11 @@ export function errorView(store, opts = {}) {
   for (const log of logs) {
     const card = cards.get(log.cardId);
     if (log.errorType) byType[log.errorType] = (byType[log.errorType] ?? 0) + 1;
-    for (const tag of card?.tags ?? []) byTag[tag] = (byTag[tag] ?? 0) + 1;
+    // project/ 前缀是项目归属标签，不是错因（与 weeklySummary 口径一致）。
+    for (const tag of card?.tags ?? []) {
+      if (tag.startsWith("project/")) continue;
+      byTag[tag] = (byTag[tag] ?? 0) + 1;
+    }
   }
 
   const recent = logs

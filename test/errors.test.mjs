@@ -27,3 +27,12 @@ test("错题视图：按错因与标签分组，只保留低分", async () => {
   assert.equal(view.recent[0].cardId, "c2");
   assert.equal(view.recent[1].answerSummary, "分不清切块和索引");
 });
+
+test("错题视图：project/ 前缀标签不算错因（D81）", async () => {
+  const { store } = await tempStore();
+  const now = new Date().toISOString();
+  store.appendCardEvent(cardFixture({ id: "c1", project: "p1", tags: ["RAG", "project/p1"], createdAt: now }), "card_created");
+  store.appendReview(log({ id: "r1", cardId: "c1", rating: 1, errorType: "concept" }));
+  const view = errorView(store, { project: "p1", windowDays: 30, limit: 10 });
+  assert.deepEqual(view.byTag, { RAG: 1 });
+});
