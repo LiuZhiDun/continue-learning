@@ -81,8 +81,13 @@ test("项目列表按最近活动倒序", async () => {
 
 test("学习目录允许绝对路径与分隔符（D51）", async () => {
   const { store } = await tempStore();
-  setConfigValue(store, { key: "project.artifactsDir", value: "/home/me/my-learning" });
-  assert.equal(store.config.project.artifactsDir, "/home/me/my-learning");
+  const os = await import("node:os");
+  const fs = await import("node:fs");
+  const pathMod = await import("node:path");
+  const root = fs.mkdtempSync(pathMod.join(os.tmpdir(), "cl-abs-"));
+  const absDir = pathMod.join(root, "my-learning");
+  setConfigValue(store, { key: "project.artifactsDir", value: absDir });
+  assert.equal(store.config.project.artifactsDir, absDir);
   setConfigValue(store, { key: "project.artifactsDir", value: "E:\\projects\\AgentKnowledgesTestCL\\my-learning" });
   assert.equal(store.config.project.artifactsDir, "E:\\projects\\AgentKnowledgesTestCL\\my-learning");
   setConfigValue(store, { key: "project.artifactsDir", value: "" });
@@ -99,4 +104,18 @@ test("学习目录拒绝 .. 穿越段（D51）", async () => {
   const { store } = await tempStore();
   assert.throws(() => setConfigValue(store, { key: "project.artifactsDir", value: "../outside" }), /\.\./);
   assert.throws(() => setConfigValue(store, { key: "project.artifactsDir", value: "a/../b" }), /\.\./);
+});
+
+test("学习目录：不存在则创建，同名文件则拒绝", async () => {
+  const { store } = await tempStore();
+  const fs = await import("node:fs");
+  const os = await import("node:os");
+  const path = await import("node:path");
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "cl-dir-"));
+  const target = path.join(root, "nested", "learning");
+  setConfigValue(store, { key: "project.artifactsDir", value: target });
+  assert.equal(fs.existsSync(target), true, "不存在的目录应被创建");
+  const blocker = path.join(root, "file-as-dir");
+  fs.writeFileSync(blocker, "x", "utf8");
+  assert.throws(() => setConfigValue(store, { key: "project.artifactsDir", value: blocker }), /不是文件夹/);
 });

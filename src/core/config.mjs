@@ -375,6 +375,18 @@ export function setConfigValue(store, { key, value, confirm = false }) {
     if (raw !== null && !path.isAbsolute(raw) && !path.win32.isAbsolute(raw)) {
       fail(ERROR_CODES.VALIDATE, "project.artifactsDir 必须是绝对路径（例如 D:\\notes\\learning 或 /home/you/learning）");
     }
+    // 路径合法性之外，还要保证落点可用：不存在就建，存在就必须是文件夹。
+    if (raw !== null && path.isAbsolute(raw)) {
+      try {
+        if (fs.existsSync(raw) && !fs.statSync(raw).isDirectory()) {
+          fail(ERROR_CODES.VALIDATE, `学习目录不是文件夹：${raw}（换一个目录，或先把同名文件挪走）`);
+        }
+        fs.mkdirSync(raw, { recursive: true });
+      } catch (error) {
+        if (error?.code && String(error.code).startsWith("E_")) throw error;
+        fail(ERROR_CODES.VALIDATE, `无法创建学习目录 ${raw}：${error?.message ?? error}。检查父目录是否存在、当前账号是否有写权限`);
+      }
+    }
     next.project = { ...next.project, artifactsDir: raw };
   } else if (key === "reminder.enabled") {
     next.reminder = { ...next.reminder, enabled: parsed };
