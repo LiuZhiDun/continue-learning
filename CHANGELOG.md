@@ -9,6 +9,7 @@
 
 ### Fixed
 
+- 导出与知识库投影里的本地图片会连同文件一起落地：相对路径按工作区根解析，图片复制到 md 同目录、链接改写为同目录文件名，Typora/Obsidian 打开即可见（D86）。
 - 知识页里的工作区图片不显示：`assetUrl` 之前返回根相对地址（`/api/continue-learning/asset?...`），官方 `MarkdownText` 只接受 http(s)/data/blob/dsh-app 绝对来源，整张图被丢弃只剩 alt（D85）。现在按页面 origin 生成绝对 URL。
 - 面板状态接口不再调用不存在的 `store.listReviews`，修复「出了点问题（E_INTERNAL）」白屏提示（D84）。
 

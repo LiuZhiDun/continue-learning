@@ -355,6 +355,45 @@ export function obsidianMarkdown(page) {
   return lines.join("\n");
 }
 
+/** 页面图片的解析基准：优先项目绑定工作区，回退知识库目录。 */
+function pageRoot(store, page) {
+  const bound = page?.project ? store.workspaces?.get(page.project) : null;
+  return (bound && bound.dir) || store.artifactsDir || null;
+}
+
+const LOCAL_IMAGE = /!\[([^\]]*)\]\(\s*(<[^>\n]*>|[^)\s]+)(\s+"[^"\n]*")?\s*\)/g;
+
+/**
+ * 把正文里的本地图片“落地”到输出目录：相对路径按工作区根解析，命中的文件
+ * 复制到与 md 同目录并改写为同目录文件名，远程/内联地址原样保留（D86）。
+ * 这样面板（按工作区 cwd 解析）和导出文件（按 md 相对解析）都能显示同一张图。
+ */
+export function localizePageImages(markdown, { root, targetDir } = {}) {
+  if (!root || !targetDir) return markdown;
+  return String(markdown ?? "").replace(LOCAL_IMAGE, (whole, alt, rawDest, title) => {
+    const dest = rawDest.startsWith("<") ? rawDest.slice(1, -1) : rawDest;
+    if (/^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(dest)) return whole;
+    const absolute =
+      path.win32.isAbsolute(dest) || path.isAbsolute(dest) ? dest : path.resolve(root, dest);
+    let stat = null;
+    try {
+      stat = fs.statSync(absolute);
+    } catch {
+      return whole;
+    }
+    if (!stat.isFile()) return whole;
+    const base = path.basename(absolute);
+    const out = path.join(targetDir, base);
+    try {
+      if (path.resolve(out) !== path.resolve(absolute)) fs.copyFileSync(absolute, out);
+    } catch {
+      return whole;
+    }
+    const encoded = base.replace(/ /g, "%20");
+    return `![${alt}](${encoded}${title ?? ""})`;
+  });
+}
+
 /**
  * 把页面写成知识库目录里的 Obsidian 兼容 md（DESIGN §12「页面投影」）。
  * 只写不回读：pages.jsonl 仍是真相源；外部编辑不会回流。
@@ -372,7 +411,7 @@ export function syncPageFile(store, page) {
     fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
     const file = path.join(dir, `${page.slug}.md`);
     const tmp = `${file}.tmp`;
-    fs.writeFileSync(tmp, obsidianMarkdown(page), { mode: 0o600 });
+    fs.writeFileSync(tmp, localizePageImages(obsidianMarkdown(page), { root: pageRoot(store, page), targetDir: dir }), { mode: 0o600 });
     fs.renameSync(tmp, file);
     appendIndexEntry(base, syncBucket(page), page);
     appendLogEntry(base, { action: "page", slug: page.slug, revision: page.revision ?? 0, at: page.updatedAt ?? new Date().toISOString() });
@@ -624,7 +663,7 @@ export function exportPages(store, { dir, project, split = false, merge = false,
     }
     // 页面文件统一走 obsidianMarkdown（type/aliases/[[链接]]/# Citations），保证投影与导出同构。
     const body = `${obsidianMarkdown(page)}\n${related.length ? `\n## 关联卡\n\n${related.join("\n")}\n` : ""}`;
-    fs.writeFileSync(file, body, { mode: 0o600 });
+    fs.writeFileSync(file, localizePageImages(body, { root: pageRoot(store, page), targetDir: dirPath }), { mode: 0o600 });
     if (merge) appendIndexEntry(target, syncBucket(page), page);
     written.push({ slug: page.slug, file, revision: page.revision ?? 0 });
   }

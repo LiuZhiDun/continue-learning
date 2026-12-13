@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { draftPage, reviewPage, obsidianMarkdown, syncPageFile } from "../src/core/pages.mjs";
+import { draftPage, exportPages, reviewPage, obsidianMarkdown, syncPageFile } from "../src/core/pages.mjs";
 import { tempStore } from "./helpers.mjs";
 
 const read = (file) => fs.readFileSync(file, "utf8");
@@ -79,4 +79,44 @@ test("syncPageFile：没有产物目录时安静返回 null", async () => {
   store.artifactsDir = null;
   const file = syncPageFile(store, { id: "x", slug: "x", title: "X", body: "y" });
   assert.equal(file, null);
+});
+
+test("页面投影：本地图片复制到同目录并改写为相对文件名（D86）", async () => {
+  const { dir, store } = await tempStore();
+  const root = path.join(dir, "ws");
+  const artifacts = path.join(root, "learning");
+  fs.mkdirSync(path.join(root, "media"), { recursive: true });
+  fs.writeFileSync(path.join(root, "media", "loop.svg"), '<svg xmlns="http://www.w3.org/2000/svg"/>');
+  store.artifactsDir = artifacts;
+  store.workspaces.set("p1", { dir: root });
+  draftPage(store, {
+    title: "图示页",
+    slug: "diagram",
+    project: "p1",
+    body: "# 图示\n\n![](media/loop.svg)\n\n远程 ![](https://example.com/x.png)",
+  });
+  const text = read(path.join(artifacts, "10-knowledge", "diagram.md"));
+  assert.match(text, /!\[\]\(loop\.svg\)/);
+  assert.match(text, /https:\/\/example\.com\/x\.png/);
+  assert.equal(fs.existsSync(path.join(artifacts, "10-knowledge", "loop.svg")), true);
+});
+
+test("页面导出：md 格式把图片一并复制到导出目录（D86）", async () => {
+  const { dir, store } = await tempStore();
+  const root = path.join(dir, "ws");
+  fs.mkdirSync(path.join(root, "media"), { recursive: true });
+  fs.writeFileSync(path.join(root, "media", "loop.svg"), "<svg/>");
+  store.artifactsDir = path.join(root, "learning");
+  store.workspaces.set("p1", { dir: root });
+  const page = draftPage(store, {
+    title: "导出页",
+    slug: "exported",
+    project: "p1",
+    body: "![](media/loop.svg)",
+  });
+  reviewPage(store, { id: page.id, action: "publish", confirm: true });
+  const target = path.join(dir, "out");
+  exportPages(store, { dir: target, project: "p1" });
+  assert.match(read(path.join(target, "exported.md")), /!\[\]\(loop\.svg\)/);
+  assert.equal(fs.existsSync(path.join(target, "loop.svg")), true);
 });
