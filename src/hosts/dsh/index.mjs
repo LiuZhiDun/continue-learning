@@ -26,7 +26,7 @@ import { Sessions } from "../../core/sessions.mjs";
 import { coachStatus, errorView, goalStatus, reminderCheck } from "../../core/status.mjs";
 import { scaffoldLearningDir } from "../../core/knowledge-layout.mjs";
 import { graphMindmap as pageGraphMindmap, graphMermaidBy, TEMPLATES as pageTemplates } from "../../core/pages.mjs";
-import { addReading, backlinks as pageBacklinks, cardsChangedSince, draftPage, exportPages, findPageByContent, getPage, listPages, mergeCandidates, mergePages, pageHealth, pageMarkdown, pageRevisions, resolveLinks, reviewPage, slugify } from "../../core/pages.mjs";
+import { addReading, backlinks as pageBacklinks, cardsChangedSince, draftPage, exportPages, findPageByContent, getPage, listPages, mergeCandidates, mergePages, pageHealth, pageRevisions, resolveLinks, reviewPage, slugify, writePageExport } from "../../core/pages.mjs";
 import { parseObsidianFlashcards } from "../../core/obsidian.mjs";
 import { weeklySummary } from "../../core/status.mjs";
 import { localIso, relativeDue } from "../../core/time.mjs";
@@ -2294,11 +2294,10 @@ function registerUiRoute(sctx, service) {
       let content;
       let mime;
       let data = null;
-      content = pageMarkdown(page);
       filename = `${base}.md`;
       mime = "text/markdown";
-      const file = path.join(dir, filename);
-      fs.writeFileSync(file, content);
+      const file = writePageExport(entry.store, page, dir);
+      content = fs.readFileSync(file, "utf8");
       appendRuntimeLog({ ts: new Date().toISOString(), level: "info", scope: "tool", event: "page-export", detail: `${filename} ${content.length}B` });
       return json({ ok: true, value: { filename, path: file, content: data ? null : content, data, mime } });
     } catch (error) {

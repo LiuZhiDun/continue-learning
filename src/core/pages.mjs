@@ -439,6 +439,16 @@ export function pageMarkdown(page) {
   return lines.join("\n");
 }
 
+/** 面板「导出 MD」：写进目标目录，并把正文里的本地图片一起落地（D86）。 */
+export function writePageExport(store, page, dirPath) {
+  fs.mkdirSync(dirPath, { recursive: true, mode: 0o700 });
+  const base = String(page.slug || page.id.slice(0, 8)).replace(/[^a-z0-9-_.]/gi, "-");
+  const file = path.join(dirPath, `${base}.md`);
+  const content = localizePageImages(pageMarkdown(page), { root: pageRoot(store, page), targetDir: dirPath });
+  fs.writeFileSync(file, content, { mode: 0o600 });
+  return file;
+}
+
 export function parseLinks(body) {
   const out = [];
   for (const match of String(body ?? "").matchAll(WIKILINK)) {

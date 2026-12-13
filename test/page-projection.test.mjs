@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { draftPage, exportPages, reviewPage, obsidianMarkdown, syncPageFile } from "../src/core/pages.mjs";
+import { draftPage, exportPages, reviewPage, obsidianMarkdown, syncPageFile, writePageExport } from "../src/core/pages.mjs";
 import { tempStore } from "./helpers.mjs";
 
 const read = (file) => fs.readFileSync(file, "utf8");
@@ -119,4 +119,24 @@ test("页面导出：md 格式把图片一并复制到导出目录（D86）", as
   exportPages(store, { dir: target, project: "p1" });
   assert.match(read(path.join(target, "exported.md")), /!\[\]\(loop\.svg\)/);
   assert.equal(fs.existsSync(path.join(target, "loop.svg")), true);
+});
+
+test("面板导出：md 里的图片落地到导出目录并改写（D86）", async () => {
+  const { dir, store } = await tempStore();
+  const root = path.join(dir, "ws");
+  fs.mkdirSync(path.join(root, "media"), { recursive: true });
+  fs.writeFileSync(path.join(root, "media", "loop.svg"), "<svg/>");
+  store.artifactsDir = path.join(root, "learning");
+  store.workspaces.set("p1", { dir: root });
+  const page = draftPage(store, {
+    title: "面板导出页",
+    slug: "panel-export",
+    project: "p1",
+    body: `![](${path.join(root, "media", "loop.svg")})`,
+  });
+  const out = path.join(dir, "pages");
+  const file = writePageExport(store, page, out);
+  assert.equal(file, path.join(out, "panel-export.md"));
+  assert.match(read(file), /!\[\]\(loop\.svg\)/);
+  assert.equal(fs.existsSync(path.join(out, "loop.svg")), true);
 });
