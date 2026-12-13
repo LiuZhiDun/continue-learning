@@ -2011,12 +2011,12 @@ function registerUiRoute(sctx, service) {
             cards: (() => {
               const seen = new Set();
               const rows = [];
-              for (const log of today) {
+              for (const log of [...today].reverse()) {
                 if (seen.has(log.cardId)) continue;
                 seen.add(log.cardId);
                 const card = store.getCard(log.cardId);
                 if (!card) continue;
-                rows.push({ cardId: log.cardId, front: card.front, rating: log.rating ?? null });
+                rows.push({ cardId: log.cardId, front: card.front, rating: log.rating ?? null, due: card.due ?? null, reviewedAt: log.reviewedAt ?? null });
                 if (rows.length >= 10) break;
               }
               return rows;
@@ -2083,6 +2083,16 @@ function registerUiRoute(sctx, service) {
             lastProject: readGlobal().display.lastProject ?? null,
             background: Boolean(bg),
             backgroundSavedAt: bg?.savedAt ?? 0,
+          },
+          meta: {
+            version: (() => {
+              try { return JSON.parse(fs.readFileSync(new URL("../../../package.json", import.meta.url), "utf8")).version ?? null; } catch { return null; }
+            })(),
+            updatedAt: (() => {
+              const logs = store.listReviews();
+              const last = logs.length ? logs[logs.length - 1].reviewedAt ?? null : null;
+              return last ?? store.config.updatedAt ?? null;
+            })(),
           },
           config: {
             readOnly: store.config.readOnly === true,
@@ -2244,6 +2254,7 @@ function registerUiRoute(sctx, service) {
             status: shown.status ?? null,
             tags: Array.isArray(shown.tags) ? shown.tags : [],
             updatedAt: shown.updatedAt ?? null,
+            backlinks: pageBacklinks(entry.store, page).map((entry2) => ({ slug: entry2.slug ?? null, title: entry2.title ?? entry2.slug, project: entry2.project ?? null })),
             hasDraft: Boolean(draftView),
             draftRevision: draftView?.revision ?? null,
             publishedRevision: page.status === "published" ? page.revision ?? null : null,

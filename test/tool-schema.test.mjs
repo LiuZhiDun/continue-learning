@@ -397,3 +397,14 @@ test("默认首屏是「启动」（A09）", () => {
   const todayAt = nav.indexOf(`["today"`);
   assert.ok(startAt !== -1 && todayAt !== -1 && startAt < todayAt, "导航第一项应为「启动」");
 });
+
+test("面板可感知项：状态带版本与更新时间、待复习可切排序、知识页反链、收尾可复制（D74 续）", () => {
+  const client = fs.readFileSync(new URL("../client.js", import.meta.url), "utf8");
+  const host = fs.readFileSync(new URL("../src/hosts/dsh/index.mjs", import.meta.url), "utf8");
+  assert.ok(host.includes("meta: {") && host.includes("version:"), "状态接口缺少版本号");
+  assert.ok(client.includes("数据版本") || client.includes("更新于"), "面板头部缺少版本/更新时间");
+  assert.ok(client.includes('t("按排期")') && client.includes('t("按阶段")'), "待复习缺少排序切换");
+  assert.ok(client.includes("谁引用了我"), "知识页缺少反向链接展示");
+  assert.ok(client.includes("复制收尾摘要"), "收尾屏缺少复制收尾摘要");
+  assert.ok(host.includes("backlinks: pageBacklinks("), "页面详情接口缺少反向链接");
+});
