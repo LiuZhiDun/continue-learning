@@ -292,7 +292,9 @@ test("知识页面板只读且侧栏可收起（D22）", () => {
   assert.match(client, /localStorage\.setItem\("cl-nav"/, "侧栏开合状态没有持久化");
   // 导出只写学习目录并提示绝对路径，不走浏览器下载（用户要求 2026-12-13）。
   assert.doesNotMatch(client, /downloadText\(/, "导出不应再触发浏览器下载");
-  assert.match(client, /已导出 md 文件至/, "导出后应提示落盘绝对路径");
+  assert.match(client, /从未导出过/, "未导出时应显示「从未导出过」");
+  assert.match(client, /已导出：/, "导出后应长期显示文件绝对路径");
+  assert.match(client, /exportPath/, "详情接口应回传导出路径");
 
   assert.match(client, /\.cl-rail-mini \{/, "缺少侧栏收起后的窄条样式");
   assert.doesNotMatch(client, /function EditorOverlay\(/, "旧浮层组件应已移除");

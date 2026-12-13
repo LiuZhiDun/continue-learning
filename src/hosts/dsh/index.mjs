@@ -2199,6 +2199,16 @@ function registerUiRoute(sctx, service) {
       const draftView = entry.store.draftPages.get(page.id) ?? null;
       const shown = body?.view === "draft" && draftView ? draftView : page;
       const revisions = pageRevisions(entry.store, page.id, 10);
+      // 面板要长期显示“导出到哪个文件”，这里直接核对学习目录里是否已有该文件。
+      const exportBase = (page.slug || page.id.slice(0, 8)).replace(/[^a-z0-9-_.]/gi, "-");
+      const exportFile = path.join(entry.store.artifactsDir, "pages", `${exportBase}.md`);
+      let exported = null;
+      try {
+        const stat = fs.statSync(exportFile);
+        exported = { path: exportFile, at: stat.mtime.toISOString(), bytes: stat.size };
+      } catch {
+        exported = null;
+      }
       return json({
         ok: true,
         value: {
@@ -2216,6 +2226,8 @@ function registerUiRoute(sctx, service) {
             draftRevision: draftView?.revision ?? null,
             publishedRevision: page.status === "published" ? page.revision ?? null : null,
           },
+          export: exported,
+          exportPath: exportFile,
           revisions: revisions.map((row) => ({
             revision: row.revision,
             at: row.at,

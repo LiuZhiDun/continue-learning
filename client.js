@@ -1715,8 +1715,14 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
           });
           // 直接写到学习目录，不触发浏览器下载、不弹文件资源管理器（用户要求 2026-12-13）。
           const target = value.path ?? value.filename;
-          onToast(t("已导出 md 文件至 {0}", [target]));
-          mark(slug, t("已导出 {0}", [value.filename]));
+          setDetail((prev) => {
+            const current = prev[slug];
+            if (!current?.page) return prev;
+            return {
+              ...prev,
+              [slug]: { ...current, export: { path: target, at: new Date().toISOString(), bytes: null }, exportPath: target },
+            };
+          });
         } catch (error) {
           mark(slug, String(error?.message ?? error));
         } finally {
@@ -1788,7 +1794,13 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
                                 : h(MdBody, { text: bodyNow, cwd: session.cwd, title: page.title, style: { marginTop: 8 } }),
                           h("div", { className: "cl-row", style: { gap: 6, marginTop: 8, flexWrap: "wrap" } },
                             h(Btn, { size: "sm", variant: "ghost", onClick: () => exportPage(page.slug, "md"), disabled: busy[page.slug] === "export-md" }, t("导出 MD")),
-                            h(Btn, { size: "sm", variant: "ghost", onClick: () => expandPage(page) }, t("扩写"))),
+                            h(Btn, { size: "sm", variant: "ghost", onClick: () => expandPage(page) }, t("扩写")),
+                            h("span", { className: "cl-faint", style: { fontSize: 11, overflowWrap: "anywhere" } },
+                              info.export?.path
+                                ? t("已导出：{0}", [info.export.path])
+                                : info.exportPath
+                                  ? t("从未导出过（将写入 {0}）", [info.exportPath])
+                                  : t("从未导出过"))),
                           h(Kicker, null, t("修订历史")),
                           rows.length === 0
                             ? h("div", { className: "cl-faint", style: { fontSize: 11.5 } }, t("还没有修订记录。"))
