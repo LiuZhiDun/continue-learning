@@ -19,6 +19,7 @@
 - `project.artifactsDir` 只接受绝对路径：相对路径会落到进程 cwd，现在与面板同一口径直接拒绝（D79）。
 
 ### Changed
+- **重新冻结（2026-12-14，ACTIVE）**：`POSITIONING.md` §8 定义冻结白名单（bug/perf/安全/可用性微调/文档测试）、禁止项与例外流程（三问→书面批准→两处记录→只做一件）；`feat:` 前必须走例外。
 - 产品定位与边界成文：新增 `docs/POSITIONING.md`（核心循环、硬边界 B1–B8、明确不做、准入三问）；`AGENTS.md` 新增硬规则 10，`CONVENTIONS.md` 新增 §13，附录 K 入库判定改为先过三问。
 - 投影目录统一到「知识库目录」（`project.artifactsDir`）：废弃 `pages.exportDir`，旧配置读取时自动迁移并提示。
 - 术语统一：设置项与文档里的「学习目录 / 学习产物」改为「知识库目录 / 知识库产物」（只改文案，配置键 `project.artifactsDir` 与目录布局不变）。
