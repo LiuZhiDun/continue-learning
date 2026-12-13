@@ -2239,7 +2239,8 @@ function registerUiRoute(sctx, service) {
       if (!entry) return json({ ok: false, error: { code: ERROR_CODES.VALIDATE, message: MISSING_WORKSPACE_HINT } });
       const page = getPage(entry.store, { id });
       if (!page) return json({ ok: false, error: { code: ERROR_CODES.NOT_FOUND, message: "页面不存在，无法导出" } });
-      const dir = path.join(entry.store.dir, "learning", "pages");
+      // 导出默认落到设置里的学习目录（D83）：面板「导出 MD」不再写进状态目录。
+      const dir = path.join(entry.store.artifactsDir, "pages");
       fs.mkdirSync(dir, { recursive: true });
       const base = (page.slug || page.id.slice(0, 8)).replace(/[^a-z0-9-_.]/gi, "-");
       let filename;
