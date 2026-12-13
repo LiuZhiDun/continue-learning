@@ -7,7 +7,7 @@ import { tempStore } from "./helpers.mjs";
 
 const read = (file) => fs.readFileSync(file, "utf8");
 
-test("页面投影：草稿与发布都写进学习目录，只写不回读", async () => {
+test("页面投影：草稿与发布都写进知识库目录，只写不回读", async () => {
   const { dir, store } = await tempStore();
   const artifacts = path.join(dir, "learning");
   store.artifactsDir = artifacts;

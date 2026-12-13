@@ -36,7 +36,7 @@ export const THEME_NAMES = Object.freeze([
 export const CONFIG_FILE = "config.json";
 export const STATE_DIR_ENV = "CONTINUE_LEARNING_STATE_DIR";
 export const MARKER = ".continue-learning";
-/** 工作区本地化时，学习产物放在状态目录下的这个子目录。 */
+/** 工作区本地化时，知识库产物放在状态目录下的这个子目录。 */
 export const ARTIFACTS_SUBDIR = "learning";
 
 /** 全局目录与全局配置的实现都在 core/global.mjs；这里只做转发，保持旧调用点不变。 */
@@ -103,7 +103,7 @@ export function resolveStateDir(opts = {}) {
 
   const marker = path.join(cwd, MARKER);
   try {
-    // 标记本身即状态目录：工作区内的 .continue-learning/ 既存状态，也存学习产物。
+    // 标记本身即状态目录：工作区内的 .continue-learning/ 既存状态，也存知识库产物。
     if (fs.statSync(marker).isDirectory()) {
       fs.accessSync(marker, fs.constants.R_OK | fs.constants.W_OK);
       return marker;
@@ -130,7 +130,7 @@ export function ensureStateDir(cwd) {
 }
 
 /**
- * 工作区本地化时的默认学习产物目录：状态目录就是 <工作区>/.continue-learning 时，
+ * 工作区本地化时的默认知识库产物目录：状态目录就是 <工作区>/.continue-learning 时，
  * 产物落在其下 learning/；否则返回 null（沿用绑定或 <工作区>/.learning）。
  * @param {string} stateDir
  */
@@ -381,7 +381,7 @@ export function setConfigValue(store, { key, value, confirm = false }) {
     next.project = { ...next.project, artifacts: parsed };
   } else if (key === "project.artifactsDir") {
     const raw = parsed === null || parsed === "" ? null : String(parsed).trim();
-    // 学习目录必须是绝对路径：相对路径会落到进程 cwd，和面板显示的位置对不上。
+    // 知识库目录必须是绝对路径：相对路径会落到进程 cwd，和面板显示的位置对不上。
     if (raw !== null && !path.isAbsolute(raw) && !path.win32.isAbsolute(raw)) {
       fail(ERROR_CODES.VALIDATE, "project.artifactsDir 必须是绝对路径（例如 D:\\notes\\learning 或 /home/you/learning）");
     }
@@ -389,12 +389,12 @@ export function setConfigValue(store, { key, value, confirm = false }) {
     if (raw !== null && path.isAbsolute(raw)) {
       try {
         if (fs.existsSync(raw) && !fs.statSync(raw).isDirectory()) {
-          fail(ERROR_CODES.VALIDATE, `学习目录不是文件夹：${raw}（换一个目录，或先把同名文件挪走）`);
+          fail(ERROR_CODES.VALIDATE, `知识库目录不是文件夹：${raw}（换一个目录，或先把同名文件挪走）`);
         }
         fs.mkdirSync(raw, { recursive: true });
       } catch (error) {
         if (error?.code && String(error.code).startsWith("E_")) throw error;
-        fail(ERROR_CODES.VALIDATE, `无法创建学习目录 ${raw}：${error?.message ?? error}。检查父目录是否存在、当前账号是否有写权限`);
+        fail(ERROR_CODES.VALIDATE, `无法创建知识库目录 ${raw}：${error?.message ?? error}。检查父目录是否存在、当前账号是否有写权限`);
       }
     }
     next.project = { ...next.project, artifactsDir: raw };

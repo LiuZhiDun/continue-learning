@@ -32,7 +32,7 @@ export class Store {
     /** @type {Array<{code: string, message: string}>} */
     this.warnings = [];
     this.config = null;
-    /** @type {string|null} 学习产物目录（页面投影落点，DESIGN §12） */
+    /** @type {string|null} 知识库产物目录（页面投影落点，DESIGN §12） */
     this.artifactsDir = null;
     this.cards = new Map(); // id -> card
     this.deleted = new Set();
@@ -48,7 +48,7 @@ export class Store {
     this.applied = new Set(); // 幂等：type|id|at
     /** @type {Map<string, string>} 会话 id → 项目名（侧栏展示用，不参与调度） */
     this.scopes = new Map();
-    /** @type {Map<string, string>} 项目名 → 工作区目录（学习产物默认位置） */
+    /** @type {Map<string, string>} 项目名 → 工作区目录（知识库产物默认位置） */
     this.workspaces = new Map(); // project → { dir, source }
     this.initialized = false;
   }
@@ -149,7 +149,7 @@ export class Store {
     return path.join(this.dir, WORKSPACES_FILE);
   }
 
-  /** 记录「项目 → 学习目录 + 源码目录」，供学习产物落地与来源引用。 */
+  /** 记录「项目 → 知识库目录 + 源码目录」，供知识库产物落地与来源引用。 */
   bindWorkspace({ project, dir, source = null }) {
     if (typeof project !== "string" || project === "") return;
     if (typeof dir !== "string" || dir === "") return;
@@ -165,7 +165,7 @@ export class Store {
     });
   }
 
-  /** 项目最近一次绑定的学习目录；无绑定返回 null。 */
+  /** 项目最近一次绑定的知识库目录；无绑定返回 null。 */
   workspaceFor(project) {
     const entry = this.workspaceEntry(project);
     return entry ? entry.dir : null;
@@ -200,7 +200,7 @@ export class Store {
     return path.join(this.dir, "activity.json");
   }
 
-  /** 项目的学习目录与源码目录（源码可空）。 */
+  /** 项目的知识库目录与源码目录（源码可空）。 */
   workspaceEntry(project) {
     if (typeof project !== "string" || project === "") return null;
     return this.workspaces.get(project) ?? null;

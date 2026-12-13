@@ -350,7 +350,7 @@ export function obsidianMarkdown(page) {
 }
 
 /**
- * 把页面写成学习目录里的 Obsidian 兼容 md（DESIGN §12「页面投影」）。
+ * 把页面写成知识库目录里的 Obsidian 兼容 md（DESIGN §12「页面投影」）。
  * 只写不回读：pages.jsonl 仍是真相源；外部编辑不会回流。
  * 失败只记 W_SYNC 警告，不阻断页面工具；readOnly / pages.syncFiles=false / 无产物目录时跳过。
  * @returns {string|null} 写出的文件路径
@@ -370,7 +370,7 @@ export function syncPageFile(store, page) {
     fs.renameSync(tmp, file);
     return file;
   } catch (error) {
-    store.warnings.push({ code: "W_SYNC", message: `页面投影写入学习目录失败：${error.message}` });
+    store.warnings.push({ code: "W_SYNC", message: `页面投影写入知识库目录失败：${error.message}` });
     return null;
   }
 }
@@ -592,7 +592,7 @@ export function exportPages(store, { dir, project, split = false, merge = false 
   if (!dir) fail(ERROR_CODES.VALIDATE, "dir 必填（导出到哪个目录）");
   const target = path.resolve(dir);
   if (!merge && fs.existsSync(target) && fs.readdirSync(target).length > 0) {
-    fail(ERROR_CODES.VALIDATE, "目标目录必须为空或不存在，避免覆盖已有文件；学习目录请用 merge 模式");
+    fail(ERROR_CODES.VALIDATE, "目标目录必须为空或不存在，避免覆盖已有文件；知识库目录请用 merge 模式");
   }
   const pages = [...store.publishedPages.values()].filter(
     (page) => project === undefined || (page.project ?? null) === (project ?? null),

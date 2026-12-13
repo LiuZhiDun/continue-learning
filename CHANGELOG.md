@@ -8,13 +8,14 @@
 ## [Unreleased]
 
 ### Fixed
-- 学习目录保存时校验并创建：路径必须是绝对路径，不存在则自动创建，同名文件会被拒绝并给出可操作提示。
+- 知识库目录保存时校验并创建：路径必须是绝对路径，不存在则自动创建，同名文件会被拒绝并给出可操作提示。
 - 错题视图的标签分组不再把 `project/` 项目标签当成错因（与周报弱项口径一致）。
 - 本地来源（note/loose/node 等）不再被误判成「外部来源缺证据」：可靠性分档补 `local`，只有 web/skill/preset 才按外部证据核验（D78）。
 - `project.artifactsDir` 只接受绝对路径：相对路径会落到进程 cwd，现在与面板同一口径直接拒绝（D79）。
 
 ### Changed
-- 投影目录统一到「学习目录」（`project.artifactsDir`）：废弃 `pages.exportDir`，旧配置读取时自动迁移并提示。
+- 投影目录统一到「知识库目录」（`project.artifactsDir`）：废弃 `pages.exportDir`，旧配置读取时自动迁移并提示。
+- 术语统一：设置项与文档里的「学习目录 / 学习产物」改为「知识库目录 / 知识库产物」（只改文案，配置键 `project.artifactsDir` 与目录布局不变）。
 - 用户可见文案统一：界面与对话里的「到期」改为「该复习」（数字卡改为「该复习的卡 · 排期在今天或更早」，待复习屏加口径说明），并加守卫测试防止旧词回流。
 
 ### 新增
@@ -46,10 +47,10 @@
 - 预填成功后统一给「已放进输入框，检查后发送即可」的提示；找不到输入框时兜底复制并提示（D53）。
 - 预填提示词的按钮统一走一个入口（D53）：`回到对话开始/打开对话开始`、`今天先不学`、`帮我串起来讲`、`记一条想法`、`沉淀成知识页`、`让 agent 带我收尾`、`阶段回顾`、`看看这一周` 都走 `prefillComposer`（官方 `inputActions.insertText` → `setDraft` → Lexical contenteditable 兜底），不再各写一套、也不再悄悄退化成复制。
 - 槽位 `conversation.input.overlay` 注册引用了未定义的 `rememberComposerActions`，输入框未挂载时捕获不到 `inputActions`；已补齐，并在会话视图槽位里同时捕获。
-- 学习目录默认指向当前工作区绝对路径（不再是状态目录下的 learning），面板里直接显示这个默认路径。
+- 知识库目录默认指向当前工作区绝对路径（不再是状态目录下的 learning），面板里直接显示这个默认路径。
 - 「打开对话开始」真正把起步话写进输入框：优先用宿主公开的 `conversation.input.overlay` → `inputActions.insertText/captureInsertion`（与设计台、Better Sidebar 同一套接口），拿不到才退回 DOM 兜底（D53）。
 - 「在本工作区启用」不再因为宿主重启后 `cwd` 为空而静默失败：把 `sessionId` 交给宿主解析工作区（`resolveContext` 支持按绑定反查），并记录 `enable-enter` / `enable-fail`（D53）。
-- 「页面写入学习目录」等带点配置键保存不生效（D50）：`setConfigValue` 之前把 `pages.syncFiles` 写成扁平键，读配置的地方看不到。
+- 「页面写入知识库目录」等带点配置键保存不生效（D50）：`setConfigValue` 之前把 `pages.syncFiles` 写成扁平键，读配置的地方看不到。
 - 项目绑定跨工作区串味（D48）：`scope.jsonl` 的会话绑定现在带工作区目录，读取按当前工作区过滤；旧的无目录绑定视为失效，面板不再在 A 工作区显示 B 工作区的项目名。
 
 ### 变更
@@ -61,14 +62,14 @@
 - 教练视图补来源质量：`cl_coach_status` 新增 `sourceQuality {self, external, unknown, cardsWithCriteria, total}`。
 - 开关即插件生效/失效（D57）：任一工作区开启时注册 40 个 `cl_*` 工具与学习协议段；全部关闭时整包撤掉——宿主随之提示「工具已更新」「continue-learning:protocol no longer apply」，行为与「电脑控制」一致。
 - 「打开对话开始 / 回到对话开始」不再只切换视图：会切回对话并把一句起步话**预填进输入框**（不自动发送，由用户按发送）；DSH 无公开预填 API，用原生 setter + input 事件实现，失败时记 `prefill-fail` 日志。
-- 工作区设置去掉「默认项目」（仍作工具兜底），新增「学习目录」输入框：可显式写绝对路径或相对路径 `my-learning`，留空回到默认。
+- 工作区设置去掉「默认项目」（仍作工具兜底），新增「知识库目录」输入框：可显式写绝对路径或相对路径 `my-learning`，留空回到默认。
 - 设置每项都有「?」说明；数字框回车/失焦即保存。
-- 「工作区设置」不再只读：面板内可直接改「一天开始于 / 每日上限 / 每天新卡 / 提示模式 / 提醒 / 页面写入学习目录」，打开只读需二次确认；写入走新路由 `/api/continue-learning/settings-set`，与 `cl_settings_set` 共用 `setConfigValue` 校验。
-- 学习目录：允许填绝对路径（含 Windows 盘符与分隔符），空值表示回到默认；设置页显示完整「当前写入」路径。
+- 「工作区设置」不再只读：面板内可直接改「一天开始于 / 每日上限 / 每天新卡 / 提示模式 / 提醒 / 页面写入知识库目录」，打开只读需二次确认；写入走新路由 `/api/continue-learning/settings-set`，与 `cl_settings_set` 共用 `setConfigValue` 校验。
+- 知识库目录：允许填绝对路径（含 Windows 盘符与分隔符），空值表示回到默认；设置页显示完整「当前写入」路径。
 
 ### 移除
 - 移除左侧栏「持续学习」一级入口：入口只保留会话顶部视图与右栏 tab，命令面板的直达命令改为打开会话视图；对应 UI 测试从 9 条缩到 8 条并重新编号（A01–A08）。
-- 学习目录改为手填完整路径：输入框里写绝对路径即可（如 `E:\projects\AgentKnowledgesTestCL\my-learning` 或 `/home/me/learning`），留空表示用默认目录；不再提供目录选择窗与目录管理（新建/重命名/删除）。
+- 知识库目录改为手填完整路径：输入框里写绝对路径即可（如 `E:\projects\AgentKnowledgesTestCL\my-learning` 或 `/home/me/learning`），留空表示用默认目录；不再提供目录选择窗与目录管理（新建/重命名/删除）。
 
 ## [0.4.5] - 2026-12-11
 
@@ -96,7 +97,7 @@
 ## [0.4.4] - 2026-12-11
 
 ### 新增
-- 知识页在每次起草、发布、合并后自动投影到学习目录：`<学习目录>/10-knowledge/<slug>.md`（`kind=index|moc` → `00-index/`、`problem` 标签 → `30-problems/`、project 页 → `20-projects/`），Obsidian 兼容，frontmatter 带 id/slug/kind/status/revision/tags/时间与来源。只写不回读，外部改了插件不会覆盖回去；`pages.syncFiles=false` 可关，`pages.exportDir` 可改落点，`readOnly` 时永不写盘（D32）。
+- 知识页在每次起草、发布、合并后自动投影到知识库目录：`<知识库目录>/10-knowledge/<slug>.md`（`kind=index|moc` → `00-index/`、`problem` 标签 → `30-problems/`、project 页 → `20-projects/`），Obsidian 兼容，frontmatter 带 id/slug/kind/status/revision/tags/时间与来源。只写不回读，外部改了插件不会覆盖回去；`pages.syncFiles=false` 可关，`pages.exportDir` 可改落点，`readOnly` 时永不写盘（D32）。
 
 ### 变更
 - 知识页面板改为只读：保留修订历史行级 diff、导出 MD、一键扩写；面板内的编辑 / 保存草稿 / 发布 / 分屏编辑 / 文档导入入口全部移除，起草、发布、合并只在对话里经 `cl_page_*` 完成（D21/D24 随之关闭；D23 富文本编辑需求取消）。
@@ -273,14 +274,14 @@
 
 ## [0.4.3-rc.21] - 2026-12-10
 ### Added
-- 学习产物位置可选：`project.artifacts` = `state`（默认，`.continue-learning/learning/`）/ `workspace`（`<工作区>/learning/`）/ `root`（工作区根）；`project.artifactsDir` 可指定绝对路径。
+- 知识库产物位置可选：`project.artifacts` = `state`（默认，`.continue-learning/learning/`）/ `workspace`（`<工作区>/learning/`）/ `root`（工作区根）；`project.artifactsDir` 可指定绝对路径。
 ### Changed
 - `cl_learning_home`、`cl_page_export`、`cl_code_map` 与学习协议里的默认目录改为读取上述配置。
 
 ## [0.4.3-rc.20] - 2026-12-10
 
 ### Changed
-- 学习协议同步：产物固定落 `<工作区>/.continue-learning/learning/`，不再建议 `<repo>/.learning/` 或全局目录；只有用户明确要求独立学习目录时才用 `cl_learning_home` 绑定。
+- 学习协议同步：产物固定落 `<工作区>/.continue-learning/learning/`，不再建议 `<repo>/.learning/` 或全局目录；只有用户明确要求独立知识库目录时才用 `cl_learning_home` 绑定。
 
 ## [0.4.3-rc.18] - 2026-12-10
 
@@ -292,7 +293,7 @@
 ## [0.4.3-rc.17] - 2026-12-10
 
 ### Added
-- 工作区本地化：在工作区根放一个空的 `.continue-learning/` 目录，该目录即状态目录——卡、日志、页面、设置与学习产物（`learning/` 子目录）全部跟着工作区走；没有标记时仍用 `~/.continue-learning/`。
+- 工作区本地化：在工作区根放一个空的 `.continue-learning/` 目录，该目录即状态目录——卡、日志、页面、设置与知识库产物（`learning/` 子目录）全部跟着工作区走；没有标记时仍用 `~/.continue-learning/`。
 - `cl_learning_home` 的 `dir` 可省略（本地化工作区自动落到 `.continue-learning/learning/`）；`cl_page_export` 同理。
 - 新增 `test/state-dir.test.mjs`（标记目录、回退、显式覆盖、产物路径）。
 
@@ -397,15 +398,15 @@
 ## [0.3.1-rc.1] - 2026-12-10
 
 ### Changed
-- 识别到"学习/理解某个代码仓"意图时，先给出两种学习目录放置方式（仓内 `.learning/` vs 独立目录）并给建议，等用户选择后再绑定，不自行建目录
+- 识别到"学习/理解某个代码仓"意图时，先给出两种知识库目录放置方式（仓内 `.learning/` vs 独立目录）并给建议，等用户选择后再绑定，不自行建目录
 
 ## [0.3.0-rc.1] - 2026-12-10
 
 ### Added
-- `cl_learning_home`：把项目绑定到独立学习目录，可另指源码仓（学习目录与源码分离），并搭分层脚手架（00-index / 10-knowledge / 20-projects / 30-problems / 90-reviews，只建缺失文件）
+- `cl_learning_home`：把项目绑定到独立知识库目录，可另指源码仓（知识库目录与源码分离），并搭分层脚手架（00-index / 10-knowledge / 20-projects / 30-problems / 90-reviews，只建缺失文件）
 - `cl_code_map`：只读代码地图（目录树、语言分布、入口文件、顶层符号），用于项目理解页与模块卡
-- `cl_page_export` 省略 dir 时导出到学习目录并按桶分文件；已存在文件跳过
-- 学习产物默认落点改为学习目录；未绑定时回退工作区 `.learning/`
+- `cl_page_export` 省略 dir 时导出到知识库目录并按桶分文件；已存在文件跳过
+- 知识库产物默认落点改为知识库目录；未绑定时回退工作区 `.learning/`
 
 ## [0.2.1-rc.1] - 2026-12-10
 
@@ -421,7 +422,7 @@
 - 侧栏项目解析回退「最近绑定」，不同会话/工作区互不串味
 
 ### Changed
-- 学习协议更新：项目按工作区自动解析；代码仓学习产物写入工作区子目录
+- 学习协议更新：项目按工作区自动解析；代码仓知识库产物写入工作区子目录
 
 ## [0.1.0-rc.1] - 2026-12-10
 

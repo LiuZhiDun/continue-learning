@@ -45,7 +45,7 @@ test("绑定 source 后，读代码与全部写操作都不改 source 目录", a
   assert.ok(Array.isArray(map.tree));
   assert.ok(map.symbols.length > 0);
 
-  // 写路径：卡片、页面、想法都落在学习目录/状态目录，不应碰 source
+  // 写路径：卡片、页面、想法都落在知识库目录/状态目录，不应碰 source
   const created = addCards(store, {
     project: "mastery",
     cards: [

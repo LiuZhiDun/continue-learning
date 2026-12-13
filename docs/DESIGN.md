@@ -118,7 +118,7 @@
 
 - 作为 DSH bundle 安装（`dsh.bundle.patch` 指向 `cordis.patch.yml`）。
 - 插件 `apply(ctx, config)` 中通过 `ctx.effect()` 管理注册与清理；配置用 `Config` schema。
-- 暴露：40 个工具（8 个状态/会话 + 8 个 M2 + 5 个页面 + 11 个 M4/M5（周摘要/错题视图/提醒/合并候选/页面导出/图谱/健康/阅读/代码地图/学习目录/Obsidian 导入）+ 8 个闭环与沉淀（目标/今日/诊断/计划/阶段回顾/沉淀/想法/九步自检），见 §7）；一段 `systemPrompt.section`；两个 UI 入口（会话顶部 `conversation.view`、右栏 tab）渲染同一工作台（左栏 panellist 已于 2026-12-12 移除）（九屏 + 全局设置），见 ui-design.md。
+- 暴露：40 个工具（8 个状态/会话 + 8 个 M2 + 5 个页面 + 11 个 M4/M5（周摘要/错题视图/提醒/合并候选/页面导出/图谱/健康/阅读/代码地图/知识库目录/Obsidian 导入）+ 8 个闭环与沉淀（目标/今日/诊断/计划/阶段回顾/沉淀/想法/九步自检），见 §7）；一段 `systemPrompt.section`；两个 UI 入口（会话顶部 `conversation.view`、右栏 tab）渲染同一工作台（左栏 panellist 已于 2026-12-12 移除）（九屏 + 全局设置），见 ui-design.md。
 - 生命周期钩子只用于注入提示与温和提醒，不读取会话内容。
 
 ### 3.2.1 会话框按钮链路（0.4.5 起，强制）
@@ -330,7 +330,7 @@ Page = 一篇可通读的主题页；是知识组织单元，不是课程、不�
 ### 5.1 位置解析（三级）
 
 1. `CONTINUE_LEARNING_STATE_DIR`（或插件配置 `stateDir`）；
-2. 工作区内的目录标记 `.continue-learning/`——该目录**本身就是状态目录**：卡片、日志、页面、设置都在里面，学习产物在其 `learning/` 子目录。
+2. 工作区内的目录标记 `.continue-learning/`——该目录**本身就是状态目录**：卡片、日志、页面、设置都在里面，知识库产物在其 `learning/` 子目录。
 
 没有工作区标记且没有显式配置时**不在加载/安装时创建目录**：第一次真正调用学习工具（`cl_*`）才在该工作区根初始化 `.continue-learning/`，只建一次、不覆盖；`cl_reminder` 这类被动提醒不初始化。停用插件再启用，目录仍在磁盘，直接续用。
 
@@ -364,7 +364,7 @@ Page = 一篇可通读的主题页；是知识组织单元，不是课程、不�
 ├── plan.json              # 学习计划：单元/关卡/activeNode（cl_plan 写）
 ├── ideas.jsonl            # 想法（假设/灵感，append-only）
 ├── scope.jsonl            # 会话 → 项目绑定（M3 起；侧栏按会话展示用；每条带工作区 dir，跨工作区不沿用）
-├── workspaces.jsonl       # 项目 → 学习目录 + 源码目录（M3 起；学习产物与代码地图）
+├── workspaces.jsonl       # 项目 → 知识库目录 + 源码目录（M3 起；知识库产物与代码地图）
 ├── projects.json          # 项目注册表（M3）
 ├── learning_notes.md      # 教练笔记（人可读，agent 可读）
 ├── backups/               # 导入前自动备份
@@ -538,7 +538,7 @@ S' = S + (S'f - S)·(I/S) 或 S + (S'r - S)·(I/S)
 | `cl_reminder` | M4 | 每日提醒：至多一次/天、可静音、空库不打扰（投递写 `reminders.jsonl`） | `project?` |
 | `cl_merge_candidates` | M4 | 同项目标题相似的合并候选（只读） | `project?` `limit?` |
 | `cl_page_export` | M4 | 页面导出到工作区（只读快照，目录必须为空） | `dir` `project?` |
-| `cl_learning_home` | M3 | 绑定学习目录 + 源码仓，搭分层脚手架（只建缺失） | `project?` `dir` `source?` `scaffold?` |
+| `cl_learning_home` | M3 | 绑定知识库目录 + 源码仓，搭分层脚手架（只建缺失） | `project?` `dir` `source?` `scaffold?` |
 | `cl_code_map` | M3 | 代码地图：目录树/语言/入口/顶层符号（只读；可按语言过滤、符号带行号） | `path?` `project?` `depth?` `symbols?` `lang?` |
 | `cl_graph` | M5 | 页面链接派生 Mermaid 图谱（只读） | `project?` |
 | `cl_page_health` | M5 | 知识健康（只读）：孤儿页/断链/久未更新/孤儿卡/草稿 | `project?` `staleDays?` `limit?` |
@@ -553,7 +553,7 @@ S' = S + (S'f - S)·(I/S) 或 S + (S'r - S)·(I/S)
 | `cl_optimize` | M2 | 拟合 stability 缩放系数并写回配置 | — |
 | `cl_check_sources` | M2 | 来源失效检测（只查显式 ref） | `root?` `project?` `limit?` |
 
-v1 实现前 8 个；M2 加设置/改期/列表/检索/导出/导入/拟合/来源检测；M3 加 5 个页面工具；M4/M5 加周摘要/错题视图/合并候选/页面导出/图谱/健康/阅读/代码地图/学习目录/Obsidian 导入；M6 加闭环与沉淀 8 个（`cl_goal`/`cl_today`/`cl_diagnose`/`cl_plan`/`cl_stage_review`/`cl_capture`/`cl_ideas`/`cl_loop_check`），合计 40 个。
+v1 实现前 8 个；M2 加设置/改期/列表/检索/导出/导入/拟合/来源检测；M3 加 5 个页面工具；M4/M5 加周摘要/错题视图/合并候选/页面导出/图谱/健康/阅读/代码地图/知识库目录/Obsidian 导入；M6 加闭环与沉淀 8 个（`cl_goal`/`cl_today`/`cl_diagnose`/`cl_plan`/`cl_stage_review`/`cl_capture`/`cl_ideas`/`cl_loop_check`），合计 40 个。
 
 项目解析（M3 起）：工具参数省略 `project` 时，按「显式参数 → 本会话绑定（`scope.jsonl`）→ 工作区目录名 → `config.project.default`」解析；`cl_start_session` / `cl_add_cards` / `cl_review_queue` 会把「当前会话 → 项目」「项目 → 工作区目录」写入绑定。侧栏/会话视图请求 `/api/continue-learning/state` 时携带 `sessionId` 与 `cwd`，展示解析同上；无会话信息时回退「最近绑定」。绑定记录里带工作区目录（`dir`），读取时按当前工作区过滤：换工作区后不沿用别的工作区的会话绑定；旧的无目录绑定视为失效（一次性重置，不再跨工作区冒充）。绑定只影响默认值与展示，不替代显式参数——传了 `project` 一律以参数为准。改卡与删卡不新增工具，复用 `cl_add_cards` 的 `mode`；页面删除复用 `cl_page_review` 的 `delete`（写 tombstone）。工具只经插件持久化，不直接读写文件。
 
@@ -603,7 +603,7 @@ v1 实现前 8 个；M2 加设置/改期/列表/检索/导出/导入/拟合/来�
 | 方式 | 适合 | 优点 | 代价 |
 |---|---|---|---|
 | 仓内 `<repo>/.learning/` | 个人临时学习、就近看代码 | 免记路径、随仓管理（可 gitignore） | 目录混在代码仓里，提交/分享前要处理 |
-| 独立学习目录（如 `~/learn/<repo>`） | 长期知识库、多仓统一管理、仓库要提交/分享 | 干净分离、可统一检索与备份 | 需要记路径，源码与笔记跨目录跳转 |
+| 独立知识库目录（如 `~/learn/<repo>`） | 长期知识库、多仓统一管理、仓库要提交/分享 | 干净分离、可统一检索与备份 | 需要记路径，源码与笔记跨目录跳转 |
 
 默认推荐：个人学习用仓内 `.learning/`；仓库属于团队/要提交、或同时学多个仓时推荐独立目录。
 
@@ -625,7 +625,7 @@ v1 实现前 8 个；M2 加设置/改期/列表/检索/导出/导入/拟合/来�
 }
 ```
 
-所有键有默认值；配置文件损坏时使用默认值并警告（不 fail-closed 到不可用）。`pages.enabled=false` 时页面工具返回 `E_STATE`。投影目录就是「学习目录」（`project.artifactsDir`，面板「工作区设置 → 学习目录」可改）；`pages.syncFiles=false` 时不投影（默认 true）。旧的 `pages.exportDir` 已废弃：读取配置时自动并入 `project.artifactsDir` 并删除该键。投影见 §12。
+所有键有默认值；配置文件损坏时使用默认值并警告（不 fail-closed 到不可用）。`pages.enabled=false` 时页面工具返回 `E_STATE`。投影目录就是「知识库目录」（`project.artifactsDir`，面板「工作区设置 → 知识库目录」可改）；`pages.syncFiles=false` 时不投影（默认 true）。旧的 `pages.exportDir` 已废弃：读取配置时自动并入 `project.artifactsDir` 并删除该键。投影见 §12。
 
 ---
 
@@ -845,8 +845,8 @@ M3 收敛时为"今日 + 复习 + 收尾 + 设置"四屏 + 知识页审阅最小
 - 运行日志：客户端与宿主诊断事件写入 `~/.continue-learning/log.jsonl`（JSONL，级别 debug/info/warn/error，512KB 轮转，保留 7 天），不含对话与卡片内容；设置页可导出到 `~/.continue-learning/exports/`。
 - 全局配置：`~/.continue-learning/global.json` 只保存插件系统级配置（外观、语言、背景、调试开关与「最近使用的项目名」展示兜底），实现集中在 `src/core/global.mjs`；旧版 `shared.json` / `ui-state.json` 在首次读取时自动迁移。学习数据、卡片、复习记录一律不写这个目录。
 - 启停：每个工作区有一个用户开关（输入框左侧「学习」）；启用登记在全局 `workspaces`，关闭只写登记、不删数据。未启用时侧栏只给“一键启用”，不做“初始化”提示；首次真正启用或调用工具时才惰性创建 `.continue-learning/`。
-- 学习目录：工作区有 `.continue-learning/` 标记时，产物位置由 `config.project.artifacts` 决定——`state`（默认，`<工作区>/.continue-learning/learning/`）、`workspace`（`<工作区>/learning/`）、`root`（`<工作区>/` 本身）；也可用 `config.project.artifactsDir` 指定绝对路径，或用 `cl_learning_home` 把项目绑定到独立学习目录（可另指 `source` 源码仓，两者分离）。
-- 学习目录分层：`00-index.md`（总索引）/ `10-knowledge/`（概念）/ `20-projects/`（项目理解）/ `30-problems/`（题目解法）/ `90-reviews/`（复盘）；脚手架只建缺失文件、不覆盖。
+- 知识库目录：工作区有 `.continue-learning/` 标记时，产物位置由 `config.project.artifacts` 决定——`state`（默认，`<工作区>/.continue-learning/learning/`）、`workspace`（`<工作区>/learning/`）、`root`（`<工作区>/` 本身）；也可用 `config.project.artifactsDir` 指定绝对路径，或用 `cl_learning_home` 把项目绑定到独立知识库目录（可另指 `source` 源码仓，两者分离）。
+- 知识库目录分层：`00-index.md`（总索引）/ `10-knowledge/`（概念）/ `20-projects/`（项目理解）/ `30-problems/`（题目解法）/ `90-reviews/`（复盘）；脚手架只建缺失文件、不覆盖。
 - 今日页提供"最近项目"下拉（M1）；切换只影响新会话，不中途改本轮 project。
 - 项目名出现在 tags（`project/<name>`）与 `project` 字段，二者必须一致；不一致时以字段为准并警告。
 - 队列默认只返回当前 project + 通用区；`allProjects: true` 才合并（M2）。
@@ -867,7 +867,7 @@ M3 收敛时为"今日 + 复习 + 收尾 + 设置"四屏 + 知识页审阅最小
 | 知识文档 | 用户项目工作区（git） | 用户/agent | 插件不写、不扫、不索引 |
 | 会话 digest | 可选 `sessions/`（M3） | 插件 | 默认不落盘 |
 | 知识页 | 状态目录 `pages.jsonl`（canonical） | 插件存储；正文由 agent/用户写 | 起草/发布只在对话里经 `cl_page_*`；每次草稿/发布/合并后自动投影为 Obsidian 兼容 md（见下），投影只写不回读；另可显式 `cl_page_export` 到指定目录 |
-| 学习产物（代码仓） | `<学习目录>/`（`cl_learning_home` 绑定，默认分层） | 插件导出/用户 | 与源码仓分离；插件不扫仓库 |
+| 知识库产物（代码仓） | `<知识库目录>/`（`cl_learning_home` 绑定，默认分层） | 插件导出/用户 | 与源码仓分离；插件不扫仓库 |
 | 代码地图 | 只读输出（不落盘） | agent | `cl_code_map` 只对显式路径/绑定的 source 做结构梳理 |
 | 导出包 | 用户指定路径 | 插件 | 只含状态，不含对话原文 |
 | 无项目场景 | `~/continue-learning-notes/` | 插件 | 无项目时的知识文档落点 |
@@ -876,7 +876,7 @@ M3 收敛时为"今日 + 复习 + 收尾 + 设置"四屏 + 知识页审阅最小
 - 联网补充：插件自身不联网；若 agent 在会话里检索网络再把内容写进卡片/页面，`source.kind` 必须用 `web`（ref=链接、title=页面标题），正文里也要标出处，不允许写成 `self` 糊过去。
 - 来源失效检测（M2 起）：`source.hash` 存在且文件内容变化时提示"重建/确认"，不自动改卡；kind=page 时以页面 revision 为 hash 口径，revision 变化提示"页面已更新"。
 - 笔记格式：Markdown + frontmatter + `[[wikilink]]`/`#tag`，可被任意 Markdown 工具读；插件不做双向同步、不把调度写回笔记。
-- 页面投影（2026-12-11，用户确认「自动投影」）：`draftPage`/`reviewPage(publish)`/`mergePages` 成功后把页面写成 `<学习目录>/10-knowledge/<slug>.md`（`kind=index|moc` → `00-index/`；标签 `problem` → `30-problems/`；`kind=project` 或项目页 → `20-projects/`），文件 = frontmatter（`id/title/slug/kind/project/status/revision/created/updated/tags/source: continue-learning`）+ 正文；文件名即 slug，`[[slug]]` 在 Obsidian 里可直接跳转；投影**每次整体覆盖**，不读回外部编辑（state 仍是真相源）；写入失败只记 `W_SYNC` 警告，不阻断工具。学习目录可整体用 Obsidian 打开（含 `00-index/10-knowledge/20-projects/30-problems/90-reviews` 分层，见 §? 学习产物）。
+- 页面投影（2026-12-11，用户确认「自动投影」）：`draftPage`/`reviewPage(publish)`/`mergePages` 成功后把页面写成 `<知识库目录>/10-knowledge/<slug>.md`（`kind=index|moc` → `00-index/`；标签 `problem` → `30-problems/`；`kind=project` 或项目页 → `20-projects/`），文件 = frontmatter（`id/title/slug/kind/project/status/revision/created/updated/tags/source: continue-learning`）+ 正文；文件名即 slug，`[[slug]]` 在 Obsidian 里可直接跳转；投影**每次整体覆盖**，不读回外部编辑（state 仍是真相源）；写入失败只记 `W_SYNC` 警告，不阻断工具。知识库目录可整体用 Obsidian 打开（含 `00-index/10-knowledge/20-projects/30-problems/90-reviews` 分层，见 §? 知识库产物）。
 - 知识页与用户自己的知识文档是两件事：知识页在插件状态目录、由插件管理；工作区里的文档仍归用户/agent，插件不读不写。
 
 ### 12.1 导出包与导入
@@ -1057,7 +1057,7 @@ M3 收敛时为"今日 + 复习 + 收尾 + 设置"四屏 + 知识页审阅最小
 | 0.4.1-rc.1 | 2026-12-10 | 工作台知识页显示健康计数 |
 | 0.4.0-rc.1 | 2026-12-10 | 知识健康（`cl_page_health`）、周报待整理、增量阅读（`cl_reading_add`） |
 | 0.3.1-rc.1 | 2026-12-10 | 代码仓学习意图：先给两种目录放置方式并建议，等用户选择 |
-| 0.3.0-rc.1 | 2026-12-10 | 学习目录工作区（`cl_learning_home` + 分层脚手架）、代码地图（`cl_code_map`）、导出分桶 |
+| 0.3.0-rc.1 | 2026-12-10 | 知识库目录工作区（`cl_learning_home` + 分层脚手架）、代码地图（`cl_code_map`）、导出分桶 |
 | 0.2.1-rc.1 | 2026-12-10 | 工作台今日/目标按项目过滤；学习入口接受任意"想学"说法 |
 | 0.2.0-rc.1 | 2026-12-10 | 多工作区学习：工具省略 `project` 时按「会话绑定 → 工作区目录名 → 默认」解析；新增 `workspaces.jsonl`、`project.subdir`（默认 `.learning/`）与页面导出默认落点 |
 | 0.0.1-rc.1 | 2026-12-09 | 首版完整方案（18 节）：架构、领域模型、FSRS、工具契约、会话协议、页面层（LLM-wiki，含设计依据，5 个页面工具）、教学法菜单、掌握度/错题本/置信度（派生视图）、学习目标与计划、统计与预测、串讲协议、心理学/哲学方法论、§18 功能边界决议；另加 §17.4 讨论结论对照；路线图、验收与 UI 同步 |

@@ -47,7 +47,7 @@ flowchart LR
 | 数据 | 位置 | 说明 |
 |---|---|---|
 | 学习数据（卡片/复习/页面/想法/计划） | `<工作区>/.continue-learning/` | 一库一世界，跨工作区不串 |
-| 学习产物（Markdown 页面） | `<工作区>/.continue-learning/learning/` | 可绑定到独立学习目录 |
+| 知识库产物（Markdown 页面） | `<工作区>/.continue-learning/learning/` | 可绑定到独立知识库目录 |
 | 全局配置（外观/语言/调试） | `~/.continue-learning/` | 不随工作区变化 |
 
 - **不联网**：插件运行时不发网络请求；

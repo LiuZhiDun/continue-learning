@@ -190,10 +190,10 @@ test("工作区设置可在面板内直接修改（settings-set 路由 + 数字�
   assert.match(host, /setConfigValue\(entry\.store, \{ key/);
 });
 
-test("学习目录可在面板里显式配置，且不再显示「默认项目」（D49）", () => {
+test("知识库目录可在面板里显式配置，且不再显示「默认项目」（D49）", () => {
   const src = fs.readFileSync(new URL("../client.js", import.meta.url), "utf8");
   assert.match(src, /save\("project\.artifactsDir"/);
-  assert.match(src, /lbl\(t\("学习目录"\)/);
+  assert.match(src, /lbl\(t\("知识库目录"\)/);
   assert.ok(!src.includes('lbl(t("默认项目")'), "默认项目行应已移除");
   assert.match(source, /artifactsDir: store\.config\.project\?\.artifactsDir/);
 });
@@ -290,7 +290,7 @@ test("座位按钮样式只注入一次，不随面板卸载消失（D40）", ()
 test("知识页面板只读且侧栏可收起（D22）", () => {
   const client = fs.readFileSync(path.join(here, "..", "client.js"), "utf8");
   assert.match(client, /localStorage\.setItem\("cl-nav"/, "侧栏开合状态没有持久化");
-  // 导出只写学习目录并提示绝对路径，不走浏览器下载（用户要求 2026-12-13）。
+  // 导出只写知识库目录并提示绝对路径，不走浏览器下载（用户要求 2026-12-13）。
   assert.doesNotMatch(client, /downloadText\(/, "导出不应再触发浏览器下载");
   assert.match(client, /从未导出过/, "未导出时应显示「从未导出过」");
   assert.match(client, /已导出：/, "导出后应长期显示文件绝对路径");

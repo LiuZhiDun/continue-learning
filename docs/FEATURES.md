@@ -151,8 +151,8 @@ flowchart LR
 | F1 | 项目解析 | 全部工具 | 显式 → 会话绑定 → 工作区目录名 → default | 重要 | 中级 |
 | F2 | 项目绑定 | `cl_settings_set`? | 会话绑定的项目记入 scope.jsonl | 重要 | 初级 |
 | F3 | 导出/导入 | `cl_export` `cl_import` | 卡片+复习+页面，迁移与幂等 | 重要 | 中级 |
-| F4 | 学习目录 | `cl_learning_home` | 绑定独立学习目录/源码仓 | 普通 | 中级 |
-| F5 | 学习产物 | 目录结构 | 00-index/10-knowledge/20-projects/30-problems/90-reviews | 普通 | 中级 |
+| F4 | 知识库目录 | `cl_learning_home` | 绑定独立知识库目录/源码仓 | 普通 | 中级 |
+| F5 | 知识库产物 | 目录结构 | 00-index/10-knowledge/20-projects/30-problems/90-reviews | 普通 | 中级 |
 
 ## G. 配置与归属
 

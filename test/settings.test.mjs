@@ -79,7 +79,7 @@ test("项目列表按最近活动倒序", async () => {
   assert.equal(projects[1].project, "p-old");
 });
 
-test("学习目录允许绝对路径与分隔符（D51）", async () => {
+test("知识库目录允许绝对路径与分隔符（D51）", async () => {
   const { store } = await tempStore();
   const os = await import("node:os");
   const fs = await import("node:fs");
@@ -100,13 +100,13 @@ test("学习目录允许绝对路径与分隔符（D51）", async () => {
   assert.equal(store.config.project.artifactsDir, null);
 });
 
-test("学习目录拒绝 .. 穿越段（D51）", async () => {
+test("知识库目录拒绝 .. 穿越段（D51）", async () => {
   const { store } = await tempStore();
   assert.throws(() => setConfigValue(store, { key: "project.artifactsDir", value: "../outside" }), /\.\./);
   assert.throws(() => setConfigValue(store, { key: "project.artifactsDir", value: "a/../b" }), /\.\./);
 });
 
-test("学习目录：不存在则创建，同名文件则拒绝", async () => {
+test("知识库目录：不存在则创建，同名文件则拒绝", async () => {
   const { store } = await tempStore();
   const fs = await import("node:fs");
   const os = await import("node:os");

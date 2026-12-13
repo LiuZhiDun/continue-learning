@@ -29,7 +29,7 @@ test("显式 stateDir 优先于标记", () => {
   assert.equal(dir, explicit);
 });
 
-test("本地化时学习产物在状态目录的 learning/ 下", () => {
+test("本地化时知识库产物在状态目录的 learning/ 下", () => {
   const cwd = tmp();
   fs.mkdirSync(path.join(cwd, MARKER));
   const dir = resolveStateDir({ cwd, env: {} });
@@ -48,7 +48,7 @@ test("首次使用时初始化工作区标记且只建一次", () => {
   assert.equal(resolveStateDir({ cwd, env: {} }), dir);
 });
 
-test("学习产物位置可选", () => {
+test("知识库产物位置可选", () => {
   const cwd = tmp();
   const state = ensureStateDir(cwd);
   assert.equal(defaultArtifactsDir(state, {}), path.join(state, "learning"));

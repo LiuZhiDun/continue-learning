@@ -59,10 +59,10 @@ const PROMPT_TEXT = `学习协议（continue-learning）：
   - 只在用户表达学习意图或明确问功能时主动介入；无关对话里不推销功能。
 - 项目：project 优先显式传入；省略时按「本会话已绑定项目 → 工作区目录名（如 hot100）→ 配置默认」解析。cl_start_session / cl_add_cards / cl_review_queue 会自动记住会话与工作区的绑定；一个会话默认只学一个项目。
 - 会话与项目：一个会话默认只学一个 project；建议用工作区目录名（如 AgentKnowledgesTestCL），同一工作区多主题用「工作区/主题」。省略 project 时自动取工作区目录名，侧栏跟随本会话最近一次绑定的项目。
-- 学习目录：工作区有 <工作区>/.continue-learning/ 时用工作区（产物在其 learning/ 子目录）；工作区没有时用全局 ~/.continue-learning/（首次真正用时自动创建），此时项目固定为「未配置项目」（default），不按目录名派生，保证工作区之间隔离。产物位置由 config.project.artifacts 决定：state（默认，状态目录下的 learning/）、workspace（<工作区>/learning/）、root（<工作区>/ 本身）；也可用 project.artifactsDir 指定绝对路径，或用 cl_learning_home 绑定独立目录。cl_learning_home 可把项目绑定到独立学习目录（可同时指定 source 源码仓）；产物按 00-index / 10-knowledge / 20-projects / 30-problems / 90-reviews 分层，插件只建缺失文件、不覆盖。
-- 代码仓学习意图：用户表达"想学/理解/梳理某个代码仓"时，产物直接落 <工作区>/.continue-learning/learning/（随工作区隔离）；除非用户明确要独立学习目录，才用 cl_learning_home 绑定，不要自行另建目录或假设用户已选。
+- 知识库目录：工作区有 <工作区>/.continue-learning/ 时用工作区（产物在其 learning/ 子目录）；工作区没有时用全局 ~/.continue-learning/（首次真正用时自动创建），此时项目固定为「未配置项目」（default），不按目录名派生，保证工作区之间隔离。产物位置由 config.project.artifacts 决定：state（默认，状态目录下的 learning/）、workspace（<工作区>/learning/）、root（<工作区>/ 本身）；也可用 project.artifactsDir 指定绝对路径，或用 cl_learning_home 绑定独立目录。cl_learning_home 可把项目绑定到独立知识库目录（可同时指定 source 源码仓）；产物按 00-index / 10-knowledge / 20-projects / 30-problems / 90-reviews 分层，插件只建缺失文件、不覆盖。
+- 代码仓学习意图：用户表达"想学/理解/梳理某个代码仓"时，产物直接落 <工作区>/.continue-learning/learning/（随工作区隔离）；除非用户明确要独立知识库目录，才用 cl_learning_home 绑定，不要自行另建目录或假设用户已选。
 - 代码地图：项目理解先用 cl_code_map（只读：目录树/语言/入口/顶层符号），再 cl_page_upsert 起草 overview 页；path 省略时用绑定的 source。
-- 导出：cl_page_export 省略 dir 时导出到学习目录并按桶分文件（已存在的文件跳过）。
+- 导出：cl_page_export 省略 dir 时导出到知识库目录并按桶分文件（已存在的文件跳过）。
 - 建卡：用户确认后才调 cl_add_cards；web/skill/preset 来源必须带 criteria（缺了会被拒），并尽量带 evidence {url, quote, fetchedAt}；一卡一题、必须带 source（无来源 kind=self）；一次 ≤10 张；建完邀请复习。工具返回 warnings 时（缺 criteria / 自评来源）要在对话里如实转述一句，不要吞掉。
 - 话术：不出现「考试 / 得分 / 正确率 / 及格 / 排名」；说「过一遍 / 聊一轮 / 回顾」；断档不施压，用户回来第一句是「回来就好」。
 - 目标：config.goals 存在时队列会返回 goal 进度；可展示倒计时，但目标不改变该复习的口径。
@@ -389,7 +389,7 @@ function createService(config = {}) {
 }
 
 /** @param {object} sctx @param {ReturnType<typeof createService>} service */
-/** 学习目录的分层脚手架（只建缺失文件，不覆盖已有内容）。 */
+/** 知识库目录的分层脚手架（只建缺失文件，不覆盖已有内容）。 */
 function scaffoldLearningDir(dir) {
   const created = [];
   const writeIfMissing = (relative, content) => {
@@ -402,7 +402,7 @@ function scaffoldLearningDir(dir) {
   const readme = (title, body) => `# ${title}\n\n${body}\n`;
   writeIfMissing(
     "README.md",
-    readme("学习目录", "本目录由 continue-learning 维护学习产物：\n\n- `00-index.md`：总索引（先看这里）\n- `10-knowledge/`：概念与知识域\n- `20-projects/`：项目/代码仓理解\n- `30-problems/`：题目与解法\n- `90-reviews/`：周报、复盘\n\n规则：一页一概念；卡片必须能指回页面或来源。")
+    readme("知识库目录", "本目录由 continue-learning 维护知识库产物：\n\n- `00-index.md`：总索引（先看这里）\n- `10-knowledge/`：概念与知识域\n- `20-projects/`：项目/代码仓理解\n- `30-problems/`：题目与解法\n- `90-reviews/`：周报、复盘\n\n规则：一页一概念；卡片必须能指回页面或来源。")
   );
   writeIfMissing("00-index.md", "# 总索引\n\n> 按域列出入口；复习在对话里进行，这里只放理解。\n");
   writeIfMissing("10-knowledge/README.md", readme("知识域", "按主题分目录：一个主题一个文件夹，概念页放其中。"));
@@ -1324,7 +1324,7 @@ function registerTools(sctx, service) {
           return reminderCheck(store, { now: new Date(), project: args.project });
         } catch (error) {
           if (error?.code === ERROR_CODES.VALIDATE) {
-            return { enabled: false, reason: "no-workspace", message: "当前工作区还没有学习目录；第一次用学习功能时会自动初始化。" };
+            return { enabled: false, reason: "no-workspace", message: "当前工作区还没有知识库目录；第一次用学习功能时会自动初始化。" };
           }
           throw toolError(error);
         }
@@ -1443,7 +1443,7 @@ function registerTools(sctx, service) {
             const result = exportPages(store, { dir, project, merge: true, split: true });
             return { ...result, learningDir: dir, source: entry?.source ?? null };
           }
-          throw new ClError("E_VALIDATE", "还没有学习目录：先用 cl_learning_home 绑定，或显式传 dir");
+          throw new ClError("E_VALIDATE", "还没有知识库目录：先用 cl_learning_home 绑定，或显式传 dir");
         } catch (error) {
           throw toolError(error);
         }
@@ -1452,10 +1452,10 @@ function registerTools(sctx, service) {
 
     register({
       name: "cl_learning_home",
-      description: "学习目录工作区（M3）：把项目绑定到一个专门的学习目录（可与源码仓分离），并搭建分层结构（00-index / 10-knowledge / 20-projects / 30-problems / 90-reviews）。只建缺失文件，不覆盖已有内容。",
+      description: "知识库目录工作区（M3）：把项目绑定到一个专门的知识库目录（可与源码仓分离），并搭建分层结构（00-index / 10-knowledge / 20-projects / 30-problems / 90-reviews）。只建缺失文件，不覆盖已有内容。",
       parameters: {
         project: { type: "string", description: "项目名；省略=按会话/工作区解析" },
-        dir: { type: "string", description: "学习目录（可不存在，会自动创建）" },
+        dir: { type: "string", description: "知识库目录（可不存在，会自动创建）" },
         source: { type: "string", description: "可选：源码仓路径，供 cl_code_map 与来源引用使用" },
         scaffold: { type: "boolean", description: "是否搭建分层结构，默认 true" },
       },
@@ -1465,7 +1465,7 @@ function registerTools(sctx, service) {
           const { store } = await service.ready(exec);
           const explicitDir = typeof args.dir === "string" && args.dir.trim() !== "" ? path.resolve(args.dir.trim()) : null;
           const dir = explicitDir ?? defaultArtifactsDir(store.dir, store.config);
-          if (!dir) throw new ClError("E_VALIDATE", "dir 必填：学习目录的绝对路径（或在工作区放 .continue-learning/ 标记后省略）");
+          if (!dir) throw new ClError("E_VALIDATE", "dir 必填：知识库目录的绝对路径（或在工作区放 .continue-learning/ 标记后省略）");
           const project = resolveProjectFor(store, null, args.project) ?? "default";
           let source = typeof args.source === "string" && args.source.trim() !== "" ? path.resolve(args.source.trim()) : null;
           if (source && !fs.existsSync(source)) throw new ClError("E_VALIDATE", "source 不存在：" + source);
@@ -2199,7 +2199,7 @@ function registerUiRoute(sctx, service) {
       const draftView = entry.store.draftPages.get(page.id) ?? null;
       const shown = body?.view === "draft" && draftView ? draftView : page;
       const revisions = pageRevisions(entry.store, page.id, 10);
-      // 面板要长期显示“导出到哪个文件”，这里直接核对学习目录里是否已有该文件。
+      // 面板要长期显示“导出到哪个文件”，这里直接核对知识库目录里是否已有该文件。
       const exportBase = (page.slug || page.id.slice(0, 8)).replace(/[^a-z0-9-_.]/gi, "-");
       const exportFile = path.join(entry.store.artifactsDir, "pages", `${exportBase}.md`);
       let exported = null;
@@ -2251,7 +2251,7 @@ function registerUiRoute(sctx, service) {
       if (!entry) return json({ ok: false, error: { code: ERROR_CODES.VALIDATE, message: MISSING_WORKSPACE_HINT } });
       const page = getPage(entry.store, { id });
       if (!page) return json({ ok: false, error: { code: ERROR_CODES.NOT_FOUND, message: "页面不存在，无法导出" } });
-      // 导出默认落到设置里的学习目录（D83）：面板「导出 MD」不再写进状态目录。
+      // 导出默认落到设置里的知识库目录（D83）：面板「导出 MD」不再写进状态目录。
       const dir = path.join(entry.store.artifactsDir, "pages");
       fs.mkdirSync(dir, { recursive: true });
       const base = (page.slug || page.id.slice(0, 8)).replace(/[^a-z0-9-_.]/gi, "-");

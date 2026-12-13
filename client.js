@@ -181,7 +181,7 @@ const EN = {
   "长期": "Long term",
   "队列": "Queue",
   "页面只在对话里经 cl_page_* 起草/发布；工作台只读。": "Notes are drafted/published only via cl_page_* in the chat; the workbench is read-only.",
-  "学习目录": "Learning folder",
+  "知识库目录": "Learning folder",
   "卡片/页面产物写到哪里；留空用默认（状态目录下的 learning/）。可填绝对路径，或相对工作区的 my-learning。": "Where cards/pages are written; leave blank for the default (learning/ inside the state dir). Absolute path, or a relative my-learning folder.",
   "轻度": "Light",
   "标准": "Standard",
@@ -251,7 +251,7 @@ const EN = {
   "清除": "Clear",
   "最近项目只用于侧栏展示兜底（保留 30 天），不影响学习数据。": "Last-project memory only backs the sidebar display (kept 30 days); it never affects learning data.",
   "无": "None",
-  "回到对话说「开始学习」，第一次使用时会自动创建学习目录（只建一次）。": "Say “start learning” in the chat — the first use creates the learning folder (once).",
+  "回到对话说「开始学习」，第一次使用时会自动创建知识库目录（只建一次）。": "Say “start learning” in the chat — the first use creates the learning folder (once).",
   "打开对话开始": "Back to chat",
   "背景图读取失败": "Could not load the image",
 };
@@ -1164,7 +1164,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
             h(Chip, { tone: "muted" }, t("每天新卡 {0} 张", [data.config?.newPerDay ?? 5])),
             h(Chip, { tone: "muted" }, t("每日上限 {0} 张", [data.config?.dailyCap ?? 20])),
             h(Chip, { tone: "muted" }, t("提示模式：{0}", [data.config?.guidance === "quiet" ? t("安静") : data.config?.guidance === "proactive" ? t("主动") : t("标准")])),
-            h(Chip, { tone: "muted" }, t("学习目录：{0}", [String(data.config?.artifactsDir || data.config?.learningDefault || data.learningDefault || "默认")]))),
+            h(Chip, { tone: "muted" }, t("知识库目录：{0}", [String(data.config?.artifactsDir || data.config?.learningDefault || data.learningDefault || "默认")]))),
           h("div", { className: "cl-faint", style: { marginTop: 6, fontSize: 11 } },
             t("这些只影响这个工作区；换工作区不共享。")),
         ),
@@ -1425,7 +1425,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
                 onClick: () => value !== guidance && save("guidance", value),
               }, label)))),
           h("div", { className: "cl-row" },
-            lbl(t("学习目录"), t("填完整目录路径（绝对路径，如 E:\\projects\\AgentKnowledgesTestCL\\my-learning 或 /home/me/learning）。留空 = 用下面显示的默认目录。")),
+            lbl(t("知识库目录"), t("填完整目录路径（绝对路径，如 E:\\projects\\AgentKnowledgesTestCL\\my-learning 或 /home/me/learning）。留空 = 用下面显示的默认目录。")),
             h("div", { style: { display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap", flex: "1 1 420px", minWidth: 280 } },
               h("input", {
                 type: "text", defaultValue: String(config.artifactsDir ?? ""),
@@ -1445,7 +1445,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
           h("div", { style: { fontSize: 11, lineHeight: 1.6, color: "rgba(199,206,216,.72)", wordBreak: "break-all", marginLeft: 96 } },
             t("当前写入：") + String(config.artifactsDir || config.learningDefault || data.learningDefault || cwdRef.current || "—")),
           switchRow(t("提醒"), "reminder.enabled", config.reminder?.enabled === true, { on: "开", off: "关" }, t("是否允许每日提醒：每天至多一条，命中该复习的卡或新卡才说，可随时关掉。")),
-          switchRow(t("页面写入学习目录"), "pages.syncFiles", config.pages?.syncFiles === true, { on: "开", off: "关" }, t("页面起草/发布时同步写一份 Markdown 到学习目录，方便 Obsidian 或 Git 管理。")),
+          switchRow(t("页面写入知识库目录"), "pages.syncFiles", config.pages?.syncFiles === true, { on: "开", off: "关" }, t("页面起草/发布时同步写一份 Markdown 到知识库目录，方便 Obsidian 或 Git 管理。")),
         ),
         error ? h(Card, { quiet: true }, h("div", { style: { color: "var(--cl-warn)", fontSize: 12 } }, error)) : null,
         h(Card, { quiet: true },
@@ -1713,7 +1713,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
             id: info.page.id,
             format,
           });
-          // 直接写到学习目录，不触发浏览器下载、不弹文件资源管理器（用户要求 2026-12-13）。
+          // 直接写到知识库目录，不触发浏览器下载、不弹文件资源管理器（用户要求 2026-12-13）。
           const target = value.path ?? value.filename;
           setDetail((prev) => {
             const current = prev[slug];
