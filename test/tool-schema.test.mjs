@@ -290,6 +290,10 @@ test("座位按钮样式只注入一次，不随面板卸载消失（D40）", ()
 test("知识页面板只读且侧栏可收起（D22）", () => {
   const client = fs.readFileSync(path.join(here, "..", "client.js"), "utf8");
   assert.match(client, /localStorage\.setItem\("cl-nav"/, "侧栏开合状态没有持久化");
+  // 导出只写学习目录并提示绝对路径，不走浏览器下载（用户要求 2026-12-13）。
+  assert.doesNotMatch(client, /downloadText\(/, "导出不应再触发浏览器下载");
+  assert.match(client, /已导出 md 文件至/, "导出后应提示落盘绝对路径");
+
   assert.match(client, /\.cl-rail-mini \{/, "缺少侧栏收起后的窄条样式");
   assert.doesNotMatch(client, /function EditorOverlay\(/, "旧浮层组件应已移除");
   assert.doesNotMatch(client, /\.cl-page-editor \{/, "面板内编辑样式应已移除");

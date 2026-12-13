@@ -14,6 +14,8 @@ function uiLog(event, detail, level) {
   } catch {}
 }
 
+uiLog("client-boot", "loaded " + (document?.readyState ?? "?"));
+
 function installErrorProbe() {
   try {
     window.addEventListener("error", (event) => {
@@ -1634,21 +1636,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
         " " + pad(date.getHours()) + ":" + pad(date.getMinutes()) + ":" + pad(date.getSeconds());
     }
 
-    function downloadText(filename, text, mime) {
-      try {
-        const blob = new Blob([text], { type: mime + ";charset=utf-8" });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = filename;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
-      } catch {
-        // 浏览器阻止下载时，文件已写入工作区，可手动打开。
-      }
-    }
+
 
     function ScreenPages({ data, onCopy, onReload, onToast }) {
       const pages = data.pages ?? [];
@@ -1725,9 +1713,10 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
             id: info.page.id,
             format,
           });
-          downloadText(value.filename, value.content, value.mime);
-
-          mark(slug, t("已导出 {0}（同时写入工作区）", [value.filename]));
+          // 直接写到学习目录，不触发浏览器下载、不弹文件资源管理器（用户要求 2026-12-13）。
+          const target = value.path ?? value.filename;
+          onToast(t("已导出 md 文件至 {0}", [target]));
+          mark(slug, t("已导出 {0}", [value.filename]));
         } catch (error) {
           mark(slug, String(error?.message ?? error));
         } finally {
@@ -1801,7 +1790,6 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
                             h(Btn, { size: "sm", variant: "ghost", onClick: () => exportPage(page.slug, "md"), disabled: busy[page.slug] === "export-md" }, t("导出 MD")),
                             h(Btn, { size: "sm", variant: "ghost", onClick: () => expandPage(page) }, t("扩写"))),
                           h(Kicker, null, t("修订历史")),
-                          h("span", { className: "cl-faint", style: { marginLeft: 8, fontSize: 11.5 } }, t("当前 · 第 {0} 版", [String(info.page.revision ?? 1)])),
                           rows.length === 0
                             ? h("div", { className: "cl-faint", style: { fontSize: 11.5 } }, t("还没有修订记录。"))
                             : h("div", { style: { marginTop: 4 } },
