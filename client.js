@@ -1642,11 +1642,35 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
       return String(text ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
     }
 
+    // 图片源要转成官方 MarkdownText 能接受的绝对地址。官方只认 http(s)/data/blob
+    // 与 dsh-app://app/api/file?... 这几类（见 primitives 的 vocabularyImageUrl），
+    // 根相对地址会被整张丢弃。桌面端页面 origin 是 dsh-app://app，插件自己的
+    // asset 路由不在白名单里，所以统一走宿主自带的 /api/file（带连接鉴权、
+    // 接受任意绝对路径，聊天里的工作区图片也走它）。
+    let assetUrlLogged = false;
+    function workspaceAbsolutePath(cwd, src) {
+      const path = String(src).replace(/\\/g, "/").replace(/^(?:\.\/)+/, "");
+      if (/^[A-Za-z]:\//.test(path) || path.startsWith("/")) return path;
+      const base = String(cwd).replace(/[\\/]+$/, "");
+      if (!base) return path;
+      return base + (/^[A-Za-z]:\//.test(base) ? "\\" : "/") + path;
+    }
+
     function assetUrl(cwd, src) {
       if (!src) return src;
       if (/^(https?:|data:|blob:)/i.test(src)) return src;
       if (!cwd) return src;
-      return "/api/continue-learning/asset?cwd=" + encodeURIComponent(cwd) + "&path=" + encodeURIComponent(src);
+      const origin =
+        typeof window !== "undefined" && window.location && window.location.origin
+          ? String(window.location.origin).replace(/\/+$/, "")
+          : "";
+      if (!origin) return src;
+      const url = origin + "/api/file?path=" + encodeURIComponent(workspaceAbsolutePath(cwd, src));
+      if (!assetUrlLogged) {
+        assetUrlLogged = true;
+        uiLog("asset-url", JSON.stringify({ origin, src, url }));
+      }
+      return url;
     }
 
     // 正文渲染统一走官方 MarkdownText（GFM、表格、代码、图片、KaTeX）；

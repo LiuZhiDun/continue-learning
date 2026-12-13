@@ -33,3 +33,16 @@ test("知识页图示用图片表达，协议里不鼓励 mermaid 代码块（D2
   assert.match(host, /图示用工作区里的 SVG\/PNG 图片/);
   assert.ok(!/```mermaid.*面板/.test(host.split("PROMPT_TEXT")[1] ?? ""), "协议不应要求面板渲染 mermaid");
 });
+
+test("页内图片要走宿主 /api/file 的绝对地址，否则官方 MarkdownText 会整张丢弃（D85）", () => {
+  const client = read("client.js");
+  const match = /function assetUrl\(cwd, src\) \{[\s\S]*?\n {4}\}/.exec(client);
+  assert.ok(match, "应保留 assetUrl 入口");
+  const body = match[0];
+  assert.ok(body.includes("window.location.origin"), "assetUrl 必须基于页面 origin");
+  assert.ok(body.includes('"/api/file?path="'), "assetUrl 必须走宿主 /api/file");
+  assert.ok(!body.includes("/api/continue-learning/asset?"), "assetUrl 不应再引用插件自己的 asset 路由");
+  const helper = /function workspaceAbsolutePath\(([\s\S]*?)\n {4}\}/.exec(client);
+  assert.ok(helper, "应保留 workspaceAbsolutePath 辅助函数");
+  assert.ok(helper[0].includes("cwd"), "workspaceAbsolutePath 需要把相对路径拼到 cwd 上");
+});
