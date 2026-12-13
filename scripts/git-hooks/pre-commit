@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# 提交闸门：改了运行时代码就必须同时提交测试（回归闸门，CONVENTIONS §12）。
+set -e
+staged=$(git diff --cached --name-only)
+code=$(printf '%s\n' "$staged" | grep -E '^(src/.*\.mjs|client\.js)$' || true)
+tests=$(printf '%s\n' "$staged" | grep -E '^test/.*\.test\.mjs$' || true)
+if [ -n "$code" ] && [ -z "$tests" ]; then
+  echo "提交被拦：改了运行时代码但没有同时改测试。"
+  echo "要么补一条能复现/防回归的用例（test/*.test.mjs），要么在提交说明里写清为什么不需要。"
+  echo "确属无需测试的改动（纯文档/注释），可以 git commit --no-verify。"
+  exit 1
+fi
