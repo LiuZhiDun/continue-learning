@@ -720,6 +720,51 @@ export function graphMermaid(store, { project } = {}) {
   return { project: project ?? null, nodes: pages.length, mermaid: lines.join("\n") };
 }
 
+/** 多粒度图谱：by=project 按项目分组、by=tag 按标签分组（C2 扩展）。 */
+export function graphMermaidBy(store, { project, by = "page" } = {}) {
+  if (by === "page") return graphMermaid(store, { project });
+  const pages = [...store.publishedPages.values()].filter(
+    (page) => project === undefined || (page.project ?? null) === (project ?? null),
+  );
+  const lines = ["flowchart LR"];
+  const seen = new Set();
+  const groups = new Map();
+  for (const page of pages) {
+    if (by === "project") {
+      const key = page.project ?? "通用";
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(page);
+    } else {
+      const tags = (page.tags ?? []).filter((tag) => typeof tag === "string" && tag.length > 0);
+      if (tags.length === 0) {
+        if (!groups.has("未打标签")) groups.set("未打标签", []);
+        groups.get("未打标签").push(page);
+      }
+      for (const tag of tags) {
+        if (!groups.has(tag)) groups.set(tag, []);
+        groups.get(tag).push(page);
+      }
+    }
+  }
+  for (const [group, items] of groups) {
+    const gid = `g_${group.replace(/[^a-zA-Z0-9_\u4e00-\u9fa5]/g, "_")}`;
+    lines.push(`  subgraph ${gid}["${String(group).replace(/"/g, "'")}"]`);
+    for (const page of items) {
+      if (seen.has(page.slug)) continue;
+      seen.add(page.slug);
+      lines.push(`    ${nodeId(page.slug)}["${String(page.title ?? page.slug).replace(/"/g, "'")}"]`);
+    }
+    lines.push("  end");
+  }
+  for (const page of pages) {
+    for (const link of resolveLinks(store, page)) {
+      if (link.slug === page.slug) continue;
+      lines.push(`  ${nodeId(page.slug)} -.-> ${nodeId(link.slug)}["${link.slug}（未解析）"]`);
+    }
+  }
+  return { project: project ?? null, nodes: pages.length, groups: groups.size, by, mermaid: lines.join("\n") };
+}
+
 function nodeId(slug) {
   return `n_${slug.replace(/[^a-z0-9_]/g, "_")}`;
 }

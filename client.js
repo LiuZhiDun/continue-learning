@@ -976,7 +976,7 @@ window.__ModuleLoader__.load({
 const RATING_TEXT_4 = ["没想起来", "没想起来", "有点卡", "想起来了", "太熟了", "太熟了"];
 const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), solid: t("先验证") };
 
-    function ScreenToday({ data, onCopy, onFill, onChat }) {
+    function ScreenToday({ data, onCopy, onFill, onChat, go }) {
       const due = data.queue?.due ?? { total: 0, overdue: 0 };
       const goal = data.goal;
       const progress = goal
@@ -1211,6 +1211,14 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
           h("div", { style: { marginTop: 8 } },
             h(Btn, { variant: "ghost", onClick: () => onFill(t("今天先不学，帮我推到明天")) }, t("今天先不学"))),
           h("div", { className: "cl-faint", style: { fontSize: 11, marginTop: 6 } }, t("评分由 agent 按你的回答判定；想自己定档，直接说「没想起来 / 有点卡 / 想起来了 / 太熟了」。")),
+        (data.graphStats ?? null) && (data.graphStats.pages ?? 0) > 0
+          ? h("div", { className: "cl-inset", style: { marginTop: 10 } },
+              h(Kicker, null, t("知识库")),
+              h("div", { className: "cl-faint", style: { fontSize: 12, marginTop: 4 } },
+                t("{0} 页 · {1} 条链接 · {2} 个孤页", [data.graphStats.pages, data.graphStats.links, data.graphStats.isolated])),
+              h("div", { className: "cl-row", style: { marginTop: 8, gap: 6 } },
+                h("button", { className: "cl-btn ghost", onClick: () => go && go("pages") }, t("看知识页"))))
+          : null,
         ),
         h(
           Card,
@@ -1336,6 +1344,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
     }
 
     function ScreenSettings({ data, sessionId, onSaved }) {
+      const [copiedPath, setCopiedPath] = useState(false);
       const config = data.config ?? {};
       const [busy, setBusy] = useState("");
       const [error, setError] = useState("");
@@ -1442,7 +1451,16 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
                 },
                 onKeyDown: (event) => { if (event.key === "Enter") event.currentTarget.blur(); },
               }),
-              h("div", null))),
+              h("button", {
+                className: "cl-btn ghost",
+                onClick: async () => {
+                  const target = String(config.artifactsDir || config.learningDefault || data.learningDefault || cwdRef.current || "");
+                  if (!target) return;
+                  try { await navigator.clipboard.writeText(target); } catch { /* 忽略：无剪贴板权限时不打断 */ }
+                  setCopiedPath(true);
+                  setTimeout(() => setCopiedPath(false), 2000);
+                },
+              }, t(copiedPath ? "已复制" : "复制路径")))),
           h("div", { style: { fontSize: 11, lineHeight: 1.6, color: "rgba(199,206,216,.72)", wordBreak: "break-all", marginLeft: 96 } },
             t("当前写入：") + String(config.artifactsDir || config.learningDefault || data.learningDefault || cwdRef.current || "—")),
           switchRow(t("提醒"), "reminder.enabled", config.reminder?.enabled === true, { on: "开", off: "关" }, t("是否允许每日提醒：每天至多一条，命中该复习的卡或新卡才说，可随时关掉。")),
@@ -1841,6 +1859,24 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
                       })()
                     : null);
               })),
+        (data.graphStats ?? null) && h("div", { className: "cl-inset", style: { marginTop: 10 } },
+          h(Kicker, null, t("知识图谱")),
+          h("div", { className: "cl-faint", style: { fontSize: 12, marginTop: 4 } },
+            t("{0} 页 · {1} 条链接 · {2} 个孤页 · {3} 条未解析", [
+              data.graphStats.pages ?? 0,
+              data.graphStats.links ?? 0,
+              data.graphStats.isolated ?? 0,
+              data.graphStats.unresolved ?? 0,
+            ])),
+          (data.graphStats.hubs ?? []).length
+            ? h("div", { className: "cl-faint", style: { fontSize: 11.5, marginTop: 4 } },
+                t("被引用最多：") + data.graphStats.hubs.map((hub) => `${hub.slug} × ${hub.backlinks}`).join(" · "))
+            : null,
+          h("div", { className: "cl-row", style: { marginTop: 8, gap: 6, flexWrap: "wrap" } },
+            h("button", { className: "cl-btn ghost", onClick: () => fillComposerPrompt(t("出一张知识图谱（cl_graph by=page）并说明有哪些孤页和未解析链接。"), onToast) }, t("页面级")),
+            h("button", { className: "cl-btn ghost", onClick: () => fillComposerPrompt(t("出一张按项目分组的知识图谱（cl_graph by=project）。"), onToast) }, t("按项目")),
+            h("button", { className: "cl-btn ghost", onClick: () => fillComposerPrompt(t("出一张按标签分组的知识图谱（cl_graph by=tag）。"), onToast) }, t("按标签")),
+            h("button", { className: "cl-btn ghost", onClick: () => fillComposerPrompt(t("把知识页导出成 OKF 知识包（cl_page_export format=\"okf\"），并告诉我导出到哪里。"), onToast) }, t("导出 OKF")))) ,
         healthTotals
           ? h("div", { className: "cl-inset", style: { marginTop: 10 } },
               h(Kicker, null, t("知识健康")),
@@ -2462,6 +2498,12 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
         } catch {}
       }, [data?.ui?.theme, data?.ui?.veil, data?.ui?.background]);
       const labels = { ...Object.fromEntries(WB_NAV.map(([key, label]) => [key, label])), look: t("全局设置") };
+      const navBadges = {
+        today: data?.todayPlan?.due ?? 0,
+        review: data?.queue?.counts?.review ?? 0,
+        pages: data?.pages?.length ?? 0,
+        ideas: (data?.ideas ?? []).filter((row) => (row.status ?? "open") === "open").length,
+      };
       const subs = {
         today: t("今天该复习多少、目标到哪了"),
         review: t("在对话里一张张过"),
@@ -2500,13 +2542,16 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
           h(
             "div",
             { className: "cl-nav" },
-            WB_NAV.map(([key, label, icon]) =>
-              h(
+            WB_NAV.map(([key, label, icon]) => {
+              const badge = navBadges[key] ?? 0;
+              return h(
                 "button",
                 { key, type: "button", "data-on": screen === key ? "1" : "0", onClick: () => setScreen(key) },
                 h(Icon, { name: icon, size: 15 }),
                 t(label),
-              )),
+                badge > 0 ? h("span", { className: "cl-nav-badge" }, String(badge > 99 ? "99+" : badge)) : null,
+              );
+            }),
           ),
           h("div", { style: { marginTop: "auto", padding: "10px 8px 2px", fontSize: 11, color: "var(--cl-faint)", lineHeight: 1.7 } },
             t("复习发生在对话里；"),

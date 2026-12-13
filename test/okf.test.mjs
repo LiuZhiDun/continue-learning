@@ -91,3 +91,18 @@ test("graphMindmap：包成 OKF type: mindmap", async () => {
   assert.match(md, /type: mindmap/);
   assert.match(md, /```mermaid/);
 });
+
+test("graphMermaidBy 按项目与标签分 subgraph 描边不越界（图谱多粒度）", async () => {
+  const { draftPage, reviewPage, graphMermaidBy } = await import("../src/core/pages.mjs");
+  const store = await makeStore();
+  const draft = draftPage(store, { slug: "okf-plus", title: "多粒度页", project: "p2", tags: ["kb"], kind: "concept", body: "# 多粒度页\n\n- 要点\n" });
+  reviewPage(store, { id: draft.id, action: "publish", confirm: true });
+  const byProject = graphMermaidBy(store, { by: "project" });
+  assert.match(byProject.mermaid, /subgraph g_p2\[/, "按项目缺失 p2 的分组");
+  assert.equal(byProject.by, "project");
+  assert.match(byProject.mermaid, /多粒度页/, "项目分组应包含页面标题节点");
+  const byTag = graphMermaidBy(store, { by: "tag" });
+  assert.match(byTag.mermaid, /subgraph g_kb\[/, "按标签缺失 kb 的分组");
+  const byPage = graphMermaidBy(store, { by: "page" });
+  assert.ok(Number.isInteger(byPage.nodes), "页面级沿用原有节点结构");
+});

@@ -25,8 +25,8 @@ import { addIdea, listIdeas, updateIdea } from "../../core/ideas.mjs";
 import { Sessions } from "../../core/sessions.mjs";
 import { coachStatus, errorView, goalStatus, reminderCheck } from "../../core/status.mjs";
 import { scaffoldLearningDir } from "../../core/knowledge-layout.mjs";
-import { graphMindmap as pageGraphMindmap, TEMPLATES as pageTemplates } from "../../core/pages.mjs";
-import { addReading, backlinks as pageBacklinks, cardsChangedSince, draftPage, exportPages, findPageByContent, getPage, graphMermaid, listPages, mergeCandidates, mergePages, pageHealth, pageMarkdown, pageRevisions, resolveLinks, reviewPage, slugify } from "../../core/pages.mjs";
+import { graphMindmap as pageGraphMindmap, graphMermaidBy, TEMPLATES as pageTemplates } from "../../core/pages.mjs";
+import { addReading, backlinks as pageBacklinks, cardsChangedSince, draftPage, exportPages, findPageByContent, getPage, listPages, mergeCandidates, mergePages, pageHealth, pageMarkdown, pageRevisions, resolveLinks, reviewPage, slugify } from "../../core/pages.mjs";
 import { parseObsidianFlashcards } from "../../core/obsidian.mjs";
 import { weeklySummary } from "../../core/status.mjs";
 import { localIso, relativeDue } from "../../core/time.mjs";
@@ -1500,6 +1500,7 @@ function registerTools(sctx, service) {
       description: "知识图谱（M5）：由页面 [[链接]] 派生 Mermaid flowchart；未解析链接画成虚线。传 dir 时另写一份 OKF `type: mindmap` 的 graph.md（C2）。",
       parameters: {
         project: { type: "string", description: "项目名；省略=全部" },
+        by: { type: "string", enum: ["page", "project", "tag"], description: "粒度：page 页面级（默认）/ project 按项目分组 / tag 按标签分组" },
         dir: { type: "string", description: "可选：把图谱写成 graph.md 的目录（OKF mindmap）" },
         title: { type: "string", description: "图谱标题（导出时用）" },
       },
@@ -1507,7 +1508,7 @@ function registerTools(sctx, service) {
       async execute(args, exec) {
         try {
           const { store } = await service.ready(exec);
-          const graph = graphMermaid(store, { project: args.project });
+          const graph = graphMermaidBy(store, { project: args.project, by: args.by ?? "page" });
           if (args.dir) {
             const dir = String(args.dir);
             fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
@@ -2045,6 +2046,29 @@ function registerUiRoute(sctx, service) {
           health: (() => {
             const health = pageHealth(store, { project: project === "default" ? null : project, now, limit: 5 });
             return { totals: health.totals, orphanPages: health.orphanPages.slice(0, 3), brokenLinks: health.brokenLinks.slice(0, 3) };
+          })(),
+          graphStats: (() => {
+            const scoped = [...store.publishedPages.values()].filter(
+              (page) => project === "default" || project === undefined ? true : (page.project ?? null) === (project ?? null),
+            );
+            const slugs = new Set(scoped.map((page) => page.slug));
+            let links = 0;
+            const backlinks = new Map(scoped.map((page) => [page.slug, 0]));
+            let unresolved = 0;
+            for (const page of scoped) {
+              for (const link of resolveLinks(store, page)) {
+                if (link.slug === page.slug) continue;
+                if (link.pageId || slugs.has(link.slug)) {
+                  links += 1;
+                  backlinks.set(link.slug, (backlinks.get(link.slug) ?? 0) + 1);
+                } else unresolved += 1;
+              }
+            }
+            const isolated = scoped.filter((page) => (backlinks.get(page.slug) ?? 0) === 0
+              && resolveLinks(store, page).filter((link) => link.slug !== page.slug).length === 0).length;
+            const hubs = [...backlinks.entries()].filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]).slice(0, 3)
+              .map(([slug, n]) => ({ slug, backlinks: n }));
+            return { pages: scoped.length, links, isolated, unresolved, hubs };
           })(),
           errors,
           weekly,
