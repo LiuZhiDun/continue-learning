@@ -42,7 +42,8 @@ test("exportPages：format=okf 写 bundle 根 index.md / log.md，页面带 type
   assert.match(index, /okf_version: "0\.3"/);
   assert.ok(index.includes("[[okf-one]]"), "index.md 应链到页面");
   assert.match(fs.readFileSync(path.join(dir, "log.md"), "utf8"), /export · \[\[okf-one\]\]/);
-  const page = fs.readFileSync(path.join(dir, "okf-one.md"), "utf8");
+  // OKF bundle 按桶分文件（目录即结构）
+  const page = fs.readFileSync(path.join(dir, "10-knowledge", "okf-one.md"), "utf8");
   assert.match(page, /\ntype: "concept"/);
 });
 

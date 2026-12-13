@@ -263,7 +263,8 @@ function renderHealth(args, value) {
 /** 会话内卡片：图谱预览（M5）。 */
 function renderGraph(args, value) {
   const fence = "```";
-  return text(`## 知识图谱\n共 ${value.nodes} 页；下面是 Mermaid 代码，可贴到支持 Mermaid 的地方。\n\n${fence}mermaid\n${value.mermaid}\n${fence}`);
+  const pages = value.pages ?? value.nodes ?? 0;
+  return text(`## 知识图谱\n共 ${pages} 页；下面是 Mermaid 代码，可贴到支持 Mermaid 的地方。\n\n${fence}mermaid\n${value.mermaid}\n${fence}`);
 }
 
 /** 会话内卡片：收尾摘要，不出现分数。 */
@@ -1506,7 +1507,7 @@ function registerTools(sctx, service) {
       async execute(args, exec) {
         try {
           const { store } = await service.ready(exec);
-          const mermaid = graphMermaid(store, { project: args.project });
+          const { mermaid } = graphMermaid(store, { project: args.project });
           if (args.dir) {
             const dir = String(args.dir);
             fs.mkdirSync(dir, { recursive: true, mode: 0o700 });

@@ -613,7 +613,8 @@ export function exportPages(store, { dir, project, split = false, merge = false,
       .map((id) => store.getCard(id))
       .filter(Boolean)
       .map((card) => `- ${card.front}`);
-    const bucket = split ? syncBucket(page) : null;
+    // OKF bundle 默认按桶分文件（目录即结构），普通 md 导出保持扁平。
+    const bucket = split || format === "okf" ? syncBucket(page) : null;
     const dirPath = bucket ? path.join(target, bucket) : target;
     fs.mkdirSync(dirPath, { recursive: true, mode: 0o700 });
     const file = path.join(dirPath, `${page.slug}.md`);
@@ -694,7 +695,7 @@ function cardExportMarkdown(card) {
 
 /** OKF mindmap 视图：把 cl_graph 的 Mermaid 结果包成 `type: mindmap`（C2）。 */
 export function graphMindmap(store, { project, title = "知识图谱" } = {}) {
-  const mermaid = graphMermaid(store, { project });
+  const { mermaid } = graphMermaid(store, { project });
   return ["---", "type: mindmap", `title: ${JSON.stringify(title)}`, "x-cl-graph: mermaid-flowchart", "---", "", "```mermaid", mermaid, "```", ""].join("\n");
 }
 
