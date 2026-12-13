@@ -449,11 +449,11 @@ const GOAL_QUESTIONS = [
   },
 ];
 
-function recordToolTrace(service, exec, entry) {
+async function recordToolTrace(service, exec, entry) {
   try {
-    const sessionId = exec?.sessionId ?? null;
-    const scoped = sessionId ? service.stores()?.get?.(sessionId) : null;
-    const dir = scoped?.store?.dir ?? null;
+    // 走工具同一条 ready 解析：sessionId 直查在会话未绑定工作区时拿不到 store（v0.4.5 前的问题：trace 一直空）。
+    const context = await service.ready(exec);
+    const dir = context?.store?.dir ?? null;
     if (dir) appendToolTrace(dir, entry);
   } catch {
     // trace 是旁路，不能影响工具本身。
@@ -477,7 +477,7 @@ function registerTools(sctx, service) {
             event: definition.name,
             detail: `${ms}ms args=${JSON.stringify(args ?? {}).slice(0, 400)}`,
           });
-          recordToolTrace(service, exec, { tool: definition.name, ms, ok: true });
+          await recordToolTrace(service, exec, { tool: definition.name, ms, ok: true });
           return result;
         } catch (error) {
           const ms = Date.now() - started;
@@ -488,7 +488,7 @@ function registerTools(sctx, service) {
             event: definition.name,
             detail: `${ms}ms ${error?.code ?? ""} ${error?.message ?? error}`,
           });
-          recordToolTrace(service, exec, { tool: definition.name, ms, ok: false, code: error?.code ?? null, error: error?.message ?? String(error) });
+          await recordToolTrace(service, exec, { tool: definition.name, ms, ok: false, code: error?.code ?? null, error: error?.message ?? String(error) });
           throw error;
         }
       };

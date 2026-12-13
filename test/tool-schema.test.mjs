@@ -62,6 +62,8 @@ test("检索、快照与 trace 已接入状态接口（v0.5.0）", () => {
   assert.ok(source.includes('name: "cl_recall"'), "缺 cl_recall 工具");
   assert.ok(source.includes('name: "cl_context_brief"'), "缺 cl_context_brief 工具");
   assert.ok(source.includes("recordToolTrace(service, exec"), "工具执行包装缺 trace 记录");
+  assert.ok(!source.includes("service.stores()?.get?.(sessionId)"), "trace 不能按 sessionId 直查 store（会拿不到工作区）");
+  assert.ok(source.includes("await service.ready(exec)"), "trace 用例走工具同一条 ready 解析");
 });
 
 test("知识页有草稿时能切到草稿预览（D11）", () => {
