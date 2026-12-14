@@ -28,3 +28,7 @@ test("v3 样式只用主题变量与 color-mix，不写死颜色", () => {
   assert.match(block, /var\(--cl-accent\)/);
   assert.match(block, /color-mix\(/);
 });
+test("导航最后一个 tab 收敛为「设置」（不再叫工作区设置）", () => {
+  assert.match(src, /\["settings", "设置", "sliders"\]/);
+  assert.doesNotMatch(src, /\["settings", "工作区设置"/);
+});

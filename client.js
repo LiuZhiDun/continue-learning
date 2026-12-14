@@ -1648,7 +1648,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
       ["errors", "错题", "alert"],
       ["trends", "趋势", "chart"],
       ["finish", "收尾", "flag"],
-      ["settings", "工作区设置", "sliders"],
+      ["settings", "设置", "sliders"],
     ];
 
     // 行级 diff：页面修订对比用；行数过大时退化为整段展示，避免卡死。
