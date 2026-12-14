@@ -859,6 +859,12 @@ window.__ModuleLoader__.load({
 
       /* ===== v4 克制层：苹果式「内容优先、UI 退场」 ===== */
       .cl-hero { padding: 20px 0 16px; }
+      .cl-hero-top { display: flex; justify-content: space-between; gap: 14px; align-items: flex-start; }
+      .cl-spark { width: 100%; height: 34px; display: block; margin-top: 6px; }
+      .cl-spark-line { stroke: var(--cl-accent); stroke-width: 1.4; }
+      .cl-spark-area { fill: color-mix(in srgb, var(--cl-accent) 10%, transparent); }
+      .cl-spark-dot { fill: var(--cl-accent); }
+      .cl-main > div > .cl-card:first-child .cl-h2 { font-size: 23px; font-weight: 600; letter-spacing: -.025em; }
       .cl-hero .cl-h1 { font-size: 27px; font-weight: 600; letter-spacing: -.03em; line-height: 1.15; }
       .cl-hero .cl-sub { margin-top: 6px; font-size: 12px; line-height: 1.5; }
       .cl-sect { border-top: 1px solid var(--cl-border); padding: 14px 0 4px; }
@@ -1080,6 +1086,21 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
           h("div", { key: index, className: "cl-tile" },
             h("b", null, String(value)), h("span", null, label), hint ? h("em", null, hint) : null)));
     }
+    function Spark({ days }) {
+      const list = Array.isArray(days) ? days.slice(-7) : [];
+      const max = Math.max(1, ...list.map((day) => day.reviewed || 0));
+      const width = 100;
+      const height = 32;
+      const step = list.length > 1 ? width / (list.length - 1) : width;
+      const pointFor = (day, index) => `${(index * step).toFixed(2)},${(height - 2 - ((day.reviewed || 0) / max) * (height - 6)).toFixed(2)}`;
+      const points = list.map(pointFor).join(" ");
+      const area = list.length > 1 ? `0,${height} ${points} ${width},${height}` : null;
+      return h("svg", { className: "cl-spark", viewBox: `0 0 ${width} ${height}`, preserveAspectRatio: "none", role: "img", "aria-label": t("近 7 天复习曲线") },
+        area ? h("path", { className: "cl-spark-area", d: `M ${area.replace(/ /g, " L ")} Z` }) : null,
+        list.length > 1 ? h("polyline", { className: "cl-spark-line", points, fill: "none" }) : null,
+        list.map((day, index) => h("circle", { key: day.date ?? index, className: "cl-spark-dot", cx: (index * step).toFixed(2), cy: pointFor(day, index).split(",")[1], r: 1.4 })));
+    }
+
     function StackBar({ items, title }) {
       const total = items.reduce((sum, [, value]) => sum + (value || 0), 0) || 1;
       const tones = ["var(--cl-accent)", "var(--cl-warm)", "color-mix(in srgb, var(--cl-accent) 45%, var(--cl-fg))", "color-mix(in srgb, var(--cl-fg) 22%, transparent)"];
@@ -1118,13 +1139,20 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
         h("div", { style: { display: "flex", gap: 6, alignItems: "center", flex: "none", flexWrap: "wrap", justifyContent: "flex-end" } }, extra));
       return h("div", null,
         h("div", { className: "cl-hero" },
+          h("div", { className: "cl-hero-top" },
+            h("div", null,
           h("div", { className: "cl-kicker" },
             h("span", null, t("today · {0}", [dateText])),
             h("span", null,
               data.meta?.version ? `${data.meta.version}` : "",
               data.meta?.updatedAt ? ` · 更新于 ${new Date(data.meta.updatedAt).toLocaleString("zh-CN", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })}` : "")),
           h("div", { className: "cl-h1" }, due.total > 0 ? t("{0} 张卡在等你", [due.total]) : t("今天没有该复习的卡")),
-          h("div", { className: "cl-sub" }, dueText),
+          h("div", { className: "cl-sub" }, dueText)),
+            (() => {
+              const doneToday = data.today?.reviews ?? 0;
+              const totalToday = doneToday + due.total;
+              return h(Ring, { value: totalToday > 0 ? doneToday / totalToday : 0, big: String(doneToday), small: t("今天") });
+            })()),
           h("div", { className: "cl-actions" },
             h("button", { className: "cl-btn primary", onClick: () => onFill("开始学习，今天过几张你定") },
               t("开始这一张")),
@@ -1134,6 +1162,11 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
             h("div", null, h("b", null, String(data.today?.reviews ?? 0)), h("span", null, t("今天已过"))),
             h("div", null, h("b", null, t("{0} 天", [plan?.streak?.current ?? 0])), h("span", null, t("连续"))),
             h("div", null, h("b", null, plan?.planned > 0 ? t("{0} 分钟", [plan.minutes]) : "—"), h("span", null, plan?.planned > 0 ? t("今日建议 {0} 张", [plan.planned]) : t("今日建议"))))),
+        (data.weekly?.days ?? []).length > 0
+          ? h("div", { className: "cl-sect" },
+              h("div", { className: "cl-kicker" }, h("span", null, t("近 7 天")), h("span", null, t("复习 {0} 次 · 新卡 {1}", [data.weekly?.totals?.reviews ?? 0, data.weekly?.totals?.newCards ?? 0]))),
+              h(Spark, { days: data.weekly?.days ?? [] }))
+          : null,
         cards.length > 0
           ? h("div", { className: "cl-sect" },
               h("div", { className: "cl-kicker" }, h("span", null, t("今天先过这些 · {0}", [cards.length])), h("span", null, t("先自己答，再对照判据"))),

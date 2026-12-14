@@ -32,3 +32,10 @@ test("导航最后一个 tab 收敛为「设置」（不再叫工作区设置）
   assert.match(src, /\["settings", "设置", "sliders"\]/);
   assert.doesNotMatch(src, /\["settings", "工作区设置"/);
 });
+
+test("数据可视化回归：今日屏保留环形进度与 7 天曲线", () => {
+  assert.match(src, /function Spark\(/);
+  assert.match(src, /h\(Spark, \{ days:/);
+  assert.match(src, /h\(Ring, \{ value:/);
+  assert.match(src, /className: "cl-spark"/);
+});
