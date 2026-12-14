@@ -1455,7 +1455,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
             h(Btn, { key: "only", variant: "ghost", onClick: () => onFill(t("今天只复习，不加新卡")) }, t("只看该复习")),
           ],
           stats: [
-            [t("今天该过"), cards.length],
+            [t("今天该过"), data.queue?.due?.total ?? 0],
             [t("逾期"), data.queue?.due?.overdue ?? 0],
             [t("未来 7 天"), data.future7?.reduce((sum, day) => sum + day.count, 0) ?? 0],
           ],

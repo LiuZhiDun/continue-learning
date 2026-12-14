@@ -202,3 +202,13 @@ test("D94 回归：设置页保存成功要弹「已保存」（复用工作台 
   const reloadAt = src.indexOf("onSaved?.();", toastAt);
   assert.ok(toastAt > 0 && reloadAt > toastAt, "先提示再刷新，避免刷新把提示冲掉");
 });
+test("D96 回归：待复习屏「今天该过」用 due.total（只算该复习，不把新卡额度算进去）", () => {
+  assert.ok(
+    src.includes("[t(\"今天该过\"), data.queue?.due?.total ?? 0]"),
+    "待复习屏的「今天该过」必须取 queue.due.total：新卡不算该复习（同屏副标题），且与今天屏/cl_today「该复习」同口径",
+  );
+  assert.ok(
+    !src.includes("[t(\"今天该过\"), cards.length]"),
+    "queue.cards 是本次队列（该复习 + 新卡额度），拿它当「今天该过」会把新卡也算进来",
+  );
+});
