@@ -9,16 +9,16 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 
 test("BUG-90 回归：Windows 宿主拒绝 POSIX 绝对路径（不会被解析到 C:\\home\\...）", () => {
   assert.throws(
-    () => assertHostPathArg("dir", "/home/<user>/projects/continue-learning/docs", { platform: "win32" }),
+    () => assertHostPathArg("dir", "/home/user/projects/demo/docs", { platform: "win32" }),
     (error) => error.code === "E_VALIDATE" && /POSIX 绝对路径/.test(error.message) && /为什么/.test(error.message) && /怎么办/.test(error.message),
   );
 });
 
 test("BUG-90 回归：Windows 宿主接受 UNC、盘符路径与相对路径；Linux 宿主接受 POSIX 路径", () => {
-  for (const value of ["\\\\wsl.localhost\\Ubuntu\\home\\<user>\\docs", "D:\\notes\\learning", "docs/out", "./out", ""]) {
+  for (const value of ["\\\\wsl.localhost\\Ubuntu\\home\\user\\docs", "D:\\notes\\learning", "docs/out", "./out", ""]) {
     assert.equal(assertHostPathArg("dir", value, { platform: "win32" }), value);
   }
-  assert.equal(assertHostPathArg("dir", "/home/<user>/docs", { platform: "linux" }), "/home/<user>/docs");
+  assert.equal(assertHostPathArg("dir", "/home/user/docs", { platform: "linux" }), "/home/user/docs");
   assert.equal(assertHostPathArg("dir", undefined, { platform: "win32" }), undefined);
 });
 

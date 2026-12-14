@@ -22,7 +22,8 @@
     "README.md",
     "LICENSE",
     "CHANGELOG.md",
-    "docs"
+    "docs/*.md",
+    "docs/screenshots/*.jpg"
   ],
   "scripts": {
     "test": "node --test test/*.test.mjs",
