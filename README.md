@@ -7,7 +7,14 @@
 - 调度交给 FSRS：下次什么时候该复习，由间隔重复算法决定；
 - 不联网、不上传、不读对话正文。
 
-> 状态：`0.4.5`（冻结期；`v0.5.0` 检索/评测/可观测已落地待发版）。42 个工具、8 个屏、3 个入口；241 条本地测试通过。
+> 状态：`0.5.0`（冻结期；检索 / 评测 / 可观测与 v5 面板改版已发版）。42 个工具、9 个屏、2 个入口；251 条本地测试通过。
+
+## 安装与升级
+
+- **插件市场（推荐）**：DSH → 插件市场 → 搜索「持续学习 / continue-learning」→ 安装 → 重载插件。
+- **本地包**：`npm pack` 后在 DSH 插件页选择本地包安装；或把仓库同步到 `~/.dsh/plugins/continue-learning`（见 `docs/CONVENTIONS.md`）。
+- **升级**：市场内更新后重载插件即可；学习数据、目标与页面都在工作区 `.continue-learning/`，升级不迁移、不丢；跨 `schemaVersion` 时自动迁移并备份。
+- **卸载**：移除插件不会删除任何工作区的学习数据。
 
 ## 30 秒上手
 
@@ -15,7 +22,7 @@
 2. 打开一个工作区，输入框左侧点亮「学习」开关——首次真正使用时会在这里惰性创建 `.continue-learning/`；
 3. 在对话里直接说：**「我想学 X」**（或「开始学习」「今天过 5 张」）；
 4. agent 会先问你三个问题（学什么、怎么算学完、每周几分钟），然后建卡、带你过第一轮；
-5. 界面上看两处：会话顶部「持续学习」页签、右侧栏面板——同一个工作台，中英双语可切换。
+5. 界面上看两处：会话顶部「持续学习」页签、右侧栏「持续学习」面板——同一个工作台，9 个屏、中英双语可切换。
 
 第一轮跑完你会看到：今日建议（几张、几分钟、为什么）、四键复习、收尾（今天串起了什么 + 下次从哪开始）。
 
@@ -40,7 +47,19 @@ flowchart LR
 - **轻游戏化**：连续天数（带宽限）、单元进度、每日一句理由；没有排行榜、金币、扣分或断签惩罚。
 - **外观与主题**：9 套主题 + 自定义配色 + 背景图；深浅跟随 DSH；中英双语即时切换；设置全部是全局的。
 - **插件运行日志**：默认关闭，开启后写 `~/.continue-learning/log.jsonl`（512KB 轮转、保留 7 天），可在全局设置导出，不含对话正文。
-- **知识页**：Markdown 完整渲染（表格 / 任务列表 / 代码 / 页内 Mermaid 图）、编辑 / 导入 / 导出、修订 diff、一键扩写（把指令放进输入框）。
+- **知识页**：Markdown 渲染（表格 / 任务列表 / 代码 / 工作区图片）、修订历史行级 diff、导出 OKF 知识包、知识健康检查；面板只读，起草/发布/合并都在对话里经 `cl_page_*` 完成。
+
+## 界面
+
+v0.5.0 工作台九屏（设计稿渲染，与实现同源 CSS；真机截图见 `docs/screenshots/`）：
+
+![启动](docs/screenshots/v5-start.jpg)
+
+![今天](docs/screenshots/v5-today.jpg)
+
+![待复习](docs/screenshots/v5-review.jpg)
+
+![趋势](docs/screenshots/v5-trends.jpg)
 
 ## 数据与隐私
 
@@ -63,8 +82,9 @@ flowchart LR
 
 ## 已知限制（冻结期）
 
-- 学习发生在对话里：还没有「后台定时提醒」，提醒由 agent 调 `cl_reminder` 触发；
-- 没有独立计划页/关卡地图，路径与进度在今日屏的路径卡里；
+- 学习发生在对话里：提醒由 agent 调 `cl_reminder` 触发（每日至多一条），没有独立的后台推送；
+- 没有独立计划页/关卡地图，路径与进度在「启动」屏的路径卡里；
+- `cl_recall` 的向量是本地 hashed 近似（无模型、无网络），语义召回弱于数据库型向量检索；
 - 排行榜、金币、庆祝动画刻意不做（保持非惩罚、非应试）；
 - 需要 agent 主动调用工具；不主动弹窗、不追问断签。
 
@@ -77,13 +97,29 @@ flowchart LR
 - [操作 SOP](docs/SOP.md) —— 九阶段操作手册
 - [方法论](docs/METHODOLOGY.md) —— 吸纳了什么、明确不做什么
 - [开发与发布规范](docs/CONVENTIONS.md)
+- [发版与开源发布](docs/RELEASING.md)
+- [测试计划与记录](docs/testing/README.md)
+- [待办与已知缺陷](docs/TODO.md)
 - [给 AI agent 的摘要](AGENTS.md)
 - [变更日志](CHANGELOG.md)
+
+## 参与贡献
+
+- 开 issue 前先看 `docs/POSITIONING.md`（边界 B1–B8）与 `docs/FEATURES.md` 附录 K（已决：不做）；
+- 改代码：`npm test` + `bash scripts/preflight.sh` 全绿，修 bug 带回归用例（提交钩子会拦）；
+- 只提交产品必需内容：状态目录、日志、`docs/archive/`、测试截图不入库；
+- 提交信息用 Conventional Commits（`feat(scope): ...`）。
+
+## 安全与隐私
+
+- 运行时不发网络请求、不上传任何数据；检索与向量都在本地完成。
+- 数据目录：`<工作区>/.continue-learning/`；全局偏好：`~/.continue-learning/global.json`（不含学习数据）。
+- 发现安全问题请先私下联系维护者（仓库 Issues 中标注「security」），不要公开披露细节。
 
 ## 开发
 
 ```bash
-npm test          # node --test（119 条）
+npm test          # node --test（251 条）
 npm run lint      # eslint
 bash scripts/acceptance.sh   # 冒烟验收
 npm run loop      # 九步闭环自检

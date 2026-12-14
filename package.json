@@ -1,6 +1,6 @@
 {
   "name": "continue-learning",
-  "version": "0.4.5",
+  "version": "0.5.0",
   "description": "DSH plugin: a persistent learning layer for agents. Local JSONL state, FSRS-4.5 scheduling, agent-graded reviews.",
   "type": "module",
   "main": "src/hosts/dsh/index.mjs",
@@ -18,8 +18,11 @@
     "client.js",
     "cordis.patch.yml",
     "locale/*.json",
-    "docs",
-    "icon.svg"
+    "icon.svg",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md",
+    "docs"
   ],
   "scripts": {
     "test": "node --test test/*.test.mjs",
@@ -63,5 +66,16 @@
       ]
     }
   },
-  "license": "MIT"
+  "license": "MIT",
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "learning",
+    "spaced-repetition",
+    "fsrs",
+    "memory",
+    "knowledge-base",
+    "flashcards",
+    "agent"
+  ]
 }

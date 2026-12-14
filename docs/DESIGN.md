@@ -1,6 +1,6 @@
 # continue-learning · 方案设计
 
-> 版本 0.4.5 · 2026-12-11 · 状态：评审稿（评审中）
+> 版本 0.5.0 · 2026-12-14 · 状态：评审稿（评审中）
 > 版本约定：文档与项目**共用同一个版本号**（npm semver：`MAJOR.MINOR.PATCH`，预发布 `-rc.N`）；发布时同步更新全部文档头，文档不单独递增。0.x 阶段 minor 视为不兼容变更，patch 为修订；评审通过并冻结 M0 基线后进入 1.0.0。详见 §17.3。
 > 界面级设计见 [ui-design.md](ui-design.md)；开发与版本规范见 [CONVENTIONS.md](CONVENTIONS.md)。本文是唯一设计主文档，其他文档以本文为准。
 
@@ -120,7 +120,7 @@
 
 - 作为 DSH bundle 安装（`dsh.bundle.patch` 指向 `cordis.patch.yml`）。
 - 插件 `apply(ctx, config)` 中通过 `ctx.effect()` 管理注册与清理；配置用 `Config` schema。
-- 暴露：40 个工具（8 个状态/会话 + 8 个 M2 + 5 个页面 + 11 个 M4/M5（周摘要/错题视图/提醒/合并候选/页面导出/图谱/健康/阅读/代码地图/知识库目录/Obsidian 导入）+ 8 个闭环与沉淀（目标/今日/诊断/计划/阶段回顾/沉淀/想法/九步自检），见 §7）；一段 `systemPrompt.section`；两个 UI 入口（会话顶部 `conversation.view`、右栏 tab）渲染同一工作台（左栏 panellist 已于 2026-12-12 移除）（九屏 + 全局设置），见 ui-design.md。
+- 暴露：42 个工具（8 个状态/会话 + 8 个 M2 + 5 个页面 + 11 个 M4/M5 + 8 个闭环与沉淀（目标/今日/诊断/计划/阶段回顾/沉淀/想法/九步自检）+ 2 个检索与快照（`cl_recall` / `cl_context_brief`）），见 §7）；一段 `systemPrompt.section`；两个 UI 入口（会话顶部 `conversation.view`、右栏 tab）渲染同一工作台（左栏 panellist 已于 2026-12-12 移除）（九屏 + 全局设置），见 ui-design.md。
 - 生命周期钩子只用于注入提示与温和提醒，不读取会话内容。
 
 ### 3.2.1 会话框按钮链路（0.4.5 起，强制）
@@ -135,7 +135,7 @@
 6. **点击**：`POST /api/continue-learning/toggle` → `toggleHandler` 写全局 `global.json` 的 `workspaces[dir].enabled`，并落 `toggle-args` 日志；**工作区还没解析出来时（刚重启、会话未绑定）不报错**，先写 `global.json` 的 `sessionToggles[sessionId]` 并回 `{pending:true}`，等下一次状态请求解析出目录后落地到 `workspaces[dir].enabled` 再清掉会话开关（日志 `toggle-materialized`）。
 7. **回刷**：toggle 成功后立即重拉 state；另有 15s 轮询兜底。
 8. **视图联动**：`conversation.view` 注册给 `body` 打 `data-cl-view`，CSS 在页签态铺满并收起起草位；关闭后回默认布局。
-9. **生效/失效（D57）**：`runtimeGate` 按「是否有任一工作区开启」决定注册还是释放 40 个 `cl_*` 工具与协议段 `continue-learning:protocol`；释放时宿主提示「工具已更新」「协议不再适用」，与「电脑控制」一致。
+9. **生效/失效（D57）**：`runtimeGate` 按「是否有任一工作区开启」决定注册还是释放 42 个 `cl_*` 工具与协议段 `continue-learning:protocol`；释放时宿主提示「工具已更新」「协议不再适用」，与「电脑控制」一致。
 
 ### 3.3 技术栈与关键决策
 
@@ -557,7 +557,7 @@ S' = S + (S'f - S)·(I/S) 或 S + (S'r - S)·(I/S)
 | `cl_optimize` | M2 | 拟合 stability 缩放系数并写回配置 | — |
 | `cl_check_sources` | M2 | 来源失效检测（只查显式 ref） | `root?` `project?` `limit?` |
 
-v1 实现前 8 个；M2 加设置/改期/列表/检索/导出/导入/拟合/来源检测；M3 加 5 个页面工具；M4/M5 加周摘要/错题视图/合并候选/页面导出/图谱/健康/阅读/代码地图/知识库目录/Obsidian 导入；M6 加闭环与沉淀 8 个（`cl_goal`/`cl_today`/`cl_diagnose`/`cl_plan`/`cl_stage_review`/`cl_capture`/`cl_ideas`/`cl_loop_check`），合计 40 个。
+v1 实现前 8 个；M2 加设置/改期/列表/检索/导出/导入/拟合/来源检测；M3 加 5 个页面工具；M4/M5 加周摘要/错题视图/合并候选/页面导出/图谱/健康/阅读/代码地图/知识库目录/Obsidian 导入；M6 加闭环与沉淀 8 个（`cl_goal`/`cl_today`/`cl_diagnose`/`cl_plan`/`cl_stage_review`/`cl_capture`/`cl_ideas`/`cl_loop_check`），合计 42 个（M7 检索与快照 2 个）。
 
 项目解析（M3 起）：工具参数省略 `project` 时，按「显式参数 → 本会话绑定（`scope.jsonl`）→ 工作区目录名 → `config.project.default`」解析；`cl_start_session` / `cl_add_cards` / `cl_review_queue` 会把「当前会话 → 项目」「项目 → 工作区目录」写入绑定。侧栏/会话视图请求 `/api/continue-learning/state` 时携带 `sessionId` 与 `cwd`，展示解析同上；无会话信息时回退「最近绑定」。绑定记录里带工作区目录（`dir`），读取时按当前工作区过滤：换工作区后不沿用别的工作区的会话绑定；旧的无目录绑定视为失效（一次性重置，不再跨工作区冒充）。绑定只影响默认值与展示，不替代显式参数——传了 `project` 一律以参数为准。改卡与删卡不新增工具，复用 `cl_add_cards` 的 `mode`；页面删除复用 `cl_page_review` 的 `delete`（写 tombstone）。工具只经插件持久化，不直接读写文件。
 
@@ -811,7 +811,7 @@ v1 实现前 8 个；M2 加设置/改期/列表/检索/导出/导入/拟合/来�
 
 ## 10. 体验层
 
-范围（M6 起）：工作台九屏——启动 / 今日 / 待复习 / 知识页 / 想法 / 错题 / 趋势 / 收尾 / 工作区设置；**全局设置**不占左栏，放工作台右上角（外观/主题/背景/语言/运行日志），与工作区无关。启动屏放目标卡、学习主旨、学习路径、开课向导与开始一轮（自今日屏拆出）；今日屏保留今日数字、今天先过这些、今天已经过了、提醒卡与「今日建议」一行；知识页含列表、Markdown 阅读（官方 `MarkdownText` 渲染 GFM 与图片；图示用工作区内的 SVG/PNG 图片，不渲染 Mermaid）、只读修订历史行级 diff、导出 MD、一键扩写；**面板不写盘**：起草/发布只在对话里经 `cl_page_*`（2026-12-11 起，见 §12 与 CHANGELOG）；收尾屏含阶段回顾。工作区设置屏可直接修改（数字输入/开关/提示模式，全部走 `/api/continue-learning/settings-set` → `setConfigValue`，只读需二次确认），与 `cl_settings_set` 共用同一校验。模式选择/收件箱/盲区没有独立屏。
+范围（M6 起）：工作台九屏——启动 / 今天 / 待复习 / 知识库 / 想法 / 错题 / 趋势 / 收尾 / 设置；**全局设置**不占左栏，放工作台右上角（外观/主题/背景/语言/运行日志），与工作区无关。启动屏放目标卡、学习主旨、学习路径、开课向导与开始一轮（自今日屏拆出）；今日屏保留今日数字、今天先过这些、今天已经过了、提醒卡与「今日建议」一行；知识页含列表、Markdown 阅读（官方 `MarkdownText` 渲染 GFM 与图片；图示用工作区内的 SVG/PNG 图片，不渲染 Mermaid）、只读修订历史行级 diff、导出 MD、一键扩写；**面板不写盘**：起草/发布只在对话里经 `cl_page_*`（2026-12-11 起，见 §12 与 CHANGELOG）；收尾屏含阶段回顾。设置屏可直接修改（数字输入/开关/提示模式，全部走 `/api/continue-learning/settings-set` → `setConfigValue`，只读需二次确认），与 `cl_settings_set` 共用同一校验。模式选择/收件箱/盲区没有独立屏。
 
 界面级设计（屏幕地图、线框、四键界面、视觉规范）见 [ui-design.md](ui-design.md)。本文只约束原则：
 
