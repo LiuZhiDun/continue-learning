@@ -70,7 +70,7 @@ const PROMPT_TEXT = `学习协议（continue-learning）：
 - 代码地图：项目理解先用 cl_code_map（只读：目录树/语言/入口/顶层符号），再 cl_page_upsert 起草 overview 页；path 省略时用绑定的 source。
 - 导出：cl_page_export 省略 dir 时导出到知识库目录并按桶分文件（已存在的文件跳过）。
 - 检索与快照：开场可用 cl_context_brief 拿 ≤300 字今日快照（该复习 / 目标 / 上次 / 常卡），不必反复读状态；用户问「之前学的 / 哪张卡的原话 / 找一下旧知识」用 cl_recall（本地 BM25 + 向量混合检索，返回卡片 id 与页面 slug，不联网），拿到候选后按覆盖度挑 3–5 条。
-- 建卡：用户确认后才调 cl_add_cards；web/skill/preset 来源必须带 criteria（缺了会被拒），并尽量带 evidence {url, quote, fetchedAt}；一卡一题、必须带 source（无来源 kind=self）；一次 ≤10 张；建完邀请复习。工具返回 warnings 时（缺 criteria / 自评来源）要在对话里如实转述一句，不要吞掉。
+- 建卡：用户确认后才调 cl_add_cards；web/skill/preset 来源必须带 criteria（缺了会被拒），并尽量带 evidence {url, quote, fetchedAt}；一卡一题、必须带 source（无来源 kind=self）；一次 ≤10 张；建完邀请复习。工具返回 warnings 时（缺 criteria / 自评来源）要在对话里如实转述一句，不要吞掉。直接 cl_add_cards 建的卡不绑定学习路径单元、不推进单元进度；已有学习路径时在单元内学习请用 cl_start_session({nodeId}) 限定出卡范围。
 - 话术：不出现「考试 / 得分 / 正确率 / 及格 / 排名」；说「过一遍 / 聊一轮 / 回顾」；断档不施压，用户回来第一句是「回来就好」。
 - 目标：config.goals 存在时队列会返回 goal 进度；可展示倒计时，但目标不改变该复习的口径。
 - 模式：light 只出该复习的卡（≤3）；standard 该复习的卡 + 新卡（≤8）；deep 1 张、不混新卡、可展开讲解。
@@ -548,6 +548,7 @@ function registerTools(sctx, service) {
       description: "开始一轮学习。mode: light=轻度（只出该复习的卡，≤3）、standard=标准（该复习的卡+新卡，≤8）、deep=深聊（1 张）。",
       parameters: {
         mode: { type: "string", enum: ["light", "standard", "deep"], description: "本轮模式，默认 standard" },
+        // nodeId 见下；限定单元出卡范围并推进学习路径进度
         limit: { type: "number", description: "本轮最多几张，1–50；缺省按模式" },
         project: { type: "string", description: "项目名；空字符串=通用区" },
         method: { type: "string", description: "本轮想用的教学法（可选，只记录，不参与调度）" },
@@ -1684,7 +1685,7 @@ function registerTools(sctx, service) {
     register({
       name: "cl_add_cards",
       description:
-        "建卡/改卡/删卡。create：front 必填、source 必填（kind/ref/title；无来源用 kind=self）；update：带 id；delete：带 id 且 confirm=true（留墓碑）。一次最多 10 张。",
+        "建卡/改卡/删卡。create：front 必填、source 必填（kind/ref/title；无来源用 kind=self）；update：带 id；delete：带 id 且 confirm=true（留墓碑）。一次最多 10 张。注意：直接 cl_add_cards 建的卡不绑定学习路径单元、不推进单元进度；单元内学习请先用 cl_start_session({nodeId}) 限定出卡范围，再用 cl_next_card 出题。",
       parameters: {
         cards: {
           type: "array",

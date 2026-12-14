@@ -5,6 +5,7 @@ import { addCards } from "../src/core/cards.mjs";
 import { buildQueue } from "../src/core/queue.mjs";
 import { Sessions } from "../src/core/sessions.mjs";
 import { coachStatus } from "../src/core/status.mjs";
+import { readFileSync } from "node:fs";
 import { mkdtemp } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -70,4 +71,11 @@ test("建卡时缺 criteria 或 self 来源会返回 warnings", async () => {
   // 第二张是 web 来源但没有 evidence —— 现在会多一条「外部来源缺证据」提醒。
   assert.ok(issues.some((w) => w.includes("缺证据")));
   assert.equal(warnings.length, 2);
+});
+
+test("工具说明引导：单元内学习用 cl_start_session(nodeId)，cl_add_cards 不推进单元进度", () => {
+  const host = readFileSync(new URL("../src/hosts/dsh/index.mjs", import.meta.url), "utf8");
+  assert.ok(host.includes("直接 cl_add_cards 建的卡不绑定学习路径单元、不推进单元进度"), "cl_add_cards 说明需要写清不推进单元进度");
+  assert.ok(host.includes("cl_start_session({nodeId})"), "需要指引用 cl_start_session({nodeId}) 限定单元出卡");
+  assert.ok(host.includes("已有学习路径时在单元内学习请用 cl_start_session({nodeId}) 限定出卡范围"), "host 提示词需要同步这条引导");
 });
