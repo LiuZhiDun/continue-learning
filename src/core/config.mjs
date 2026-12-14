@@ -168,7 +168,7 @@ export function loadConfig(dir) {
       warnings.push(`config.schemaVersion=${parsed.schemaVersion} 与当前实现不一致，按默认值继续`);
     }
   }
-  // 旧键迁移：pages.exportDir 与 project.artifactsDir 语义重叠，统一到后者（D80）。
+  // 旧键迁移：pages.exportDir 与 project.artifactsDir 语义重叠，统一到后者（BUG-80）。
   if (config.pages && Object.prototype.hasOwnProperty.call(config.pages, "exportDir")) {
     const legacy = config.pages.exportDir;
     if (legacy && !config.project?.artifactsDir) {

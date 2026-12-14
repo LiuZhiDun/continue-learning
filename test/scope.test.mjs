@@ -25,7 +25,7 @@ test("非法绑定被拒绝", async () => {
   assert.throws(() => store.bindScope({ sessionId: "s", project: "" }), /project/);
 });
 
-test("会话绑定按工作区隔离：换工作区后不沿用（D48）", async () => {
+test("会话绑定按工作区隔离：换工作区后不沿用（BUG-48）", async () => {
   const a = await tempStore();
   a.store.bindScope({ sessionId: "s-cross", project: "AgentKnowledgesTestCL" });
   assert.equal(a.store.scopeProject("s-cross"), "AgentKnowledgesTestCL", "同一工作区内仍可读到绑定");
@@ -36,7 +36,7 @@ test("会话绑定按工作区隔离：换工作区后不沿用（D48）", async
   assert.equal(b.store.scopeProject("s-other"), "continue-learning");
 });
 
-test("旧的无目录绑定不生效（D48）", async () => {
+test("旧的无目录绑定不生效（BUG-48）", async () => {
   const { dir } = await tempStore();
   fs.writeFileSync(
     path.join(dir, "scope.jsonl"),

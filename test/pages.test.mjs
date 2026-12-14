@@ -32,7 +32,7 @@ test("中文标题自动得到稳定 slug；重复 slug 冲突", async () => {
   draftPage(store, { title: "C", slug: "rag", project: "p2", body: "3" });
 });
 
-test("草稿每写一次修订号递增（D4）", async () => {
+test("草稿每写一次修订号递增（BUG-4）", async () => {
   const { store } = await tempStore();
   const first = draftPage(store, { title: "修订号递增", slug: "d4", body: "第一版正文", project: "p4" });
   assert.equal(first.revision, 1);
@@ -41,7 +41,7 @@ test("草稿每写一次修订号递增（D4）", async () => {
   assert.deepEqual(pageRevisions(store, first.id, 10).map((row) => row.revision), [1]);
   const third = draftPage(store, { id: first.id, title: "修订号递增", body: "第三版正文", project: "p4" });
   assert.equal(third.revision, 3);
-  assert.deepEqual(pageRevisions(store, first.id, 10).map((row) => row.revision), [2, 1]); // D82：最近版本在前
+  assert.deepEqual(pageRevisions(store, first.id, 10).map((row) => row.revision), [2, 1]); // BUG-82：最近版本在前
 });
 
 test("修订草稿替换旧草稿、驳回后可再改", async () => {
@@ -52,7 +52,7 @@ test("修订草稿替换旧草稿、驳回后可再改", async () => {
   assert.equal(b.revision, 2);
   reviewPage(store, { id: a.id, action: "reject", confirm: true });
   assert.equal(getPage(store, { id: a.id }).hasDraft, false);
-  // 驳回的草稿也占修订号：再起草接续递增，不回到 1（D4 口径）。
+  // 驳回的草稿也占修订号：再起草接续递增，不回到 1（BUG-4 口径）。
   const c = draftPage(store, { id: a.id, title: "A", project: "p1", body: "v3" });
   assert.equal(c.revision, 3);
 });
@@ -129,7 +129,7 @@ test("findPageByContent：同项目同标题同正文可定位（cl_capture 幂�
   assert.equal(findPageByContent(store, { project: "p2", title: "X", body: "同一段" }), null);
 });
 
-test("修订已有页面时省略 project 不会把项目冲成 null（D46）", async () => {
+test("修订已有页面时省略 project 不会把项目冲成 null（BUG-46）", async () => {
   const { store } = await tempStore();
   const created = draftPage(store, { title: "r46", body: "一", project: "proj-a" });
   const revised = draftPage(store, { id: created.id, title: "r46", body: "二" });

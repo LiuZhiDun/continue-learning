@@ -81,7 +81,7 @@ test("syncPageFile：没有产物目录时安静返回 null", async () => {
   assert.equal(file, null);
 });
 
-test("页面投影：本地图片复制到同目录并改写为相对文件名（D86）", async () => {
+test("页面投影：本地图片复制到同目录并改写为相对文件名（BUG-86）", async () => {
   const { dir, store } = await tempStore();
   const root = path.join(dir, "ws");
   const artifacts = path.join(root, "learning");
@@ -101,7 +101,7 @@ test("页面投影：本地图片复制到同目录并改写为相对文件名�
   assert.equal(fs.existsSync(path.join(artifacts, "10-knowledge", "loop.svg")), true);
 });
 
-test("页面导出：统一按桶落盘，图片一并复制到导出目录（D86）", async () => {
+test("页面导出：统一按桶落盘，图片一并复制到导出目录（BUG-86）", async () => {
   const { dir, store } = await tempStore();
   const root = path.join(dir, "ws");
   fs.mkdirSync(path.join(root, "media"), { recursive: true });
@@ -121,7 +121,7 @@ test("页面导出：统一按桶落盘，图片一并复制到导出目录（D8
   assert.equal(fs.existsSync(path.join(target, "10-knowledge", "loop.svg")), true);
 });
 
-test("面板导出：md 里的图片落地到导出目录并改写（D86）", async () => {
+test("面板导出：md 里的图片落地到导出目录并改写（BUG-86）", async () => {
   const { dir, store } = await tempStore();
   const root = path.join(dir, "ws");
   fs.mkdirSync(path.join(root, "media"), { recursive: true });

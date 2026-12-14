@@ -73,7 +73,7 @@ test("state 提供 28 天历史与未来 7 天负载（契约）", () => {
   assert.match(host, /history,\s*\n\s*future7,/);
 });
 
-// D88 回归：会话视图在 760–1040px（右侧栏「文件」打开时常落在这里）走 mid 版；
+// BUG-88 回归：会话视图在 760–1040px（右侧栏「文件」打开时常落在这里）走 mid 版；
 // `.cl-wb-mid .cl-rail { width: 178px }` 的权重是 (0,2,0)，会盖住单类 `.cl-rail-mini`（应 38px），
 // 用户看到的是「导航内容藏了、侧栏宽度没变」。这里用最小级联解析把真实宽度算一遍。
 function cssRules(css) {
@@ -142,7 +142,7 @@ function resolveWidth(css, el) {
   return winner ? winner.value : null;
 }
 
-test("D88 回归：右侧栏打开（mid 版）时收起侧栏，窄条宽度必须真的收到 38px", () => {
+test("BUG-88 回归：右侧栏打开（mid 版）时收起侧栏，窄条宽度必须真的收到 38px", () => {
   const css = /const CSS = `([\s\S]*?)`;/.exec(src)?.[1] ?? "";
   assert.ok(css.length > 1000, "client.js 里找不到工作台 CSS");
   const collapsed = (wb) => ({ classes: ["cl-rail", "cl-rail-mini"], ancestors: [{ classes: ["cl-workbench", wb] }] });
@@ -151,7 +151,7 @@ test("D88 回归：右侧栏打开（mid 版）时收起侧栏，窄条宽度必
   // 护栏：展开态在 mid 仍是 178px，别顺手把 mid 的收窄取消掉
   assert.equal(resolveWidth(css, { classes: ["cl-rail"], ancestors: [{ classes: ["cl-workbench", "cl-wb-mid"] }] }), "178px");
 });
-test("D88 护栏：CSS 模板里不能出现反引号（会提前截断模板，整块 client.js 加载失败）", () => {
+test("BUG-88 护栏：CSS 模板里不能出现反引号（会提前截断模板，整块 client.js 加载失败）", () => {
   const open = "const CSS = `";
   const start = src.indexOf(open);
   assert.ok(start > 0, "找不到 CSS 模板起点");
@@ -174,7 +174,7 @@ test("能力一览的工具数写死也必须与注册数一致（避免 40/42 �
   assert.match(src, /t\("\{0\} 个工具、九屏都走对话/, "能力一览的文案应改成带占位符的版本");
 });
 
-test("D92 回归：学习路径每个未完成单元都要有「开始」按钮", () => {
+test("BUG-92 回归：学习路径每个未完成单元都要有「开始」按钮", () => {
   assert.match(src, /node\.status !== "done"\s*\?\s*h\(Btn/, "未完成单元必须渲染「开始」按钮");
   assert.ok(
     !/node\.status === "active" && node\.id === data\.plan\.activeNode\?\.id/.test(src),
@@ -182,7 +182,7 @@ test("D92 回归：学习路径每个未完成单元都要有「开始」按钮"
   );
 });
 
-test("D93 回归：kicker 左右两段要两端对齐，不能粘连成一句话", () => {
+test("BUG-93 回归：kicker 左右两段要两端对齐，不能粘连成一句话", () => {
   const block = /\.cl-kicker \{([\s\S]*?)\}/.exec(src);
   assert.ok(block, "找不到 .cl-kicker 样式块");
   const body = block[1];
@@ -191,7 +191,7 @@ test("D93 回归：kicker 左右两段要两端对齐，不能粘连成一句话
   assert.match(body, /gap:\s*\d+px/, "两段之间要有最小间距，窄面板下也不粘");
 });
 
-test("D94 回归：设置页保存成功要弹「已保存」（复用工作台 toast，不再静默）", () => {
+test("BUG-94 回归：设置页保存成功要弹「已保存」（复用工作台 toast，不再静默）", () => {
   assert.ok(src.includes("function ScreenSettings({ data, sessionId, onSaved, onToast })"), "ScreenSettings 要接收 onToast");
   assert.ok(src.includes('onToast?.(t("已保存"));'), "保存成功后要提示「已保存」");
   assert.ok(
@@ -202,7 +202,7 @@ test("D94 回归：设置页保存成功要弹「已保存」（复用工作台 
   const reloadAt = src.indexOf("onSaved?.();", toastAt);
   assert.ok(toastAt > 0 && reloadAt > toastAt, "先提示再刷新，避免刷新把提示冲掉");
 });
-test("D96 回归：待复习屏「今天该过」用 due.total（只算该复习，不把新卡额度算进去）", () => {
+test("BUG-96 回归：待复习屏「今天该过」用 due.total（只算该复习，不把新卡额度算进去）", () => {
   assert.ok(
     src.includes("[t(\"今天该过\"), data.queue?.due?.total ?? 0]"),
     "待复习屏的「今天该过」必须取 queue.due.total：新卡不算该复习（同屏副标题），且与今天屏/cl_today「该复习」同口径",
@@ -214,7 +214,7 @@ test("D96 回归：待复习屏「今天该过」用 due.total（只算该复习
 });
 
 
-test("D98 回归：知识库列表把待审草稿混排出来，点进去能看草稿正文", () => {
+test("BUG-98 回归：知识库列表把待审草稿混排出来，点进去能看草稿正文", () => {
   const host = fs.readFileSync(path.join(here, "..", "src", "hosts", "dsh", "index.mjs"), "utf8");
   assert.ok(host.includes('const drafts = listPages(store, { project, status: "draft", limit: 20 });'), "状态接口要取草稿列表，不能只取 1 条计数");
   assert.ok(host.includes("draft: page.draft === true") && host.includes("hasDraft: page.hasDraft === true"), "页面行要带草稿标记");

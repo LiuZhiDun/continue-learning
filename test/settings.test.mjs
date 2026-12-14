@@ -79,7 +79,7 @@ test("项目列表按最近活动倒序", async () => {
   assert.equal(projects[1].project, "p-old");
 });
 
-test("知识库目录允许绝对路径与分隔符（D51）", async () => {
+test("知识库目录允许绝对路径与分隔符（BUG-51）", async () => {
   const { store } = await tempStore();
   const os = await import("node:os");
   const fs = await import("node:fs");
@@ -92,7 +92,7 @@ test("知识库目录允许绝对路径与分隔符（D51）", async () => {
   assert.equal(store.config.project.artifactsDir, "E:\\projects\\AgentKnowledgesTestCL\\my-learning");
   setConfigValue(store, { key: "project.artifactsDir", value: "" });
   assert.equal(store.config.project.artifactsDir, null);
-  // D79：相对路径会落到进程 cwd，必须拒绝（面板与工具同一口径）。
+  // BUG-79：相对路径会落到进程 cwd，必须拒绝（面板与工具同一口径）。
   assert.throws(
     () => setConfigValue(store, { key: "project.artifactsDir", value: "relative/dir" }),
     (error) => error?.code === "E_VALIDATE",
@@ -100,7 +100,7 @@ test("知识库目录允许绝对路径与分隔符（D51）", async () => {
   assert.equal(store.config.project.artifactsDir, null);
 });
 
-test("知识库目录拒绝 .. 穿越段（D51）", async () => {
+test("知识库目录拒绝 .. 穿越段（BUG-51）", async () => {
   const { store } = await tempStore();
   assert.throws(() => setConfigValue(store, { key: "project.artifactsDir", value: "../outside" }), /\.\./);
   assert.throws(() => setConfigValue(store, { key: "project.artifactsDir", value: "a/../b" }), /\.\./);
@@ -120,7 +120,7 @@ test("知识库目录：不存在则创建，同名文件则拒绝", async () =>
   assert.throws(() => setConfigValue(store, { key: "project.artifactsDir", value: blocker }), /不是文件夹/);
 });
 
-test("旧键 pages.exportDir 迁移到 project.artifactsDir（D80）", async () => {
+test("旧键 pages.exportDir 迁移到 project.artifactsDir（BUG-80）", async () => {
   const fs = await import("node:fs");
   const os = await import("node:os");
   const pathMod = await import("node:path");

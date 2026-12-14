@@ -7,7 +7,7 @@ import path from "node:path";
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const read = (rel) => readFileSync(path.join(ROOT, rel), "utf8");
 
-test("正文渲染交给官方 MarkdownText，插件不自带渲染库（D28）", () => {
+test("正文渲染交给官方 MarkdownText，插件不自带渲染库（BUG-28）", () => {
   const pkg = JSON.parse(read("package.json"));
   assert.ok(!existsSync(path.join(ROOT, "assets")), "不应再随包 assets/");
   assert.ok(!pkg.files.includes("assets/"), "npm 包不应带 assets/");
@@ -28,13 +28,13 @@ test("正文渲染交给官方 MarkdownText，插件不自带渲染库（D28）"
   assert.ok(!host.includes("vendorInfoHandler"), "宿主不应再有 vendor-info 处理器");
 });
 
-test("知识页图示用图片表达，协议里不鼓励 mermaid 代码块（D28）", () => {
+test("知识页图示用图片表达，协议里不鼓励 mermaid 代码块（BUG-28）", () => {
   const host = read("src/hosts/dsh/index.mjs");
   assert.match(host, /图示用工作区里的 SVG\/PNG 图片/);
   assert.ok(!/```mermaid.*面板/.test(host.split("PROMPT_TEXT")[1] ?? ""), "协议不应要求面板渲染 mermaid");
 });
 
-test("页内图片要走宿主 /api/file 的绝对地址，否则官方 MarkdownText 会整张丢弃（D85）", () => {
+test("页内图片要走宿主 /api/file 的绝对地址，否则官方 MarkdownText 会整张丢弃（BUG-85）", () => {
   const client = read("client.js");
   const match = /function assetUrl\(cwd, src\) \{[\s\S]*?\n {4}\}/.exec(client);
   assert.ok(match, "应保留 assetUrl 入口");

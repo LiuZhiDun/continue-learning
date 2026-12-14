@@ -467,7 +467,7 @@ window.__ModuleLoader__.load({
   // 尺寸/间距对齐 DSH 自己的「设计台」胶囊：24 高、6 圆角、无边框；
   // 关闭态只有灰字，开启态才有一层极淡的底，不用粗体，避免比宿主控件更抢眼。
   const SEAT_CSS = `
-      /* overlay 槽位默认 pointer-events: none，座位必须显式接管鼠标，否则点了会穿透到输入框（D58）。 */
+      /* overlay 槽位默认 pointer-events: none，座位必须显式接管鼠标，否则点了会穿透到输入框（BUG-58）。 */
       .cl-composer-toggle { pointer-events: auto; display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 6px; border-radius: 6px; border: 0; background: transparent; color: #7f848e; font-size: 12px; font-weight: 500; line-height: 1; cursor: pointer; transition: background .15s, color .15s; }
       .cl-composer-toggle:hover { color: #b7bcc8; background: rgba(255,255,255,.05); }
       .cl-toggle-ico { display: inline-flex; align-items: center; justify-content: center; width: 13px; height: 13px; flex: none; opacity: .8; }
@@ -1055,7 +1055,7 @@ window.__ModuleLoader__.load({
       );
     }
 
-    // 项目来源提示：会话绑定 / 跟随会话所属工作区 / 跟随当前目录，只有这一处文案（D65）。
+    // 项目来源提示：会话绑定 / 跟随会话所属工作区 / 跟随当前目录，只有这一处文案（BUG-65）。
     function FollowingHint({ following, size = 11 }) {
       const text = following === "session"
         ? t("跟随会话")
@@ -3003,7 +3003,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
       const [busy, setBusy] = useState(false);
       const cwdRef = useRef(null);
       const sidRef = useRef(null);
-      // 状态接口回传的判定结果（D35）：开关点下去就作用在这个目录上，不再自己推导。
+      // 状态接口回传的判定结果（BUG-35）：开关点下去就作用在这个目录上，不再自己推导。
       const dirRef = useRef(null);
       useEffect(() => {
         // 会话快照可能晚于按钮挂载：最多重试 10 次（约 4 秒），拿到 cwd/sessionId 为止。

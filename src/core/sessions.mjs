@@ -158,7 +158,7 @@ export class Sessions {
   } = {}) {
     const session = this.get(sessionId);
     if (session.state !== "active") fail(ERROR_CODES.STATE, "会话已结束");
-    // cardId 可省略：默认本轮当前出题卡（D67）；显式传入时必须是当前卡。
+    // cardId 可省略：默认本轮当前出题卡（BUG-67）；显式传入时必须是当前卡。
     const targetCardId = cardId ?? session.served?.id;
     if (!targetCardId) fail(ERROR_CODES.VALIDATE, "cardId 必填（或先调用 cl_next_card 出题）");
     if (session.served?.id !== targetCardId) {

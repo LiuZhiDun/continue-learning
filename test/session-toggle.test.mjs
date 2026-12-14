@@ -46,7 +46,7 @@ test("缺少会话 id 时不静默成功", () => {
   assert.equal(getSessionToggle(""), undefined);
 });
 
-test("宿主：无 cwd 时按会话记开关，解析到目录后落地（D56 源码守卫）", () => {
+test("宿主：无 cwd 时按会话记开关，解析到目录后落地（BUG-56 源码守卫）", () => {
   const src = fs.readFileSync(new URL("../src/hosts/dsh/index.mjs", import.meta.url), "utf8");
   assert.match(src, /getSessionToggle\(body\.sessionId\)/, "状态路由应读会话开关");
   assert.match(src, /setSessionToggle\(body\.sessionId, enabled\)/, "toggle 无 cwd 时应写会话开关");
@@ -55,7 +55,7 @@ test("宿主：无 cwd 时按会话记开关，解析到目录后落地（D56 �
   assert.doesNotMatch(src, /toggle-missing-cwd[\s\S]{0,400}?缺少工作区目录（cwd），无法启用或关闭持续学习/, "不再用「缺少 cwd」直接拒绝");
 });
 
-test("宿主：开关驱动工具与协议段增删（D57 源码守卫）", () => {
+test("宿主：开关驱动工具与协议段增删（BUG-57 源码守卫）", () => {
   const src = fs.readFileSync(new URL("../src/hosts/dsh/index.mjs", import.meta.url), "utf8");
   assert.match(src, /function anyWorkspaceEnabled\(/, "应能判定是否有任一工作区开启");
   assert.match(src, /function syncRuntimeGate\(service\)/, "应有统一的 gate 同步入口");

@@ -66,7 +66,7 @@ test("检索、快照与 trace 已接入状态接口（v0.5.0）", () => {
   assert.ok(source.includes("await service.ready(exec)"), "trace 用例走工具同一条 ready 解析");
 });
 
-test("知识页有草稿时能切到草稿预览（D11）", () => {
+test("知识页有草稿时能切到草稿预览（BUG-11）", () => {
   const src = fs.readFileSync(new URL("../client.js", import.meta.url), "utf8");
   assert.ok(src.includes('"草稿（新）"'), "client 缺少草稿视图切换");
   assert.ok(src.includes('view }'), "page-detail 请求没有带上 view");
@@ -74,7 +74,7 @@ test("知识页有草稿时能切到草稿预览（D11）", () => {
   assert.ok(host.includes('body?.view === "draft"'), "page-detail 没有 view=draft 分支");
 });
 
-test("预填提示词的按钮统一走一个入口（D52/D53）", () => {
+test("预填提示词的按钮统一走一个入口（BUG-52/BUG-53）", () => {
   const src = fs.readFileSync(new URL("../client.js", import.meta.url), "utf8");
   assert.ok(src.includes("const prefillComposer = (text) =>"), "缺少 composer 预填函数");
   // 官方通道优先：inputActions.insertText → setDraft → contenteditable 兜底
@@ -121,7 +121,7 @@ test("会话 cwd 缺失时按工作区登记反查（重启后按钮失效回归
   assert.match(src, /resolved\.cwd = dir/, "反查到的目录要写回 cwd");
 });
 
-test("用 onFill 的组件必须真正接到 onFill（D53 回归）", () => {
+test("用 onFill 的组件必须真正接到 onFill（BUG-53 回归）", () => {
   const src = fs.readFileSync(new URL("../client.js", import.meta.url), "utf8");
   const users = ["ScreenToday", "ScreenReview", "ScreenFinish", "ScreenIdeas"];
   for (const name of users) {
@@ -134,7 +134,7 @@ test("用 onFill 的组件必须真正接到 onFill（D53 回归）", () => {
   }
 });
 
-test("面板正文走官方 MarkdownText，不再自带渲染器（D28）", () => {
+test("面板正文走官方 MarkdownText，不再自带渲染器（BUG-28）", () => {
   const src = fs.readFileSync(new URL("../client.js", import.meta.url), "utf8");
   assert.ok(src.includes('require("@deepseek-ai/dsh-client-ui-primitives")'), "面板应 require 官方 primitives");
   assert.ok(src.includes("MarkdownPrimitives.MarkdownText") || src.includes("MarkdownPrimitives && MarkdownPrimitives.MarkdownText"), "应使用官方 MarkdownText 渲染正文");
@@ -163,14 +163,14 @@ test("出题卡片把短复习标记渲染出来", () => {
   assert.ok(source.includes("这是刚才那张的短复习"), "renderCard 丢了 shortReview 标记");
 });
 
-test("页面详情等路由在会话 cwd 缺失时按 sessionId 反查（D17）", async () => {
+test("页面详情等路由在会话 cwd 缺失时按 sessionId 反查（BUG-17）", async () => {
   const src = await fs.promises.readFile(sourcePath, "utf8");
   assert.match(src, /const resolveBodyEntry = async \(body, init = true\)/);
   assert.match(src, /const entry = await resolveBodyEntry\(body, false\);/); // 页面详情
   assert.doesNotMatch(src, /缺少工作区目录或页面 slug/);
 });
 
-test("会话视图占满时收起输入框座位（D20）", () => {
+test("会话视图占满时收起输入框座位（BUG-20）", () => {
   const src = fs.readFileSync(path.join(here, "..", "client.js"), "utf8");
   assert.match(src, /body\[data-cl-view="1"\] \[data-composer-seat\] \{ display: none !important; \}/);
   assert.match(src, /body\[data-cl-view="1"\] \[data-cl-hide-composer\] \{ display: none !important; \}/);
@@ -178,13 +178,13 @@ test("会话视图占满时收起输入框座位（D20）", () => {
   assert.match(src, /variant: "view"/);
 });
 
-test("面板脚本用到 postJson 时必须有定义（D19）", () => {
+test("面板脚本用到 postJson 时必须有定义（BUG-19）", () => {
   const src = fs.readFileSync(path.join(here, "..", "client.js"), "utf8");
   if (!src.includes("postJson(")) return;
   assert.match(src, /const postJson = async \(url, body\) => \{/);
 });
 
-test("工作台视图先声明 state 再使用（D41）", () => {
+test("工作台视图先声明 state 再使用（BUG-41）", () => {
   const src = fs.readFileSync(path.join(here, "..", "client.js"), "utf8");
   const wb = src.indexOf("function Workbench(");
   const decl = src.indexOf("const data = state.data;", wb);
@@ -202,7 +202,7 @@ test("工作区设置可在面板内直接修改（settings-set 路由 + 数字�
   assert.match(host, /setConfigValue\(entry\.store, \{ key/);
 });
 
-test("知识库目录可在面板里显式配置，且不再显示「默认项目」（D49）", () => {
+test("知识库目录可在面板里显式配置，且不再显示「默认项目」（BUG-49）", () => {
   const src = fs.readFileSync(new URL("../client.js", import.meta.url), "utf8");
   assert.match(src, /save\("project\.artifactsDir"/);
   assert.match(src, /lbl\(t\("知识库目录"\)/);
@@ -210,7 +210,7 @@ test("知识库目录可在面板里显式配置，且不再显示「默认项�
   assert.match(source, /artifactsDir: store\.config\.project\?\.artifactsDir/);
 });
 
-test("pages.syncFiles 等带点配置键写进嵌套对象（D50）", () => {
+test("pages.syncFiles 等带点配置键写进嵌套对象（BUG-50）", () => {
   const core = fs.readFileSync(path.join(here, "..", "src", "core", "config.mjs"), "utf8");
   assert.match(core, /key\.includes\("\."\)/);
   assert.match(core, /next\[head\] = \{ \.\.\.\(next\[head\] \?\? \{\}\)/);
@@ -223,7 +223,7 @@ test("工具错误统一补「为什么/怎么办」提示表", () => {
   }
 });
 
-test("面板只读：编辑/保存/发布/导入端点都已移除（D21/D24）", () => {
+test("面板只读：编辑/保存/发布/导入端点都已移除（BUG-21/BUG-24）", () => {
   const client = fs.readFileSync(path.join(here, "..", "client.js"), "utf8");
   for (const key of ["page-save", "page-publish", "page-import"]) {
     assert.ok(!client.includes(key), `面板不应再调用 ${key}`);
@@ -234,7 +234,7 @@ test("面板只读：编辑/保存/发布/导入端点都已移除（D21/D24）"
   assert.ok(!client.includes("全屏编辑"), "编辑入口应已移除");
 });
 
-test("工作区开关在客户端拿不到 cwd 时按会话反查（D25/D35）", () => {
+test("工作区开关在客户端拿不到 cwd 时按会话反查（BUG-25/BUG-35）", () => {
   const client = fs.readFileSync(path.join(here, "..", "client.js"), "utf8");
   const src = fs.readFileSync(path.join(here, "..", "src", "hosts", "dsh", "index.mjs"), "utf8");
   assert.match(client, /JSON\.stringify\(\{ cwd, sessionId: sessionId \?\? null, enabled: next \}\)/, "开关请求应带 sessionId 兜底");
@@ -242,7 +242,7 @@ test("工作区开关在客户端拿不到 cwd 时按会话反查（D25/D35）",
   assert.match(src, /const context = await resolveContext\(body, \{ init: false, allowActivityFallback: true \}\)/, "宿主 toggle 应走唯一的 resolveContext");
 });
 
-test("状态目录当 cwd 上传时还原成工作区，且会话绑定优先于 cwd（D33/D35）", () => {
+test("状态目录当 cwd 上传时还原成工作区，且会话绑定优先于 cwd（BUG-33/BUG-35）", () => {
   const src = fs.readFileSync(path.join(here, "..", "src", "hosts", "dsh", "index.mjs"), "utf8");
   const core = fs.readFileSync(path.join(here, "..", "src", "core", "workspace-resolve.mjs"), "utf8");
   assert.match(core, /export function normalizeWorkspaceCwd/, "单一判定里应把 …/.continue-learning 还原成工作区根");
@@ -251,21 +251,21 @@ test("状态目录当 cwd 上传时还原成工作区，且会话绑定优先于
   assert.match(src, /workspace: workspaceView/, "状态接口应回传判定结果，供客户端统一读取");
 });
 
-test("关闭工作区后面板回到默认布局（D34）", () => {
+test("关闭工作区后面板回到默认布局（BUG-34）", () => {
   const src = fs.readFileSync(path.join(here, "..", "src", "hosts", "dsh", "index.mjs"), "utf8");
   const client = fs.readFileSync(path.join(here, "..", "client.js"), "utf8");
   assert.match(src, /target\.reason === "closed"/, "关闭时不应把工作区当成启用");
   assert.ok(client.includes("const fullView = variant === \"view\";"), "会话视图应始终铺满（A02）");
 });
 
-test("今天已完成同时兼容 buildToday.reviewedToday 与 reviewStatus.todayDone（D76）", () => {
+test("今天已完成同时兼容 buildToday.reviewedToday 与 reviewStatus.todayDone（BUG-76）", () => {
   assert.ok(
     source.includes("今天已完成 ${value.todayDone ?? value.reviewedToday ?? 0} 张"),
     "cl_today / cl_review_queue 的「今天已完成」必须两个字段都能读",
   );
 });
 
-test("面板不再自行加载 vendor 渲染库（D28）", () => {
+test("面板不再自行加载 vendor 渲染库（BUG-28）", () => {
   const client = fs.readFileSync(new URL("../client.js", import.meta.url), "utf8");
   assert.ok(!client.includes("vendor-info"), "不应再探测 vendor-info");
   assert.ok(!client.includes("/api/continue-learning/vendor") && !client.includes("/api/continue-learning/vendor/"), "不应再请求 vendor 路由");
@@ -273,25 +273,25 @@ test("面板不再自行加载 vendor 渲染库（D28）", () => {
   assert.ok(!source.includes("/api/continue-learning/vendor"), "宿主应删除 vendor 路由");
 });
 
-test("pending 开关落地后立刻按新状态取数据（D60）", () => {
+test("pending 开关落地后立刻按新状态取数据（BUG-60）", () => {
   const src = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "src", "hosts", "dsh", "index.mjs"), "utf8");
   assert.match(src, /let context = await resolveContext/);
   assert.match(src, /context = await resolveContext\(body, \{ init: pending === true/);
 });
 
-test("会话 cwd 缺失时先读 scope.jsonl 反查工作区（D59）", () => {
+test("会话 cwd 缺失时先读 scope.jsonl 反查工作区（BUG-59）", () => {
   const src = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "src", "hosts", "dsh", "index.mjs"), "utf8");
   assert.match(src, /const readScopeFile = async \(dir\) =>/);
   assert.match(src, /scope\.jsonl/);
   assert.match(src, /row\?\.type === "scope_bound"/);
 });
 
-test("输入框座位在 overlay 槽位里可点（D58）", () => {
+test("输入框座位在 overlay 槽位里可点（BUG-58）", () => {
   const src = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "client.js"), "utf8");
   assert.match(src, /\.cl-composer-toggle \{[^}]*pointer-events: auto/);
 });
 
-test("座位按钮样式只注入一次，不随面板卸载消失（D40）", () => {
+test("座位按钮样式只注入一次，不随面板卸载消失（BUG-40）", () => {
   const src = fs.readFileSync(path.join(here, "..", "client.js"), "utf8");
   assert.match(src, /const SEAT_CSS = `/);
   assert.match(src, /ensureSeatStyle\(\)/);
@@ -299,7 +299,7 @@ test("座位按钮样式只注入一次，不随面板卸载消失（D40）", ()
   assert.match(src, /document\.head\.appendChild\(el\)/);
 });
 
-test("知识页面板只读且侧栏可收起（D22）", () => {
+test("知识页面板只读且侧栏可收起（BUG-22）", () => {
   const client = fs.readFileSync(path.join(here, "..", "client.js"), "utf8");
   assert.match(client, /localStorage\.setItem\("cl-nav"/, "侧栏开合状态没有持久化");
   // 导出只写知识库目录并提示绝对路径，不走浏览器下载（用户要求 2026-12-13）。
@@ -313,7 +313,7 @@ test("知识页面板只读且侧栏可收起（D22）", () => {
   assert.doesNotMatch(client, /\.cl-page-editor \{/, "面板内编辑样式应已移除");
 });
 
-test("图谱卡片围栏完整、提醒没截止时不显示问号（D43/D44）", () => {
+test("图谱卡片围栏完整、提醒没截止时不显示问号（BUG-43/BUG-44）", () => {
   assert.match(source, /const fence = "```";/);
   assert.match(source, /未设截止/);
   assert.ok(!/还剩 \$\{value\.goal\.daysLeft \?\? "\?"\} 天/.test(source));
@@ -329,27 +329,27 @@ test("学习主旨：设置支持 diagnosis，今日屏有主旨在（动态可�
   assert.match(client, /学习主旨[\s\S]{0,400}PHASE_LABEL/, "主旨卡展示起点");
 });
 
-test("有会话 id 时不猜项目（D63：不跨工作区兜底）", () => {
+test("有会话 id 时不猜项目（BUG-63：不跨工作区兜底）", () => {
   const src = fs.readFileSync(sourcePath, "utf8");
   assert.match(src, /const hasSession = typeof body\?\.sessionId === "string"/);
   assert.match(src, /if \(!project && !hasSession\) \{\s*\n\s*\/\/ UI 拿不到会话 id/);
 });
 
-test("跟随会话=跟随会话所属工作区（D63 收敛）", () => {
+test("跟随会话=跟随会话所属工作区（BUG-63 收敛）", () => {
   const src = fs.readFileSync(sourcePath, "utf8");
   assert.match(src, /const workspaceBase = workspaceView\?\.dir/);
   assert.match(src, /boundInWorkspace \?\? workspaceBase \?\? cwdBase/);
   assert.match(src, /workspaceBase \? "workspace" : "default"/);
 });
 
-test("会话绑定不跨工作区：绑定名必须等于工作区名或以「工作区/」开头（D64）", () => {
+test("会话绑定不跨工作区：绑定名必须等于工作区名或以「工作区/」开头（BUG-64）", () => {
   const src = fs.readFileSync(sourcePath, "utf8");
   assert.match(src, /const boundInWorkspace = bound && workspaceBase/);
   assert.match(src, /boundInWorkspace \? "session"/);
   assert.match(src, /event: "scope-ignored"/);
 });
 
-test("项目来源提示只有一处文案（D65）：宽/窄布局都走 FollowingHint", () => {
+test("项目来源提示只有一处文案（BUG-65）：宽/窄布局都走 FollowingHint", () => {
   const src = fs.readFileSync(path.join(here, "..", "client.js"), "utf8");
   assert.match(src, /function FollowingHint\(/);
   assert.match(src, /h\(FollowingHint, \{ following, size: 11 \}\)/);
@@ -357,7 +357,7 @@ test("项目来源提示只有一处文案（D65）：宽/窄布局都走 Follow
   assert.equal(src.includes('following === "cwd" ?'), false);
 });
 
-test("D72 状态接口用 getCard 取卡（避免方法不存在导致面板 500）", async () => {
+test("BUG-72 状态接口用 getCard 取卡（避免方法不存在导致面板 500）", async () => {
   const fs = await import("node:fs/promises");
   const source = await fs.readFile(new URL("../src/hosts/dsh/index.mjs", import.meta.url), "utf8");
   assert.doesNotMatch(source, /store\.card\(/, "Store 没有 card() 方法，用 getCard()");
@@ -371,7 +371,7 @@ test("UI：今日/待复习列表不再写死 5 张上限", async () => {
 });
 
 
-test("能力一览每一项都能放进输入框（D77）", () => {
+test("能力一览每一项都能放进输入框（BUG-77）", () => {
   const client = fs.readFileSync(new URL("../client.js", import.meta.url), "utf8");
   const block = client.slice(client.indexOf("const CAP_ITEMS"), client.indexOf("// 每屏底部的"));
   assert.ok(block.length > 200, "没找到能力清单定义");
@@ -383,7 +383,7 @@ test("能力一览每一项都能放进输入框（D77）", () => {
   }
 });
 
-test("每屏都有「还能做什么」提示行（D78）", () => {
+test("每屏都有「还能做什么」提示行（BUG-78）", () => {
   const client = fs.readFileSync(new URL("../client.js", import.meta.url), "utf8");
   const block = client.slice(client.indexOf("const SCREEN_HINTS"), client.indexOf("function ScreenStart"));
   for (const key of ["today", "review", "pages", "ideas", "errors", "trends", "finish", "settings"]) {
@@ -410,7 +410,7 @@ test("默认首屏是「启动」（A09）", () => {
   assert.ok(startAt !== -1 && todayAt !== -1 && startAt < todayAt, "导航第一项应为「启动」");
 });
 
-test("面板可感知项：状态带版本与更新时间、待复习可切排序、知识页反链、收尾可复制（D74 续）", () => {
+test("面板可感知项：状态带版本与更新时间、待复习可切排序、知识页反链、收尾可复制（BUG-74 续）", () => {
   const client = fs.readFileSync(new URL("../client.js", import.meta.url), "utf8");
   const host = fs.readFileSync(new URL("../src/hosts/dsh/index.mjs", import.meta.url), "utf8");
   assert.ok(host.includes("meta: {") && host.includes("version:"), "状态接口缺少版本号");
@@ -429,7 +429,7 @@ test("判分审计与来源徽标：criteriaHit 通道 + 面板徽标（P0）", 
   assert.ok(client.includes('t("判据 {0}/{1}"'), "今日已过缺少判据覆盖显示");
 });
 
-test("状态接口不调用不存在的 store 方法（D84 回归）", () => {
+test("状态接口不调用不存在的 store 方法（BUG-84 回归）", () => {
   const host = fs.readFileSync(new URL("../src/hosts/dsh/index.mjs", import.meta.url), "utf8");
   assert.doesNotMatch(host, /store\.listReviews\(/, "store 没有 listReviews，应该用 store.reviews");
   assert.match(host, /Array\.isArray\(store\.reviews\)/, "updatedAt 应从 store.reviews 取最后一条");
@@ -452,7 +452,7 @@ test("界面把判据、来源原文、健康明细、工具分布、会话状�
   assert.ok(src.includes('role: "switch"') && src.includes(".cl-switch"), "设置开关要换成 switch 控件");
   assert.ok(src.includes('t("今天串起来的")'), "收尾页要列今天串起来的卡");
 });
-test("D97 回归：cl_page_upsert 的 sources 要声明 kind/ref/title/hash 属性（否则宿主校验拒绝所有来源）", () => {
+test("BUG-97 回归：cl_page_upsert 的 sources 要声明 kind/ref/title/hash 属性（否则宿主校验拒绝所有来源）", () => {
   const host = fs.readFileSync(sourcePath, "utf8");
   const start = host.indexOf('name: "cl_page_upsert"');
   const end = host.indexOf('name: "cl_page_get"', start);

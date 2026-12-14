@@ -101,7 +101,7 @@ export function draftPage(store, input) {
   const id = input.id ?? crypto.randomUUID();
   const previous =
     published.get(id) ?? store.draftPages.get(id) ?? store.rejectedPages.get(id) ?? null;
-  // 修订已有页面时省略 project 表示「沿用原项目」，不能冲成 null（D46）。
+  // 修订已有页面时省略 project 表示「沿用原项目」，不能冲成 null（BUG-46）。
   const project = input.project !== undefined ? input.project : previous?.project ?? null;
   if (project !== null && typeof project !== "string") fail(ERROR_CODES.VALIDATE, "project 必须是字符串或 null");
   if (input.id && !previous && !published.has(id)) {
@@ -124,7 +124,7 @@ export function draftPage(store, input) {
     cardIds: Array.isArray(input.cardIds) ? input.cardIds : previous?.cardIds ?? [],
     sources: Array.isArray(input.sources) ? input.sources : previous?.sources ?? [],
     status: "draft",
-    // 草稿每写一次就递增修订号：没发布过的页原本一直停在 1（D4）。
+    // 草稿每写一次就递增修订号：没发布过的页原本一直停在 1（BUG-4）。
     revision: (previous?.revision ?? 0) + 1,
     createdAt: previous?.createdAt ?? now,
     updatedAt: now,
@@ -171,7 +171,7 @@ export function pageRevisions(store, pageId, limit = 5) {
       // 跳过坏行
     }
   }
-  // 面板按「最近的版本在前」展示（D82）：升序会让最新一版沉到列表底部。
+  // 面板按「最近的版本在前」展示（BUG-82）：升序会让最新一版沉到列表底部。
   rows.sort((a, b) => (Number(b.revision) || 0) - (Number(a.revision) || 0) || String(b.at ?? "").localeCompare(String(a.at ?? "")));
   return rows.slice(0, Math.max(1, Math.min(50, limit)));
 }
@@ -365,7 +365,7 @@ const LOCAL_IMAGE = /!\[([^\]]*)\]\(\s*(<[^>\n]*>|[^)\s]+)(\s+"[^"\n]*")?\s*\)/g
 
 /**
  * 把正文里的本地图片“落地”到输出目录：相对路径按工作区根解析，命中的文件
- * 复制到与 md 同目录并改写为同目录文件名，远程/内联地址原样保留（D86）。
+ * 复制到与 md 同目录并改写为同目录文件名，远程/内联地址原样保留（BUG-86）。
  * 这样面板（按工作区 cwd 解析）和导出文件（按 md 相对解析）都能显示同一张图。
  */
 export function localizePageImages(markdown, { root, targetDir } = {}) {
@@ -446,7 +446,7 @@ export function pageMarkdown(page) {
   return lines.join("\n");
 }
 
-/** 面板/单页导出：写进目标目录，并把正文里的本地图片一起落地（D86；与投影统一走知识库目录桶）。 */
+/** 面板/单页导出：写进目标目录，并把正文里的本地图片一起落地（BUG-86；与投影统一走知识库目录桶）。 */
 export function writePageExport(store, page, dirPath) {
   fs.mkdirSync(dirPath, { recursive: true, mode: 0o700 });
   const base = String(page.slug || page.id.slice(0, 8)).replace(/[^a-z0-9-_.]/gi, "-");
@@ -707,7 +707,7 @@ export function exportPages(store, { dir, project, split = true, merge = false }
       "",
     ].join("\n");
     fs.writeFileSync(path.join(target, "log.md"), log, { mode: 0o600 });
-    // D1：卡片证据导出成 OKF 可读的信任字段（sources / verified）。
+    // BUG-1：卡片证据导出成 OKF 可读的信任字段（sources / verified）。
     const cardDir = path.join(target, "cards");
     fs.mkdirSync(cardDir, { recursive: true, mode: 0o700 });
     for (const card of store.cards?.values?.() ?? []) {
@@ -723,7 +723,7 @@ export function exportPages(store, { dir, project, split = true, merge = false }
   };
 }
 
-/** 卡片导出：frontmatter 带 sources/verified，正文带判据与证据引文（D1）。 */
+/** 卡片导出：frontmatter 带 sources/verified，正文带判据与证据引文（BUG-1）。 */
 function cardExportMarkdown(card) {
   const source = card.source ?? null;
   const sources = [source?.ref ?? source?.url].filter(Boolean);

@@ -11,7 +11,7 @@ function tempDir(files) {
   return dir;
 }
 
-test("同一行只产出一张卡：:: 行不再同时作为原文与拆分候选（D5）", () => {
+test("同一行只产出一张卡：:: 行不再同时作为原文与拆分候选（BUG-5）", () => {
   const dir = tempDir({ "a.md": "#flashcard\n问：RAG 是什么::检索增强生成\n" });
   const { candidates } = parseObsidianFlashcards({ dir });
   assert.equal(candidates.length, 1);

@@ -51,7 +51,7 @@ test("buildToday：预算与目标倒计时", async () => {
   store.config.goals = { title: "Agent 入门", target: "2026-12-20", weeklyMinutes: 140, graceDays: 1, outcome: "能讲清四个组件" };
   const today = buildToday(store, { now: NOW, project: null });
   assert.equal(today.budgetMinutes, 20);
-  // 统一口径（D91）：目标日 00:00 起算，2026-12-20 - 2026-12-10T10:00 = 9.4 天，向上取整 10。
+  // 统一口径（BUG-91）：目标日 00:00 起算，2026-12-20 - 2026-12-10T10:00 = 9.4 天，向上取整 10。
   assert.equal(today.goal.daysLeft, 10);
   assert.equal(today.goal.outcome, "能讲清四个组件");
   assert.equal(today.streak.graceDays, 1);

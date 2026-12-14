@@ -8,16 +8,16 @@
 ## [Unreleased]
 
 ### 修复
-- 右侧栏打开、会话视图落在 mid 宽度（760–1040px）时，收起侧栏只隐藏导航、宽度仍占 198px（D88）；补 `.cl-rail.cl-rail-mini` 同权重后置规则，收起后真正变 38px。
-- 启动屏「能力一览」副标题写死「40 个工具」，实际注册 42 个（D89）；改为 `TOOL_COUNT` 常量并加回归守护，避免再漂移。
-- 目标剩余天数两处口径不一致（D91）：`cl_today` 按目标日 23:59:59 算、`cl_goal`/面板按 00:00 算，同一天会差 1 天；抽 `src/core/goal-days.mjs` 单一实现，today/stage/status 三处同源（目标日 00:00 起算、向上取整、不 <0）。
-- 面板「学习路径」卡在新建路径（0/N、没有进行中单元）时一个「开始」按钮都没有，无法从面板启动单元（D92）；改为每个未完成单元都显示「开始」。
-- 面板 kicker（小标题行）左右两段文字粘连成一句，例如「周一0.5.0」「近 7 天复习 0 次」「5先自己答」（D93）；`.cl-kicker` 补 flex/两端对齐/最小间距。
-- 设置页修改数字或开关后配置已保存，但界面没有任何成功提示（D94）；保存成功先弹「已保存」再刷新。
-- 知识库屏只显示草稿数量、看不到也点不开待审草稿（D98）；页列表改为已发布与草稿混排，草稿置灰标「待审」，点击直接打开草稿预览。
-- 同一张卡连续重出达上限时提示「本轮结束：按跳过处理」，但会话其实未结束、还能继续出题（D95）；改为按跳过处理并直接继续下一张。
-- 待复习屏「今天该过」把新卡额度也算进去（显示 3，今天屏 / cl_today 的「该复习」是 1）（D96）；改为只算该复习的卡（queue.due.total）。
-- `cl_page_upsert` 的 `sources` 参数先前无法传任何字段（宿主校验报 `is not a declared property`）（D97）；补齐 `kind/ref/title/hash` schema 声明。
+- 右侧栏打开、会话视图落在 mid 宽度（760–1040px）时，收起侧栏只隐藏导航、宽度仍占 198px（BUG-88）；补 `.cl-rail.cl-rail-mini` 同权重后置规则，收起后真正变 38px。
+- 启动屏「能力一览」副标题写死「40 个工具」，实际注册 42 个（BUG-89）；改为 `TOOL_COUNT` 常量并加回归守护，避免再漂移。
+- 目标剩余天数两处口径不一致（BUG-91）：`cl_today` 按目标日 23:59:59 算、`cl_goal`/面板按 00:00 算，同一天会差 1 天；抽 `src/core/goal-days.mjs` 单一实现，today/stage/status 三处同源（目标日 00:00 起算、向上取整、不 <0）。
+- 面板「学习路径」卡在新建路径（0/N、没有进行中单元）时一个「开始」按钮都没有，无法从面板启动单元（BUG-92）；改为每个未完成单元都显示「开始」。
+- 面板 kicker（小标题行）左右两段文字粘连成一句，例如「周一0.5.0」「近 7 天复习 0 次」「5先自己答」（BUG-93）；`.cl-kicker` 补 flex/两端对齐/最小间距。
+- 设置页修改数字或开关后配置已保存，但界面没有任何成功提示（BUG-94）；保存成功先弹「已保存」再刷新。
+- 知识库屏只显示草稿数量、看不到也点不开待审草稿（BUG-98）；页列表改为已发布与草稿混排，草稿置灰标「待审」，点击直接打开草稿预览。
+- 同一张卡连续重出达上限时提示「本轮结束：按跳过处理」，但会话其实未结束、还能继续出题（BUG-95）；改为按跳过处理并直接继续下一张。
+- 待复习屏「今天该过」把新卡额度也算进去（显示 3，今天屏 / cl_today 的「该复习」是 1）（BUG-96）；改为只算该复习的卡（queue.due.total）。
+- `cl_page_upsert` 的 `sources` 参数先前无法传任何字段（宿主校验报 `is not a declared property`）（BUG-97）；补齐 `kind/ref/title/hash` schema 声明。
 
 ## [0.5.0] - 2026-12-14
 
@@ -30,15 +30,15 @@
 
 ### Fixed
 
-- 导出与知识库投影里的本地图片会连同文件一起落地：相对路径按工作区根解析，图片复制到 md 同目录、链接改写为同目录文件名，Typora/Obsidian 打开即可见（D86）。
-- `cl_page_export` 省略 `dir` 时改落设置里的知识库目录（优先 `project.artifactsDir`），不再落到工作区根目录（D87）。
-- 知识页里的工作区图片不显示：`assetUrl` 之前返回根相对地址（`/api/continue-learning/asset?...`），官方 `MarkdownText` 只接受 http(s)/data/blob/dsh-app 绝对来源，整张图被丢弃只剩 alt（D85）。现在按页面 origin 生成绝对 URL。
-- 面板状态接口不再调用不存在的 `store.listReviews`，修复「出了点问题（E_INTERNAL）」白屏提示（D84）。
+- 导出与知识库投影里的本地图片会连同文件一起落地：相对路径按工作区根解析，图片复制到 md 同目录、链接改写为同目录文件名，Typora/Obsidian 打开即可见（BUG-86）。
+- `cl_page_export` 省略 `dir` 时改落设置里的知识库目录（优先 `project.artifactsDir`），不再落到工作区根目录（BUG-87）。
+- 知识页里的工作区图片不显示：`assetUrl` 之前返回根相对地址（`/api/continue-learning/asset?...`），官方 `MarkdownText` 只接受 http(s)/data/blob/dsh-app 绝对来源，整张图被丢弃只剩 alt（BUG-85）。现在按页面 origin 生成绝对 URL。
+- 面板状态接口不再调用不存在的 `store.listReviews`，修复「出了点问题（E_INTERNAL）」白屏提示（BUG-84）。
 
 - 知识库目录保存时校验并创建：路径必须是绝对路径，不存在则自动创建，同名文件会被拒绝并给出可操作提示。
 - 错题视图的标签分组不再把 `project/` 项目标签当成错因（与周报弱项口径一致）。
-- 本地来源（note/loose/node 等）不再被误判成「外部来源缺证据」：可靠性分档补 `local`，只有 web/skill/preset 才按外部证据核验（D78）。
-- `project.artifactsDir` 只接受绝对路径：相对路径会落到进程 cwd，现在与面板同一口径直接拒绝（D79）。
+- 本地来源（note/loose/node 等）不再被误判成「外部来源缺证据」：可靠性分档补 `local`，只有 web/skill/preset 才按外部证据核验（BUG-78）。
+- `project.artifactsDir` 只接受绝对路径：相对路径会落到进程 cwd，现在与面板同一口径直接拒绝（BUG-79）。
 
 ### Changed
 - 导出统一为 OKF 知识包：`cl_page_export` 去掉 `format` 参数与 md/okf 两套逻辑；面板按钮改为「导出」与「导出知识包」；导出一律写设置里的知识库目录并按桶落文件（含根 `index.md`/`log.md`），不再进 `pages/` 子目录。
@@ -62,46 +62,46 @@
 - 能力一览（启动屏底部）：42 个工具分两组折叠（你会用到 8 项 / 你可能会用到 11 项），每项点一下把说法放进输入框。
 - 待复习屏按学习阶段分四组（新一轮 / 刚学 / 在学 / 在巩固）+「易忘」「稳了」两档，每项显示下次到期；列表不再写死上限。
 - 今日屏「今天已经过了」显示本次判定（四键文案，不出现分数）。
-- 卡片可靠性分级（D66）：新增 `evidence {url, quote, fetchedAt}`（引文 + 链接 + 抓取时间）；`cl_add_cards` 暴露该字段，卡片视图回传 `sourceTier`。
+- 卡片可靠性分级（BUG-66）：新增 `evidence {url, quote, fetchedAt}`（引文 + 链接 + 抓取时间）；`cl_add_cards` 暴露该字段，卡片视图回传 `sourceTier`。
 - 三档强度：`self`（自评）、`external-unverified`（有来源无引文）、`external-verified`（链接与引文都有）；`cl_coach_status.sourceQuality` 增加 `externalVerified` / `externalUnverified` 计数。
 - 硬门槛：`web` / `skill` / `preset` 这类外部事实来源建卡时缺 `criteria` 直接拒绝（E_VALIDATE）；缺证据仍可建卡但会给「外部来源缺证据」警告。
 - 学习协议新增「可靠性口径」：判分先对照 `evidence.quote` 再对照 criteria，自评来源不得当成外部事实。
 
 ### 修复
-- 新卡额度被其他项目占用（D75）：`introducedToday` 未按项目过滤，A 项目引入 5 张后 B 项目 `quotaLeft=0`；现在按项目计。
-- `cl_review_queue` 的「今天已完成」恒为 0（D76）：`reviewStatus` 返回 `todayDone`，渲染读 `reviewedToday`；现在两个字段都兼容。
-- 目标卡「本周已过 N 张」口径误导：实际是**滚动近 7 天 + 去重卡数**，与今日「次」不一致。现在写清「近 7 天过了 X 张（N 次）」（D70）。
-- 短复习标记此前永远不显示：`cl_next_card` 把 `shortReview` 挂在 `card` 上，渲染层却读顶层字段（D69）；段测 C 组当场修复。
-- `cl_record_review` 的 `cardId` 改为可省略（默认本轮当前出题卡）：此前 `cl_next_card` 不下发卡 id，正常对话流程评不了分（D67，用户实测 2026-12-12）。
-- 项目来源提示在宽/窄布局不一致（D65）：宽屏只认 `cwd` 来源，`workspace` 来源干脆不显示；窄屏却显示「跟随会话所属工作区」。现在统一走 `FollowingHint`，三种来源（会话绑定 / 跟随会话所属工作区 / 跟随当前目录）只有一处文案。
-- 项目仍会显示成别的工作区（D64）：会话在**仓库工作区**里跑过 `project=AgentKnowledgesTestCL` 的测试，`scope.jsonl` 就留下「本会话 → AgentKnowledgesTestCL」的绑定；重启后 cwd 为空，面板按绑定显示成了别的工作区。现在**会话绑定只在本工作区有效**：必须等于工作区名或以「工作区/主题」开头，否则忽略并记 `scope-ignored` 日志。
-- 项目绑定偶尔串到别的工作区（D63）：`state` 在「有这个会话 id 却认不出它」时仍拿 15 分钟内最近活动 / 全局最近项目兜底，于是把别的工作区的项目名显示过来。现在只要带 `sessionId` 就不再猜项目（显示「未绑定项目」，可用「跟随会话」重新绑定），并新增 `state-project` 日志记录 project/source/cwd/sessionId/dir 便于定位。
-- 很多「填充提示词」的按钮点了没反应（D62）：`Workbench` 调 `setToast` 但该作用域没有声明（提示状态在 hook 里），点击时抛 `ReferenceError` 被 React 事件吞掉，所以既没填也没提示。
-- 开关落地后立刻按新状态取数据（D60）：会话里点开「在本工作区启用」后，状态接口先落地开关却仍按旧 context 返回「这个工作区还没有开始」，面板要等下一次轮询才出数据；现在落地后立即重新解析并带回今日数据。
-- 开关与面板状态不同步（D59）：宿主重启后会话 cwd 为空，`state` 路由按会话绑定反查时依赖 `readyWithCwd`，工作区被关闭或未初始化就读不到绑定，于是「按钮是开的、面板却没有数据」。现在先直接读各工作区 `.continue-learning/scope.jsonl` 定位绑定，再退回原路径；补一条守卫测试。
-- 输入框左侧「持续学习」座位在 overlay 槽位里点不动（D58）：槽位层默认 `pointer-events: none`，座位元素没有显式接管鼠标，点击会穿透到下面的输入框。已给 `.cl-composer-toggle` 加 `pointer-events: auto`，并补一条源码守卫测试。
-- 座位「持续学习」开关不再依赖会话 cwd：刚重启、会话还没绑到工作区时，先按会话记住开关（全局 `sessionToggles`），解析出目录后自动落地，按钮不再「点了没反应」（D56）。
+- 新卡额度被其他项目占用（BUG-75）：`introducedToday` 未按项目过滤，A 项目引入 5 张后 B 项目 `quotaLeft=0`；现在按项目计。
+- `cl_review_queue` 的「今天已完成」恒为 0（BUG-76）：`reviewStatus` 返回 `todayDone`，渲染读 `reviewedToday`；现在两个字段都兼容。
+- 目标卡「本周已过 N 张」口径误导：实际是**滚动近 7 天 + 去重卡数**，与今日「次」不一致。现在写清「近 7 天过了 X 张（N 次）」（BUG-70）。
+- 短复习标记此前永远不显示：`cl_next_card` 把 `shortReview` 挂在 `card` 上，渲染层却读顶层字段（BUG-69）；段测 C 组当场修复。
+- `cl_record_review` 的 `cardId` 改为可省略（默认本轮当前出题卡）：此前 `cl_next_card` 不下发卡 id，正常对话流程评不了分（BUG-67，用户实测 2026-12-12）。
+- 项目来源提示在宽/窄布局不一致（BUG-65）：宽屏只认 `cwd` 来源，`workspace` 来源干脆不显示；窄屏却显示「跟随会话所属工作区」。现在统一走 `FollowingHint`，三种来源（会话绑定 / 跟随会话所属工作区 / 跟随当前目录）只有一处文案。
+- 项目仍会显示成别的工作区（BUG-64）：会话在**仓库工作区**里跑过 `project=AgentKnowledgesTestCL` 的测试，`scope.jsonl` 就留下「本会话 → AgentKnowledgesTestCL」的绑定；重启后 cwd 为空，面板按绑定显示成了别的工作区。现在**会话绑定只在本工作区有效**：必须等于工作区名或以「工作区/主题」开头，否则忽略并记 `scope-ignored` 日志。
+- 项目绑定偶尔串到别的工作区（BUG-63）：`state` 在「有这个会话 id 却认不出它」时仍拿 15 分钟内最近活动 / 全局最近项目兜底，于是把别的工作区的项目名显示过来。现在只要带 `sessionId` 就不再猜项目（显示「未绑定项目」，可用「跟随会话」重新绑定），并新增 `state-project` 日志记录 project/source/cwd/sessionId/dir 便于定位。
+- 很多「填充提示词」的按钮点了没反应（BUG-62）：`Workbench` 调 `setToast` 但该作用域没有声明（提示状态在 hook 里），点击时抛 `ReferenceError` 被 React 事件吞掉，所以既没填也没提示。
+- 开关落地后立刻按新状态取数据（BUG-60）：会话里点开「在本工作区启用」后，状态接口先落地开关却仍按旧 context 返回「这个工作区还没有开始」，面板要等下一次轮询才出数据；现在落地后立即重新解析并带回今日数据。
+- 开关与面板状态不同步（BUG-59）：宿主重启后会话 cwd 为空，`state` 路由按会话绑定反查时依赖 `readyWithCwd`，工作区被关闭或未初始化就读不到绑定，于是「按钮是开的、面板却没有数据」。现在先直接读各工作区 `.continue-learning/scope.jsonl` 定位绑定，再退回原路径；补一条守卫测试。
+- 输入框左侧「持续学习」座位在 overlay 槽位里点不动（BUG-58）：槽位层默认 `pointer-events: none`，座位元素没有显式接管鼠标，点击会穿透到下面的输入框。已给 `.cl-composer-toggle` 加 `pointer-events: auto`，并补一条源码守卫测试。
+- 座位「持续学习」开关不再依赖会话 cwd：刚重启、会话还没绑到工作区时，先按会话记住开关（全局 `sessionToggles`），解析出目录后自动落地，按钮不再「点了没反应」（BUG-56）。
 - 关闭着的工作区也能被反查识别（`findBoundCwd` 遍历全部登记），避免「关了之后按钮就永远失效」。
-- 补齐漏接的预填按钮（D53）：`ScreenToday` 未接收 `onFill`（「今天先不学」点了会报错）、起点三选一与计划单元「开始」仍在走复制；现在全部走 `onFill` 预填，并加组件级守卫测试（用到 `onFill` 的组件必须声明并传入）。
-- 预填成功后统一给「已放进输入框，检查后发送即可」的提示；找不到输入框时兜底复制并提示（D53）。
-- 预填提示词的按钮统一走一个入口（D53）：`回到对话开始/打开对话开始`、`今天先不学`、`帮我串起来讲`、`记一条想法`、`沉淀成知识页`、`让 agent 带我收尾`、`阶段回顾`、`看看这一周` 都走 `prefillComposer`（官方 `inputActions.insertText` → `setDraft` → Lexical contenteditable 兜底），不再各写一套、也不再悄悄退化成复制。
+- 补齐漏接的预填按钮（BUG-53）：`ScreenToday` 未接收 `onFill`（「今天先不学」点了会报错）、起点三选一与计划单元「开始」仍在走复制；现在全部走 `onFill` 预填，并加组件级守卫测试（用到 `onFill` 的组件必须声明并传入）。
+- 预填成功后统一给「已放进输入框，检查后发送即可」的提示；找不到输入框时兜底复制并提示（BUG-53）。
+- 预填提示词的按钮统一走一个入口（BUG-53）：`回到对话开始/打开对话开始`、`今天先不学`、`帮我串起来讲`、`记一条想法`、`沉淀成知识页`、`让 agent 带我收尾`、`阶段回顾`、`看看这一周` 都走 `prefillComposer`（官方 `inputActions.insertText` → `setDraft` → Lexical contenteditable 兜底），不再各写一套、也不再悄悄退化成复制。
 - 槽位 `conversation.input.overlay` 注册引用了未定义的 `rememberComposerActions`，输入框未挂载时捕获不到 `inputActions`；已补齐，并在会话视图槽位里同时捕获。
 - 知识库目录默认指向当前工作区绝对路径（不再是状态目录下的 learning），面板里直接显示这个默认路径。
-- 「打开对话开始」真正把起步话写进输入框：优先用宿主公开的 `conversation.input.overlay` → `inputActions.insertText/captureInsertion`（与设计台、Better Sidebar 同一套接口），拿不到才退回 DOM 兜底（D53）。
-- 「在本工作区启用」不再因为宿主重启后 `cwd` 为空而静默失败：把 `sessionId` 交给宿主解析工作区（`resolveContext` 支持按绑定反查），并记录 `enable-enter` / `enable-fail`（D53）。
-- 「页面写入知识库目录」等带点配置键保存不生效（D50）：`setConfigValue` 之前把 `pages.syncFiles` 写成扁平键，读配置的地方看不到。
-- 项目绑定跨工作区串味（D48）：`scope.jsonl` 的会话绑定现在带工作区目录，读取按当前工作区过滤；旧的无目录绑定视为失效，面板不再在 A 工作区显示 B 工作区的项目名。
+- 「打开对话开始」真正把起步话写进输入框：优先用宿主公开的 `conversation.input.overlay` → `inputActions.insertText/captureInsertion`（与设计台、Better Sidebar 同一套接口），拿不到才退回 DOM 兜底（BUG-53）。
+- 「在本工作区启用」不再因为宿主重启后 `cwd` 为空而静默失败：把 `sessionId` 交给宿主解析工作区（`resolveContext` 支持按绑定反查），并记录 `enable-enter` / `enable-fail`（BUG-53）。
+- 「页面写入知识库目录」等带点配置键保存不生效（BUG-50）：`setConfigValue` 之前把 `pages.syncFiles` 写成扁平键，读配置的地方看不到。
+- 项目绑定跨工作区串味（BUG-48）：`scope.jsonl` 的会话绑定现在带工作区目录，读取按当前工作区过滤；旧的无目录绑定视为失效，面板不再在 A 工作区显示 B 工作区的项目名。
 
 ### 变更
 
 - 面板按「Apple 式克制层」重组：每屏一个 hero 块（大标题 + 两个动作 + 四格数字）、段落用发丝线分隔、去渐变/阴影/货架式卡片；今日屏重写为 hero + 「今天先过这些 / 今天已经过了 / 目标」三段（2026-12-14）。
 - 默认首屏改为「启动」（A09）：打开面板先看目标、路径和今天从哪开始；导航九屏——启动 / 今日 / 待复习 / 知识页 / 想法 / 错题 / 趋势 / 收尾 / 工作区设置。
-- 「跟随会话」改为「跟随会话所属工作区」（D63 收敛）：没显式绑项目时，项目名直接取**这个会话所在工作区的目录名**（如 `continue-learning`），不再按 cwd 推导、也不再用最近活动/最近项目兜底；面板上的来源提示同步改为「跟随会话所属工作区」。
+- 「跟随会话」改为「跟随会话所属工作区」（BUG-63 收敛）：没显式绑项目时，项目名直接取**这个会话所在工作区的目录名**（如 `continue-learning`），不再按 cwd 推导、也不再用最近活动/最近项目兜底；面板上的来源提示同步改为「跟随会话所属工作区」。
 - 学习主旨（新增可见层）：今日屏加「学习主旨」卡（目标效果 / 起点 / 关注点 / 每周投入），工作区设置里可直接把起点改成「从零开始 / 有点基础 / 先验证」并即时落库（写入 `plan.json` 的 `diagnosis`，与 `cl_diagnose` 同一入口）；卡上的「调整」会把当前主旨拼成一句话预填到输入框，改完由 agent 用 `cl_goal` / `cl_diagnose` 落地。
 - 判分口径（有效性）：systemPrompt 新增「判分口径」硬约束——先复述再给差距、判据不清就追问、卡带 `criteria` 时逐条对照、`source.kind=self` 时提示「这是你自己的解释，可再验证」、不编造「你应该记得」。
 - 建卡可靠性：`cl_add_cards` 在缺 `criteria` 或 `source.kind=self` 时返回 `warnings`（照实转述），不再静默建不可判分的卡。
 - 教练视图补来源质量：`cl_coach_status` 新增 `sourceQuality {self, external, unknown, cardsWithCriteria, total}`。
-- 开关即插件生效/失效（D57）：任一工作区开启时注册 40 个 `cl_*` 工具与学习协议段；全部关闭时整包撤掉——宿主随之提示「工具已更新」「continue-learning:protocol no longer apply」，行为与「电脑控制」一致。
+- 开关即插件生效/失效（BUG-57）：任一工作区开启时注册 40 个 `cl_*` 工具与学习协议段；全部关闭时整包撤掉——宿主随之提示「工具已更新」「continue-learning:protocol no longer apply」，行为与「电脑控制」一致。
 - 「打开对话开始 / 回到对话开始」不再只切换视图：会切回对话并把一句起步话**预填进输入框**（不自动发送，由用户按发送）；DSH 无公开预填 API，用原生 setter + input 事件实现，失败时记 `prefill-fail` 日志。
 - 工作区设置去掉「默认项目」（仍作工具兜底），新增「知识库目录」输入框：可显式写绝对路径或相对路径 `my-learning`，留空回到默认。
 - 设置每项都有「?」说明；数字框回车/失焦即保存。
@@ -115,21 +115,21 @@
 ## [0.4.5] - 2026-12-11
 
 ### 修复
-- 关闭工作区后面板仍占满会话视图（D34）：关掉的正是本会话绑定的工作区时以关闭为准，面板回到「在本工作区启用」并恢复默认布局（不再隐藏输入框座位）。
-- 学习开关与面板不一致（D33）：会话已绑定工作区时，状态接口以会话绑定为准，不再被宿主给出的其它 cwd 的关闭状态挡掉。
+- 关闭工作区后面板仍占满会话视图（BUG-34）：关掉的正是本会话绑定的工作区时以关闭为准，面板回到「在本工作区启用」并恢复默认布局（不再隐藏输入框座位）。
+- 学习开关与面板不一致（BUG-33）：会话已绑定工作区时，状态接口以会话绑定为准，不再被宿主给出的其它 cwd 的关闭状态挡掉。
 - 客户端把状态目录（…/.continue-learning）当 cwd 上传时还原成工作区根，避免把状态目录登记成独立工作区并生成嵌套状态目录。
-- 学习开关点了没反应且反复回归（D35）：开关/面板/页面详情改走同一个判定（`src/core/workspace-resolve.mjs`），状态接口回传 `workspace`，开关按回传目录执行；toggle 路由补上路由日志与失败原因。
-- 页面 slug 退化成单字母或时间戳兜底（D36）：中文标题现在得到稳定的 `p-<hash8>` slug，同标题重复起草照旧报 `E_CONFLICT`，不再需要手动传 slug。
-- 来源失效检测把非文件来源也当文件查（D37）：`web`/`skill`/`preset`/`page`/`node` 等来源标记为 `skipped`，不再误报 `missing`。
-- Obsidian 导入同一行产出两张卡（D38）：`#flashcard` 后的 `问题::答案` 只产出拆分后的一张，重复行按 front+back 去重。
+- 学习开关点了没反应且反复回归（BUG-35）：开关/面板/页面详情改走同一个判定（`src/core/workspace-resolve.mjs`），状态接口回传 `workspace`，开关按回传目录执行；toggle 路由补上路由日志与失败原因。
+- 页面 slug 退化成单字母或时间戳兜底（BUG-36）：中文标题现在得到稳定的 `p-<hash8>` slug，同标题重复起草照旧报 `E_CONFLICT`，不再需要手动传 slug。
+- 来源失效检测把非文件来源也当文件查（BUG-37）：`web`/`skill`/`preset`/`page`/`node` 等来源标记为 `skipped`，不再误报 `missing`。
+- Obsidian 导入同一行产出两张卡（BUG-38）：`#flashcard` 后的 `问题::答案` 只产出拆分后的一张，重复行按 front+back 去重。
 
 ### 修复（续）
-- 修订页面时省略 `project` 不再把已发布页的项目冲成 `null`（D46）：知识健康、知识图谱、页面列表的项目过滤恢复正确。
-- `cl_graph` 的 Markdown 围栏不再拼进说明括号（D44）。
-- 未设目标截止时间时，每日提醒不再显示「还剩 ? 天」（D43）。
-- 面板曾显示陈旧占位（D39）：清空后仍出现「今天没有到期的卡 · 已过 N 次」，根因是客户端缓存的状态未随清空刷新。
-- 输入框座位按钮发白、看着像空图标（D40）：样式依赖插件内 CSS 变量且注入晚于挂载，改为固定色板并把样式注入 `document.head`。
-- 会话顶部「持续学习」页签到全屏工作台白屏（D41）：`fullView` 在 `const data` 声明前引用（TDZ），调整声明顺序并加守卫测试。
+- 修订页面时省略 `project` 不再把已发布页的项目冲成 `null`（BUG-46）：知识健康、知识图谱、页面列表的项目过滤恢复正确。
+- `cl_graph` 的 Markdown 围栏不再拼进说明括号（BUG-44）。
+- 未设目标截止时间时，每日提醒不再显示「还剩 ? 天」（BUG-43）。
+- 面板曾显示陈旧占位（BUG-39）：清空后仍出现「今天没有到期的卡 · 已过 N 次」，根因是客户端缓存的状态未随清空刷新。
+- 输入框座位按钮发白、看着像空图标（BUG-40）：样式依赖插件内 CSS 变量且注入晚于挂载，改为固定色板并把样式注入 `document.head`。
+- 会话顶部「持续学习」页签到全屏工作台白屏（BUG-41）：`fullView` 在 `const data` 声明前引用（TDZ），调整声明顺序并加守卫测试。
 
 ### 变更
 - 插件 logo 统一：`icon.svg`（书 + 向上箭头）为唯一美术源，`scripts/gen-icon.mjs` / `scripts/sync-icon.mjs` 生成与同步；输入框座位按钮、面板标题、插件市场图标共用 `Mark` 组件。
@@ -138,22 +138,22 @@
 ## [0.4.4] - 2026-12-11
 
 ### 新增
-- 知识页在每次起草、发布、合并后自动投影到知识库目录：`<知识库目录>/10-knowledge/<slug>.md`（`kind=index|moc` → `00-index/`、`problem` 标签 → `30-problems/`、project 页 → `20-projects/`），Obsidian 兼容，frontmatter 带 id/slug/kind/status/revision/tags/时间与来源。只写不回读，外部改了插件不会覆盖回去；`pages.syncFiles=false` 可关，`pages.exportDir` 可改落点，`readOnly` 时永不写盘（D32）。
+- 知识页在每次起草、发布、合并后自动投影到知识库目录：`<知识库目录>/10-knowledge/<slug>.md`（`kind=index|moc` → `00-index/`、`problem` 标签 → `30-problems/`、project 页 → `20-projects/`），Obsidian 兼容，frontmatter 带 id/slug/kind/status/revision/tags/时间与来源。只写不回读，外部改了插件不会覆盖回去；`pages.syncFiles=false` 可关，`pages.exportDir` 可改落点，`readOnly` 时永不写盘（BUG-32）。
 
 ### 变更
-- 知识页面板改为只读：保留修订历史行级 diff、导出 MD、一键扩写；面板内的编辑 / 保存草稿 / 发布 / 分屏编辑 / 文档导入入口全部移除，起草、发布、合并只在对话里经 `cl_page_*` 完成（D21/D24 随之关闭；D23 富文本编辑需求取消）。
-- 会话视图左侧栏可收起，状态记在本机（D22）。
+- 知识页面板改为只读：保留修订历史行级 diff、导出 MD、一键扩写；面板内的编辑 / 保存草稿 / 发布 / 分屏编辑 / 文档导入入口全部移除，起草、发布、合并只在对话里经 `cl_page_*` 完成（BUG-21/BUG-24 随之关闭；BUG-23 富文本编辑需求取消）。
+- 会话视图左侧栏可收起，状态记在本机（BUG-22）。
 
 ### 修复
-- 正文渲染改用 DSH 官方 `MarkdownText`（GFM 表格、任务列表、代码块与生态一致），删除自研渲染器、`assets/vendor/`、vendor 路由与 mermaid 运行时；正文里的图改用工作区内的 SVG/PNG 图片表达（D28）。
-- 知识页「保存草稿 / 发布」点了没反应：根因 `postJson` 未定义、异常被吞；随面板只读一并移除（D19）。
-- 工作区「学习」开关在宿主重启后可能整体消失：客户端拿不到会话 cwd 时按 sessionId 反查工作区（D25）。
-- 宿主重启后知识页面板按 sessionId 找回已启用工作区，取不到时给明确提示与「重试」（D10/D17）。
-- 面板里的时间统一精确到秒（D27）。
-- 会话视图占满时收起输入框与底部留白（D20）。
+- 正文渲染改用 DSH 官方 `MarkdownText`（GFM 表格、任务列表、代码块与生态一致），删除自研渲染器、`assets/vendor/`、vendor 路由与 mermaid 运行时；正文里的图改用工作区内的 SVG/PNG 图片表达（BUG-28）。
+- 知识页「保存草稿 / 发布」点了没反应：根因 `postJson` 未定义、异常被吞；随面板只读一并移除（BUG-19）。
+- 工作区「学习」开关在宿主重启后可能整体消失：客户端拿不到会话 cwd 时按 sessionId 反查工作区（BUG-25）。
+- 宿主重启后知识页面板按 sessionId 找回已启用工作区，取不到时给明确提示与「重试」（BUG-10/BUG-17）。
+- 面板里的时间统一精确到秒（BUG-27）。
+- 会话视图占满时收起输入框与底部留白（BUG-20）。
 
 ### 文档
-- `docs/DESIGN.md` §10、§6.1、§12 回写「面板只读 + 页面自动投影」；`docs/ui-design.md` 同步；`docs/VERIFICATION.md` 新增 D32 并关闭 D21/D23/D24。
+- `docs/DESIGN.md` §10、§6.1、§12 回写「面板只读 + 页面自动投影」；`docs/ui-design.md` 同步；`docs/VERIFICATION.md` 新增 BUG-32 并关闭 BUG-21/BUG-23/BUG-24。
 
 ## [0.4.3] - 2026-12-11
 

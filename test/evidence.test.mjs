@@ -58,7 +58,7 @@ test("证据强度三档：self / external-unverified / external-verified", asyn
   assert.equal(view.evidence.quote, "原文引文");
 });
 
-test("本地来源算 local：不再误报「外部来源缺证据」（D78）", async () => {
+test("本地来源算 local：不再误报「外部来源缺证据」（BUG-78）", async () => {
   const store = await freshStore();
   const res = await addCards(store, { project: "p1", cards: [{ front: "本地笔记卡", source: { kind: "note", ref: "notes/a.md", title: "a" } }] });
   const card = store.cards.get(res.created[0]);

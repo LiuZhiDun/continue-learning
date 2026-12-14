@@ -20,7 +20,7 @@ async function seed(store) {
   );
 }
 
-test("新卡额度按项目算：别的项目今天引入的新卡不吃本项目的额度（D77）", async () => {
+test("新卡额度按项目算：别的项目今天引入的新卡不吃本项目的额度（BUG-77）", async () => {
   const { store } = await tempStore();
   const now = NOW;
   store.appendCardEvent(cardFixture({ id: "p2-new", project: "p2", state: "new", createdAt: now.toISOString() }), "card_created");
@@ -79,7 +79,7 @@ test("streak：reviewStatus 与 computeStreak 同口径（cl_today 与 cl_review
 });
 
 
-test("新卡额度按项目计：别的项目不让本项目的额度归零（D75）", async () => {
+test("新卡额度按项目计：别的项目不让本项目的额度归零（BUG-75）", async () => {
   const { store } = await tempStore();
   const now = NOW;
   // 别的项目今天已经引入 5 张

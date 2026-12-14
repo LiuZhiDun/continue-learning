@@ -55,7 +55,7 @@ test("coachStatus 统计来源质量：self 与外部来源分开计", async () 
   assert.equal(status.sourceQuality.total, 2);
 });
 
-test("D70 目标进度同时给出去重卡数与复习次数", async () => {
+test("BUG-70 目标进度同时给出去重卡数与复习次数", async () => {
   const { goalStatus } = await import("../src/core/status.mjs");
   const { cardFixture, tempStore, NOW } = await import("./helpers.mjs");
   const { store } = await tempStore();

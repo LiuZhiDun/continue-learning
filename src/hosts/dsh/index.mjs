@@ -1851,7 +1851,7 @@ function registerUiRoute(sctx, service) {
         }
       }
       // 宿主重启后内存 stores 为空：先直接读各工作区的 scope.jsonl（不依赖 store 初始化，
-      // 关闭着的工作区也能命中），再退回 readyWithCwd，避免「开关开了、面板却没数据」（D59）。
+      // 关闭着的工作区也能命中），再退回 readyWithCwd，避免「开关开了、面板却没数据」（BUG-59）。
       try {
         const registry = readGlobal().workspaces ?? {};
         for (const [dir] of Object.entries(registry)) {
@@ -1977,7 +1977,7 @@ function registerUiRoute(sctx, service) {
               setWorkspaceEnabled(context.dir, pending);
               clearSessionToggle(body.sessionId);
               appendRuntimeLog({ ts: new Date().toISOString(), level: "info", scope: "route", event: "toggle-materialized", detail: JSON.stringify({ dir: context.dir, enabled: pending }) });
-              // 刚落地开关就要立刻按新状态取数据：否则「按钮已开、面板还是未开始」（D60）。
+              // 刚落地开关就要立刻按新状态取数据：否则「按钮已开、面板还是未开始」（BUG-60）。
               context = await resolveContext(body, { init: pending === true, allowActivityFallback: true });
             } catch { /* 落盘失败不影响读状态 */ }
           }
@@ -2011,7 +2011,7 @@ function registerUiRoute(sctx, service) {
         ? normalizeProject(path.basename(body.cwd.trim().replace(/[\\/]+$/, "")))
         : workspaceBase;
       // 不跨工作区兜底：不认识的会话不拿「最近项目」冒充，否则会把别的工作区的项目带过来。
-      // 会话绑定只在这个会话所属工作区内有效：同名，或「工作区/主题」前缀（D64）。
+      // 会话绑定只在这个会话所属工作区内有效：同名，或「工作区/主题」前缀（BUG-64）。
       const boundInWorkspace = bound && workspaceBase && (bound === workspaceBase || bound.startsWith(workspaceBase + "/"))
         ? bound
         : null;
@@ -2020,7 +2020,7 @@ function registerUiRoute(sctx, service) {
       }
       let project = explicit ?? boundInWorkspace ?? workspaceBase ?? cwdBase ?? store.config.project?.default ?? null;
       let scopeSource = explicit ? "explicit" : boundInWorkspace ? "session" : workspaceBase ? "workspace" : "default";
-      // 有会话 id 却不认这个会话时不要猜项目：猜出来的「最近活动/最近项目」会把别的工作区的项目带进来（D63）。
+      // 有会话 id 却不认这个会话时不要猜项目：猜出来的「最近活动/最近项目」会把别的工作区的项目带进来（BUG-63）。
       const hasSession = typeof body?.sessionId === "string" && body.sessionId !== "";
       if (!project && !hasSession) {
         // UI 拿不到会话 id/工作区时，允许跟随 15 分钟内刚发生的工具活动（非全局最近项目）。

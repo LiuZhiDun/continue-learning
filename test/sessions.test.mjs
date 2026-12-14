@@ -117,7 +117,7 @@ test("30 分钟内再次出现的卡标记为短复习", async () => {
   assert.equal(again.card.shortReview, true);
 });
 
-test("D67 评分可省略 cardId：默认当前出题卡", async () => {
+test("BUG-67 评分可省略 cardId：默认当前出题卡", async () => {
   const { store, sessions } = await setup();
   const s = sessions.create({ mode: "standard", project: "p1" });
   const first = sessions.next({ sessionId: s.sessionId });
@@ -131,19 +131,19 @@ test("D67 评分可省略 cardId：默认当前出题卡", async () => {
   assert.throws(() => sessions.review({ sessionId: s2.sessionId, rating: 3 }), (error) => error.code === "E_VALIDATE");
 });
 
-test("D69 渲染层按 card.shortReview 取短复习标记", async () => {
+test("BUG-69 渲染层按 card.shortReview 取短复习标记", async () => {
   const fs = await import("node:fs/promises");
   const source = await fs.readFile(new URL("../src/hosts/dsh/index.mjs", import.meta.url), "utf8");
   assert.match(source, /value\.card\?\.shortReview/, "渲染层必须从 card 上取 shortReview（挂在 card 里，不在顶层）");
 });
 
-test("D71 出题时把四键用法说出来（可感知）", async () => {
+test("BUG-71 出题时把四键用法说出来（可感知）", async () => {
   const fs = await import("node:fs/promises");
   const source = await fs.readFile(new URL("../src/hosts/dsh/index.mjs", import.meta.url), "utf8");
   assert.match(source, /想自己定档，回一句「没想起来 \/ 有点卡 \/ 想起来了 \/ 太熟了」/, "出题文案要提示四键可覆盖 agent 判断");
 });
 
-test("D95 连续重出达上限按跳过处理，本轮继续（不误报本轮结束）", async () => {
+test("BUG-95 连续重出达上限按跳过处理，本轮继续（不误报本轮结束）", async () => {
   const { sessions } = await setup();
   const s = sessions.create({ mode: "standard", project: "p1" });
   const first = sessions.next({ sessionId: s.sessionId });
