@@ -805,6 +805,8 @@ window.__ModuleLoader__.load({
       .cl-rail-toggle:hover { background: var(--cl-surface2); color: var(--cl-muted); }
       .cl-rail > .cl-rail-toggle { position: absolute; top: 13px; right: 7px; width: 22px; height: 22px; }
       .cl-rail-mini { width: 38px; align-items: center; padding: 10px 0; flex: none; }
+      /* 收起后的窄条要压过中/窄宽版的侧栏宽度：.cl-wb-mid .cl-rail 是 (0,2,0)，会盖住单类选择器。 */
+      .cl-rail.cl-rail-mini { width: 38px; padding: 10px 0; box-sizing: border-box; }
       .cl-rail-mini .cl-rail-toggle { width: 26px; height: 26px; }
       /* 独立编辑窗口：覆盖整个面板的浮层，编辑区不被侧栏挤窄。 */
       /* 编辑页嵌在会话视图里：占满工作台宽度与高度，列表仍可返回。 */

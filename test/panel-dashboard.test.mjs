@@ -72,3 +72,95 @@ test("state 提供 28 天历史与未来 7 天负载（契约）", () => {
   assert.match(host, /for \(let i = 0; i < 7; i \+= 1\)/);
   assert.match(host, /history,\s*\n\s*future7,/);
 });
+
+// D88 回归：会话视图在 760–1040px（右侧栏「文件」打开时常落在这里）走 mid 版；
+// `.cl-wb-mid .cl-rail { width: 178px }` 的权重是 (0,2,0)，会盖住单类 `.cl-rail-mini`（应 38px），
+// 用户看到的是「导航内容藏了、侧栏宽度没变」。这里用最小级联解析把真实宽度算一遍。
+function cssRules(css) {
+  const out = [];
+  const walk = (text, order) => {
+    let index = 0;
+    while (index < text.length) {
+      const open = text.indexOf("{", index);
+      if (open < 0) break;
+      const selector = text.slice(index, open).trim();
+      let depth = 0;
+      let close = -1;
+      for (let k = open; k < text.length; k += 1) {
+        if (text[k] === "{") depth += 1;
+        else if (text[k] === "}") {
+          depth -= 1;
+          if (depth === 0) { close = k; break; }
+        }
+      }
+      if (close < 0) break;
+      const inner = text.slice(open + 1, close);
+      if (selector.startsWith("@")) walk(inner, order);
+      else out.push({ selector, inner, order: order.value += 1 });
+      index = close + 1;
+    }
+  };
+  walk(css.replace(/\/\*[\s\S]*?\*\//g, ""), { value: 0 });
+  return out;
+}
+
+function compoundMatch(part, classes) {
+  if (/[:[\]>+~,]/.test(part)) return null;
+  const found = [...part.matchAll(/\.([A-Za-z0-9_-]+)/g)].map((m) => m[1]);
+  if (found.length === 0) return null;
+  if (!found.every((name) => classes.includes(name))) return null;
+  return found.length;
+}
+
+function ruleMatches(selector, el) {
+  let best = 0;
+  for (const one of selector.split(",").map((s) => s.trim()).filter(Boolean)) {
+    const chain = one.split(/\s+/).filter(Boolean);
+    const last = compoundMatch(chain[chain.length - 1], el.classes);
+    if (last === null) continue;
+    const ancestors = el.ancestors ?? [];
+    let ok = true;
+    for (let k = chain.length - 2; k >= 0; k -= 1) {
+      if (!ancestors.some((anc) => compoundMatch(chain[k], anc.classes) !== null)) { ok = false; break; }
+    }
+    if (ok) best = Math.max(best, last + (chain.length - 1));
+  }
+  return best;
+}
+
+function resolveWidth(css, el) {
+  let winner = null;
+  for (const rule of cssRules(css)) {
+    const spec = ruleMatches(rule.selector, el);
+    if (!spec) continue;
+    const hit = /(?:^|[;{\s])width\s*:\s*([^;}]+)/.exec(rule.inner);
+    if (!hit) continue;
+    if (!winner || spec > winner.spec || (spec === winner.spec && rule.order > winner.order)) {
+      winner = { spec, order: rule.order, value: hit[1].trim() };
+    }
+  }
+  return winner ? winner.value : null;
+}
+
+test("D88 回归：右侧栏打开（mid 版）时收起侧栏，窄条宽度必须真的收到 38px", () => {
+  const css = /const CSS = `([\s\S]*?)`;/.exec(src)?.[1] ?? "";
+  assert.ok(css.length > 1000, "client.js 里找不到工作台 CSS");
+  const collapsed = (wb) => ({ classes: ["cl-rail", "cl-rail-mini"], ancestors: [{ classes: ["cl-workbench", wb] }] });
+  assert.equal(resolveWidth(css, collapsed("cl-wb-mid")), "38px", "mid 宽度下收起态仍被 .cl-wb-mid .cl-rail 的 178px 盖住");
+  assert.equal(resolveWidth(css, collapsed("cl-wb-wide")), "38px");
+  // 护栏：展开态在 mid 仍是 178px，别顺手把 mid 的收窄取消掉
+  assert.equal(resolveWidth(css, { classes: ["cl-rail"], ancestors: [{ classes: ["cl-workbench", "cl-wb-mid"] }] }), "178px");
+});
+test("D88 护栏：CSS 模板里不能出现反引号（会提前截断模板，整块 client.js 加载失败）", () => {
+  const open = "const CSS = `";
+  const start = src.indexOf(open);
+  assert.ok(start > 0, "找不到 CSS 模板起点");
+  let index = start + open.length;
+  for (; index < src.length; index += 1) {
+    const ch = src[index];
+    if (ch === "\\") { index += 1; continue; }
+    if (ch === "`") break;
+  }
+  const tail = src.slice(index + 1, index + 3);
+  assert.ok(tail.startsWith(";"), `CSS 模板在第 ${index} 个字符处被反引号提前结束，后面紧跟的是 ${JSON.stringify(tail)}——模板内出现反引号会让剩余样式变成代码`);
+});
