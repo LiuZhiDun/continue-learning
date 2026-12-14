@@ -5,6 +5,7 @@ import { evidenceTier, isExternalSource } from "./cards.mjs";
 import { pageHealth } from "./pages.mjs";
 import { cardInProject } from "./queue.mjs";
 import { dayKey, localIso, startOfToday, toDate } from "./time.mjs";
+import { daysLeftFor } from "./goal-days.mjs";
 
 const MASTERY = { unstable: "不稳", growing: "在长", stable: "已稳" };
 
@@ -210,13 +211,7 @@ export function goalStatus(store, opts = {}) {
   const doneThisWeek = new Set(weekReviews.map((log) => log.cardId)).size;
   const doneWeekReviews = weekReviews.length;
   const dueInScope = cards.filter((card) => card.state !== "new" && toDate(card.due) <= now).length;
-  let daysLeft = null;
-  if (goal.target) {
-    const target = new Date(`${goal.target}T00:00:00`);
-    if (!Number.isNaN(target.getTime())) {
-      daysLeft = Math.ceil((target.getTime() - now.getTime()) / 86400000);
-    }
-  }
+  const daysLeft = daysLeftFor(goal.target, now);
   return {
     title: goal.title,
     target: goal.target ?? null,

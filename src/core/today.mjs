@@ -3,6 +3,7 @@
 
 import { dayKey, startOfDay, toDate } from "./time.mjs";
 import { cardInProject, introducedToday, reviewsOnDay } from "./queue.mjs";
+import { daysLeftFor } from "./goal-days.mjs";
 
 const DAY_MS = 86_400_000;
 
@@ -93,11 +94,7 @@ export function buildToday(store, opts = {}) {
   if (remainingCap === 0) parts.push("今日已到上限");
   const reason = parts.length ? parts.join(" · ") : "今天没有该复习的卡，按自己的节奏来";
 
-  let daysLeft = null;
-  if (goal?.target) {
-    const target = new Date(`${goal.target}T23:59:59`);
-    daysLeft = Math.max(0, Math.ceil((target.getTime() - now.getTime()) / DAY_MS));
-  }
+  const daysLeft = daysLeftFor(goal?.target, now);
 
   return {
     due: { total: dueCards.length, overdue },

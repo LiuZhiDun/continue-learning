@@ -3,6 +3,7 @@
 
 import { ClError, ERROR_CODES, normalizeProject } from "../contracts.mjs";
 import { computeStreak } from "./today.mjs";
+import { daysLeftFor } from "./goal-days.mjs";
 import { planView } from "./plan.mjs";
 import { startOfDay, dayKey, toDate } from "./time.mjs";
 
@@ -65,7 +66,7 @@ export function buildStageReview(store, { now = new Date(), project = null, dayS
     units,
     weakest,
     next,
-    goal: goal ? { title: goal.title, daysLeft: goal.target ? Math.max(0, Math.ceil((Date.parse(`${goal.target}T23:59:59`) - now.getTime()) / 86400000)) : null } : null,
+    goal: goal ? { title: goal.title, daysLeft: daysLeftFor(goal.target, now) } : null,
   };
 }
 
