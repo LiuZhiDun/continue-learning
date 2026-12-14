@@ -1728,9 +1728,9 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
 
     const WB_NAV = [
       ["start", "启动", "arrow"],
-      ["today", "今日", "sun"],
+      ["today", "今天", "sun"],
       ["review", "待复习", "layers"],
-      ["pages", "知识页", "book"],
+      ["pages", "知识库", "book"],
       ["ideas", "想法", "bulb"],
       ["errors", "错题", "alert"],
       ["trends", "趋势", "chart"],

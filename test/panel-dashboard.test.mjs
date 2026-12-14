@@ -60,3 +60,8 @@ test("v5 全量改版：Hero 组件与各屏标题区统一", () => {
   assert.match(src, /className: "cl-statflat", style: \{ gridTemplateColumns: "repeat\(4, minmax\(0,1fr\)\)", marginTop: 10 \}/);
   assert.match(src, /Kicker\(\{ children: t\("工作区设置"\) \}\),/);
 });
+
+test("导航标签与设计稿一致：今天 / 知识库", () => {
+  assert.match(src, /\["today", "今天", "sun"\]/);
+  assert.match(src, /\["pages", "知识库", "book"\]/);
+});
