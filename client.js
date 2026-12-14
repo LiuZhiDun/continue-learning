@@ -500,6 +500,7 @@ window.__ModuleLoader__.load({
         --cl-accent-ink: #ffffff;
         --cl-accent-dim: rgba(36, 138, 95, .10);
         --cl-warm: #a8721c;
+        --cl-danger: #e5484d;
         --cl-track: rgba(16, 24, 22, .08);
         --cl-bg: var(--dsw-alias-bg-base, transparent);
         color: var(--cl-fg);
@@ -514,6 +515,7 @@ window.__ModuleLoader__.load({
         --cl-accent-ink: #06231a;
         --cl-accent-dim: rgba(111, 214, 171, .14);
         --cl-warm: #f2c777;
+        --cl-danger: #ff7b72;
         --cl-track: rgba(255, 255, 255, .08);
       }
       /* ---- 主题：8 套内置 + 自定义。变量只落在 .cl-root 上，不碰宿主全局。 ---- */
@@ -1622,6 +1624,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
           const body = await res.json().catch(() => ({}));
           if (!body?.ok) setError(body?.error?.message ?? t("保存失败，可重试"));
           else {
+            setError("");
             onToast?.(t("已保存"));
             onSaved?.();
           }
@@ -1638,9 +1641,11 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
         h("input", {
           type: "number", min, max, defaultValue: String(value ?? ""), key: `${key}-${value}`,
           className: "cl-num", disabled: config.readOnly === true || busy === key,
+          onChange: () => { setError((prev) => (prev ? "" : prev)); },
           onBlur: (event) => {
             const next = Number(event.target.value);
-            if (!Number.isFinite(next) || next === value) return;
+            if (!Number.isFinite(next)) return;
+            if (next === value) { setError(""); return; }
             save(key, Math.trunc(next));
           },
           onKeyDown: (event) => { if (event.key === "Enter") event.currentTarget.blur(); },
@@ -1709,9 +1714,10 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
                 style: { flex: "1 1 100%", minWidth: 0, width: "100%", fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace", fontSize: 12 },
                 key: `artifacts-${config.artifactsDir ?? ""}`,
                 disabled: config.readOnly === true || busy === "project.artifactsDir",
+                onChange: () => { setError((prev) => (prev ? "" : prev)); },
                 onBlur: (event) => {
                   const next = event.target.value.trim();
-                  if (next === String(config.artifactsDir ?? "")) return;
+                  if (next === String(config.artifactsDir ?? "")) { setError(""); return; }
                   save("project.artifactsDir", next);
                 },
                 onKeyDown: (event) => { if (event.key === "Enter") event.currentTarget.blur(); },
@@ -1731,7 +1737,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
           switchRow(t("提醒"), "reminder.enabled", config.reminder?.enabled === true, { on: "开", off: "关" }, t("是否允许每日提醒：每天至多一条，命中该复习的卡或新卡才说，可随时关掉。")),
           switchRow(t("页面写入知识库目录"), "pages.syncFiles", config.pages?.syncFiles === true, { on: "开", off: "关" }, t("页面起草/发布时同步写一份 Markdown 到知识库目录，方便 Obsidian 或 Git 管理。")),
         ),
-        error ? h(Card, { quiet: true }, h("div", { style: { color: "var(--cl-warn)", fontSize: 12 } }, error)) : null,
+        error ? h(Card, { quiet: true }, h("div", { style: { color: "var(--cl-danger)", fontSize: 12 } }, error)) : null,
         h(Card, { quiet: true },
           h("div", { className: "cl-faint", style: { fontSize: 11.5, lineHeight: 1.7 } },
             t("「只读」是敏感项：打开需要再点一次确认。数字框回车或失焦即保存；其余设置也可继续用对话修改。"))),
@@ -2971,7 +2977,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
                     h(Btn, { variant: "primary", onClick: () => goChat(t("开始学习")) }, t("打开对话开始")),
                   )
               : state.error
-              ? h(Card, { quiet: true }, h("div", { className: "cl-muted" }, state.error))
+              ? h(Card, { quiet: true }, h("div", { style: { color: "var(--cl-danger)" } }, state.error))
               : state.loading && !data
                 ? h("div", { className: "cl-empty" }, t("读取中…"))
                 : data

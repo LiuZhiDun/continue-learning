@@ -239,3 +239,19 @@ test("BUG-100 回归：知识健康断链行用 from.slug → [[slug]]，不能�
   assert.ok(src.includes("[[${row.slug}]]"), "断链目标取 health 行的 slug 字段");
   assert.ok(!src.includes("[[${row.target}]]"), "health 行没有 target 字段");
 });
+
+test("BUG-102 回归：报错统一危险红色，输入改动或改回原值都会清掉旧错误", () => {
+  // 危险色变量两套主题都要有（亮色/暗色），且不再引用不存在的 --cl-warn
+  assert.ok(src.includes("--cl-danger: #e5484d;"), "缺少亮色 --cl-danger");
+  assert.ok(src.includes("--cl-danger: #ff7b72;"), "缺少暗色 --cl-danger");
+  assert.ok(!src.includes("var(--cl-warn)"), "不应再引用未定义的 --cl-warn");
+  // 设置页错误与状态读取错误的文字都必须是危险色
+  assert.ok(src.includes('error ? h(Card, { quiet: true }, h("div", { style: { color: "var(--cl-danger)", fontSize: 12 } }, error)) : null'), "设置页错误应为红色");
+  assert.ok(src.includes('style: { color: "var(--cl-danger)" }'), "状态读取错误应为红色");
+  // 输入变化与改回原值都要清错，保存成功后也清错
+  assert.ok((src.match(/setError\(\(prev\) => \(prev \? "" : prev\)\)/g) ?? []).length >= 2, "输入 onChange 应清错");
+  assert.ok(src.includes('onChange: () => { setError((prev) => (prev ? "" : prev)); },'), "缺少 onChange 清错绑定");
+  assert.ok(src.includes('if (next === String(config.artifactsDir ?? "")) { setError(""); return; }'), "改回原值应清错");
+  assert.ok(src.includes('if (next === value) { setError(""); return; }'), "数字框改回原值应清错");
+  assert.match(src, /setError\(""\);\s*onToast\?\.\(t\("已保存"\)\)/, "保存成功应先清错再提示已保存");
+});
