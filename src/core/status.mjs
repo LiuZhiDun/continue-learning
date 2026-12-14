@@ -164,6 +164,15 @@ export function errorView(store, opts = {}) {
     }
   }
 
+  // 按卡聚合：错题页显示「×n · 上次 12-12」，不用把所有记录都搬给 UI。
+  const byCardMap = new Map();
+  for (const log of logs) {
+    const item = byCardMap.get(log.cardId) ?? { cardId: log.cardId, count: 0, lastAt: null };
+    item.count += 1;
+    if (!item.lastAt || toDate(log.reviewedAt) > toDate(item.lastAt)) item.lastAt = log.reviewedAt;
+    byCardMap.set(log.cardId, item);
+  }
+
   const recent = logs
     .slice(-limit)
     .reverse()
@@ -180,7 +189,7 @@ export function errorView(store, opts = {}) {
       };
     });
 
-  return { windowDays, project, total: logs.length, byType, byTag, recent };
+  return { windowDays, project, total: logs.length, byType, byTag, byCard: [...byCardMap.values()], recent };
 }
 
 /**

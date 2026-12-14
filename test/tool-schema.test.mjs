@@ -434,3 +434,21 @@ test("状态接口不调用不存在的 store 方法（D84 回归）", () => {
   assert.doesNotMatch(host, /store\.listReviews\(/, "store 没有 listReviews，应该用 store.reviews");
   assert.match(host, /Array\.isArray\(store\.reviews\)/, "updatedAt 应从 store.reviews 取最后一条");
 });
+
+test("界面把判据、来源原文、健康明细、工具分布、会话状态都露出来（UI 补齐）", () => {
+  const src = fs.readFileSync(new URL("../client.js", import.meta.url), "utf8");
+  const host = fs.readFileSync(new URL("../src/hosts/dsh/index.mjs", import.meta.url), "utf8");
+  assert.ok(host.includes("criteriaTotal: (card.criteria ?? []).length"), "队列行要给客户端带判据条数");
+  assert.ok(host.includes("quote: typeof card.evidence?.quote"), "队列行要带来源原文（卡片悬停看）");
+  assert.ok(host.includes("stalePages: (health.stalePages ?? []).slice(0, 3)"), "健康明细要把久未更新的页也带上");
+  assert.ok(src.includes("function relDay("), "缺相对日期 helper");
+  assert.ok(src.includes('t("判据 {0} 条", [item.criteriaTotal])'), "待复习行要显示判据条数");
+  assert.ok(src.includes("title: item.quote || item.sourceTitle"), "来源徽标要悬停显示原文/标题");
+  assert.ok(src.includes('t("×{0} · 上次 {1}"'), "错题行要显示次数与上次时间");
+  assert.ok(src.includes('t("孤页：")'), "知识健康要列孤页明细");
+  assert.ok(src.includes('t("断链：")'), "知识健康要列断链明细");
+  assert.ok(src.includes('t("按工具：")'), "工具轨迹要显示按工具分布");
+  assert.ok(src.includes('t("本会话进行中 · 已过 {0} 张"'), "启动页要显示本会话状态");
+  assert.ok(src.includes('role: "switch"') && src.includes(".cl-switch"), "设置开关要换成 switch 控件");
+  assert.ok(src.includes('t("今天串起来的")'), "收尾页要列今天串起来的卡");
+});

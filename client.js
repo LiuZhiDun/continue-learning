@@ -662,6 +662,18 @@ window.__ModuleLoader__.load({
       .cl-btn.ghost { background: transparent; color: var(--cl-muted); }
       .cl-btn.ghost:hover { color: var(--cl-fg); }
       .cl-btn.wide { width: 100%; justify-content: center; }
+      .cl-switch {
+        display: inline-flex; align-items: center; gap: 7px; cursor: pointer;
+        border: 1px solid var(--cl-border); background: var(--cl-surface2);
+        color: var(--cl-muted); border-radius: 999px; padding: 3px 10px 3px 4px;
+        font: inherit; font-size: 11.5px; font-weight: 550;
+      }
+      .cl-switch > i { width: 26px; height: 15px; border-radius: 999px; background: var(--cl-track); position: relative; flex: none; }
+      .cl-switch > i::after { content: ""; position: absolute; left: 2px; top: 2px; width: 11px; height: 11px; border-radius: 50%; background: var(--cl-muted); transition: left .12s ease, background .12s ease; }
+      .cl-switch.on { color: var(--cl-fg); border-color: var(--cl-accent); }
+      .cl-switch.on > i { background: var(--cl-accent-dim); }
+      .cl-switch.on > i::after { left: 13px; background: var(--cl-accent); }
+      .cl-switch:disabled { opacity: .6; cursor: default; }
       .cl-chip {
         display: inline-flex; align-items: center; gap: 3px;
         border-radius: 999px; padding: 1.5px 8px; font-size: 11px;
@@ -929,8 +941,20 @@ window.__ModuleLoader__.load({
       );
     }
 
-    function Chip({ children, tone }) {
-      return h("span", { className: "cl-chip" + (tone ? " " + tone : "") }, children);
+    function Chip({ children, tone, title }) {
+      return h("span", { className: "cl-chip" + (tone ? " " + tone : ""), title: title ?? undefined }, children);
+    }
+
+    // 相对日期：今天 / 昨天 / N 天前 / 具体日期。排期、逾期、错题都用它，避免满屏 ISO 时间。
+    function relDay(iso) {
+      if (!iso) return "—";
+      const then = new Date(iso);
+      if (Number.isNaN(then.getTime())) return String(iso).slice(0, 10);
+      const days = Math.floor((Date.now() - then.getTime()) / 86400000);
+      if (days <= 0) return t("今天");
+      if (days === 1) return t("昨天");
+      if (days < 7) return t("{0} 天前", [days]);
+      return then.toLocaleDateString("zh-CN", { month: "numeric", day: "numeric" });
     }
 
     function Kicker({ children }) {
@@ -1011,6 +1035,10 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
             h(Stat, { label: t("该复习的卡"), value: due.total, hint: due.overdue ? t("{0} 逾期", [due.overdue]) : t("排期在今天或更早") }),
             h(Stat, { label: t("新卡额度"), value: data.queue?.newQuotaLeft ?? 0, hint: t("可建") }),
             h(Stat, { label: t("今日复习"), value: data.today?.reviews ?? 0, hint: t("次") })),
+          data.todayPlan && (data.todayPlan.planned ?? 0) > 0
+            ? h("div", { className: "cl-faint", style: { fontSize: 11.5, marginTop: 6 } },
+                t("今日建议 {0} 张 · 约 {1} 分钟", [data.todayPlan.planned, data.todayPlan.minutes]))
+            : null,
           (data.queue?.cards ?? []).length
             ? h("div", { style: { marginTop: 12 } },
                 h("div", { className: "cl-kicker" }, t("今天先过这些（{0}）", [(data.queue?.cards ?? []).length])),
@@ -1111,8 +1139,11 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
       return h(
         "div",
         null,
-        h("div", { className: "cl-faint", style: { fontSize: 12, marginBottom: 8 } },
-          t("启动前看一眼：目标、路径、今天从哪开始。")),
+        h("div", { className: "cl-faint", style: { fontSize: 12, marginBottom: 8, display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" } },
+          t("启动前看一眼：目标、路径、今天从哪开始。"),
+          (data.sessions ?? []).some((session) => session.sessionId === data.scope?.sessionId)
+            ? h(Chip, { tone: "accent" }, t("本会话进行中 · 已过 {0} 张", [(data.sessions ?? []).find((session) => session.sessionId === data.scope?.sessionId)?.reviewed ?? 0]))
+            : null),
         goal
           ? h(
               Card,
@@ -1300,8 +1331,9 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
                         h("span", { className: "cl-mono cl-faint", style: { fontSize: 11, flex: "none" } }, String(index + 1).padStart(2, "0")),
                         h("span", { style: { fontSize: 12.5 } }, item.front),
                         item.state === "new" ? h(Chip, { tone: "muted" }, t("新卡")) : null,
-                        TIER_LABEL[item.sourceTier ?? "self"] ? h(Chip, { tone: item.sourceTier && item.sourceTier !== "self" ? "good" : "muted" }, t(TIER_LABEL[item.sourceTier ?? "self"])) : null,
-                        h("span", { className: "cl-faint cl-mono", style: { fontSize: 10.5, marginLeft: "auto" } }, item.due ? String(item.due).slice(0, 10) : "—"))))));
+                        TIER_LABEL[item.sourceTier ?? "self"] ? h(Chip, { tone: item.sourceTier && item.sourceTier !== "self" ? "good" : "muted", title: item.quote || item.sourceTitle || undefined }, t(TIER_LABEL[item.sourceTier ?? "self"])) : null,
+                        item.criteriaTotal > 0 ? h(Chip, { tone: "muted", title: t("这次判分覆盖的判据条数") }, t("判据 {0} 条", [item.criteriaTotal])) : null,
+                        h("span", { className: "cl-faint", style: { fontSize: 10.5, marginLeft: "auto" } }, relDay(item.due)))))));
             }
             const stages = data.stages ?? null;
             const groups = stages
@@ -1322,10 +1354,11 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
                       h("div", { style: { display: "flex", gap: 8, alignItems: "baseline" } },
                         h("span", { className: "cl-mono cl-faint", style: { fontSize: 11, flex: "none" } }, String(seq).padStart(2, "0")),
                         h("span", { style: { fontSize: 12.5 } }, item.front),
-                        TIER_LABEL[item.sourceTier ?? "self"] ? h(Chip, { tone: item.sourceTier && item.sourceTier !== "self" ? "good" : "muted" }, t(TIER_LABEL[item.sourceTier ?? "self"])) : null,
+                        TIER_LABEL[item.sourceTier ?? "self"] ? h(Chip, { tone: item.sourceTier && item.sourceTier !== "self" ? "good" : "muted", title: item.quote || item.sourceTitle || undefined }, t(TIER_LABEL[item.sourceTier ?? "self"])) : null,
+                        item.criteriaTotal > 0 ? h(Chip, { tone: "muted", title: t("这次判分覆盖的判据条数") }, t("判据 {0} 条", [item.criteriaTotal])) : null,
                         item.tier === "fragile" ? h(Chip, { tone: "muted" }, t("易忘")) : null,
                         item.tier === "stable" ? h(Chip, { tone: "good" }, t("稳了")) : null,
-                        item.due ? h("span", { className: "cl-faint", style: { fontSize: 10.5, marginLeft: "auto" } }, String(item.due).slice(0, 10)) : null));
+                        h("span", { className: "cl-faint", style: { fontSize: 10.5, marginLeft: "auto" } }, relDay(item.due))));
                   })));
             }).filter(Boolean);
             if (!blocks.length) return h("div", { className: "cl-empty" }, t("空队列也很好；去聊点东西再回来。"));
@@ -1381,6 +1414,13 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
               h("div", { className: "cl-muted", style: { marginTop: 8, fontSize: 12.5 } },
                 t("下一步：{0}", [data.stageReview.next ?? "—"])))
           : null,
+        (data.today?.cards ?? []).length
+          ? h(Card, { quiet: true },
+              Kicker({ children: t("今天串起来的") }),
+              h("ul", { className: "cl-list", style: { marginTop: 4 } },
+                (data.today?.cards ?? []).slice(0, 3).map((item) => h("li", { key: item.cardId, style: { fontSize: 12.5 } }, item.front))),
+              h("div", { className: "cl-faint", style: { fontSize: 11, marginTop: 4 } }, t("收尾时挑一条串成一句话，比逐条复述更记得住。")))
+          : null,
         h("div", { style: { display: "flex", gap: 8, flexWrap: "wrap" } },
           h(Btn, { variant: "primary", icon: "flag", onClick: () => onFill(t("帮我收尾：说清今天串起了什么，留一个 seed")) }, t("让 agent 带我收尾")),
           summary ? h(Btn, { icon: "copy", onClick: copySummary }, t(copied ? "已复制" : "复制收尾摘要")) : null,
@@ -1431,10 +1471,11 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
         }));
       const switchRow = (label, key, on, hint, tip) => h("div", { className: "cl-row" },
         lbl(label, tip),
-        h(Btn, {
-          size: "sm", variant: on ? "primary" : "ghost", disabled: busy === key,
+        h("button", {
+          type: "button", role: "switch", "aria-checked": on === true, title: tip ?? undefined,
+          className: "cl-switch" + (on === true ? " on" : ""), disabled: busy === key,
           onClick: () => save(key, !on),
-        }, on ? t(hint?.on ?? "开") : t(hint?.off ?? "关")));
+        }, h("i", null), h("span", null, on ? t(hint?.on ?? "开") : t(hint?.off ?? "关"))));
       const modes = [["quiet", t("安静")], ["standard", t("标准")], ["proactive", t("主动")]];
       const guidance = config.guidance ?? "standard";
       return h(
@@ -1965,6 +2006,18 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
                   healthTotals.orphanCards ?? 0,
                   healthTotals.drafts ?? 0,
                 ])),
+              (healthTotals.orphanPages ?? 0) > 0 && (data.health?.orphanPages ?? []).length
+                ? h("div", { className: "cl-faint", style: { fontSize: 11.5, marginTop: 4 } },
+                    t("孤页：") + data.health.orphanPages.map((row) => row.title ?? row.slug).join(" · "))
+                : null,
+              (healthTotals.brokenLinks ?? 0) > 0 && (data.health?.brokenLinks ?? []).length
+                ? h("div", { className: "cl-faint", style: { fontSize: 11.5, marginTop: 4 } },
+                    t("断链：") + data.health.brokenLinks.map((row) => `${row.slug} → [[${row.target}]]`).join(" · "))
+                : null,
+              (healthTotals.stalePages ?? 0) > 0 && (data.health?.stalePages ?? []).length
+                ? h("div", { className: "cl-faint", style: { fontSize: 11.5, marginTop: 4 } },
+                    t("久未更新：") + data.health.stalePages.map((row) => `${row.title ?? row.slug}（${relDay(row.updatedAt)}）`).join(" · "))
+                : null,
               h("div", { className: "cl-row", style: { marginTop: 8, gap: 8 } },
                 h("button", { className: "cl-btn ghost", onClick: () => onCopy?.(healthPrompt) }, t("复制健康检查指令"))))
           : null,
@@ -1982,6 +2035,10 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
               (data.toolTrace.byCode ?? []).length
                 ? h("div", { className: "cl-faint", style: { fontSize: 11.5, marginTop: 4 } },
                     data.toolTrace.byCode.slice(0, 3).map((row) => `${row.code} × ${row.count}`).join(" · "))
+                : null,
+              (data.toolTrace.byTool ?? []).length
+                ? h("div", { className: "cl-faint", style: { fontSize: 11.5, marginTop: 4 } },
+                    t("按工具：") + data.toolTrace.byTool.slice(0, 4).map((row) => `${row.tool} × ${row.calls}${row.errors ? t("（错 {0}）", [row.errors]) : ""}`).join(" · "))
                 : null,
               (data.toolTrace.recentErrors ?? []).length
                 ? h("div", { style: { marginTop: 6, display: "grid", gap: 4 } },
@@ -2001,6 +2058,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
       const errors = data.errors ?? { total: 0, byType: {}, byTag: {}, recent: [] };
       const typeEntries = Object.entries(errors.byType ?? {});
       const tagEntries = Object.entries(errors.byTag ?? {}).slice(0, 8);
+      const byCard = new Map((errors.byCard ?? []).map((row) => [row.cardId, row]));
       return h(
         "div",
         null,
@@ -2030,7 +2088,11 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
                   h("li", { key: item.cardId + index },
                     h("div", { style: { fontSize: 12.5 } }, item.front),
                     h("div", { className: "cl-faint", style: { fontSize: 11, marginTop: 2 } },
-                      [item.errorType, ...(item.tags ?? []).slice(0, 3).map((tag) => `#${tag}`)].filter(Boolean).join(" · "))))),
+                      [
+                        item.errorType,
+                        ...(item.tags ?? []).slice(0, 3).map((tag) => `#${tag}`),
+                        byCard.get(item.cardId) ? t("×{0} · 上次 {1}", [byCard.get(item.cardId).count, relDay(byCard.get(item.cardId).lastAt)]) : null,
+                      ].filter(Boolean).join(" · "))))),
         ),
       );
     }

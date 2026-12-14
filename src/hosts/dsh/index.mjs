@@ -2076,7 +2076,16 @@ function registerUiRoute(sctx, service) {
           },
           stages: (() => {
             const scoped = store.listCards().filter((card) => project === "default" || (card.project ?? "default") === project);
-            const row = (card) => ({ cardId: card.id, front: card.front, state: card.state, due: card.due ?? null, sourceTier: evidenceTier(card) });
+            const row = (card) => ({
+              cardId: card.id,
+              front: card.front,
+              state: card.state,
+              due: card.due ?? null,
+              sourceTier: evidenceTier(card),
+              criteriaTotal: (card.criteria ?? []).length,
+              quote: typeof card.evidence?.quote === "string" && card.evidence.quote.trim() !== "" ? String(card.evidence.quote).slice(0, 140) : null,
+              sourceTitle: card.source?.title ?? null,
+            });
             const fresh = scoped.filter((card) => card.state === "new");
             const learning = scoped.filter((card) => card.state === "learning");
             const dueList = scoped
@@ -2137,7 +2146,7 @@ function registerUiRoute(sctx, service) {
           drafts: drafts.total,
           health: (() => {
             const health = pageHealth(store, { project: project === "default" ? null : project, now, limit: 5 });
-            return { totals: health.totals, orphanPages: health.orphanPages.slice(0, 3), brokenLinks: health.brokenLinks.slice(0, 3) };
+            return { totals: health.totals, orphanPages: health.orphanPages.slice(0, 3), brokenLinks: health.brokenLinks.slice(0, 3), stalePages: (health.stalePages ?? []).slice(0, 3) };
           })(),
           graphStats: (() => {
             const scoped = [...store.publishedPages.values()].filter(

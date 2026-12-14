@@ -36,3 +36,16 @@ test("错题视图：project/ 前缀标签不算错因（D81）", async () => {
   const view = errorView(store, { project: "p1", windowDays: 30, limit: 10 });
   assert.deepEqual(view.byTag, { RAG: 1 });
 });
+
+test("错题视图：按卡聚合次数与上次时间（UI 显示 ×n · 上次日期）", async () => {
+  const { store } = await tempStore();
+  const now = new Date().toISOString();
+  store.appendCardEvent(cardFixture({ id: "c1", project: "p1", createdAt: now }), "card_created");
+  store.appendReview(log({ id: "r1", cardId: "c1", rating: 1, reviewedAt: "2026-12-10T10:00:00+08:00" }));
+  store.appendReview(log({ id: "r2", cardId: "c1", rating: 2, reviewedAt: "2026-12-11T10:00:00+08:00" }));
+  const view = errorView(store, { project: "p1", windowDays: 30, limit: 10, now: new Date("2026-12-12T00:00:00+08:00") });
+  assert.equal(view.byCard.length, 1);
+  assert.equal(view.byCard[0].cardId, "c1");
+  assert.equal(view.byCard[0].count, 2);
+  assert.equal(view.byCard[0].lastAt, "2026-12-11T10:00:00+08:00");
+});
