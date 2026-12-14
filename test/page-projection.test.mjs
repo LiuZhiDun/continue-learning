@@ -140,3 +140,16 @@ test("面板导出：md 里的图片落地到导出目录并改写（D86）", as
   assert.match(read(file), /!\[\]\(loop\.svg\)/);
   assert.equal(fs.existsSync(path.join(out, "loop.svg")), true);
 });
+
+test("页面导出：merge 模式跳过已存在文件、补写缺失文件", async () => {
+  const { dir, store } = await tempStore();
+  const target = path.join(dir, "bundle");
+  fs.mkdirSync(path.join(target, "10-knowledge"), { recursive: true });
+  fs.writeFileSync(path.join(target, "10-knowledge", "keep.md"), "keep");
+  const drafted = draftPage(store, { title: "导出页", slug: "export-me", project: "p1", body: "正文" });
+  reviewPage(store, { id: drafted.id, action: "publish", confirm: true });
+  const result = exportPages(store, { dir: target, project: "p1", merge: true });
+  assert.equal(fs.readFileSync(path.join(target, "10-knowledge", "keep.md"), "utf8"), "keep");
+  assert.equal(result.files.includes("export-me"), true);
+  assert.equal(fs.existsSync(path.join(target, "index.md")), true);
+});

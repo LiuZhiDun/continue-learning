@@ -1517,7 +1517,8 @@ function registerTools(sctx, service) {
           if (explicitDir) return exportPages(store, { dir: explicitDir, project: args.project });
           const project = resolveProjectFor(store, exec, args.project);
           const entry = project ? store.workspaceEntry(project) : null;
-          const dir = entry?.dir ?? defaultArtifactsDir(store.dir, store.config);
+          // 设置里显式指定的知识库目录优先（project.artifactsDir）；没有才退回工作区目录。
+          const dir = store.artifactsDir ?? entry?.dir ?? defaultArtifactsDir(store.dir, store.config);
           if (dir) {
             const result = exportPages(store, { dir, project, merge: true });
             return { ...result, learningDir: dir, source: entry?.source ?? null };
