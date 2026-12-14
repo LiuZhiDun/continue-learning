@@ -110,10 +110,10 @@ export class Sessions {
         session.seen.add(session.served.id);
         session.served = null;
         session.retryCount = 0;
-        return { done: true, reason: "连续重出已达上限，按跳过处理" };
+      } else {
+        session.retryCount += 1;
+        return { done: false, card: cardView(session.served), remaining: session.limit - session.reviewed.size };
       }
-      session.retryCount += 1;
-      return { done: false, card: cardView(session.served), remaining: session.limit - session.reviewed.size };
     }
     if (session.served) {
       fail(ERROR_CODES.STATE, "上一张卡还没评分；要跳过用 skip:true，要结束用 cl_finish_session");

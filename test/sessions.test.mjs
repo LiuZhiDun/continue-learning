@@ -142,3 +142,22 @@ test("D71 出题时把四键用法说出来（可感知）", async () => {
   const source = await fs.readFile(new URL("../src/hosts/dsh/index.mjs", import.meta.url), "utf8");
   assert.match(source, /想自己定档，回一句「没想起来 \/ 有点卡 \/ 想起来了 \/ 太熟了」/, "出题文案要提示四键可覆盖 agent 判断");
 });
+
+test("D95 连续重出达上限按跳过处理，本轮继续（不误报本轮结束）", async () => {
+  const { sessions } = await setup();
+  const s = sessions.create({ mode: "standard", project: "p1" });
+  const first = sessions.next({ sessionId: s.sessionId });
+  const r1 = sessions.next({ sessionId: s.sessionId, retry: true });
+  assert.equal(r1.done, false);
+  assert.equal(r1.card.cardId, first.card.cardId);
+  const r2 = sessions.next({ sessionId: s.sessionId, retry: true });
+  assert.equal(r2.done, false);
+  assert.equal(r2.card.cardId, first.card.cardId);
+  const r3 = sessions.next({ sessionId: s.sessionId, retry: true });
+  assert.equal(r3.done, false, "第三次重出应按跳过继续本轮，不能返回 done:true");
+  assert.notEqual(r3.card.cardId, first.card.cardId);
+  const rated = sessions.review({ sessionId: s.sessionId, cardId: r3.card.cardId, rating: 3 });
+  assert.equal(rated.reps, 2);
+  const done = sessions.finish({ sessionId: s.sessionId });
+  assert.equal(done.reviewed, 1);
+});
