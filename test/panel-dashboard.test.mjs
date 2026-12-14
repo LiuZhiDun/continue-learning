@@ -173,3 +173,11 @@ test("能力一览的工具数写死也必须与注册数一致（避免 40/42 �
   assert.ok(!/"40 个工具/.test(src), "client.js 里不应再出现写死的「40 个工具」");
   assert.match(src, /t\("\{0\} 个工具、九屏都走对话/, "能力一览的文案应改成带占位符的版本");
 });
+
+test("D92 回归：学习路径每个未完成单元都要有「开始」按钮", () => {
+  assert.match(src, /node\.status !== "done"\s*\?\s*h\(Btn/, "未完成单元必须渲染「开始」按钮");
+  assert.ok(
+    !/node\.status === "active" && node\.id === data\.plan\.activeNode\?\.id/.test(src),
+    "旧条件（只有 active 单元才显示「开始」）必须移除：路径刚建时全是 todo，0/N 会一个按钮都没有",
+  );
+});

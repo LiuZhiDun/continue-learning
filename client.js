@@ -1378,7 +1378,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
                       },
                     }),
                     h("span", { style: { flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, node.title),
-                    node.status === "active" && node.id === data.plan.activeNode?.id
+                    node.status !== "done"
                       ? h(Btn, { size: "sm", onClick: () => onFill(t("开始学习，先学「{0}」这一单元", [node.title])) }, t("开始"))
                       : null)),
               ),
