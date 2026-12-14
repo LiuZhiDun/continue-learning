@@ -620,9 +620,11 @@ window.__ModuleLoader__.load({
       .cl-h1 { font-size: 21px; font-weight: 700; letter-spacing: -.015em; line-height: 1.25; }
       .cl-h2 { font-size: 13px; font-weight: 650; }
       .cl-kicker {
+        display: flex; align-items: baseline; justify-content: space-between; gap: 10px;
         font-size: 10px; font-weight: 700; letter-spacing: .13em;
         text-transform: uppercase; color: var(--cl-faint);
       }
+      .cl-kicker > span { min-width: 0; }
       .cl-stat-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
       .cl-stat {
         background: var(--cl-surface); border: 1px solid var(--cl-border);

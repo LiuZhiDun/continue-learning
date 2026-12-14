@@ -181,3 +181,12 @@ test("D92 回归：学习路径每个未完成单元都要有「开始」按钮"
     "旧条件（只有 active 单元才显示「开始」）必须移除：路径刚建时全是 todo，0/N 会一个按钮都没有",
   );
 });
+
+test("D93 回归：kicker 左右两段要两端对齐，不能粘连成一句话", () => {
+  const block = /\.cl-kicker \{([\s\S]*?)\}/.exec(src);
+  assert.ok(block, "找不到 .cl-kicker 样式块");
+  const body = block[1];
+  assert.match(body, /display:\s*flex/, ".cl-kicker 必须是 flex，否则「近 7 天」和「复习 0 次」会粘在一起");
+  assert.match(body, /justify-content:\s*space-between/, "左右两段要两端对齐");
+  assert.match(body, /gap:\s*\d+px/, "两段之间要有最小间距，窄面板下也不粘");
+});
