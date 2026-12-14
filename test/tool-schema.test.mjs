@@ -452,3 +452,17 @@ test("界面把判据、来源原文、健康明细、工具分布、会话状�
   assert.ok(src.includes('role: "switch"') && src.includes(".cl-switch"), "设置开关要换成 switch 控件");
   assert.ok(src.includes('t("今天串起来的")'), "收尾页要列今天串起来的卡");
 });
+test("D97 回归：cl_page_upsert 的 sources 要声明 kind/ref/title/hash 属性（否则宿主校验拒绝所有来源）", () => {
+  const host = fs.readFileSync(sourcePath, "utf8");
+  const start = host.indexOf('name: "cl_page_upsert"');
+  const end = host.indexOf('name: "cl_page_get"', start);
+  assert.ok(start > 0 && end > start, "找不到 cl_page_upsert 定义");
+  const block = host.slice(start, end);
+  const src = block.slice(block.indexOf("sources:"));
+  assert.match(src, /type: "object"/);
+  assert.match(src, /additionalProperties: false/);
+  for (const key of ["kind", "ref", "title", "hash"]) {
+    assert.match(src, new RegExp("\\b" + key + ": \\{ type: \"string\""), "sources.items 缺属性 " + key);
+  }
+  assert.ok(!/sources: \{ type: "array", items: \{ type: "object", additionalProperties: false \},/.test(block), "不能再用无 properties 的空对象 schema");
+});

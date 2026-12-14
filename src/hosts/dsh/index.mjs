@@ -1267,7 +1267,21 @@ function registerTools(sctx, service) {
         template: { type: "string", enum: ["concept", "project", "problem", "review", "source"], description: "新建页面时套用结构化骨架（body 为空时生效）" },
         tags: { type: "array", items: { type: "string" }, description: "标签" },
         cardIds: { type: "array", items: { type: "string" }, description: "关联卡 id" },
-        sources: { type: "array", items: { type: "object", additionalProperties: false }, description: "页面来源（结构同卡片的 source）" },
+        sources: {
+          type: "array",
+          items: {
+            type: "object",
+            additionalProperties: false,
+            description: "页面来源：{kind, ref, title, hash?}（结构同卡片的 source）",
+            properties: {
+              kind: { type: "string", enum: ["note", "loose", "problem", "node", "discussion", "page", "skill", "preset", "web", "self"] },
+              ref: { type: "string" },
+              title: { type: "string" },
+              hash: { type: "string" },
+            },
+          },
+          description: "页面来源（结构同卡片的 source）",
+        },
       },
       output: { schema: { type: "object", additionalProperties: true }, render: renderJson },
       async execute(args, exec) {
