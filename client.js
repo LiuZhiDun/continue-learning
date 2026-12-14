@@ -524,6 +524,8 @@ const EN = {
   "跟随会话所属工作区": "Following the conversation's workspace",
   "跟随当前目录": "Following current directory",
   "路径由 cl_plan 维护；单元完成度会随复习自动更新。": "Path is maintained by cl_plan; unit completion updates automatically with reviews.",
+  "展开其余 {0} 个单元": "Show remaining {0} units",
+  "收起单元列表": "Collapse unit list",
   "跳过这张": "Skip this card",
   "跳过这张，下一张": "Skip this card, next one",
   "输入框还没就绪，已复制到剪贴板，粘贴后发送": "The input box isn't ready; copied to clipboard — paste and send",
@@ -1003,6 +1005,11 @@ window.__ModuleLoader__.load({
       .cl-chip.warm { background: rgba(242,199,119,.12); color: var(--cl-warm); border-color: transparent; }
       .cl-bar { height: 6px; border-radius: 999px; background: var(--cl-track); overflow: hidden; }
       .cl-bar > i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--cl-accent), #a9ecd0); }
+      .cl-plan-list { display: grid; gap: 6px; margin-top: 10px; }
+      .cl-plan-list.cl-collapsed { max-height: 102px; overflow: hidden; }
+      .cl-plan-list.cl-open { max-height: 232px; overflow-y: auto; padding-right: 4px; }
+      .cl-plan-list.cl-open::-webkit-scrollbar { width: 6px; }
+      .cl-plan-list.cl-open::-webkit-scrollbar-thumb { background: var(--cl-line); border-radius: 999px; }
       .cl-list { list-style: none; margin: 0; padding: 0; }
       .cl-list > li { padding: 9px 0; border-top: 1px solid var(--cl-border); }
       .cl-list > li:first-child { border-top: 0; }
@@ -1577,6 +1584,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
 
     function ScreenStart({ data, onCopy, onFill, onChat, go }) {
       const goal = data.goal;
+      const [pathOpen, setPathOpen] = useState(false);
       const progress = goal
         ? Math.min(1, (goal.doneThisWeek ?? 0) / Math.max(1, (goal.doneThisWeek ?? 0) + (goal.dueInScope ?? 0)))
         : 0;
@@ -1683,7 +1691,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
                     data.plan.activeNode ? data.plan.activeNode.title : t("当前没有进行中的单元"))),
                 h(Chip, { tone: "muted" }, t("{0}/{1} 单元", [data.plan.progress.done, data.plan.progress.total]))),
               h("div", { className: "cl-bar", style: { marginTop: 10 } }, h("i", { style: { width: data.plan.progress.percent + "%" } })),
-              h("div", { style: { display: "grid", gap: 6, marginTop: 10 } },
+              h("div", { className: "cl-plan-list" + (pathOpen ? " cl-open" : " cl-collapsed") },
                 data.plan.nodes.map((node, i) =>
                   h("div", { key: node.id, style: { display: "flex", alignItems: "center", gap: 8, fontSize: 12.5, opacity: node.status === "done" ? 0.6 : 1 } },
                     h("span", { className: "cl-faint", style: { flex: "none", minWidth: 18, fontVariantNumeric: "tabular-nums" } }, String(i + 1) + "."),
@@ -1698,6 +1706,11 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
                       ? h(Btn, { size: "sm", onClick: () => onFill(t("开始学习，先学「{0}」这一单元", [node.title])) }, t("开始"))
                       : null)),
               ),
+              data.plan.nodes.length > 4
+                ? h("div", { style: { marginTop: 8 } },
+                    h(Btn, { size: "sm", variant: "ghost", onClick: () => setPathOpen((v) => !v) },
+                      pathOpen ? t("收起单元列表") : t("展开其余 {0} 个单元", [data.plan.nodes.length - 4])))
+                : null,
               h("div", { className: "cl-faint", style: { marginTop: 8, fontSize: 11.5 } },
                 t("路径由 cl_plan 维护；单元完成度会随复习自动更新。")),
             )

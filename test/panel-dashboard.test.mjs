@@ -315,3 +315,16 @@ test("体验项回归：亮色默认主色在白底与淡底上对比度 ≥ 4.5
   assert.ok(contrast(accent, mix(accent, 0.10)) >= 4.5, "--cl-accent 在 10% 淡底（chip/环形周围）上对比不足 4.5:1");
   assert.ok(!/radial-gradient|text-shadow|box-shadow/.test((src.match(/\.cl-hero[^{]*\{[^}]*\}/g) ?? []).join("")), "hero 不应有独立光晕/阴影样式");
 });
+
+test("学习路径卡折叠缩放：超过 4 个单元时限高滚动并可展开/收起（不挤掉下方固定内容）", () => {
+  const start = src.indexOf('t("学习路径")');
+  const end = src.indexOf('t("路径由 cl_plan 维护；单元完成度会随复习自动更新。")', start);
+  const block = src.slice(start, end);
+  assert.ok(block.includes('cl-plan-list'), "学习路径列表需要限高滚动容器");
+  assert.ok(block.includes('setPathOpen'), "需要展开/收起状态切换");
+  assert.ok(block.includes('展开其余 {0} 个单元'), "超过 4 个单元时需要展开入口");
+  assert.ok(block.includes('收起单元列表'), "展开后需要收起入口");
+  assert.ok(block.includes('data.plan.nodes.map((node, i) =>'), "折叠时仍保留全部单元渲染（BUG-106 不回退）");
+  assert.ok(src.includes('.cl-plan-list.cl-collapsed { max-height:'), "折叠态必须有最大高度限制");
+  assert.ok(src.includes('.cl-plan-list.cl-open { max-height:'), "展开态也必须有最大高度限制，避免挤掉固定内容");
+});
