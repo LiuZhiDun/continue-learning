@@ -95,14 +95,14 @@ test("删除是墓碑：不再出现在发布列表", async () => {
 test("pageMarkdown 生成 Obsidian 兼容的 frontmatter 与正文", () => {
   const md = pageMarkdown({
     title: "Agent 是什么",
-    project: "AgentKnowledgesTestCL",
+    project: "demo-project",
     tags: ["概念", "agent"],
     updatedAt: "2026-12-11T11:58:00+08:00",
     body: "- 一句话：LLM + 工具 + 循环\n- 见 [[agent-loop]]",
   });
   assert.equal(md.split("\n")[0], "---");
   assert.match(md, /^title: Agent 是什么$/m);
-  assert.match(md, /^project: AgentKnowledgesTestCL$/m);
+  assert.match(md, /^project: demo-project$/m);
   assert.match(md, /^tags: \[概念, agent\]$/m);
   assert.match(md, /^updated: 2026-12-11$/m);
   assert.ok(md.includes("[[agent-loop]]"));

@@ -16,7 +16,7 @@ test("M0 端到端：建卡 → 会话 → 评分 → 统计", async () => {
   const store = await openStore(dir, { fsync: false });
 
   const batch = addCards(store, {
-    project: "AgentKnowledgesTestCL",
+    project: "demo-project",
     cards: [
       {
         front: "React 的 useEffect 依赖数组为空时，回调执行几次？",
@@ -35,8 +35,8 @@ test("M0 端到端：建卡 → 会话 → 评分 → 统计", async () => {
   assert.equal(batch.created.length, 2);
 
   const sessions = new Sessions({ store, now: () => NOW });
-  const s = sessions.create({ mode: "standard", project: "AgentKnowledgesTestCL" });
-  const queue = buildQueue(store, { now: NOW, project: "AgentKnowledgesTestCL", mode: "standard" });
+  const s = sessions.create({ mode: "standard", project: "demo-project" });
+  const queue = buildQueue(store, { now: NOW, project: "demo-project", mode: "standard" });
   assert.equal(queue.items.length, 2);
 
   const first = sessions.next({ sessionId: s.sessionId });
@@ -47,7 +47,7 @@ test("M0 端到端：建卡 → 会话 → 评分 → 统计", async () => {
   assert.equal(done.reviewed, 2);
 
   const reloaded = await openStore(dir, { fsync: false });
-  const status = coachStatus(reloaded, { now: NOW, project: "AgentKnowledgesTestCL" });
+  const status = coachStatus(reloaded, { now: NOW, project: "demo-project" });
   assert.equal(status.reviews, 2);
   assert.equal(status.firstReviewPassRate, 0.5);
   assert.equal(status.errorTypes.concept, 1);

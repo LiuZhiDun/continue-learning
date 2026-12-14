@@ -12,7 +12,7 @@
 ## 安装与升级
 
 - **插件市场（推荐）**：DSH → 插件市场 → 搜索「持续学习 / continue-learning」→ 安装 → 重载插件。
-- **本地包**：`npm pack` 后在 DSH 插件页选择本地包安装；或把仓库同步到 `~/.dsh/plugins/continue-learning`（见 `docs/CONVENTIONS.md`）。
+- **本地包**：`npm pack` 后在 DSH 插件页选择本地包安装；也可把本仓库按 DSH 插件开发文档接入本地插件目录。
 - **升级**：市场内更新后重载插件即可；学习数据、目标与页面都在工作区 `.continue-learning/`，升级不迁移、不丢；跨 `schemaVersion` 时自动迁移并备份。
 - **卸载**：移除插件不会删除任何工作区的学习数据。
 
@@ -96,18 +96,16 @@ v0.5.1 工作台九屏（设计稿渲染，与实现同源 CSS；真机截图见
 - [学习闭环](docs/LEARNING-LOOP.md) —— 竞品调研、闭环缺口
 - [操作 SOP](docs/SOP.md) —— 九阶段操作手册
 - [方法论](docs/METHODOLOGY.md) —— 吸纳了什么、明确不做什么
-- [开发与发布规范](docs/CONVENTIONS.md)
-- [发版与开源发布](docs/RELEASING.md)
-- [测试计划与记录](docs/testing/README.md)
-- [待办与已知缺陷](docs/TODO.md)
-- [给 AI agent 的摘要](AGENTS.md)
+- [定位与边界](docs/POSITIONING.md) —— 核心循环、硬边界 B1–B8、冻结与准入三问
+- [知识系统](docs/KNOWLEDGE-SYSTEM.md) —— 知识页目录结构、OKF 契约与维护规则
 - [变更日志](CHANGELOG.md)
 
 ## 参与贡献
 
 - 开 issue 前先看 `docs/POSITIONING.md`（边界 B1–B8）与 `docs/FEATURES.md` 附录 K（已决：不做）；
-- 改代码：`npm test` + `bash scripts/preflight.sh` 全绿，修 bug 带回归用例（提交钩子会拦）；
-- 只提交产品必需内容：状态目录、日志、`docs/archive/`、测试截图不入库；
+- 改代码：`npm test`、`npm run lint`、`npm run acceptance` 全绿；修 bug 带回归用例（提交钩子：`bash scripts/install-hooks.sh`，改了运行时代码却没改测试会被拦）；
+- 只提交产品必需内容：状态目录、日志、个人与内部流程文档、测试截图不入库；
+- 第三方依赖须确认许可并在 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) 登记；
 - 提交信息用 Conventional Commits（`feat(scope): ...`）。
 
 ## 安全与隐私
@@ -125,4 +123,4 @@ bash scripts/acceptance.sh   # 冒烟验收
 npm run loop      # 九步闭环自检
 ```
 
-MIT License · [LICENSE](LICENSE)
+MIT License · [LICENSE](LICENSE) · 第三方许可见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)

@@ -88,8 +88,8 @@ test("知识库目录允许绝对路径与分隔符（BUG-51）", async () => {
   const absDir = pathMod.join(root, "my-learning");
   setConfigValue(store, { key: "project.artifactsDir", value: absDir });
   assert.equal(store.config.project.artifactsDir, absDir);
-  setConfigValue(store, { key: "project.artifactsDir", value: "E:\\projects\\AgentKnowledgesTestCL\\my-learning" });
-  assert.equal(store.config.project.artifactsDir, "E:\\projects\\AgentKnowledgesTestCL\\my-learning");
+  setConfigValue(store, { key: "project.artifactsDir", value: "E:\\projects\\demo-project\\my-learning" });
+  assert.equal(store.config.project.artifactsDir, "E:\\projects\\demo-project\\my-learning");
   setConfigValue(store, { key: "project.artifactsDir", value: "" });
   assert.equal(store.config.project.artifactsDir, null);
   // BUG-79：相对路径会落到进程 cwd，必须拒绝（面板与工具同一口径）。

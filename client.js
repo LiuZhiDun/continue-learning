@@ -344,7 +344,7 @@ const EN = {
   "在本工作区启用": "Enable in this workspace",
   "在本工作区启用持续学习": "Enable Continue Learning in this workspace",
   "地图": "Map",
-  "填完整目录路径（绝对路径，如 E:\\projects\\AgentKnowledgesTestCL\\my-learning 或 /home/me/learning）。留空 = 用下面显示的默认目录。": "Enter a full directory path (absolute, e.g. E:\\\\projects\\\\AgentKnowledgesTestCL\\\\my-learning or /home/me/learning). Leave blank to use the default shown below.",
+  "填完整目录路径（绝对路径，如 E:\\projects\\demo-project\\my-learning 或 /home/me/learning）。留空 = 用下面显示的默认目录。": "Enter a full directory path (absolute, e.g. E:\\\\projects\\\\demo-project\\\\my-learning or /home/me/learning). Leave blank to use the default shown below.",
   "增量阅读": "Incremental reading",
   "复制收尾摘要": "Copy wrap-up summary",
   "复制路径": "Copy path",
@@ -2016,7 +2016,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
                 onClick: () => value !== guidance && save("guidance", value),
               }, label)))),
           h("div", { className: "cl-row" },
-            lbl(t("知识库目录"), t("填完整目录路径（绝对路径，如 E:\\projects\\AgentKnowledgesTestCL\\my-learning 或 /home/me/learning）。留空 = 用下面显示的默认目录。")),
+            lbl(t("知识库目录"), t("填完整目录路径（绝对路径，如 E:\\projects\\demo-project\\my-learning 或 /home/me/learning）。留空 = 用下面显示的默认目录。")),
             h("div", { style: { display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap", flex: "1 1 420px", minWidth: 280 } },
               h("input", {
                 type: "text", defaultValue: String(config.artifactsDir ?? ""),

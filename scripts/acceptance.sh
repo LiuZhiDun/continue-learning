@@ -23,12 +23,12 @@ const created = addCards(store, {
     back: "一次，仅在挂载后执行；卸载时清理。",
     source: { kind: "note", ref: "src/notes/react.md", title: "React 笔记" },
   }],
-  project: "AgentKnowledgesTestCL",
+  project: "demo-project",
 });
 assert.equal(created.created.length, 1);
 
 const sessions = new Sessions({ store, now: () => new Date("2026-12-09T20:00:00+08:00") });
-const s = sessions.create({ mode: "standard", project: "AgentKnowledgesTestCL" });
+const s = sessions.create({ mode: "standard", project: "demo-project" });
 const next = sessions.next({ sessionId: s.sessionId });
 assert.equal(next.done, false);
 const result = sessions.review({ sessionId: s.sessionId, cardId: next.card.cardId, rating: 3, durationMs: 4200 });
@@ -36,7 +36,7 @@ assert.equal(result.state, "learning");
 const finished = sessions.finish({ sessionId: s.sessionId });
 assert.equal(finished.reviewed, 1);
 
-const status = coachStatus(store, { now: new Date("2026-12-09T21:00:00+08:00"), project: "AgentKnowledgesTestCL" });
+const status = coachStatus(store, { now: new Date("2026-12-09T21:00:00+08:00"), project: "demo-project" });
 assert.equal(status.reviews, 1);
 console.log("smoke: ok");
 '

@@ -22,7 +22,15 @@
     "README.md",
     "LICENSE",
     "CHANGELOG.md",
-    "docs/*.md",
+    "THIRD-PARTY-NOTICES.md",
+    "docs/DESIGN.md",
+    "docs/FEATURES.md",
+    "docs/ui-design.md",
+    "docs/POSITIONING.md",
+    "docs/LEARNING-LOOP.md",
+    "docs/METHODOLOGY.md",
+    "docs/SOP.md",
+    "docs/KNOWLEDGE-SYSTEM.md",
     "docs/screenshots/*.jpg"
   ],
   "scripts": {

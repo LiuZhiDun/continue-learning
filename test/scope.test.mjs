@@ -7,13 +7,13 @@ import { tempStore } from "./helpers.mjs";
 
 test("会话→项目绑定持久化并重放", async () => {
   const { dir, store } = await tempStore();
-  store.bindScope({ sessionId: "s1", project: "AgentKnowledgesTestCL" });
-  store.bindScope({ sessionId: "s1", project: "AgentKnowledgesTestCL" });
+  store.bindScope({ sessionId: "s1", project: "demo-project" });
+  store.bindScope({ sessionId: "s1", project: "demo-project" });
   store.bindScope({ sessionId: "s2", project: "hot100" });
-  assert.equal(store.scopeProject("s1"), "AgentKnowledgesTestCL");
+  assert.equal(store.scopeProject("s1"), "demo-project");
 
   const reloaded = await openStore(dir, { fsync: false });
-  assert.equal(reloaded.scopeProject("s1"), "AgentKnowledgesTestCL");
+  assert.equal(reloaded.scopeProject("s1"), "demo-project");
   assert.equal(reloaded.scopeProject("s2"), "hot100");
   assert.equal(reloaded.scopeProject("missing"), null);
   assert.equal(fs.readFileSync(reloaded.scopePath, "utf8").trim().split("\n").length, 2);
@@ -27,8 +27,8 @@ test("非法绑定被拒绝", async () => {
 
 test("会话绑定按工作区隔离：换工作区后不沿用（BUG-48）", async () => {
   const a = await tempStore();
-  a.store.bindScope({ sessionId: "s-cross", project: "AgentKnowledgesTestCL" });
-  assert.equal(a.store.scopeProject("s-cross"), "AgentKnowledgesTestCL", "同一工作区内仍可读到绑定");
+  a.store.bindScope({ sessionId: "s-cross", project: "demo-project" });
+  assert.equal(a.store.scopeProject("s-cross"), "demo-project", "同一工作区内仍可读到绑定");
 
   const b = await tempStore();
   b.store.bindScope({ sessionId: "s-other", project: "continue-learning" });
@@ -40,7 +40,7 @@ test("旧的无目录绑定不生效（BUG-48）", async () => {
   const { dir } = await tempStore();
   fs.writeFileSync(
     path.join(dir, "scope.jsonl"),
-    JSON.stringify({ v: 1, type: "scope_bound", at: "2026-12-11T00:00:00+08:00", data: { sessionId: "legacy", project: "AgentKnowledgesTestCL" } }) + "\n",
+    JSON.stringify({ v: 1, type: "scope_bound", at: "2026-12-11T00:00:00+08:00", data: { sessionId: "legacy", project: "demo-project" } }) + "\n",
   );
   const store = await openStore(dir, { fsync: false });
   assert.equal(store.scopeProject("legacy"), null);

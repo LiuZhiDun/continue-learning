@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 提交闸门：改了运行时代码就必须同时提交测试（回归闸门，CONVENTIONS §12）。
+# 提交闸门：改了运行时代码就必须同时提交测试（回归闸门）。
 set -e
 staged=$(git diff --cached --name-only)
 code=$(printf '%s\n' "$staged" | grep -E '^(src/.*\.mjs|client\.js)$' || true)
