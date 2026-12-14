@@ -87,7 +87,9 @@ test("exportPages(format=okf)：卡片导出带 sources/verified 信任字段", 
   card.sourceTier = "external-verified";
   const dir = path.join(os.tmpdir(), `cl-okf-card-${Date.now()}`);
   exportPages(store, { dir, project: "p1" });
-  const md = fs.readFileSync(path.join(dir, "cards", `${card.id}.md`), "utf8");
+  const cardFile = fs.readdirSync(path.join(dir, "cards")).find((name) => name.includes(card.id.slice(0, 8)));
+  assert.ok(cardFile, "卡片导出文件名应含 id 前 8 位");
+  const md = fs.readFileSync(path.join(dir, "cards", cardFile), "utf8");
   assert.match(md, /type: card/);
   assert.match(md, /sources:/);
   assert.match(md, /verified:/, "已核实来源应写 verified");
@@ -117,4 +119,14 @@ test("graphMermaidBy 按项目与标签分 subgraph 描边不越界（图谱多�
   assert.match(byTag.mermaid, /subgraph g_kb\[/, "按标签缺失 kb 的分组");
   const byPage = graphMermaidBy(store, { by: "page" });
   assert.ok(Number.isInteger(byPage.nodes), "页面级沿用原有节点结构");
+});
+
+test("卡片导出命名规范：<id前8位>-<标题短名>.md，保留中文、清洗非法字符、兜底 card", async () => {
+  const { cardExportFileName } = await import("../src/core/pages.mjs");
+  const id = "0dd48371-2616-454c-b321-ca6345d9f393";
+  assert.equal(cardExportFileName({ id, front: "这个仓库里 src/core 负责什么？" }), "0dd48371-这个仓库里-src-core-负责什么？.md");
+  assert.equal(cardExportFileName({ id, front: "a/b:c*d?e\"f<g>h|i  j" }), "0dd48371-a-b-c-d-e-f-g-h-i-j.md");
+  assert.equal(cardExportFileName({ id, front: "   " }), "0dd48371-card.md");
+  assert.equal(cardExportFileName({ id, front: "很长".repeat(30) }), "0dd48371-" + "很长".repeat(12) + ".md");
+  assert.equal(cardExportFileName({ id, front: "- 前后空格  -" }), "0dd48371-前后空格.md");
 });

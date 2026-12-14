@@ -714,7 +714,7 @@ export function exportPages(store, { dir, project, split = true, merge = false }
     fs.mkdirSync(cardDir, { recursive: true, mode: 0o700 });
     for (const card of store.cards?.values?.() ?? []) {
       if (project !== undefined && (card.project ?? null) !== (project ?? null)) continue;
-      fs.writeFileSync(path.join(cardDir, `${card.id}.md`), cardExportMarkdown(card), { mode: 0o600 });
+      fs.writeFileSync(path.join(cardDir, cardExportFileName(card)), cardExportMarkdown(card), { mode: 0o600 });
     }
   }
   return {
@@ -723,6 +723,22 @@ export function exportPages(store, { dir, project, split = true, merge = false }
     files: written.map((item) => item.slug),
     skipped,
   };
+}
+
+
+/** 卡片导出文件名：`<id前8位>-<标题短名>.md`（中文保留；非法字符转 -；唯一键仍是 frontmatter 的 x-cl-card）。 */
+export function cardExportFileName(card) {
+  const short = String(card?.id ?? "").replace(/[^a-zA-Z0-9]/g, "").slice(0, 8) || "card";
+  const raw = String(card?.front ?? "").trim();
+  let slug = [...raw]
+    .map((ch) => (ch.charCodeAt(0) < 0x20 || /[\\/:*?"<>|]/.test(ch) ? "-" : ch))
+    .join("")
+    .replace(/\s+/g, "-")
+    .replace(/-+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .replace(/^\.+|\.+$/g, "");
+  slug = [...slug].slice(0, 24).join("").replace(/-+$/g, "");
+  return `${short}-${slug || "card"}.md`;
 }
 
 /** 卡片导出：frontmatter 带 sources/verified，正文带判据与证据引文（BUG-1）。 */

@@ -298,7 +298,7 @@ quadrantChart
 - 采纳 OKF v0.3：`type`/`sources`/`index.md`/`log.md`/`# Citations`（`docs/KNOWLEDGE-SYSTEM.md`）。
 - 采纳 LLM Wiki 结构：`00-raw/` 原始层 + 编译页 + 索引/日志 + `AGENTS.md` 目录宪法。
 - 新增 `cl_page_upsert.template`（concept/project/problem/review/source 骨架）与 `cl_graph.dir`（OKF mindmap）。
-- 卡片导出 `cards/<id>.md` 带 `sources` / `verified`（`external-verified` 才写）。
+- 卡片导出 `cards/<id前8位>-<标题短名>.md` 带 `sources` / `verified`（`external-verified` 才写）。
 
 ### K.6 明确不做（2026-12-13）
 
