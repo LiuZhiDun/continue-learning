@@ -1,0 +1,28 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const src = fs.readFileSync(path.join(here, "..", "client.js"), "utf8");
+
+test("v3 数据卡组件集中在 client.js，屏幕复用它（不做一次性涂色）", () => {
+  for (const name of ["function Ring(", "function Tiles(", "function StackBar(", "function HBars("]) {
+    assert.ok(src.includes(name), `缺少 ${name}`);
+  }
+  assert.match(src, /h\(Ring, \{/);
+  assert.match(src, /h\(Tiles, \{ items:/);
+  assert.match(src, /h\(StackBar, \{ items:/);
+  assert.match(src, /h\(HBars, \{ items:/);
+});
+
+test("v3 样式只用主题变量与 color-mix，不写死颜色", () => {
+  const start = src.indexOf("v3 视觉：环形 / 指标块 / 堆叠条 / 健康横条");
+  const end = src.indexOf("`;", start);
+  const block = src.slice(start, end);
+  assert.ok(block.length > 400, "v3 样式块缺失");
+  assert.doesNotMatch(block, /#[0-9a-fA-F]{3,8}\b/, "v3 样式里出现了写死颜色");
+  assert.match(block, /var\(--cl-accent\)/);
+  assert.match(block, /color-mix\(/);
+});

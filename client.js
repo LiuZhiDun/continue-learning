@@ -820,6 +820,40 @@ window.__ModuleLoader__.load({
       }
       .cl-link:hover { text-decoration: underline; text-underline-offset: 3px; }
       .cl-tabpane-title { display: inline-flex; align-items: center; gap: 5px; }
+      /* ===== v3 视觉：环形 / 指标块 / 堆叠条 / 健康横条 ===== */
+      .cl-h1 { font-size: 26px; letter-spacing: -.02em; font-weight: 650; }
+      .cl-sub { color: var(--cl-faint); font-size: 11.5px; }
+      .cl-card { background: linear-gradient(180deg, color-mix(in srgb, var(--cl-surface2) 55%, var(--cl-surface)), var(--cl-surface)); border: 1px solid var(--cl-border); border-radius: 14px; }
+      .cl-btn.primary { background: linear-gradient(180deg, color-mix(in srgb, var(--cl-accent) 82%, var(--cl-surface)), var(--cl-accent)); box-shadow: 0 10px 22px -14px var(--cl-accent); }
+      .cl-btn.ghost { border: 1px solid var(--cl-border); }
+      .cl-nav button { border-radius: 0; padding: 9px 8px; }
+      .cl-nav button[data-on="1"] { background: linear-gradient(to top, var(--cl-accent-dim), transparent 78%); box-shadow: inset 0 -2px 0 var(--cl-accent); }
+      .cl-chip.good { background: color-mix(in srgb, var(--cl-accent) 12%, transparent); border-color: color-mix(in srgb, var(--cl-accent) 30%, transparent); color: var(--cl-accent); }
+      .cl-chip.warm { background: color-mix(in srgb, var(--cl-warm) 12%, transparent); border-color: color-mix(in srgb, var(--cl-warm) 30%, transparent); color: var(--cl-warm); }
+      .cl-dash { display: flex; gap: 14px; align-items: stretch; margin: 14px 0 4px; flex-wrap: wrap; }
+      .cl-ring { --p: 0; width: 132px; height: 132px; border-radius: 50%; flex: 0 0 auto;
+        background: conic-gradient(from -90deg, var(--cl-accent) calc(var(--p) * 1turn), color-mix(in srgb, var(--cl-fg) 10%, transparent) 0);
+        display: grid; place-items: center; filter: drop-shadow(0 10px 22px color-mix(in srgb, var(--cl-accent) 22%, transparent)); }
+      .cl-ring-in { width: 106px; height: 106px; border-radius: 50%; background: var(--cl-surface); display: grid; place-items: center; text-align: center; border: 1px solid var(--cl-border); }
+      .cl-ring-in b { font-size: 26px; letter-spacing: -.03em; line-height: 1.1; font-variant-numeric: tabular-nums; }
+      .cl-ring-in span { font-size: 10.5px; color: var(--cl-faint); margin-top: 2px; }
+      .cl-tiles { flex: 1; min-width: 220px; display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: var(--cl-border); border: 1px solid var(--cl-border); border-radius: 12px; overflow: hidden; }
+      .cl-tile { background: linear-gradient(180deg, color-mix(in srgb, var(--cl-surface2) 45%, var(--cl-surface)), var(--cl-surface)); padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; }
+      .cl-tile b { font-size: 20px; letter-spacing: -.02em; line-height: 1.2; font-variant-numeric: tabular-nums; }
+      .cl-tile span { font-size: 10.5px; color: var(--cl-muted); }
+      .cl-tile em { font-style: normal; font-size: 10px; color: var(--cl-faint); }
+      .cl-stack { margin-top: 8px; }
+      .cl-stack-bar { display: flex; height: 8px; border-radius: 999px; overflow: hidden; background: color-mix(in srgb, var(--cl-fg) 8%, transparent); }
+      .cl-stack-bar i { display: block; height: 100%; }
+      .cl-stack-legend { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 8px; font-size: 11px; color: var(--cl-muted); }
+      .cl-stack-legend i { display: inline-block; width: 7px; height: 7px; border-radius: 2px; margin-right: 5px; }
+      .cl-hbars { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+      .cl-hbar { display: flex; align-items: center; gap: 8px; font-size: 11.5px; color: var(--cl-muted); }
+      .cl-hbar span { width: 64px; flex: none; }
+      .cl-hbar i { flex: 1; height: 4px; border-radius: 999px; background: color-mix(in srgb, var(--cl-fg) 8%, transparent); position: relative; overflow: hidden; }
+      .cl-hbar i::after { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--p); background: linear-gradient(90deg, color-mix(in srgb, var(--cl-accent) 70%, transparent), var(--cl-accent)); border-radius: 999px; }
+      .cl-hbar b { width: 22px; text-align: right; font-weight: 600; color: var(--cl-fg); font-variant-numeric: tabular-nums; }
+
     `;
 
     function Icon({ name, size = 14 }) {
@@ -1002,6 +1036,40 @@ const RATING_TEXT_4 = ["没想起来", "没想起来", "有点卡", "想起来�
 const TIER_LABEL = { "external-verified": "已核验", "external-unverified": "未验证", local: "本地", self: "自评" };
 const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), solid: t("先验证") };
 
+    // v3 组件：比例用环、构成用堆叠条、健康用横条。
+    function Ring({ value = 0, big, small }) {
+      const pct = Math.max(0, Math.min(1, value || 0));
+      return h("div", { className: "cl-ring", style: { "--p": String(pct) } },
+        h("div", { className: "cl-ring-in" }, h("b", null, big), h("span", null, small)));
+    }
+    function Tiles({ items }) {
+      return h("div", { className: "cl-tiles" },
+        items.map(([label, value, hint], index) =>
+          h("div", { key: index, className: "cl-tile" },
+            h("b", null, String(value)), h("span", null, label), hint ? h("em", null, hint) : null)));
+    }
+    function StackBar({ items, title }) {
+      const total = items.reduce((sum, [, value]) => sum + (value || 0), 0) || 1;
+      const tones = ["var(--cl-accent)", "var(--cl-warm)", "color-mix(in srgb, var(--cl-accent) 45%, var(--cl-fg))", "color-mix(in srgb, var(--cl-fg) 22%, transparent)"];
+      return h("div", { className: "cl-stack" },
+        h("div", { className: "cl-stack-bar" },
+          items.map(([label, value], index) =>
+            value > 0 ? h("i", { key: label, title: `${label} ${value}`, style: { width: `${(value / total) * 100}%`, background: tones[index % tones.length] } }) : null)),
+        h("div", { className: "cl-stack-legend" },
+          title ? h("span", null, title) : null,
+          items.map(([label, value], index) =>
+            h("span", { key: label }, h("i", { style: { background: tones[index % tones.length] } }), `${label} ${value}`))));
+    }
+    function HBars({ items }) {
+      const max = Math.max(1, ...items.map(([, value]) => value || 0));
+      return h("div", { className: "cl-hbars" },
+        items.map(([label, value]) =>
+          h("div", { key: label, className: "cl-hbar" },
+            h("span", null, label),
+            h("i", { style: { "--p": `${Math.round(((value || 0) / max) * 100)}%` } }),
+            h("b", null, String(value ?? 0)))));
+    }
+
     function ScreenToday({ data, onCopy, onFill, onChat, go }) {
       const due = data.queue?.due ?? { total: 0, overdue: 0 };
       const goal = data.goal;
@@ -1031,10 +1099,18 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
               h("div", { style: { fontSize: 11, color: "var(--cl-muted)" } }, t("今日已过")),
               h("div", { className: "cl-mono", style: { fontSize: 22, fontWeight: 700 } }, String(data.today?.reviews ?? 0)),
               h("div", { style: { fontSize: 11, color: "var(--cl-faint)" } }, t("次")))),
-          h("div", { className: "cl-stat-row", style: { marginTop: 14 } },
-            h(Stat, { label: t("该复习的卡"), value: due.total, hint: due.overdue ? t("{0} 逾期", [due.overdue]) : t("排期在今天或更早") }),
-            h(Stat, { label: t("新卡额度"), value: data.queue?.newQuotaLeft ?? 0, hint: t("可建") }),
-            h(Stat, { label: t("今日复习"), value: data.today?.reviews ?? 0, hint: t("次") })),
+          h("div", { className: "cl-dash" },
+            h(Ring, {
+              value: due.total > 0 ? Math.min(1, (data.today?.reviews ?? 0) / due.total) : 0,
+              big: `${data.today?.reviews ?? 0}/${due.total || 0}`,
+              small: t("今天 · 该复习"),
+            }),
+            h(Tiles, { items: [
+              [t("该复习"), due.total, due.overdue ? t("{0} 逾期", [due.overdue]) : t("今天")],
+              [t("新卡额度"), data.queue?.newQuotaLeft ?? 0, t("可建")],
+              [t("连续"), `${data.todayPlan?.streak?.current ?? 0} 天`, ""],
+              [t("本周复习"), data.weekly?.totals?.reviews ?? 0, t("次")],
+            ] })),
           data.todayPlan && (data.todayPlan.planned ?? 0) > 0
             ? h("div", { className: "cl-faint", style: { fontSize: 11.5, marginTop: 6 } },
                 t("今日建议 {0} 张 · 约 {1} 分钟", [data.todayPlan.planned, data.todayPlan.minutes]))
@@ -1314,6 +1390,12 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
           h("div", { role: "group", "aria-label": t("排序方式"), style: { display: "flex", gap: 6, marginBottom: 8 } },
             h("button", { className: "cl-btn ghost", "aria-pressed": sortBy === "stage", onClick: () => setSortBy("stage"), style: sortBy === "stage" ? { color: "var(--cl-accent)" } : null }, t("按阶段")),
             h("button", { className: "cl-btn ghost", "aria-pressed": sortBy === "due", onClick: () => setSortBy("due"), style: sortBy === "due" ? { color: "var(--cl-accent)" } : null }, t("按排期"))),
+          (() => {
+            const st = data.stages ?? {};
+            const counts = [["待学习", (st.new ?? []).length], ["学习中", (st.learning ?? []).length], ["待复习", (st.review ?? []).length], ["已排期", (st.scheduled ?? []).length]];
+            const total = counts.reduce((sum, [, n]) => sum + n, 0);
+            return total > 0 ? h(StackBar, { items: counts, title: t("构成") }) : null;
+          })(),
           (() => {
             if (sortBy === "due") {
               const stages = data.stages ?? null;
@@ -1998,14 +2080,13 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
         healthTotals
           ? h("div", { className: "cl-inset", style: { marginTop: 10 } },
               h(Kicker, null, t("知识健康")),
-              h("div", { className: "cl-faint", style: { fontSize: 12, marginTop: 4 } },
-                t("{0} 孤儿页 · {1} 断链 · {2} 久未更新 · {3} 孤儿卡 · {4} 草稿", [
-                  healthTotals.orphanPages ?? 0,
-                  healthTotals.brokenLinks ?? 0,
-                  healthTotals.stalePages ?? 0,
-                  healthTotals.orphanCards ?? 0,
-                  healthTotals.drafts ?? 0,
-                ])),
+              h(HBars, { items: [
+                [t("孤儿页"), healthTotals.orphanPages ?? 0],
+                [t("断链"), healthTotals.brokenLinks ?? 0],
+                [t("久未更新"), healthTotals.stalePages ?? 0],
+                [t("孤儿卡"), healthTotals.orphanCards ?? 0],
+                [t("草稿"), healthTotals.drafts ?? 0],
+              ] }),
               (healthTotals.orphanPages ?? 0) > 0 && (data.health?.orphanPages ?? []).length
                 ? h("div", { className: "cl-faint", style: { fontSize: 11.5, marginTop: 4 } },
                     t("孤页：") + data.health.orphanPages.map((row) => row.title ?? row.slug).join(" · "))
@@ -2069,8 +2150,10 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
           h("div", { className: "cl-h2", style: { marginTop: 3 } },
             errors.total > 0 ? t("最近 30 天有 {0} 次没答稳", [errors.total]) : t("最近 30 天没有明显卡点")),
           typeEntries.length
-            ? h("div", { style: { display: "flex", gap: 6, flexWrap: "wrap", marginTop: 8 } },
-                typeEntries.map(([type, count]) => h(Chip, { key: type, tone: "warm" }, `${type} × ${count}`)))
+            ? h("div", null,
+                h("div", { style: { display: "flex", gap: 6, flexWrap: "wrap", marginTop: 8 } },
+                  typeEntries.map(([type, count]) => h(Chip, { key: type, tone: "warm" }, `${type} × ${count}`))),
+                h(StackBar, { items: typeEntries.map(([type, count]) => [type, count]), title: t("错因") }))
             : h("div", { className: "cl-faint", style: { fontSize: 12, marginTop: 6 } }, t("继续按节奏走就好；卡点会自然积累出来。")),
           tagEntries.length
             ? h("div", { style: { display: "flex", gap: 6, flexWrap: "wrap", marginTop: 6 } },
