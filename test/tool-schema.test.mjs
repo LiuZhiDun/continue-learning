@@ -57,7 +57,7 @@ test("42 个 cl_* 工具都注册了", () => {
   }
 });
 
-test("检索、快照与 trace 已接入状态接口（v0.5.0）", () => {
+test("检索、快照与 trace 已接入状态接口（v0.5.1）", () => {
   assert.ok(source.includes("summarizeToolTrace(readToolTrace(store.dir))"), "状态接口缺 toolTrace");
   assert.ok(source.includes('name: "cl_recall"'), "缺 cl_recall 工具");
   assert.ok(source.includes('name: "cl_context_brief"'), "缺 cl_context_brief 工具");
