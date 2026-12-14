@@ -212,6 +212,7 @@
 > 本轮把 12-10 至 12-11 的 rc.49–rc.78 增量合并为一条发布说明：闭环新增目标 / 今日 / 计划 / 诊断 / 沉淀 / 想法 / 阶段回顾等工具，界面补齐知识页查看编辑与分栏 Markdown 编辑器，并按首轮真机反馈修掉一批缺陷。rc.49–rc.78 未单独发版，记录一并合入。
 
 ### Added
+- 学习路径卡的每个单元前显示序号，方便对照计划。
 - 学习闭环工具：`cl_goal`（目标三问，含 `when` 实施意图）、`cl_today`、`cl_plan`（节点式计划，`cl_start_session` 可用 `nodeId` 限定单元）、`cl_diagnose`（开课诊断）、`cl_stage_review`（阶段回顾）、`cl_loop_check`（SOP 九步自检）。
 - 沉淀与想法：`cl_capture`（知识页草稿 / 想法）、`cl_ideas`（想法板，四列 + 拖拽改状态）；页面更新写 `page-revisions.jsonl` 修订记录，知识页可看行级 diff。
 - 提示策略 `guidance`（quiet / standard / proactive，默认 standard）：安静、每次会话最多一条、或最多两条可叫停；工作区设置新增「提示模式」。

@@ -286,9 +286,17 @@ test("BUG-106 回归：学习路径卡渲染全部单元（不再只显示前 4 
   const end = src.indexOf('t("路径由 cl_plan 维护；单元完成度会随复习自动更新。")', start);
   assert.ok(start > 0 && end > start, "学习路径卡区块缺失");
   const block = src.slice(start, end);
-  assert.ok(block.includes("data.plan.nodes.map((node) =>"), "学习路径卡应渲染全部 nodes");
+  assert.ok(/data\.plan\.nodes\.map\(\(node(?:, i)?\) =>/.test(block), "学习路径卡应渲染全部 nodes");
   assert.ok(!/data\.plan\.nodes\.slice\(\s*0\s*,\s*4\s*\)/.test(block), "不能再把学习路径截断为前 4 个单元（BUG-106）");
   assert.ok(src.includes('data.plan.progress.total'), "标题计数继续显示全部单元数 total");
+});
+
+test("学习路径卡每个单元前带递增编号（用户真实使用反馈）", () => {
+  const start = src.indexOf('t("学习路径")');
+  const end = src.indexOf('t("路径由 cl_plan 维护；单元完成度会随复习自动更新。")', start);
+  const block = src.slice(start, end);
+  assert.ok(block.includes("data.plan.nodes.map((node, i) =>"), "学习路径卡需要带索引映射");
+  assert.ok(block.includes('String(i + 1) + "."'), "每个单元前应显示 1 起始编号");
 });
 
 test("体验项回归：亮色默认主色在白底与淡底上对比度 ≥ 4.5（hero 无独立光晕）", () => {

@@ -1684,8 +1684,9 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
                 h(Chip, { tone: "muted" }, t("{0}/{1} 单元", [data.plan.progress.done, data.plan.progress.total]))),
               h("div", { className: "cl-bar", style: { marginTop: 10 } }, h("i", { style: { width: data.plan.progress.percent + "%" } })),
               h("div", { style: { display: "grid", gap: 6, marginTop: 10 } },
-                data.plan.nodes.map((node) =>
+                data.plan.nodes.map((node, i) =>
                   h("div", { key: node.id, style: { display: "flex", alignItems: "center", gap: 8, fontSize: 12.5, opacity: node.status === "done" ? 0.6 : 1 } },
+                    h("span", { className: "cl-faint", style: { flex: "none", minWidth: 18, fontVariantNumeric: "tabular-nums" } }, String(i + 1) + "."),
                     h("span", {
                       style: {
                         width: 6, height: 6, borderRadius: 999, flex: "none",
