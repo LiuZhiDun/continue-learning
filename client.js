@@ -859,7 +859,7 @@ window.__ModuleLoader__.load({
 
       /* ===== v4 克制层：苹果式「内容优先、UI 退场」 ===== */
       .cl-hero { padding: 20px 0 16px; }
-      .cl-hero-top { display: flex; justify-content: space-between; gap: 14px; align-items: flex-start; }
+      .cl-hero-top { display: flex; justify-content: space-between; gap: 14px; align-items: flex-start; flex-wrap: wrap; }
       .cl-spark { width: 100%; height: 34px; display: block; margin-top: 6px; }
       .cl-spark-line { stroke: var(--cl-accent); stroke-width: 1.4; }
       .cl-spark-area { fill: color-mix(in srgb, var(--cl-accent) 10%, transparent); }

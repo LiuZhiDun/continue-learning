@@ -39,3 +39,7 @@ test("数据可视化回归：今日屏保留环形进度与 7 天曲线", () =>
   assert.match(src, /h\(Ring, \{ value:/);
   assert.match(src, /className: "cl-spark"/);
 });
+
+test("hero 窄面板允许换行（环形不压标题）", () => {
+  assert.match(src, /\.cl-hero-top \{[^}]*flex-wrap: wrap/);
+});
