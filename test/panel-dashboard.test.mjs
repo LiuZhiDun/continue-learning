@@ -262,3 +262,38 @@ test("BUG-102 回归：报错统一危险红色，输入改动或改回原值都
   assert.ok(src.includes('if (next === value) { setError(""); return; }'), "数字框改回原值应清错");
   assert.match(src, /setError\(""\);\s*onToast\?\.\(t\("已保存"\)\)/, "保存成功应先清错再提示已保存");
 });
+
+
+test("BUG-2 回归：开课向导不默认高亮任一阶段（点哪个才选哪个）", () => {
+  assert.ok(
+    src.includes(
+      'h(Btn, { key: phase, size: "sm", variant: "ghost", onClick: () => onFill(t("{0}。我想学：", [text])) }, t(label)))',
+    ),
+    "开课向导三个阶段按钮应全部是 ghost，不再默认把「从零开始」高亮成已选",
+  );
+  assert.ok(!src.includes('variant: phase === "beginner" ? "primary" : "ghost"'), "旧的默认高亮应移除");
+});
+
+test("U03 口径回归：cl_weekly 渲染用「复习 N 次（M 张卡）」，与面板趋势「复习 N 次」同单位", () => {
+  const host = fs.readFileSync(new URL("../src/hosts/dsh/index.mjs", import.meta.url), "utf8");
+  assert.ok(host.includes("复习 **${totals.reviews ?? 0}** 次（${totals.cards ?? 0} 张卡）"), "cl_weekly 文案要同时给次数与去重卡数");
+  assert.ok(!host.includes("复习 **${totals.cards ?? 0}** 张 · 新增"), "旧的只写「复习 M 张」容易与面板次数混读");
+});
+
+
+test("体验项回归：亮色默认主色在白底与淡底上对比度 ≥ 4.5（hero 无独立光晕）", () => {
+  // WCAG 相对亮度
+  const lum = (hex) => {
+    const v = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2];
+  };
+  const contrast = (a, b) => { const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x); return (hi + 0.05) / (lo + 0.05); };
+  // 淡底 = 白色背景叠加 10% 主色（--cl-accent-dim）
+  const mix = (accent, alpha) => "#" + [1, 3, 5].map((i) => Math.round((parseInt(accent.slice(i, i + 2), 16) * alpha + 255 * (1 - alpha))).toString(16).padStart(2, "0")).join("");
+  const m = src.match(/--cl-accent:\s*(#[0-9a-fA-F]{6});/);
+  assert.ok(m, "亮色默认 --cl-accent 必须存在");
+  const accent = m[1];
+  assert.ok(contrast(accent, "#ffffff") >= 4.5, "--cl-accent 在白底上对比不足 4.5:1");
+  assert.ok(contrast(accent, mix(accent, 0.10)) >= 4.5, "--cl-accent 在 10% 淡底（chip/环形周围）上对比不足 4.5:1");
+  assert.ok(!/radial-gradient|text-shadow|box-shadow/.test((src.match(/\.cl-hero[^{]*\{[^}]*\}/g) ?? []).join("")), "hero 不应有独立光晕/阴影样式");
+});

@@ -805,9 +805,9 @@ window.__ModuleLoader__.load({
         --cl-fg: var(--dsw-alias-label-primary, #1f2329);
         --cl-muted: var(--dsw-alias-label-secondary, #646a73);
         --cl-faint: var(--dsw-alias-label-tertiary, #8f959e);
-        --cl-accent: #248a5f;
+        --cl-accent: #1f7a53;
         --cl-accent-ink: #ffffff;
-        --cl-accent-dim: rgba(36, 138, 95, .10);
+        --cl-accent-dim: rgba(31, 122, 83, .10);
         --cl-warm: #a8721c;
         --cl-danger: #e5484d;
         --cl-track: rgba(16, 24, 22, .08);
@@ -1648,7 +1648,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
                   ["有点基础", "some", "先帮我诊断一下：我有点基础，跳过入门"],
                   ["直接验证", "solid", "先帮我诊断一下：我已经会一些，想直接测"],
                 ].map(([label, phase, text]) =>
-                  h(Btn, { key: phase, size: "sm", variant: phase === "beginner" ? "primary" : "ghost", onClick: () => onFill(t("{0}。我想学：", [text])) }, t(label)))),
+                  h(Btn, { key: phase, size: "sm", variant: "ghost", onClick: () => onFill(t("{0}。我想学：", [text])) }, t(label)))),
               h("div", { className: "cl-faint", style: { marginTop: 8, fontSize: 11.5 } },
                 t("选完把指令粘贴给 agent，它会用 cl_diagnose 给出一条路径。")),
             )

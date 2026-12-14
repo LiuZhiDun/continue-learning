@@ -6,6 +6,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { defineTool } from "@deepseek-ai/dsh-tools";
 import { ClError, ERROR_CODES, normalizeProject } from "../../contracts.mjs";
+import { assertHostPathArg } from "../../core/path-guard.mjs";
 import { resolveStateDir, ensureStateDir, defaultArtifactsDir, setConfigValue, SETTINGS_SPEC, assertWritable } from "../../core/config.mjs";
 import { openStore } from "../../core/store.mjs";
 import { normalizeWorkspaceCwd, resolveWorkspaceTarget } from "../../core/workspace-resolve.mjs";
@@ -239,7 +240,7 @@ function renderWeekly(args, value) {
     m.drafts ? `待审草稿 ${m.drafts}` : "",
   ].filter(Boolean);
   const maintain = pending.length ? `\n\n待整理：${pending.join(" · ")}（要整理就说一声，我先跑 cl_page_health 列出清单）` : "";
-  return text(`## 这一周\n复习 **${totals.cards ?? 0}** 张 · 新增 **${totals.newCards ?? 0}** 张 · 没想起来 ${totals.weakReviews ?? 0} 次\n${days}${weak}${rec}${maintain}`);
+  return text(`## 这一周\n复习 **${totals.reviews ?? 0}** 次（${totals.cards ?? 0} 张卡）· 新增 **${totals.newCards ?? 0}** 张 · 没想起来 ${totals.weakReviews ?? 0} 次\n${days}${weak}${rec}${maintain}`);
 }
 
 /** 会话内卡片：知识健康（M5，只读）。 */
@@ -1154,6 +1155,7 @@ function registerTools(sctx, service) {
       async execute(args, exec) {
         try {
           const { store } = await service.ready(exec);
+          assertHostPathArg("dir", args.dir);
           return exportState(store, args.dir);
         } catch (error) {
           throw toolError(error);
@@ -1173,6 +1175,7 @@ function registerTools(sctx, service) {
       async execute(args, exec) {
         try {
           const { store } = await service.ready(exec);
+          assertHostPathArg("dir", args.dir);
           return importState(store, args.dir, { dryRun: args.dryRun !== false, confirm: args.confirm === true });
         } catch (error) {
           throw toolError(error);
@@ -1527,6 +1530,7 @@ function registerTools(sctx, service) {
       async execute(args, exec) {
         try {
           const { store } = await service.ready(exec);
+          assertHostPathArg("dir", args.dir);
           const explicitDir = typeof args.dir === "string" && args.dir.trim() !== "" ? args.dir : null;
           if (explicitDir) return exportPages(store, { dir: explicitDir, project: args.project });
           const project = resolveProjectFor(store, exec, args.project);
@@ -1557,6 +1561,8 @@ function registerTools(sctx, service) {
       async execute(args, exec) {
         try {
           const { store } = await service.ready(exec);
+          assertHostPathArg("dir", args.dir);
+          assertHostPathArg("source", args.source);
           const explicitDir = typeof args.dir === "string" && args.dir.trim() !== "" ? path.resolve(args.dir.trim()) : null;
           const dir = explicitDir ?? defaultArtifactsDir(store.dir, store.config);
           if (!dir) throw new ClError("E_VALIDATE", "dir 必填：知识库目录的绝对路径（或在工作区放 .continue-learning/ 标记后省略）");
@@ -1587,6 +1593,7 @@ function registerTools(sctx, service) {
       async execute(args, exec) {
         try {
           const { store } = await service.ready(exec);
+          assertHostPathArg("path", args.path);
           let root = typeof args.path === "string" && args.path.trim() !== "" ? args.path.trim() : null;
           if (!root) {
             const project = resolveProjectFor(store, null, args.project) ?? "default";
@@ -1616,6 +1623,7 @@ function registerTools(sctx, service) {
           const { store } = await service.ready(exec);
           const graph = graphMermaidBy(store, { project: args.project, by: args.by ?? "page" });
           if (args.dir) {
+            assertHostPathArg("dir", args.dir);
             const dir = String(args.dir);
             fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
             const file = path.join(dir, "graph.md");
@@ -1639,6 +1647,7 @@ function registerTools(sctx, service) {
       output: { schema: { type: "object", additionalProperties: true }, render: renderJson },
       async execute(args, exec) {
         try {
+          assertHostPathArg("dir", args.dir);
           return parseObsidianFlashcards({ dir: args.dir, limit: args.limit });
         } catch (error) {
           throw toolError(error);

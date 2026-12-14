@@ -404,7 +404,7 @@ Page = 一篇可通读的主题页；是知识组织单元，不是课程、不�
 
 ### 5.5 迁移与版本
 
-- `config.json` 顶层 `schemaVersion: 2`（M3 起；`scope.jsonl` 为新增文件，旧版本忽略，无需重写迁移）；卡与日志行内有 `v` 字段。
+- `config.json` 顶层 `schemaVersion: 1`（与 `src/core/config.mjs` 一致；`scope.jsonl` 为新增文件，旧版本忽略，无需重写迁移）；卡与日志行内有 `v` 字段。
 - 页面与卡片共用 `schemaVersion`；页面字段或事件语义变化同样升版本并写迁移。
 - 迁移脚本放 `migrations/`，按版本顺序执行，先备份到 `backups/`。
 - 不向前兼容的破坏性变更必须写迁移脚本，否则拒绝启动（fail-closed）。
