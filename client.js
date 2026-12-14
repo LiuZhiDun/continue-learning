@@ -52,7 +52,11 @@ const detectLang = () => {
   }
 };
 let LANG = detectLang();
+// 面板「能力一览」展示的工具数；必须与 src/hosts/dsh/index.mjs 注册的 cl_* 数量一致（test/panel-dashboard.test.mjs 守护）。
+const TOOL_COUNT = 42;
+
 const EN = {
+  "{0} 个工具、九屏都走对话；点一项会把对应说法放进输入框，回车就行。没在列表里的，多半是我临时讲的，不算功能。": "{0} tools; all nine screens run through chat. Click an item to put its phrasing into the input box and press Enter. Anything not listed is probably my ad-hoc teaching, not a feature.",
   " · {0} 草稿": " · {0} draft",
   "{0} · 已过 {1}/{2} 张": "{0} · {1}/{2} done",
   "{0} 张": "{0} cards",
@@ -1408,7 +1412,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
           { quiet: true },
           h("div", { className: "cl-wb-nav" }, Kicker({ children: t("能力一览") })),
           h("div", { className: "cl-faint", style: { fontSize: 11.5, margin: "2px 0 6px" } },
-            t("40 个工具、九屏都走对话；点一项会把对应说法放进输入框，回车就行。没在列表里的，多半是我临时讲的，不算功能。")),
+            t("{0} 个工具、九屏都走对话；点一项会把对应说法放进输入框，回车就行。没在列表里的，多半是我临时讲的，不算功能。", [TOOL_COUNT])),
           [["core", "你会用到", "每天都会碰到的几件事"], ["extra", "你可能会用到", "换主题、整理知识、维护数据时用"]].map(([tier, title, desc]) => h(
             "details",
             { key: tier, style: { marginTop: 6 } },

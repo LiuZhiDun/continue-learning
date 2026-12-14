@@ -164,3 +164,12 @@ test("D88 护栏：CSS 模板里不能出现反引号（会提前截断模板，
   const tail = src.slice(index + 1, index + 3);
   assert.ok(tail.startsWith(";"), `CSS 模板在第 ${index} 个字符处被反引号提前结束，后面紧跟的是 ${JSON.stringify(tail)}——模板内出现反引号会让剩余样式变成代码`);
 });
+test("能力一览的工具数写死也必须与注册数一致（避免 40/42 这类口径漂移）", () => {
+  const toolCount = /const TOOL_COUNT = (\d+);/.exec(src)?.[1];
+  assert.ok(toolCount, "client.js 找不到 TOOL_COUNT 常量");
+  const host = fs.readFileSync(path.join(here, "..", "src", "hosts", "dsh", "index.mjs"), "utf8");
+  const registered = new Set([...host.matchAll(/name: "(cl_[a-z_]+)"/g)].map((m) => m[1]));
+  assert.equal(Number(toolCount), registered.size, "面板写的工具数与实际注册数不一致");
+  assert.ok(!/"40 个工具/.test(src), "client.js 里不应再出现写死的「40 个工具」");
+  assert.match(src, /t\("\{0\} 个工具、九屏都走对话/, "能力一览的文案应改成带占位符的版本");
+});
