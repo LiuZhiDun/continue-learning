@@ -65,3 +65,10 @@ test("导航标签与设计稿一致：今天 / 知识库", () => {
   assert.match(src, /\["today", "今天", "sun"\]/);
   assert.match(src, /\["pages", "知识库", "book"\]/);
 });
+
+test("state 提供 28 天历史与未来 7 天负载（契约）", () => {
+  const host = fs.readFileSync(path.join(here, "..", "src", "hosts", "dsh", "index.mjs"), "utf8");
+  assert.match(host, /for \(let i = 27; i >= 0; i -= 1\)/);
+  assert.match(host, /for \(let i = 0; i < 7; i \+= 1\)/);
+  assert.match(host, /history,\s*\n\s*future7,/);
+});

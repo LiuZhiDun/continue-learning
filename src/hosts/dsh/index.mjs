@@ -32,7 +32,7 @@ import { buildContextBrief } from "../../core/context-brief.mjs";
 import { searchDocs, collectDocuments } from "../../core/retrieval.mjs";
 import { appendToolTrace, readToolTrace, summarizeToolTrace } from "../../core/tool-trace.mjs";
 import { weeklySummary } from "../../core/status.mjs";
-import { localIso, relativeDue } from "../../core/time.mjs";
+import { dayKey, localIso, relativeDue, startOfToday, toDate } from "../../core/time.mjs";
 import { codeMap } from "../../core/code-map.mjs";
 
 export const inject = ["tools", "systemPrompt"];
@@ -2050,6 +2050,39 @@ function registerUiRoute(sctx, service) {
         }));
       const todayAll = reviewsOnDay(store, now, store.config.dayStartHour ?? 4);
       const today = project === "default" ? todayAll : todayAll.filter((log) => (log.project ?? "default") === project);
+      const dayStartHour = store.config.dayStartHour ?? 4;
+      const history = (() => {
+        const counts = new Map();
+        for (const log of store.reviews) {
+          if (project !== "default" && (log.project ?? "default") !== project) continue;
+          const key = dayKey(toDate(log.reviewedAt), dayStartHour);
+          counts.set(key, (counts.get(key) ?? 0) + 1);
+        }
+        const out = [];
+        const start = startOfToday(now, dayStartHour);
+        for (let i = 27; i >= 0; i -= 1) {
+          const day = new Date(start.getTime() - i * 86400000);
+          const key = dayKey(day, dayStartHour);
+          out.push({ date: key, count: counts.get(key) ?? 0 });
+        }
+        return out;
+      })();
+      const future7 = (() => {
+        const scoped = store.listCards().filter((card) => project === "default" || (card.project ?? "default") === project);
+        const out = [];
+        const start = startOfToday(now, dayStartHour);
+        for (let i = 0; i < 7; i += 1) {
+          const to = new Date(start.getTime() + (i + 1) * 86400000);
+          const from = new Date(start.getTime() + i * 86400000);
+          const count = scoped.filter((card) => {
+            if (card.state === "new") return false;
+            const due = toDate(card.due ?? 0).getTime();
+            return i === 0 ? due <= to.getTime() : due > from.getTime() && due <= to.getTime();
+          }).length;
+          out.push({ date: dayKey(from, dayStartHour), count });
+        }
+        return out;
+      })();
       const bg = globalUiStore.readBackground();
       const goal = goalStatus(store, { now });
       const scopedGoal = goal && (!goal.scope || goal.scope === project) ? goal : null;
@@ -2124,6 +2157,8 @@ function registerUiRoute(sctx, service) {
             })(),
           },
           todayPlan: buildToday(store, { project, now }),
+          history,
+          future7,
           loop: (() => {
             const progress = loopProgress(store, { project, now });
             return { ...progress, sentence: loopSentence(progress) };
