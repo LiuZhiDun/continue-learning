@@ -53,3 +53,19 @@ test("同 id 取 updatedAt 较新者", async () => {
   assert.equal(result.cards.skipped, 1);
   assert.equal(store.getCard("c1").front, "本地更新");
 });
+
+test("BUG-103 回归：导出到非空目录被拒，错误自带为什么/怎么办（不套用 E_STATE 的复习提示）", async () => {
+  const { store } = await tempStore();
+  const dir = await mkdtemp(path.join(os.tmpdir(), "cl-export-nonempty-"));
+  const fs = await import("node:fs");
+  fs.writeFileSync(path.join(dir, "keep.txt"), "x");
+  assert.throws(() => exportState(store, dir), (error) => {
+    assert.equal(error.code, "E_STATE");
+    assert.ok(error.message.includes("导出目录必须为空"), "应说明是什么");
+    assert.ok(error.message.includes("为什么："), "应自带为什么");
+    assert.ok(error.message.includes("怎么办："), "应自带怎么办");
+    assert.ok(!error.message.includes("先评分再取下一张"), "不应套用复习流程提示");
+    return true;
+  });
+  assert.deepEqual(fs.readdirSync(dir), ["keep.txt"], "失败不写盘");
+});

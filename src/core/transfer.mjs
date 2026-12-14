@@ -18,7 +18,7 @@ export function exportState(store, dir) {
   const target = path.resolve(dir);
   if (fs.existsSync(target)) {
     const entries = fs.readdirSync(target);
-    if (entries.length > 0) throw new ClError(ERROR_CODES.STATE, `导出目录必须为空：${target}`);
+    if (entries.length > 0) throw new ClError(ERROR_CODES.STATE, `导出目录必须为空：${target}（为什么：导出不会覆盖已有文件，只写到空目录或新目录。怎么办：换一个空目录或不存在的目录，或先清空它再重试。）`);
   } else {
     fs.mkdirSync(target, { recursive: true, mode: 0o700 });
   }
