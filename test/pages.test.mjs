@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { draftPage, findPageByContent, getPage, listPages, mergePages, reviewPage, backlinks, resolveLinks, pageMarkdown, pageRevisions } from "../src/core/pages.mjs";
+import { parseLinks, draftPage, findPageByContent, getPage, listPages, mergePages, reviewPage, backlinks, resolveLinks, pageMarkdown, pageRevisions } from "../src/core/pages.mjs";
 import { tempStore } from "./helpers.mjs";
 
 test("起草 → 发布需确认 → 发布后可搜到", async () => {
@@ -140,3 +140,8 @@ test("修订已有页面时省略 project 不会把项目冲成 null（BUG-46）
   assert.equal(published.project, "proj-a");
 });
 
+
+test("BUG-99 回归：parseLinks 忽略行内代码与围栏代码块里的 [[...]] 示例", async () => {
+  assert.deepEqual(parseLinks("先读 [[runtimegate-42-tools]]，代码里的 `[[slug]]` 不算链接"), ["runtimegate-42-tools"]);
+  assert.deepEqual(parseLinks("```\n[[fake-a]]\n```\n正文 [[real-b]]"), ["real-b"]);
+});

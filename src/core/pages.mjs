@@ -458,7 +458,9 @@ export function writePageExport(store, page, dirPath) {
 
 export function parseLinks(body) {
   const out = [];
-  for (const match of String(body ?? "").matchAll(WIKILINK)) {
+  // 围栏代码块与行内代码里的 [[...]] 是示例文本，不算链接（BUG-99）。
+  const text = String(body ?? "").replace(/```[\s\S]*?```/g, " ").replace(/`[^`\n]*`/g, " ");
+  for (const match of text.matchAll(WIKILINK)) {
     const slug = normalizeLink(match[1]);
     if (slug && !out.includes(slug)) out.push(slug);
   }

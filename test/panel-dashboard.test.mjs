@@ -223,3 +223,10 @@ test("BUG-98 回归：知识库列表把待审草稿混排出来，点进去能�
   assert.ok(src.includes("(page.draft !== true && info?.page?.hasDraft)"), "纯草稿页不应出现已发布/草稿切换");
   assert.ok(src.includes('"待审": "Pending review"'), "EN 文案缺「待审」");
 });
+
+test("BUG-100 回归：知识健康断链行用 from.slug → [[slug]]，不能显示 [[undefined]]", async () => {
+  const src = fs.readFileSync(new URL("../client.js", import.meta.url), "utf8");
+  assert.ok(src.includes("row.from?.slug"), "断链必须显示来源页 slug");
+  assert.ok(src.includes("[[${row.slug}]]"), "断链目标取 health 行的 slug 字段");
+  assert.ok(!src.includes("[[${row.target}]]"), "health 行没有 target 字段");
+});

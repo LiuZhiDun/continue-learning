@@ -2200,7 +2200,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
                 : null,
               (healthTotals.brokenLinks ?? 0) > 0 && (data.health?.brokenLinks ?? []).length
                 ? h("div", { className: "cl-faint", style: { fontSize: 11.5, marginTop: 4 } },
-                    t("断链：") + data.health.brokenLinks.map((row) => `${row.slug} → [[${row.target}]]`).join(" · "))
+                    t("断链：") + data.health.brokenLinks.map((row) => `${row.from?.slug ?? "?"} → [[${row.slug}]]`).join(" · "))
                 : null,
               (healthTotals.stalePages ?? 0) > 0 && (data.health?.stalePages ?? []).length
                 ? h("div", { className: "cl-faint", style: { fontSize: 11.5, marginTop: 4 } },
