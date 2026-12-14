@@ -190,3 +190,15 @@ test("D93 回归：kicker 左右两段要两端对齐，不能粘连成一句话
   assert.match(body, /justify-content:\s*space-between/, "左右两段要两端对齐");
   assert.match(body, /gap:\s*\d+px/, "两段之间要有最小间距，窄面板下也不粘");
 });
+
+test("D94 回归：设置页保存成功要弹「已保存」（复用工作台 toast，不再静默）", () => {
+  assert.ok(src.includes("function ScreenSettings({ data, sessionId, onSaved, onToast })"), "ScreenSettings 要接收 onToast");
+  assert.ok(src.includes('onToast?.(t("已保存"));'), "保存成功后要提示「已保存」");
+  assert.ok(
+    src.includes('screen === "settings" ? h(ScreenSettings, { data, sessionId, onToast: (msg) => { setToast(msg); setTimeout(() => setToast(""), 2500); }, onSaved: () => load("") }) : null,'),
+    "工作台要把 onToast 传给设置屏（复用 cl-toast 渲染）",
+  );
+  const toastAt = src.indexOf('onToast?.(t("已保存"));');
+  const reloadAt = src.indexOf("onSaved?.();", toastAt);
+  assert.ok(toastAt > 0 && reloadAt > toastAt, "先提示再刷新，避免刷新把提示冲掉");
+});

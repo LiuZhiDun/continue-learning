@@ -1600,7 +1600,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
       );
     }
 
-    function ScreenSettings({ data, sessionId, onSaved }) {
+    function ScreenSettings({ data, sessionId, onSaved, onToast }) {
       const [copiedPath, setCopiedPath] = useState(false);
       const config = data.config ?? {};
       const [busy, setBusy] = useState("");
@@ -1619,7 +1619,10 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
           });
           const body = await res.json().catch(() => ({}));
           if (!body?.ok) setError(body?.error?.message ?? t("保存失败，可重试"));
-          else onSaved?.();
+          else {
+            onToast?.(t("已保存"));
+            onSaved?.();
+          }
         } catch {
           setError(t("保存失败，请检查连接后重试"));
         } finally {
@@ -2979,7 +2982,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
                       screen === "errors" ? h(ScreenErrors, { data }) : null,
                       screen === "trends" ? h(ScreenTrends, { data }) : null,
                       screen === "look" ? h(ScreenAppearance, { data, onSaved: () => load("") }) : null,
-                      screen === "settings" ? h(ScreenSettings, { data, sessionId, onSaved: () => load("") }) : null,
+                      screen === "settings" ? h(ScreenSettings, { data, sessionId, onToast: (msg) => { setToast(msg); setTimeout(() => setToast(""), 2500); }, onSaved: () => load("") }) : null,
                       screen === "finish" ? h(ScreenFinish, { data, onCopy, onFill: goChat }) : null,
                     )
                   : null,
