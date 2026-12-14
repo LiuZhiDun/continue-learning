@@ -30,14 +30,14 @@ test("obsidianMarkdown：frontmatter 以 type 开头，带 aliases 与 # Citatio
   assert.ok(md.includes("[[other]]"), "[[wikilink]] 原样保留");
 });
 
-test("exportPages：format=okf 写 bundle 根 index.md / log.md，页面带 type", async () => {
+test("exportPages：统一知识包，写根 index.md / log.md，页面按桶落盘且带 type", async () => {
   const store = await makeStore();
   const { draftPage, reviewPage, exportPages } = await import("../src/core/pages.mjs");
   const draft = draftPage(store, { slug: "okf-one", title: "OKF 一页", body: "内容", project: "p1" });
   reviewPage(store, { id: draft.id, action: "publish", confirm: true });
   const dir = path.join(os.tmpdir(), `cl-okf-out-${Date.now()}`);
-  const result = exportPages(store, { dir, project: "p1", format: "okf" });
-  assert.equal(result.format, "okf");
+  const result = exportPages(store, { dir, project: "p1" });
+  assert.equal(result.format, undefined, "导出只有一种格式，不再返回 format");
   const index = fs.readFileSync(path.join(dir, "index.md"), "utf8");
   assert.match(index, /okf_version: "0\.3"/);
   assert.ok(index.includes("[[okf-one]]"), "index.md 应链到页面");
@@ -47,15 +47,27 @@ test("exportPages：format=okf 写 bundle 根 index.md / log.md，页面带 type
   assert.match(page, /\ntype: "concept"/);
 });
 
-test("exportPages：默认 md 格式不写 index/log（向后兼容）", async () => {
+test("导出统一：不再有 md/okf 两套，默认也写 index/log 与桶目录", async () => {
   const store = await makeStore();
   const { draftPage, reviewPage, exportPages } = await import("../src/core/pages.mjs");
   const draft = draftPage(store, { slug: "plain", title: "普通页", body: "内容", project: "p1" });
   reviewPage(store, { id: draft.id, action: "publish", confirm: true });
   const dir = path.join(os.tmpdir(), `cl-md-out-${Date.now()}`);
-  const result = exportPages(store, { dir, project: "p1" });
-  assert.equal(result.format, "md");
-  assert.equal(fs.existsSync(path.join(dir, "index.md")), false);
+  exportPages(store, { dir, project: "p1" });
+  assert.equal(fs.existsSync(path.join(dir, "index.md")), true, "任何导出都生成根 index.md");
+  assert.equal(fs.existsSync(path.join(dir, "log.md")), true, "任何导出都生成根 log.md");
+  assert.equal(fs.existsSync(path.join(dir, "10-knowledge", "plain.md")), true, "页面按桶落盘");
+});
+
+test("面板与工具不再暴露 format（导出只有一套）", async () => {
+  const host = fs.readFileSync(path.join(process.cwd(), "src/hosts/dsh/index.mjs"), "utf8");
+  const client = fs.readFileSync(path.join(process.cwd(), "client.js"), "utf8");
+  const toolStart = host.indexOf('name: "cl_page_export"');
+  const toolBlock = host.slice(toolStart, toolStart + 900);
+  assert.ok(!toolBlock.includes("format:"), "cl_page_export 不应再有 format 参数");
+  assert.ok(host.includes("pageExportPath(entry.store, page)"), "单页导出落点走 pageExportPath（知识库目录）");
+  assert.ok(client.includes("导出知识包"), "面板统一叫「导出知识包」");
+  assert.ok(!client.includes('format="okf"'), "面板不再拼 format=okf 指令");
 });
 
 test("exportPages(format=okf)：卡片导出带 sources/verified 信任字段", async () => {
@@ -74,7 +86,7 @@ test("exportPages(format=okf)：卡片导出带 sources/verified 信任字段", 
   const card = [...store.cards.values()][0];
   card.sourceTier = "external-verified";
   const dir = path.join(os.tmpdir(), `cl-okf-card-${Date.now()}`);
-  exportPages(store, { dir, project: "p1", format: "okf" });
+  exportPages(store, { dir, project: "p1" });
   const md = fs.readFileSync(path.join(dir, "cards", `${card.id}.md`), "utf8");
   assert.match(md, /type: card/);
   assert.match(md, /sources:/);

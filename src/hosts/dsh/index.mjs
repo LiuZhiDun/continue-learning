@@ -26,7 +26,7 @@ import { Sessions } from "../../core/sessions.mjs";
 import { coachStatus, errorView, goalStatus, reminderCheck } from "../../core/status.mjs";
 import { scaffoldLearningDir } from "../../core/knowledge-layout.mjs";
 import { graphMindmap as pageGraphMindmap, graphMermaidBy, TEMPLATES as pageTemplates } from "../../core/pages.mjs";
-import { addReading, backlinks as pageBacklinks, cardsChangedSince, draftPage, exportPages, findPageByContent, getPage, listPages, mergeCandidates, mergePages, pageHealth, pageRevisions, resolveLinks, reviewPage, slugify, writePageExport } from "../../core/pages.mjs";
+import { addReading, backlinks as pageBacklinks, cardsChangedSince, draftPage, exportPages, findPageByContent, getPage, listPages, mergeCandidates, mergePages, pageExportPath, pageHealth, pageRevisions, resolveLinks, reviewPage, slugify, syncPageFile } from "../../core/pages.mjs";
 import { parseObsidianFlashcards } from "../../core/obsidian.mjs";
 import { buildContextBrief } from "../../core/context-brief.mjs";
 import { searchDocs, collectDocuments } from "../../core/retrieval.mjs";
@@ -81,7 +81,7 @@ const PROMPT_TEXT = `学习协议（continue-learning）：
 - 每周维护：周报出现「待整理」时先跑 cl_page_health 列清单（孤儿页/断链/久未更新/孤儿卡），问用户整理哪一类，不擅自批量改页；整理稿先给用户看。
 - 增量阅读：用户边读边说「记一段 / 摘录一下 / 加进笔记」时，用 cl_reading_add 追加到草稿并带来源；发布前先给用户看。
 - 错题视图：用户问「总在哪些地方卡住」用 cl_errors；按错因/标签说，不展示分数。
-- 合并与导出：相似页先用 cl_merge_candidates 给候选，cl_page_merge 必须用户确认；cl_page_export 只导出到空目录，不回写。
+- 合并与导出：相似页先用 cl_merge_candidates 给候选，cl_page_merge 必须用户确认；cl_page_export 统一导出 OKF 知识包到设置里的知识库目录（省略 dir 时合并、已存在的跳过），不回写。
 - 图谱与导入：cl_graph 只读派生 Mermaid；cl_import_obsidian 只产候选，确认后用 cl_add_cards 写入。
 - 提醒：会话开始用户没提学习时，可调一次 cl_reminder；每天至多一条，命中（有该复习的卡或新卡）才说，不重复、不施压。
 - 来源：source.kind=skill/preset（或页面）时，用「引用→批判→应用」三步提问，不背原文；判据来自那段来源，不是插件。
@@ -1504,24 +1504,22 @@ function registerTools(sctx, service) {
 
     register({
       name: "cl_page_export",
-      description: "页面导出（M4）：把已发布页面写成工作区 Markdown（frontmatter + 正文 + 关联卡摘要）；只读快照，不回写。目标目录必须为空。",
+      description: "页面导出（M4）：把已发布页面导出为 OKF v0.3 知识包（按桶分文件 + 根 index.md/log.md + cards/），只读快照、不回写。省略 dir 时写入设置里的知识库目录。",
       parameters: {
-        dir: { type: "string", description: "目标目录（空或不存在）" },
+        dir: { type: "string", description: "目标目录（空或不存在；省略=设置里的知识库目录）" },
         project: { type: "string", description: "项目名；省略=全部" },
-        format: { type: "string", enum: ["md", "okf"], description: "md=普通 Markdown（默认）；okf=OKF v0.3 知识包（type 必填 + bundle 根 index.md/log.md）" },
       },
       output: { schema: { type: "object", additionalProperties: true }, render: renderJson },
       async execute(args, exec) {
         try {
           const { store } = await service.ready(exec);
           const explicitDir = typeof args.dir === "string" && args.dir.trim() !== "" ? args.dir : null;
-          const format = args.format === "okf" ? "okf" : "md";
-          if (explicitDir) return exportPages(store, { dir: explicitDir, project: args.project, format });
+          if (explicitDir) return exportPages(store, { dir: explicitDir, project: args.project });
           const project = resolveProjectFor(store, exec, args.project);
           const entry = project ? store.workspaceEntry(project) : null;
           const dir = entry?.dir ?? defaultArtifactsDir(store.dir, store.config);
           if (dir) {
-            const result = exportPages(store, { dir, project, merge: true, split: true, format });
+            const result = exportPages(store, { dir, project, merge: true });
             return { ...result, learningDir: dir, source: entry?.source ?? null };
           }
           throw new ClError("E_VALIDATE", "还没有知识库目录：先用 cl_learning_home 绑定，或显式传 dir");
@@ -2325,9 +2323,8 @@ function registerUiRoute(sctx, service) {
       const draftView = entry.store.draftPages.get(page.id) ?? null;
       const shown = body?.view === "draft" && draftView ? draftView : page;
       const revisions = pageRevisions(entry.store, page.id, 10);
-      // 面板要长期显示“导出到哪个文件”，这里直接核对知识库目录里是否已有该文件。
-      const exportBase = (page.slug || page.id.slice(0, 8)).replace(/[^a-z0-9-_.]/gi, "-");
-      const exportFile = path.join(entry.store.artifactsDir, "pages", `${exportBase}.md`);
+      // 面板要长期显示“导出到哪个文件”，落点与投影/导出统一：知识库目录下的桶目录。
+      const exportFile = pageExportPath(entry.store, page) ?? path.join(entry.store.artifactsDir, "pages", `${page.slug || page.id.slice(0, 8)}.md`);
       let exported = null;
       try {
         const stat = fs.statSync(exportFile);
@@ -2378,20 +2375,15 @@ function registerUiRoute(sctx, service) {
       if (!entry) return json({ ok: false, error: { code: ERROR_CODES.VALIDATE, message: MISSING_WORKSPACE_HINT } });
       const page = getPage(entry.store, { id });
       if (!page) return json({ ok: false, error: { code: ERROR_CODES.NOT_FOUND, message: "页面不存在，无法导出" } });
-      // 导出默认落到设置里的知识库目录（D83）：面板「导出 MD」不再写进状态目录。
-      const dir = path.join(entry.store.artifactsDir, "pages");
-      fs.mkdirSync(dir, { recursive: true });
-      const base = (page.slug || page.id.slice(0, 8)).replace(/[^a-z0-9-_.]/gi, "-");
-      let filename;
-      let content;
-      let mime;
-      let data = null;
-      filename = `${base}.md`;
-      mime = "text/markdown";
-      const file = writePageExport(entry.store, page, dir);
-      content = fs.readFileSync(file, "utf8");
+      // 面板导出与全文导出统一：都写设置里的知识库目录，按桶落文件（OKF 结构），不再另开 pages/ 目录。
+      const file = syncPageFile(entry.store, page, { force: true });
+      if (!file) {
+        throw new ClError(ERROR_CODES.VALIDATE, "还没有知识库目录：先用 cl_learning_home 绑定，或检查只读模式");
+      }
+      const filename = path.basename(file);
+      const content = fs.readFileSync(file, "utf8");
       appendRuntimeLog({ ts: new Date().toISOString(), level: "info", scope: "tool", event: "page-export", detail: `${filename} ${content.length}B` });
-      return json({ ok: true, value: { filename, path: file, content: data ? null : content, data, mime } });
+      return json({ ok: true, value: { filename, path: file, content, data: null, mime: "text/markdown" } });
     } catch (error) {
       return json({ ok: false, error: { code: error?.code ?? "E_INTERNAL", message: error?.message ?? "页面导出失败" } });
     }

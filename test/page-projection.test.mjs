@@ -101,7 +101,7 @@ test("页面投影：本地图片复制到同目录并改写为相对文件名�
   assert.equal(fs.existsSync(path.join(artifacts, "10-knowledge", "loop.svg")), true);
 });
 
-test("页面导出：md 格式把图片一并复制到导出目录（D86）", async () => {
+test("页面导出：统一按桶落盘，图片一并复制到导出目录（D86）", async () => {
   const { dir, store } = await tempStore();
   const root = path.join(dir, "ws");
   fs.mkdirSync(path.join(root, "media"), { recursive: true });
@@ -117,8 +117,8 @@ test("页面导出：md 格式把图片一并复制到导出目录（D86）", as
   reviewPage(store, { id: page.id, action: "publish", confirm: true });
   const target = path.join(dir, "out");
   exportPages(store, { dir: target, project: "p1" });
-  assert.match(read(path.join(target, "exported.md")), /!\[\]\(loop\.svg\)/);
-  assert.equal(fs.existsSync(path.join(target, "loop.svg")), true);
+  assert.match(read(path.join(target, "10-knowledge", "exported.md")), /!\[\]\(loop\.svg\)/);
+  assert.equal(fs.existsSync(path.join(target, "10-knowledge", "loop.svg")), true);
 });
 
 test("面板导出：md 里的图片落地到导出目录并改写（D86）", async () => {

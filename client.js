@@ -1790,17 +1790,16 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
         fillComposerPrompt(prompt, onToast);
       };
 
-      const exportPage = async (slug, format) => {
+      const exportPage = async (slug) => {
         const info = detail[slug];
         if (!info?.page?.id) return;
         const session = readSession();
-        setBusy((prev) => ({ ...prev, [slug]: "export-" + format }));
+        setBusy((prev) => ({ ...prev, [slug]: "export" }));
         try {
           const value = await postJson("/api/continue-learning/page-export", {
             cwd: session.cwd,
             sessionId: session.sessionId,
             id: info.page.id,
-            format,
           });
           // 直接写到知识库目录，不触发浏览器下载、不弹文件资源管理器（用户要求 2026-12-13）。
           const target = value.path ?? value.filename;
@@ -1891,7 +1890,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
                                         src?.title ?? src?.ref ?? src?.url ?? t("来源"))))))
                             : null,
                           h("div", { className: "cl-row", style: { gap: 6, marginTop: 8, flexWrap: "wrap" } },
-                            h(Btn, { size: "sm", variant: "ghost", onClick: () => exportPage(page.slug, "md"), disabled: busy[page.slug] === "export-md" }, t("导出 MD")),
+                            h(Btn, { size: "sm", variant: "ghost", onClick: () => exportPage(page.slug), disabled: busy[page.slug] === "export" }, t("导出")),
                             h(Btn, { size: "sm", variant: "ghost", onClick: () => expandPage(page) }, t("扩写")),
                             h("span", { className: "cl-faint", style: { fontSize: 11, overflowWrap: "anywhere" } },
                               info?.export?.path
@@ -1954,7 +1953,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
             h("button", { className: "cl-btn ghost", onClick: () => fillComposerPrompt(t("出一张知识图谱（cl_graph by=page）并说明有哪些孤页和未解析链接。"), onToast) }, t("页面级")),
             h("button", { className: "cl-btn ghost", onClick: () => fillComposerPrompt(t("出一张按项目分组的知识图谱（cl_graph by=project）。"), onToast) }, t("按项目")),
             h("button", { className: "cl-btn ghost", onClick: () => fillComposerPrompt(t("出一张按标签分组的知识图谱（cl_graph by=tag）。"), onToast) }, t("按标签")),
-            h("button", { className: "cl-btn ghost", onClick: () => fillComposerPrompt(t("把知识页导出成 OKF 知识包（cl_page_export format=\"okf\"），并告诉我导出到哪里。"), onToast) }, t("导出 OKF")))) ,
+            h("button", { className: "cl-btn ghost", onClick: () => fillComposerPrompt(t("把知识页导出成知识包（cl_page_export），写进设置里的知识库目录，并告诉我导出到哪里。"), onToast) }, t("导出知识包")))) ,
         healthTotals
           ? h("div", { className: "cl-inset", style: { marginTop: 10 } },
               h(Kicker, null, t("知识健康")),

@@ -39,7 +39,7 @@ test("合并候选：标题相似的两页", async () => {
   assert.ok(pairs[0].score >= 0.5);
 });
 
-test("页面导出：空目录、frontmatter、关联卡", async () => {
+test("页面导出：知识包分桶、frontmatter、关联卡", async () => {
   const { store } = await tempStore();
   store.appendCardEvent(cardFixture({ id: "c1", front: "问题", project: "p1" }), "card_created");
   const page = draftPage(store, { title: "A", slug: "a", project: "p1", body: "正文", cardIds: ["c1"] });
@@ -47,7 +47,7 @@ test("页面导出：空目录、frontmatter、关联卡", async () => {
   const dir = await mkdtemp(path.join(os.tmpdir(), "cl-pages-"));
   const out = exportPages(store, { dir });
   assert.equal(out.pages, 1);
-  const text = fs.readFileSync(path.join(dir, "a.md"), "utf8");
+  const text = fs.readFileSync(path.join(dir, "10-knowledge", "a.md"), "utf8");
   assert.match(text, /title: "A"/);
   assert.match(text, /关联卡/);
   assert.throws(() => exportPages(store, { dir }), /E_VALIDATE/);

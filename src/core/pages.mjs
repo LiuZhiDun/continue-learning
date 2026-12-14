@@ -400,10 +400,17 @@ export function localizePageImages(markdown, { root, targetDir } = {}) {
  * 失败只记 W_SYNC 警告，不阻断页面工具；readOnly / pages.syncFiles=false / 无产物目录时跳过。
  * @returns {string|null} 写出的文件路径
  */
-export function syncPageFile(store, page) {
+/** 单页在知识库目录里的落点（与投影同构，面板导出/全文导出共用）。 */
+export function pageExportPath(store, page) {
+  const base = store.artifactsDir || null;
+  if (!base || !page?.slug) return null;
+  return path.join(base, syncBucket(page), `${page.slug}.md`);
+}
+
+export function syncPageFile(store, page, { force = false } = {}) {
   if (!page || !page.slug) return null;
   if (store.config?.readOnly) return null;
-  if (store.config?.pages?.syncFiles === false) return null;
+  if (store.config?.pages?.syncFiles === false && !force) return null;
   const base = store.artifactsDir || null;
   if (!base) return null;
   try {
@@ -439,7 +446,7 @@ export function pageMarkdown(page) {
   return lines.join("\n");
 }
 
-/** 面板「导出 MD」：写进目标目录，并把正文里的本地图片一起落地（D86）。 */
+/** 面板/单页导出：写进目标目录，并把正文里的本地图片一起落地（D86；与投影统一走知识库目录桶）。 */
 export function writePageExport(store, page, dirPath) {
   fs.mkdirSync(dirPath, { recursive: true, mode: 0o700 });
   const base = String(page.slug || page.id.slice(0, 8)).replace(/[^a-z0-9-_.]/gi, "-");
@@ -644,8 +651,8 @@ export function addReading(store, input = {}) {
   };
 }
 
-/** 页面导出到目录（只读快照）。split=true 时按 10-knowledge/20-projects/30-problems 分桶。 */
-export function exportPages(store, { dir, project, split = false, merge = false, format = "md" } = {}) {
+/** 页面导出到目录（只读快照）：统一 OKF 知识包结构，按桶分文件并生成根 index.md / log.md / cards/。 */
+export function exportPages(store, { dir, project, split = true, merge = false } = {}) {
   if (!dir) fail(ERROR_CODES.VALIDATE, "dir 必填（导出到哪个目录）");
   const target = path.resolve(dir);
   if (!merge && fs.existsSync(target) && fs.readdirSync(target).length > 0) {
@@ -662,8 +669,8 @@ export function exportPages(store, { dir, project, split = false, merge = false,
       .map((id) => store.getCard(id))
       .filter(Boolean)
       .map((card) => `- ${card.front}`);
-    // OKF bundle 默认按桶分文件（目录即结构），普通 md 导出保持扁平。
-    const bucket = split || format === "okf" ? syncBucket(page) : null;
+    // 统一知识包结构：页面按桶分文件（目录即结构），与单页投影/导出同一套口径。
+    const bucket = split ? syncBucket(page) : null;
     const dirPath = bucket ? path.join(target, bucket) : target;
     fs.mkdirSync(dirPath, { recursive: true, mode: 0o700 });
     const file = path.join(dirPath, `${page.slug}.md`);
@@ -677,7 +684,7 @@ export function exportPages(store, { dir, project, split = false, merge = false,
     if (merge) appendIndexEntry(target, syncBucket(page), page);
     written.push({ slug: page.slug, file, revision: page.revision ?? 0 });
   }
-  if (format === "okf") {
+  {
     const stamp = new Date().toISOString();
     const index = [
       "---",
@@ -713,7 +720,6 @@ export function exportPages(store, { dir, project, split = false, merge = false,
     pages: written.length,
     files: written.map((item) => item.slug),
     skipped,
-    format: format === "okf" ? "okf" : "md",
   };
 }
 
