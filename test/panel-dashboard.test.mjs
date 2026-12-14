@@ -212,3 +212,14 @@ test("D96 回归：待复习屏「今天该过」用 due.total（只算该复习
     "queue.cards 是本次队列（该复习 + 新卡额度），拿它当「今天该过」会把新卡也算进来",
   );
 });
+
+
+test("D98 回归：知识库列表把待审草稿混排出来，点进去能看草稿正文", () => {
+  const host = fs.readFileSync(path.join(here, "..", "src", "hosts", "dsh", "index.mjs"), "utf8");
+  assert.ok(host.includes('const drafts = listPages(store, { project, status: "draft", limit: 20 });'), "状态接口要取草稿列表，不能只取 1 条计数");
+  assert.ok(host.includes("draft: page.draft === true") && host.includes("hasDraft: page.hasDraft === true"), "页面行要带草稿标记");
+  assert.match(src, /openPage\(page\.slug, page\.draft \? "draft" : "published"\)/, "草稿行点击要默认打开草稿视图");
+  assert.match(src, /page\.draft \? t\("待审"\) : t\("已发布"\)/, "列表行要给草稿标「待审」");
+  assert.ok(src.includes("(page.draft !== true && info?.page?.hasDraft)"), "纯草稿页不应出现已发布/草稿切换");
+  assert.ok(src.includes('"待审": "Pending review"'), "EN 文案缺「待审」");
+});

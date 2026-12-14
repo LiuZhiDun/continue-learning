@@ -151,6 +151,8 @@ const EN = {
   "还没有修订记录。": "No revisions yet.",
   "与当前版本一致，没有差异。": "No differences from the current version.",
   "草稿（新）": "Draft (new)",
+  "待审": "Pending review",
+  "已发布": "Published",
   "对比：所选版本 → 当前": "Diff: selected revision → current",
   "复制恢复指令": "Copy restore prompt",
   "修订 {0}": "Rev {0}",
@@ -1981,10 +1983,10 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
           setDetail((prev) => ({ ...prev, [slug]: { view, error: "throw" } }));
         }
       };
-      const openPage = async (slug) => {
+      const openPage = async (slug, defaultView = "published") => {
         if (expanded === slug) { setExpanded(null); return; }
         setExpanded(slug);
-        const view = pageView[slug] ?? "published";
+        const view = pageView[slug] ?? defaultView;
         if (detail[slug] && detail[slug].view === view) return;
         await loadDetail(slug, view);
       };
@@ -2040,13 +2042,14 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
           setBusy((prev) => ({ ...prev, [slug]: "" }));
         }
       };
+      const pageTotal = pages.filter((page) => page.draft !== true).length;
       return h(
         Card,
         null,
         h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "baseline" } },
           h(Kicker, null, t("知识页")),
           h("div", { className: "cl-row", style: { gap: 8, alignItems: "center" } },
-            h("span", { className: "cl-faint", style: { fontSize: 11 } }, t("{0} 页", [pages.length]) + (data.drafts ? t(" · {0} 草稿", [data.drafts]) : "")),
+            h("span", { className: "cl-faint", style: { fontSize: 11 } }, t("{0} 页", [pageTotal]) + (data.drafts ? t(" · {0} 草稿", [data.drafts]) : "")),
             null)),
         h("div", { className: "cl-h2", style: { marginTop: 3 } }, t("知识库")),
         h("div", { className: "cl-sub" }, t("页面只在对话里经 cl_page_* 起草 / 发布；工作台只读，发布前先给你看草稿。")),
@@ -2060,12 +2063,14 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
                   h("div", {
                     className: "cl-row",
                     style: { justifyContent: "space-between", gap: 10, alignItems: "baseline", cursor: "pointer" },
-                    onClick: () => openPage(page.slug),
+                    onClick: () => openPage(page.slug, page.draft ? "draft" : "published"),
                   },
-                    h("span", { style: { fontSize: 13 } }, page.title),
+                    h("span", { style: { fontSize: 13, opacity: page.draft ? 0.7 : 1 } }, page.title),
                     h("div", { style: { display: "flex", gap: 6, alignItems: "center" } },
                       revisions.length ? h("span", { className: "cl-faint", style: { fontSize: 11 } }, t("修订 {0}", [revisions.length])) : null,
-                      h(Chip, null, TYPE_LABEL[page.kind] ?? t(page.kind ?? "concept")))),
+                      h(Chip, null, TYPE_LABEL[page.kind] ?? t(page.kind ?? "concept")),
+                      h(Chip, { tone: page.draft || page.hasDraft ? "warm" : null }, page.draft ? t("待审") : t("已发布")),
+                      page.hasDraft ? h(Chip, { tone: "warm" }, t("待审")) : null)),
                   h("div", { className: "cl-faint", style: { fontSize: 11, marginTop: 2 } },
                     page.slug + (page.updatedAt ? " · " + fmtTime(page.updatedAt) : "")),
                   isOpen
@@ -2084,14 +2089,14 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
                         return h("div", { className: "cl-inset", style: { marginTop: 8 } },
                           h("div", { className: "cl-row", style: { justifyContent: "space-between", alignItems: "center", gap: 8 } },
                             h("div", { className: "cl-row", style: { gap: 6, alignItems: "center" } },
-                              info?.page?.hasDraft ? null : h(Chip, { tone: status === "published" ? null : "warm" }, status === "published" ? t("已发布") : t("草稿")),
-                              info?.page?.hasDraft
+                              page.draft ? h(Chip, { tone: "warm" }, t("待审")) : (info?.page?.hasDraft ? null : h(Chip, { tone: status === "published" ? null : "warm" }, status === "published" ? t("已发布") : t("草稿"))),
+                              (page.draft !== true && info?.page?.hasDraft)
                                 ? h("div", { className: "cl-seg", style: { marginLeft: 4 } },
                                     [["published", t("已发布")], ["draft", t("草稿（新）")]].map(([key, label]) =>
                                       h("button", {
                                         key,
                                         type: "button",
-                                        "data-on": (pageView[page.slug] ?? "published") === key ? "1" : "0",
+                                        "data-on": (pageView[page.slug] ?? (page.draft ? "draft" : "published")) === key ? "1" : "0",
                                         onClick: () => { setPageView((prev) => ({ ...prev, [page.slug]: key })); loadDetail(page.slug, key); },
                                       }, label)))
                                 : null,

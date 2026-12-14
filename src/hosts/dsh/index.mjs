@@ -2051,7 +2051,12 @@ function registerUiRoute(sctx, service) {
       }
       const queue = buildQueue(store, { now, project, limit: 20 });
       const pages = listPages(store, { project, status: "published", limit: 20 });
-      const drafts = listPages(store, { project, status: "draft", limit: 1 });
+      const drafts = listPages(store, { project, status: "draft", limit: 20 });
+      const draftSlugs = new Set(drafts.items.map((page) => page.slug));
+      const pageRows = [
+        ...pages.items.map((page) => ({ ...page, hasDraft: draftSlugs.has(page.slug) })),
+        ...drafts.items.filter((page) => !pages.items.some((row) => row.slug === page.slug)).map((page) => ({ ...page, draft: true })),
+      ];
       const errors = errorView(store, { now, project: project === "default" ? null : project, limit: 8 });
       const weekly = weeklySummary(store, { now, project: project === "default" ? null : project });
       const activeSessions = [...sessions.sessions.values()]
@@ -2184,11 +2189,13 @@ function registerUiRoute(sctx, service) {
           plan: planView(store),
           diagnosis: readDiagnosis(store),
           ideas: listIdeas(store, { project, limit: 20 }),
-          pages: pages.items.map((page) => ({
+          pages: pageRows.map((page) => ({
             id: page.id,
             slug: page.slug,
             title: page.title,
             kind: page.kind,
+            draft: page.draft === true,
+            hasDraft: page.hasDraft === true,
             updatedAt: page.updatedAt,
             revisions: pageRevisions(store, page.slug, 4).map((entry) => ({ revision: entry.revision, at: entry.at, title: entry.title })),
           })),
