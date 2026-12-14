@@ -1006,8 +1006,8 @@ window.__ModuleLoader__.load({
       .cl-bar { height: 6px; border-radius: 999px; background: var(--cl-track); overflow: hidden; }
       .cl-bar > i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--cl-accent), #a9ecd0); }
       .cl-plan-list { display: grid; gap: 6px; margin-top: 10px; }
-      .cl-plan-list.cl-collapsed { max-height: 102px; overflow: hidden; }
-      .cl-plan-list.cl-open { max-height: 232px; overflow-y: auto; padding-right: 4px; }
+      .cl-plan-list.cl-collapsed { max-height: 136px; overflow: hidden; }
+      .cl-plan-list.cl-open { max-height: 192px; overflow-y: auto; padding-right: 4px; }
       .cl-plan-list.cl-open::-webkit-scrollbar { width: 6px; }
       .cl-plan-list.cl-open::-webkit-scrollbar-thumb { background: var(--cl-line); border-radius: 999px; }
       .cl-list { list-style: none; margin: 0; padding: 0; }

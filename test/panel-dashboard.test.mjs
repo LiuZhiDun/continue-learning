@@ -325,6 +325,6 @@ test("学习路径卡折叠缩放：超过 4 个单元时限高滚动并可展�
   assert.ok(block.includes('展开其余 {0} 个单元'), "超过 4 个单元时需要展开入口");
   assert.ok(block.includes('收起单元列表'), "展开后需要收起入口");
   assert.ok(block.includes('data.plan.nodes.map((node, i) =>'), "折叠时仍保留全部单元渲染（BUG-106 不回退）");
-  assert.ok(src.includes('.cl-plan-list.cl-collapsed { max-height:'), "折叠态必须有最大高度限制");
-  assert.ok(src.includes('.cl-plan-list.cl-open { max-height:'), "展开态也必须有最大高度限制，避免挤掉固定内容");
+  assert.ok(src.includes(".cl-plan-list.cl-collapsed { max-height: 136px; overflow: hidden; }"), "折叠态高度需完整露出 4 行（约 136px）");
+  assert.ok(src.includes(".cl-plan-list.cl-open { max-height: 192px; overflow-y: auto;"), "展开态需限高约 6 行并内部滚动，避免行被裁切或挤掉固定内容");
 });
