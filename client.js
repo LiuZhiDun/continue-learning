@@ -1994,14 +1994,16 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
                 }, label)))),
           h("div", { className: "cl-row" },
             lbl(t("只读"), t("打开后所有工具都不写盘：不建卡、不记复习、不改页面；只能再把它关掉。")),
-            h(Btn, {
-              size: "sm", variant: config.readOnly ? "primary" : "ghost", disabled: busy === "readOnly",
+            h("button", {
+              type: "button", role: "switch", "aria-checked": config.readOnly === true,
+              className: "cl-switch" + (config.readOnly === true ? " on" : ""), disabled: busy === "readOnly",
+              title: t("打开后所有工具都不写盘：不建卡、不记复习、不改页面；只能再把它关掉。"),
               onClick: () => {
                 if (!config.readOnly && !armReadOnly) { setArmReadOnly(true); return; }
                 setArmReadOnly(false);
                 save("readOnly", !config.readOnly, !config.readOnly);
               },
-            }, config.readOnly ? t("开（任何工具都不写盘）") : armReadOnly ? t("再点一次确认") : t("关"))),
+            }, h("i", null), h("span", null, config.readOnly === true ? t("开") : armReadOnly ? t("再点一次确认") : t("关")))),
           numberRow(t("一天开始于（点）"), "dayStartHour", config.dayStartHour ?? 4, 0, 23, t("几点算「新的一天」：影响该复习的卡与今日额度的切分，0–23 点。")),
           numberRow(t("每日上限（张）"), "dailyCap", config.dailyCap ?? 20, 1, 500, t("一天最多复习多少张该复习的卡，防止一口气堆太多；1–500。")),
           numberRow(t("每天新卡（张）"), "newPerDay", config.newPerDay ?? 5, 0, 100, t("每天最多引入多少张新卡；0 表示只复习、不学新卡。")),

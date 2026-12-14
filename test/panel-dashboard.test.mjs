@@ -240,6 +240,13 @@ test("BUG-100 回归：知识健康断链行用 from.slug → [[slug]]，不能�
   assert.ok(!src.includes("[[${row.target}]]"), "health 行没有 target 字段");
 });
 
+test("BUG-105 回归：设置页「只读」用统一开关控件（拨点+开/关），仍保留开启二次确认", () => {
+  assert.ok(src.includes('className: "cl-switch" + (config.readOnly === true ? " on" : "")'), "只读要复用 .cl-switch 开关样式，与提醒/页面写入一致");
+  assert.ok(src.includes('role: "switch", "aria-checked": config.readOnly === true'), "只读开关要有 role=switch 与 aria-checked");
+  assert.match(src, /armReadOnly \? t\("再点一次确认"\) : t\("关"\)/, "开启只读仍需二次确认，文案保留");
+  assert.ok(!src.includes('size: "sm", variant: config.readOnly ? "primary" : "ghost"'), "旧的文字按钮样式应移除");
+});
+
 test("BUG-102 回归：报错统一危险红色，输入改动或改回原值都会清掉旧错误", () => {
   // 危险色变量两套主题都要有（亮色/暗色），且不再引用不存在的 --cl-warn
   assert.ok(src.includes("--cl-danger: #e5484d;"), "缺少亮色 --cl-danger");
