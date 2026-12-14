@@ -224,6 +224,15 @@ test("BUG-98 回归：知识库列表把待审草稿混排出来，点进去能�
   assert.ok(src.includes('"待审": "Pending review"'), "EN 文案缺「待审」");
 });
 
+test("BUG-101 回归：知识图谱「孤页」与 pageHealth「孤儿页」同口径（无反向链接且未挂卡）", () => {
+  const host = fs.readFileSync(new URL("../src/hosts/dsh/index.mjs", import.meta.url), "utf8");
+  assert.ok(
+    host.includes("(backlinks.get(page.slug) ?? 0) === 0 && !(page.cardIds ?? []).length"),
+    "图谱孤页必须按 pageHealth 同口径计算，不得再按入链+出链都为 0",
+  );
+  assert.ok(!host.includes("link.slug !== page.slug).length === 0"), "旧的「无出链」孤页口径应移除");
+});
+
 test("BUG-100 回归：知识健康断链行用 from.slug → [[slug]]，不能显示 [[undefined]]", async () => {
   const src = fs.readFileSync(new URL("../client.js", import.meta.url), "utf8");
   assert.ok(src.includes("row.from?.slug"), "断链必须显示来源页 slug");

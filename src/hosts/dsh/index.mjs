@@ -2221,8 +2221,8 @@ function registerUiRoute(sctx, service) {
                 } else unresolved += 1;
               }
             }
-            const isolated = scoped.filter((page) => (backlinks.get(page.slug) ?? 0) === 0
-              && resolveLinks(store, page).filter((link) => link.slug !== page.slug).length === 0).length;
+            // BUG-101：孤页与 pageHealth 的「孤儿页」同口径（无反向链接且未挂卡），避免同屏两个数打架。
+            const isolated = scoped.filter((page) => (backlinks.get(page.slug) ?? 0) === 0 && !(page.cardIds ?? []).length).length;
             const hubs = [...backlinks.entries()].filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]).slice(0, 3)
               .map(([slug, n]) => ({ slug, backlinks: n }));
             return { pages: scoped.length, links, isolated, unresolved, hubs };
