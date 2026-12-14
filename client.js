@@ -630,7 +630,7 @@ window.__ModuleLoader__.load({
         background: var(--cl-surface); border: 1px solid var(--cl-border);
         border-radius: 14px; padding: 13px 15px; margin-bottom: 10px;
       }
-      .cl-card.quiet { background: transparent; border-style: dashed; }
+      .cl-card.quiet { background: transparent; border-color: color-mix(in srgb, var(--cl-border) 55%, transparent); }
       .cl-seg {
         display: flex; gap: 2px; background: var(--cl-surface2);
         border: 1px solid var(--cl-border); border-radius: 10px; padding: 2px;
@@ -676,7 +676,7 @@ window.__ModuleLoader__.load({
       .cl-switch:disabled { opacity: .6; cursor: default; }
       .cl-chip {
         display: inline-flex; align-items: center; gap: 3px;
-        border-radius: 999px; padding: 1.5px 8px; font-size: 11px;
+        border-radius: 6px; padding: 1.5px 7px; font-size: 10.5px;
         background: var(--cl-surface2); color: var(--cl-muted);
         border: 1px solid var(--cl-border); white-space: nowrap;
       }
@@ -685,9 +685,9 @@ window.__ModuleLoader__.load({
       .cl-bar { height: 6px; border-radius: 999px; background: var(--cl-track); overflow: hidden; }
       .cl-bar > i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--cl-accent), #a9ecd0); }
       .cl-list { list-style: none; margin: 0; padding: 0; }
-      .cl-list > li { padding: 8px 0; border-top: 1px dashed var(--cl-border); }
+      .cl-list > li { padding: 9px 0; border-top: 1px solid var(--cl-border); }
       .cl-list > li:first-child { border-top: 0; }
-      .cl-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 0; border-top: 1px dashed var(--cl-border); font-size: 12px; }
+      .cl-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 0; border-top: 1px solid var(--cl-border); font-size: 12px; }
       .cl-help { display: inline-flex; align-items: center; justify-content: center; width: 15px; height: 15px; margin-left: 5px; font-size: 10.5px; line-height: 1; color: var(--cl-faint); border: 1px solid var(--cl-border); border-radius: 50%; cursor: help; vertical-align: 1px; }
       .cl-help:hover { color: var(--cl-text); border-color: var(--cl-accent, #35c56b); }
       .cl-num { width: 86px; padding: 4px 8px; font: inherit; font-size: 12px; color: inherit; text-align: right; background: transparent; border: 1px solid var(--cl-border); border-radius: 7px; }
@@ -823,22 +823,25 @@ window.__ModuleLoader__.load({
       /* ===== v3 视觉：环形 / 指标块 / 堆叠条 / 健康横条 ===== */
       .cl-h1 { font-size: 26px; letter-spacing: -.02em; font-weight: 650; }
       .cl-sub { color: var(--cl-faint); font-size: 11.5px; }
-      .cl-card { background: linear-gradient(180deg, color-mix(in srgb, var(--cl-surface2) 55%, var(--cl-surface)), var(--cl-surface)); border: 1px solid var(--cl-border); border-radius: 14px; }
-      .cl-btn.primary { background: linear-gradient(180deg, color-mix(in srgb, var(--cl-accent) 82%, var(--cl-surface)), var(--cl-accent)); box-shadow: 0 10px 22px -14px var(--cl-accent); }
+      .cl-card { background: transparent; border: 1px solid color-mix(in srgb, var(--cl-border) 70%, transparent); border-radius: 12px; }
+      .cl-btn.primary { background: var(--cl-accent); border-color: transparent; box-shadow: none; }
+      .cl-btn:active { transform: scale(.97); }
+      .cl-btn:focus-visible, .cl-nav button:focus-visible, .cl-seg button:focus-visible, .cl-switch:focus-visible, .cl-link:focus-visible { outline: 2px solid var(--cl-accent); outline-offset: 2px; }
       .cl-btn.ghost { border: 1px solid var(--cl-border); }
       .cl-nav button { border-radius: 0; padding: 9px 8px; }
       .cl-nav button[data-on="1"] { background: linear-gradient(to top, var(--cl-accent-dim), transparent 78%); box-shadow: inset 0 -2px 0 var(--cl-accent); }
       .cl-chip.good { background: color-mix(in srgb, var(--cl-accent) 12%, transparent); border-color: color-mix(in srgb, var(--cl-accent) 30%, transparent); color: var(--cl-accent); }
       .cl-chip.warm { background: color-mix(in srgb, var(--cl-warm) 12%, transparent); border-color: color-mix(in srgb, var(--cl-warm) 30%, transparent); color: var(--cl-warm); }
       .cl-dash { display: flex; gap: 14px; align-items: stretch; margin: 14px 0 4px; flex-wrap: wrap; }
-      .cl-ring { --p: 0; width: 132px; height: 132px; border-radius: 50%; flex: 0 0 auto;
-        background: conic-gradient(from -90deg, var(--cl-accent) calc(var(--p) * 1turn), color-mix(in srgb, var(--cl-fg) 10%, transparent) 0);
-        display: grid; place-items: center; filter: drop-shadow(0 10px 22px color-mix(in srgb, var(--cl-accent) 22%, transparent)); }
+      .cl-ring { --p: 0; width: 124px; height: 124px; border-radius: 50%; flex: 0 0 auto;
+        background: conic-gradient(from -90deg, var(--cl-accent) calc(var(--p) * 1turn), color-mix(in srgb, var(--cl-fg) 8%, transparent) 0);
+        display: grid; place-items: center; }
+      .cl-ring-in { width: 102px; height: 102px; }
       .cl-ring-in { width: 106px; height: 106px; border-radius: 50%; background: var(--cl-surface); display: grid; place-items: center; text-align: center; border: 1px solid var(--cl-border); }
       .cl-ring-in b { font-size: 26px; letter-spacing: -.03em; line-height: 1.1; font-variant-numeric: tabular-nums; }
       .cl-ring-in span { font-size: 10.5px; color: var(--cl-faint); margin-top: 2px; }
       .cl-tiles { flex: 1; min-width: 220px; display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: var(--cl-border); border: 1px solid var(--cl-border); border-radius: 12px; overflow: hidden; }
-      .cl-tile { background: linear-gradient(180deg, color-mix(in srgb, var(--cl-surface2) 45%, var(--cl-surface)), var(--cl-surface)); padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; }
+      .cl-tile { background: transparent; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; }
       .cl-tile b { font-size: 20px; letter-spacing: -.02em; line-height: 1.2; font-variant-numeric: tabular-nums; }
       .cl-tile span { font-size: 10.5px; color: var(--cl-muted); }
       .cl-tile em { font-style: normal; font-size: 10px; color: var(--cl-faint); }
@@ -850,9 +853,38 @@ window.__ModuleLoader__.load({
       .cl-hbars { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
       .cl-hbar { display: flex; align-items: center; gap: 8px; font-size: 11.5px; color: var(--cl-muted); }
       .cl-hbar span { width: 64px; flex: none; }
-      .cl-hbar i { flex: 1; height: 4px; border-radius: 999px; background: color-mix(in srgb, var(--cl-fg) 8%, transparent); position: relative; overflow: hidden; }
+      .cl-hbar i { flex: 1; height: 3px; border-radius: 999px; background: color-mix(in srgb, var(--cl-fg) 8%, transparent); position: relative; overflow: hidden; }
       .cl-hbar i::after { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--p); background: linear-gradient(90deg, color-mix(in srgb, var(--cl-accent) 70%, transparent), var(--cl-accent)); border-radius: 999px; }
       .cl-hbar b { width: 22px; text-align: right; font-weight: 600; color: var(--cl-fg); font-variant-numeric: tabular-nums; }
+
+      /* ===== v4 克制层：苹果式「内容优先、UI 退场」 ===== */
+      .cl-hero { padding: 20px 0 16px; }
+      .cl-hero .cl-h1 { font-size: 27px; font-weight: 600; letter-spacing: -.03em; line-height: 1.15; }
+      .cl-hero .cl-sub { margin-top: 6px; font-size: 12px; line-height: 1.5; }
+      .cl-sect { border-top: 1px solid var(--cl-border); padding: 14px 0 4px; }
+      .cl-sect:first-of-type { border-top: 0; padding-top: 6px; }
+      .cl-statflat { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; border-top: 1px solid var(--cl-border); border-bottom: 1px solid var(--cl-border); }
+      .cl-statflat > div { padding: 10px 10px 9px; border-left: 1px solid var(--cl-border); min-width: 0; }
+      .cl-statflat > div:first-child { border-left: 0; padding-left: 0; }
+      .cl-statflat b { display: block; font-size: 21px; font-weight: 600; letter-spacing: -.02em; line-height: 1.1; font-variant-numeric: tabular-nums; }
+      .cl-statflat span { display: block; font-size: 10.5px; color: var(--cl-muted); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .cl-rowflat { display: flex; align-items: baseline; gap: 10px; padding: 11px 0; border-top: 1px solid var(--cl-border); }
+      .cl-rowflat:first-child { border-top: 0; }
+      .cl-rowflat .cl-mono { width: 20px; flex: none; font-size: 10.5px; color: var(--cl-faint); }
+      .cl-rowflat .cl-what { flex: 1; min-width: 0; font-size: 12.5px; line-height: 1.45; }
+      .cl-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+      .cl-actions .cl-btn { padding: 7px 14px; }
+      .cl-main > div > .cl-card:first-child { border: 0; border-bottom: 1px solid var(--cl-border); border-radius: 0; padding: 20px 0 16px; }
+      .cl-main > div > .cl-card:first-child .cl-h1 { font-size: 26px; font-weight: 600; letter-spacing: -.028em; }
+      @container (min-width: 620px) {
+        .cl-hero .cl-h1 { font-size: 32px; }
+        .cl-hero { padding: 26px 0 20px; }
+        .cl-statflat b { font-size: 24px; }
+      }
+      @container (max-width: 380px) {
+        .cl-statflat { grid-template-columns: repeat(2, 1fr); }
+        .cl-statflat > div:nth-child(3) { border-left: 0; padding-left: 0; }
+      }
 
     `;
 
@@ -1073,103 +1105,67 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
     function ScreenToday({ data, onCopy, onFill, onChat, go }) {
       const due = data.queue?.due ?? { total: 0, overdue: 0 };
       const goal = data.goal;
-      const progress = goal
-        ? Math.min(1, (goal.doneThisWeek ?? 0) / Math.max(1, (goal.doneThisWeek ?? 0) + (goal.dueInScope ?? 0)))
-        : 0;
-      return h(
-        "div",
-        null,
-        h(
-          "div",
-          { className: "cl-card", style: { padding: "16px 18px", background: "linear-gradient(160deg, var(--cl-surface2), var(--cl-surface))" } },
-          h("div", { className: "cl-kicker" }, "today"),
-          h("div", { className: "cl-brand", style: { gap: 14, marginTop: 6 } },
-            h("div", { style: { minWidth: 0 } },
-              h("div", { className: "cl-h1", style: { fontSize: 26 } }, due.total > 0 ? t("{0} 张该复习", [due.total]) : t("今天没有该复习的卡")),
-              h("div", { className: "cl-muted", style: { marginTop: 4 } },
-                due.overdue > 0 ? t("其中 {0} 张逾期，不催，回来就好。", [due.overdue]) : t("按自己的节奏来，三五张就够。要调整目标或路径，去「启动」。"))),
-            h("div", { style: { marginLeft: "auto", display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 4 } },
-              (data.meta?.version || data.meta?.updatedAt)
-                ? h("div", { style: { display: "flex", gap: 8 } },
-                    data.meta?.version ? h("span", { className: "cl-faint cl-mono", style: { fontSize: 10.5 } }, t("v{0}", [data.meta.version])) : null,
-                    data.meta?.updatedAt
-                      ? h("span", { className: "cl-faint", style: { fontSize: 10.5 } }, t("更新于 {0}", [new Date(data.meta.updatedAt).toLocaleString("zh-CN", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })]))
-                      : null)
+      const plan = data.todayPlan;
+      const cards = data.queue?.cards ?? [];
+      const done = data.today?.cards ?? [];
+      const dateText = new Date().toLocaleDateString("zh-CN", { year: "numeric", month: "long", day: "numeric", weekday: "short" });
+      const dueText = due.total > 0
+        ? (due.overdue > 0 ? t("{0} 张逾期，不催，回来就好。", [due.overdue]) : t("三五张就够，按自己的节奏来。"))
+        : t("今天想学点新的也行，新卡额度在下面。");
+      const row = (item, index, extra) => h("div", { className: "cl-rowflat", key: item.cardId ?? index },
+        h("span", { className: "cl-mono" }, String(index + 1).padStart(2, "0")),
+        h("div", { className: "cl-what" }, item.front),
+        h("div", { style: { display: "flex", gap: 6, alignItems: "center", flex: "none", flexWrap: "wrap", justifyContent: "flex-end" } }, extra));
+      return h("div", null,
+        h("div", { className: "cl-hero" },
+          h("div", { className: "cl-kicker" },
+            h("span", null, t("today · {0}", [dateText])),
+            h("span", null,
+              data.meta?.version ? `${data.meta.version}` : "",
+              data.meta?.updatedAt ? ` · 更新于 ${new Date(data.meta.updatedAt).toLocaleString("zh-CN", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })}` : "")),
+          h("div", { className: "cl-h1" }, due.total > 0 ? t("{0} 张卡在等你", [due.total]) : t("今天没有该复习的卡")),
+          h("div", { className: "cl-sub" }, dueText),
+          h("div", { className: "cl-actions" },
+            h("button", { className: "cl-btn primary", onClick: () => onFill("开始学习，今天过几张你定") },
+              t("开始这一张")),
+            h("button", { className: "cl-btn ghost", onClick: () => onFill("今天先不学") }, t("今天先不学"))),
+          h("div", { className: "cl-statflat" },
+            h("div", null, h("b", null, String(due.total)), h("span", null, t("该复习"))),
+            h("div", null, h("b", null, String(data.today?.reviews ?? 0)), h("span", null, t("今天已过"))),
+            h("div", null, h("b", null, t("{0} 天", [plan?.streak?.current ?? 0])), h("span", null, t("连续"))),
+            h("div", null, h("b", null, plan?.planned > 0 ? t("{0} 分钟", [plan.minutes]) : "—"), h("span", null, plan?.planned > 0 ? t("今日建议 {0} 张", [plan.planned]) : t("今日建议"))))),
+        cards.length > 0
+          ? h("div", { className: "cl-sect" },
+              h("div", { className: "cl-kicker" }, h("span", null, t("今天先过这些 · {0}", [cards.length])), h("span", null, t("先自己答，再对照判据"))),
+              h("div", null, cards.map((item, index) => row(item, index,
+                item.reviewedToday ? h(Chip, { tone: "good" }, t("已过")) : h(Chip, { tone: "muted" }, t("待学"))))))
+          : null,
+        done.length > 0
+          ? h("div", { className: "cl-sect" },
+              h("div", { className: "cl-kicker" }, h("span", null, t("今天已经过了 · {0}", [done.length])), h("span", null, t("点一行看原文与判据"))),
+              h("div", null, done.map((item, index) => row(item, index,
+                h("div", { style: { display: "flex", gap: 6, alignItems: "center" } },
+                  item.criteriaTotal > 0 ? h("span", { className: "cl-faint", style: { fontSize: 10.5 } }, t("判据 {0}/{1}", [Array.isArray(item.criteriaHit) ? item.criteriaHit.length : 0, item.criteriaTotal])) : null,
+                  h(Chip, { tone: (item.rating ?? 0) <= 2 ? "muted" : "good" }, t(RATING_TEXT_4[item.rating ?? 3] ?? "已过")))))))
+          : null,
+        goal || (data.pages ?? []).length
+          ? h("div", { className: "cl-sect" },
+              goal
+                ? h("div", { style: { paddingTop: 2 } },
+                    h("div", { className: "cl-kicker" }, h("span", null, t("目标")), h("span", null, goal.targetDaysLeft !== null && goal.targetDaysLeft !== undefined ? t("还剩 {0} 天", [goal.targetDaysLeft]) : "")),
+                    h("div", { style: { display: "flex", alignItems: "baseline", gap: 8 } },
+                      h("div", { style: { fontSize: 14, fontWeight: 600, letterSpacing: "-.01em" } }, goal.title ?? ""),
+                      h("button", { className: "cl-link", onClick: () => go("start") }, t("调整"))),
+                    h("div", { className: "cl-faint", style: { fontSize: 11.5, marginTop: 3 } }, t("近 7 天过了 {0} 张 · 该复习 {1} 张", [goal.doneThisWeek ?? 0, goal.dueInScope ?? 0])))
                 : null,
-              h("div", { style: { fontSize: 11, color: "var(--cl-muted)" } }, t("今日已过")),
-              h("div", { className: "cl-mono", style: { fontSize: 22, fontWeight: 700 } }, String(data.today?.reviews ?? 0)),
-              h("div", { style: { fontSize: 11, color: "var(--cl-faint)" } }, t("次")))),
-          h("div", { className: "cl-dash" },
-            h(Ring, {
-              value: due.total > 0 ? Math.min(1, (data.today?.reviews ?? 0) / due.total) : 0,
-              big: `${data.today?.reviews ?? 0}/${due.total || 0}`,
-              small: t("今天 · 该复习"),
-            }),
-            h(Tiles, { items: [
-              [t("该复习"), due.total, due.overdue ? t("{0} 逾期", [due.overdue]) : t("今天")],
-              [t("新卡额度"), data.queue?.newQuotaLeft ?? 0, t("可建")],
-              [t("连续"), `${data.todayPlan?.streak?.current ?? 0} 天`, ""],
-              [t("本周复习"), data.weekly?.totals?.reviews ?? 0, t("次")],
-            ] })),
-          data.todayPlan && (data.todayPlan.planned ?? 0) > 0
-            ? h("div", { className: "cl-faint", style: { fontSize: 11.5, marginTop: 6 } },
-                t("今日建议 {0} 张 · 约 {1} 分钟", [data.todayPlan.planned, data.todayPlan.minutes]))
-            : null,
-          (data.queue?.cards ?? []).length
-            ? h("div", { style: { marginTop: 12 } },
-                h("div", { className: "cl-kicker" }, t("今天先过这些（{0}）", [(data.queue?.cards ?? []).length])),
-                h("ul", { className: "cl-list", style: { marginTop: 6 } },
-                  (data.queue?.cards ?? []).map((item, index) =>
-                    h("li", { key: item.cardId },
-                      h("div", { style: { display: "flex", gap: 8, alignItems: "baseline" } },
-                        h("span", { className: "cl-mono cl-faint", style: { fontSize: 11, flex: "none" } }, String(index + 1).padStart(2, "0")),
-                        h("span", { style: { fontSize: 12.5 } }, item.front),
-                        item.reviewedToday ? h(Chip, { tone: "good" }, t("今天已过")) : null)))),
-                (data.queue?.cards ?? []).length < (due.total || 0)
-                  ? h("div", { className: "cl-faint", style: { fontSize: 11.5, marginTop: 4 } }, t("一起去「待复习」看全部 {0} 张", [due.total]))
-                  : null)
-            : null,
-          (data.today?.cards ?? []).length
-            ? h("div", { style: { marginTop: 12 } },
-                h("div", { className: "cl-kicker" }, t("今天已经过了")),
-                h("ul", { className: "cl-list", style: { marginTop: 6 } },
-                  (data.today?.cards ?? []).map((item, index) =>
-                    h("li", { key: item.cardId },
-                      h("div", { style: { display: "flex", gap: 8, alignItems: "baseline" } },
-                        h("span", { className: "cl-mono cl-faint", style: { fontSize: 11, flex: "none" } }, String(index + 1).padStart(2, "0")),
-                        h("span", { style: { fontSize: 12.5 } }, item.front),
-                        item.criteriaTotal > 0 ? h(Chip, { tone: "muted" }, t("判据 {0}/{1}", [Array.isArray(item.criteriaHit) ? item.criteriaHit.length : 0, item.criteriaTotal])) : null,
-                        TIER_LABEL[item.sourceTier ?? "self"] ? h(Chip, { tone: item.sourceTier && item.sourceTier !== "self" ? "good" : "muted" }, t(TIER_LABEL[item.sourceTier ?? "self"])) : null,
-                        h(Chip, { tone: (item.rating ?? 0) <= 2 ? "muted" : "good" }, t(RATING_TEXT_4[item.rating ?? 3] ?? "已过")),
-                        h("span", { className: "cl-faint cl-mono", style: { fontSize: 11, marginLeft: "auto" } },
-                          item.due ? t("下次 {0}", [new Date(item.due).toLocaleDateString("zh-CN", { month: "numeric", day: "numeric" })]) : ""))))),
-                (data.today?.cards ?? []).length > 5
-                  ? h("div", { className: "cl-faint", style: { fontSize: 11.5, marginTop: 4 } }, t("列表只显示最近 10 张"))
-                  : null)
-            : null,
-          data.todayPlan
-            ? h("div", { style: { display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", marginTop: 12, fontSize: 12 } },
-                h(Chip, { tone: (data.todayPlan.streak?.current ?? 0) > 0 ? "good" : "muted" },
-                  (data.todayPlan.streak?.current ?? 0) > 0 ? t("连续 {0} 天", [data.todayPlan.streak.current]) : t("今天还没开始")),
-                h("span", { className: "cl-faint" },
-                  data.todayPlan.planned > 0
-                    ? t("今日建议 {0} 张 · 约 {1} 分钟", [data.todayPlan.planned, data.todayPlan.minutes])
-                    : t("按自己的节奏来")),
-                h("span", { className: "cl-faint", style: { marginLeft: "auto" } }, data.todayPlan.reason ?? ""))
-            : null,
-        ),
-        h(
-          Card,
-          { quiet: true },
-          h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "baseline" } },
-            h(Kicker, null, t("知识页")),
-            h("span", { className: "cl-faint", style: { fontSize: 11 } }, t("{0} 页", [(data.pages ?? []).length]))),
-          (data.pages ?? []).length === 0
-            ? h("div", { className: "cl-faint", style: { fontSize: 12, marginTop: 6 } }, t("还没有已发布的页面。让 agent 整理一段内容时会起草。"))
-            : h("ul", { className: "cl-list", style: { marginTop: 4 } },
-                (data.pages ?? []).slice(0, 4).map((page) => h("li", { key: page.slug, style: { fontSize: 12.5 } }, page.title))),
-        ),
-      );
+              (data.pages ?? []).length > 0
+                ? h("div", { style: { marginTop: 10 } },
+                    h("div", { className: "cl-kicker" }, h("span", null, t("知识页")), h("span", null, t("{0} 页", [(data.pages ?? []).length]))),
+                    h("div", null, (data.pages ?? []).slice(0, 4).map((page) => h("div", { className: "cl-rowflat", key: page.slug },
+                      h("span", { className: "cl-mono" }, "·"),
+                      h("div", { className: "cl-what" }, page.title)))))
+                : null)
+          : null);
     }
 
     // 「能力」屏：分「你会用到 / 你可能会用到」两档，每项一句「什么时候用」。

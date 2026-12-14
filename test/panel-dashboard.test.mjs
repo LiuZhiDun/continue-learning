@@ -11,10 +11,12 @@ test("v3 数据卡组件集中在 client.js，屏幕复用它（不做一次性�
   for (const name of ["function Ring(", "function Tiles(", "function StackBar(", "function HBars("]) {
     assert.ok(src.includes(name), `缺少 ${name}`);
   }
-  assert.match(src, /h\(Ring, \{/);
-  assert.match(src, /h\(Tiles, \{ items:/);
   assert.match(src, /h\(StackBar, \{ items:/);
   assert.match(src, /h\(HBars, \{ items:/);
+  // v4：今日屏改为 Apple 式克制层（hero + 四格数字 + 发丝线段落），不再用环形
+  assert.match(src, /className: "cl-hero"/);
+  assert.match(src, /className: "cl-statflat"/);
+  assert.match(src, /className: "cl-sect"/);
 });
 
 test("v3 样式只用主题变量与 color-mix，不写死颜色", () => {
