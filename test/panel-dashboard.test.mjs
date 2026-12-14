@@ -43,3 +43,20 @@ test("数据可视化回归：今日屏保留环形进度与 7 天曲线", () =>
 test("hero 窄面板允许换行（环形不压标题）", () => {
   assert.match(src, /\.cl-hero-top \{[^}]*flex-wrap: wrap/);
 });
+
+test("数据可视化全覆盖：28 天热力、未来 7 天负载、今日曲线", () => {
+  const host = fs.readFileSync(path.join(here, "..", "src", "hosts", "dsh", "index.mjs"), "utf8");
+  assert.match(host, /const history = \(\(\) => \{/);
+  assert.match(host, /const future7 = \(\(\) => \{/);
+  assert.match(src, /className: "cl-heat"/);
+  assert.match(src, /data\.future7/);
+  assert.match(src, /className: "cl-spark"/);
+});
+
+test("v5 全量改版：Hero 组件与各屏标题区统一", () => {
+  assert.match(src, /function Hero\(\{ kicker, title, sub, actions, stats, aside \}\)/);
+  assert.match(src, /h\(Hero, \{/);
+  assert.match(src, /\.cl-sub \{/);
+  assert.match(src, /className: "cl-statflat", style: \{ gridTemplateColumns: "repeat\(4, minmax\(0,1fr\)\)", marginTop: 10 \}/);
+  assert.match(src, /Kicker\(\{ children: t\("工作区设置"\) \}\),/);
+});

@@ -791,8 +791,10 @@ window.__ModuleLoader__.load({
       .cl-bars > div { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 5px; min-width: 0; }
       .cl-bars i {
         width: 100%; max-width: 26px; border-radius: 4px 4px 2px 2px;
-        background: linear-gradient(180deg, var(--cl-accent), rgba(111,214,171,.35));
+        background: linear-gradient(180deg, var(--cl-accent), color-mix(in srgb, var(--cl-accent) 45%, transparent));
       }
+      .cl-heat { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-top: 10px; }
+      .cl-heat i { display: block; aspect-ratio: 1 / 1; border-radius: 3px; background: color-mix(in srgb, var(--cl-accent) calc(var(--d, .1) * 100%), transparent); }
       /* 会话视图侧栏可收起：收起后留一条窄条，点箭头展开。 */
       .cl-rail { position: relative; }
       .cl-rail-toggle {
@@ -874,6 +876,7 @@ window.__ModuleLoader__.load({
       .cl-statflat > div:first-child { border-left: 0; padding-left: 0; }
       .cl-statflat b { display: block; font-size: 21px; font-weight: 600; letter-spacing: -.02em; line-height: 1.1; font-variant-numeric: tabular-nums; }
       .cl-statflat span { display: block; font-size: 10.5px; color: var(--cl-muted); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .cl-sub { margin-top: 6px; font-size: 12.5px; line-height: 1.55; color: var(--cl-muted); max-width: 42em; }
       .cl-rowflat { display: flex; align-items: baseline; gap: 10px; padding: 11px 0; border-top: 1px solid var(--cl-border); }
       .cl-rowflat:first-child { border-top: 0; }
       .cl-rowflat .cl-mono { width: 20px; flex: none; font-size: 10.5px; color: var(--cl-faint); }
@@ -1123,6 +1126,21 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
             h("b", null, String(value ?? 0)))));
     }
 
+    function Hero({ kicker, title, sub, actions, stats, aside }) {
+      return h("div", { className: "cl-hero" },
+        h("div", { className: "cl-hero-top" },
+          h("div", null,
+            h("div", { className: "cl-kicker" }, kicker),
+            h("div", { className: "cl-h1" }, title),
+            sub ? h("div", { className: "cl-sub" }, sub) : null),
+          aside ?? null),
+        (actions ?? []).length > 0 ? h("div", { className: "cl-actions" }, actions) : null,
+        (stats ?? []).length > 0
+          ? h("div", { className: "cl-statflat" },
+              stats.map(([label, value], index) => h("div", { key: index }, h("b", null, String(value)), h("span", null, label))))
+          : null);
+    }
+
     function ScreenToday({ data, onCopy, onFill, onChat, go }) {
       const due = data.queue?.due ?? { total: 0, overdue: 0 };
       const goal = data.goal;
@@ -1244,11 +1262,25 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
       return h(
         "div",
         null,
-        h("div", { className: "cl-faint", style: { fontSize: 12, marginBottom: 8, display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" } },
-          t("启动前看一眼：目标、路径、今天从哪开始。"),
-          (data.sessions ?? []).some((session) => session.sessionId === data.scope?.sessionId)
-            ? h(Chip, { tone: "accent" }, t("本会话进行中 · 已过 {0} 张", [(data.sessions ?? []).find((session) => session.sessionId === data.scope?.sessionId)?.reviewed ?? 0]))
-            : null),
+        h(Hero, {
+          kicker: h("span", null,
+            t("启动 · {0}", [new Date().toLocaleDateString("zh-CN", { month: "numeric", day: "numeric" })]),
+            (data.sessions ?? []).some((session) => session.sessionId === data.scope?.sessionId)
+              ? h("span", null, t("本会话进行中 · 已过 {0} 张", [(data.sessions ?? []).find((session) => session.sessionId === data.scope?.sessionId)?.reviewed ?? 0]))
+              : null),
+          title: t("今天，从一张卡开始"),
+          sub: t("启动前看一眼：目标、路径、今天从哪开始。"),
+          actions: [
+            h(Btn, { key: "go", variant: "primary", onClick: onChat ?? (() => onCopy(t("开始学习"), "chat")) }, t("开始学习")),
+            h(Btn, { key: "goal", variant: "ghost", onClick: () => onFill(t("帮我调整学习目标")) }, t("调整目标")),
+          ],
+          stats: [
+            [t("该复习"), data.queue?.due?.total ?? 0],
+            [t("新卡额度"), data.queue?.newQuotaLeft ?? 0],
+            [t("连续"), t("{0} 天", [data.todayPlan?.streak?.current ?? 0])],
+            [t("本周复习"), data.goal?.doneWeekReviews ?? 0],
+          ],
+        }),
         goal
           ? h(
               Card,
@@ -1406,19 +1438,39 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
       return h(
         "div",
         null,
+        h(Hero, {
+          kicker: t("队列 · {0} 张", [cards.length]),
+          title: cards.length ? t("待复习") : t("没有待复习的卡"),
+          sub: t("该复习 = 排期时间到了的卡（含逾期）；新卡在下面单独列，不算该复习。"),
+          actions: [
+            h(Btn, { key: "line", variant: "primary", onClick: () => onFill(t("帮我串起来讲")) }, t("帮我串起来讲")),
+            h(Btn, { key: "only", variant: "ghost", onClick: () => onFill(t("今天只复习，不加新卡")) }, t("只看该复习")),
+          ],
+          stats: [
+            [t("今天该过"), cards.length],
+            [t("逾期"), data.queue?.due?.overdue ?? 0],
+            [t("未来 7 天"), data.future7?.reduce((sum, day) => sum + day.count, 0) ?? 0],
+          ],
+        }),
         h(
           Card,
-          null,
-          Kicker({ children: t("队列") }),
-          h("div", { className: "cl-h2", style: { marginTop: 3 } },
-            cards.length ? t("今天先过这些（{0}）", [cards.length]) : t("没有待复习的卡")),
-          h("div", { className: "cl-faint", style: { fontSize: 11.5, margin: "4px 0 8px" } },
-            t("在对话里一张张来；先自己想，再看判据。")),
-          h("div", { className: "cl-faint", style: { fontSize: 11.5, margin: "0 0 6px" } },
-            t("该复习 = 排期时间到了的卡（含逾期）；新卡在下面单独列，不算该复习。")),
+          { quiet: true },
           h("div", { role: "group", "aria-label": t("排序方式"), style: { display: "flex", gap: 6, marginBottom: 8 } },
             h("button", { className: "cl-btn ghost", "aria-pressed": sortBy === "stage", onClick: () => setSortBy("stage"), style: sortBy === "stage" ? { color: "var(--cl-accent)" } : null }, t("按阶段")),
             h("button", { className: "cl-btn ghost", "aria-pressed": sortBy === "due", onClick: () => setSortBy("due"), style: sortBy === "due" ? { color: "var(--cl-accent)" } : null }, t("按排期"))),
+          (() => {
+            const list = data.future7 ?? [];
+            if (!list.length) return null;
+            const max = Math.max(1, ...list.map((day) => day.count));
+            const label = (day, index) => index === 0 ? t("今天") : index === 1 ? t("明天") : (day.date ?? "").slice(5);
+            return h("div", { className: "cl-sect" },
+              h("div", { className: "cl-kicker" }, h("span", null, t("未来 7 天")), h("span", null, t("按排期"))),
+              h("div", { className: "cl-bars", style: { height: 56, marginTop: 8 } },
+                list.map((day, index) => h("div", { key: day.date },
+                  h("i", { style: { height: Math.max(3, Math.round((day.count / max) * 40)) } }),
+                  h("span", { className: "cl-faint", style: { fontSize: 9.5 } }, label(day, index)),
+                  h("span", { className: "cl-faint cl-mono", style: { fontSize: 10 } }, String(day.count))))));
+          })(),
           (() => {
             const st = data.stages ?? {};
             const counts = [["待学习", (st.new ?? []).length], ["学习中", (st.learning ?? []).length], ["待复习", (st.review ?? []).length], ["已排期", (st.scheduled ?? []).length]];
@@ -1592,8 +1644,10 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
       return h(
         "div",
         null,
-        h("p", { className: "cl-muted", style: { margin: "0 0 10px", fontSize: 12 } },
-          t("工作区设置：只对当前工作区生效，换工作区不共享。改动立即写入本工作区。")),
+        Kicker({ children: t("工作区设置") }),
+        h("div", { className: "cl-h2", style: { marginTop: 3 } }, t("工作区设置")),
+        h("div", { className: "cl-sub" }, t("只对当前工作区生效，换工作区不共享；改动立即写入本工作区。全局项在右上「全局设置」。")),
+        h("div", { style: { height: 12 } }),
         h(
           Card,
           null,
@@ -1749,8 +1803,14 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
         "div",
         null,
         h(Card, null,
-          Kicker({ children: t("想法板") }),
-          h("div", { className: "cl-h2", style: { marginTop: 3 } }, t("{0} 条待验证", [open])),
+          h("div", { className: "cl-row", style: { justifyContent: "space-between", alignItems: "baseline" } },
+            Kicker({ children: t("想法板") }),
+            h("span", { className: "cl-faint cl-mono", style: { fontSize: 10.5 } }, t("{0} 条待验证 · 共 {1} 条", [open, ideas.length]))),
+          h("div", { className: "cl-h2", style: { marginTop: 4 } }, t("想法")),
+          h("div", { className: "cl-statflat", style: { gridTemplateColumns: "repeat(4, minmax(0,1fr))", marginTop: 10 } },
+            IDEA_COLUMNS.map(([status, label]) => h("div", { key: status },
+              h("b", null, String(ideas.filter((idea) => idea.status === status).length)),
+              h("span", null, label)))),
           h("div", { className: "cl-muted", style: { marginTop: 4, fontSize: 12.5 } },
             t("对话里冒出的假设、灵感、待验证的判断，先记一笔；把卡片拖到对应列即可改状态。")),
           h("div", { style: { display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 } },
@@ -1977,6 +2037,8 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
           h("div", { className: "cl-row", style: { gap: 8, alignItems: "center" } },
             h("span", { className: "cl-faint", style: { fontSize: 11 } }, t("{0} 页", [pages.length]) + (data.drafts ? t(" · {0} 草稿", [data.drafts]) : "")),
             null)),
+        h("div", { className: "cl-h2", style: { marginTop: 3 } }, t("知识库")),
+        h("div", { className: "cl-sub" }, t("页面只在对话里经 cl_page_* 起草 / 发布；工作台只读，发布前先给你看草稿。")),
         pages.length === 0
           ? h("div", { className: "cl-empty" }, t("还没有页面。让 agent 整理一段内容时会先起草，你确认后再发布。"))
           : h("ul", { className: "cl-list" },
@@ -2231,12 +2293,23 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
           h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "baseline" } },
             h(Kicker, null, t("近 7 天")),
             h("span", { className: "cl-faint cl-mono", style: { fontSize: 11 } }, t("复习 {0} 次 · 新卡 {1}", [weekly.totals?.reviews ?? 0, weekly.totals?.newCards ?? 0]))),
+          h("div", { className: "cl-sub" }, t("按天看节奏：柱高代表当天复习张数，空白是休息日。")),
           h("div", { className: "cl-bars" },
             days.map((day) =>
               h("div", { key: day.date },
                 h("span", { className: "cl-faint cl-mono", style: { fontSize: 10 } }, String(day.reviewed || "")),
                 h("i", { style: { height: Math.max(3, Math.round((day.reviewed / max) * 72)), opacity: day.reviewed ? 1 : 0.18 } }),
                 h("span", { className: "cl-faint", style: { fontSize: 10 } }, (day.date ?? "").slice(5))))),
+          (data.history ?? []).length > 0
+            ? h("div", null,
+                h("div", { className: "cl-heat" },
+                  (data.history ?? []).map((day) => h("i", {
+                    key: day.date,
+                    title: `${day.date} · ${day.count} 次`,
+                    style: { "--d": String(Math.max(0.06, Math.min(1, day.count / Math.max(1, ...(data.history ?? []).map((item) => item.count))))) },
+                  }))),
+                h("div", { className: "cl-faint", style: { fontSize: 10.5, marginTop: 6 } }, t("最近 28 天 · 颜色越深复习越多")))
+            : null,
           h("div", { className: "cl-muted", style: { fontSize: 12, marginTop: 8 } },
             t("涉及 {0} 张卡 · {1} 轮", [weekly.totals?.cards ?? 0, weekly.totals?.sessions ?? 0])),
         ),
