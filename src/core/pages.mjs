@@ -731,6 +731,7 @@ export function cardExportFileName(card) {
   const short = String(card?.id ?? "").replace(/[^a-zA-Z0-9]/g, "").slice(0, 8) || "card";
   const raw = String(card?.front ?? "").trim();
   let slug = [...raw]
+    .filter((ch) => ch !== "\u0060")
     .map((ch) => (ch.charCodeAt(0) < 0x20 || /[\\/:*?"<>|]/.test(ch) ? "-" : ch))
     .join("")
     .replace(/\s+/g, "-")

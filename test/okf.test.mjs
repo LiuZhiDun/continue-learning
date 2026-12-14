@@ -129,4 +129,5 @@ test("卡片导出命名规范：<id前8位>-<标题短名>.md，保留中文、
   assert.equal(cardExportFileName({ id, front: "   " }), "0dd48371-card.md");
   assert.equal(cardExportFileName({ id, front: "很长".repeat(30) }), "0dd48371-" + "很长".repeat(12) + ".md");
   assert.equal(cardExportFileName({ id, front: "- 前后空格  -" }), "0dd48371-前后空格.md");
+  assert.equal(cardExportFileName({ id, front: "插件在什么条件下才会把 42 个 `cl_*` 工具注册给宿主？" }), "0dd48371-插件在什么条件下才会把-42-个-cl_-工具注.md");
 });
