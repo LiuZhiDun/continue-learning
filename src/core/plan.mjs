@@ -231,12 +231,13 @@ export function reorderPlan(store, ids) {
 /** 视图：节点完成度、当前节点、下一节点；nodes 按用户/自然顺序排列。 */
 export function planViewOf(plan) {
   const nodes = orderPlanNodes(plan.nodes);
-  const done = nodes.filter((node) => node.status === "done").length;
-  const active = nodes.find((node) => node.status === "active") ?? null;
+  const activeNodes = nodes.filter((node) => node.status !== "archived");
+  const done = activeNodes.filter((node) => node.status === "done").length;
+  const active = activeNodes.find((node) => node.status === "active") ?? null;
   return {
     ...plan,
     nodes,
-    progress: { done, total: nodes.length, percent: nodes.length === 0 ? 0 : Math.round((done / nodes.length) * 100) },
+    progress: { done, total: activeNodes.length, percent: activeNodes.length === 0 ? 0 : Math.round((done / activeNodes.length) * 100) },
     activeNode: active,
   };
 }

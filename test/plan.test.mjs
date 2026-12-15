@@ -129,3 +129,18 @@ test("plan：schemaVersion 2 迁移旧文件前先备份", async () => {
   assert.equal(saved.schemaVersion, 2);
   assert.equal(saved.nodes[0].status, "done");
 });
+
+
+test("plan：归档节点不计入完成度（BUG-128 回归）", async () => {
+  const { store } = await tempStore();
+  updatePlan(store, {
+    nodes: [
+      { id: "n1", title: "阶段一", kind: "concept", status: "todo" },
+      { id: "n1.1", title: "单元", kind: "concept", status: "done", parentId: "n1" },
+      { id: "n1.2", title: "归档项", kind: "concept", status: "archived", parentId: "n1" },
+    ],
+  });
+  const view = planView(store);
+  assert.deepEqual(view.progress, { done: 1, total: 2, percent: 50 }, "归档节点不进入总数与完成度");
+  assert.equal(view.nodes.length, 3, "归档节点仍保留在节点列表中供状态保存与排序");
+});

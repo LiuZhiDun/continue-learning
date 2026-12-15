@@ -297,7 +297,8 @@ test("BUG-106 回归：路径单元全量列表归路径屏，启动页只保留
   const pathEnd = src.indexOf("function ScreenHint(", pathFn);
   const startBlock = src.slice(startFn, pathFn);
   const pathBlock = src.slice(pathFn, pathEnd);
-  assert.ok(pathBlock.includes("planTreeOf(nodes)") && pathBlock.includes("tree.roots.length"), "路径屏应继续渲染完整路径树");
+  assert.ok(pathBlock.includes("planTreeOf(activeNodes)") && pathBlock.includes("tree.roots.length"), "路径屏应继续渲染完整路径树（排除归档节点）");
+  assert.ok(pathBlock.includes('const activeNodes = nodes.filter((node) => node.status !== "archived")'), "路径屏统计与树形渲染要排除归档节点");
   assert.ok(!/nodes\.slice\(\s*0\s*,\s*4\s*\)/.test(pathBlock), "路径屏不能截断为前 4 个单元（BUG-106 不回退）");
   assert.ok(!startBlock.includes("data.plan.nodes.map("), "启动页不再重复渲染完整学习路径列表");
   assert.ok(startBlock.includes('t("查看路径图")') && startBlock.includes('go?.("path")'), "启动页保留通往路径屏的入口");
@@ -406,7 +407,7 @@ test("回归：页面数据口径（草稿标记按 id、详情/导出按视图�
   assert.ok(host.includes('hasDraft: Boolean(draftView && entry.store.publishedPages.get(page.id))'), "纯草稿页不应再标 hasDraft，避免已发布/草稿切换残留");
   assert.ok(host.includes('const page = body?.view === "draft" && draftView ? draftView : (publishedView ?? found);'), "导出要按当前视图选择已发布/草稿对象");
   assert.ok(src.includes('view: info.view ?? "published"'), "面板导出要带上当前查看视图");
-  assert.ok(src.includes("const publishedPages = allPages.filter((page) => page.draft !== true);"), "今天屏知识页计数只算已发布页（纯草稿另列）");
+  assert.ok(src.includes("const pageTotal = pages.filter((page) => page.draft !== true).length;"), "知识库屏计数只算已发布页（纯草稿另列）");
 });
 
 test("学习内容完整可见：卡片行可展开完整内容（题面/答案/判据/理由/来源/引文/标签）", () => {
@@ -437,7 +438,7 @@ test("回归：已复习与待复习用颜色区分（今天屏与待复习屏�
   assert.ok(src.includes(".cl-list > li.is-pending { box-shadow: inset 2px 0 0 var(--cl-warm)") && src.includes(".cl-list > li.is-reviewed { box-shadow: inset 2px 0 0 var(--cl-accent)"), "已复习/待复习行要有不同颜色侧条");
   assert.ok(src.includes('.cl-rowflat.is-pending { box-shadow: inset 2px 0 0 var(--cl-warm)') && src.includes('.cl-rowflat.is-done { box-shadow: inset 2px 0 0 var(--cl-accent)'), "今天屏待复习/已复习行也要有颜色区分");
   assert.ok(src.includes('h(Chip, { tone: "warm" }, t("待复习"))') && src.includes('"已复习": "Reviewed"'), "今天屏待复习标签要用暖色 chip，EN 同步");
-  assert.ok(src.includes('[t("待复习"), (st.review ?? []).length, "var(--cl-warm)"]') && src.includes('[t("已排期"), (st.scheduled ?? []).length, "var(--cl-accent)"]'), "构成堆叠条：待复习用暖色、已排期（已复习）用主色绿，与列表 chip 语义一致");
+  assert.ok(src.includes('[t("待复习"), oldStages.review.length, "var(--cl-warm)"]') && src.includes('[t("已排期"), oldStages.scheduled.length, "var(--cl-accent)"]'), "构成堆叠条：待复习用暖色、已排期（已复习）用主色绿，与列表 chip 语义一致");
   assert.ok(src.includes(".cl-bars i.is-pending { background: linear-gradient(180deg, var(--cl-warm)") && src.includes('index === 0 ? "is-pending" : undefined'), "未来 7 天柱状图：今天（待复习）用暖色柱，后续已排期用主色绿柱，0 值用弱化灰柱");
 });
 
@@ -528,4 +529,64 @@ test("BUG-125 回归：路径屏任意深度树形层次与子项折叠", () => 
   assert.ok(client.includes("toggleBranch(node.id)") && client.includes('"aria-expanded": branchOpen'), "有子项的节点应可折叠");
   assert.ok(client.includes(".cl-path-tree-children { display: grid; gap: 4px; margin-left: 11px; padding-left: 10px; border-left: 1px dashed"), "嵌套层级要有缩进与连接线");
   assert.ok(client.includes('"收起子项": "Collapse sub-items"') && client.includes('"展开子项": "Expand sub-items"') && client.includes('"{0} 项": "{0} items"'), "新增层级文案要有英文翻译");
+});
+
+test("BUG-127 回归：其余页面按先学后测架构统一（今天双轨、待复习只列旧卡、导航分组、收尾带进展）", () => {
+  const client = fs.readFileSync(path.join(here, "..", "client.js"), "utf8");
+  const todayStart = client.indexOf("function ScreenToday(");
+  const todayEnd = client.indexOf("function ScreenStart(", todayStart);
+  const today = client.slice(todayStart, todayEnd);
+  assert.ok(today.includes('t("旧卡待复习")') && today.includes('t("新内容可学")') && today.includes('t("今日建议")'), "今天屏统计聚焦旧卡待复习/新内容可学/今日建议");
+  assert.ok(today.includes('onClick: () => onFill(t("开始学习"))') && today.includes('h(TodayProgress, { plan })'), "今天屏主按钮统一为开始学习并保留今日进展");
+  const reviewStart = client.indexOf("function ScreenReview(");
+  const reviewEnd = client.indexOf("function ScreenFinish(", reviewStart);
+  const review = client.slice(reviewStart, reviewEnd);
+  assert.ok(review.includes('function ScreenReview({ data, onCopy, onFill, go })'), "待复习屏接收 go 用于跳转今天");
+  assert.ok(review.includes('(data.queue?.cards ?? []).filter((item) => item.state !== "new")') || review.includes('filter((item) => item.state !== "new")'), "待复习屏只列旧卡，不混入新卡");
+  assert.ok(review.includes('t("旧卡复习 · {0} 张", [oldCards.length])') && review.includes('t("开始复习旧卡")'), "待复习屏聚焦旧卡复习");
+  assert.ok(review.includes('go("today")') && review.includes('t("去先学新内容")'), "没有旧卡时引导去今天先学新内容");
+  const finishStart = client.indexOf("function ScreenFinish(");
+  const finishEnd = client.indexOf("function ScreenSettings(", finishStart);
+  assert.ok(client.slice(finishStart, finishEnd).includes('h(TodayProgress, { plan: data.todayPlan })'), "收尾屏也要展示今日进展");
+  assert.ok(client.includes('const NAV_GROUP_STARTERS = new Set(["today", "pages", "finish"]);'), "导航按学习/知识/收尾分组");
+  assert.ok(client.includes(".cl-nav button.is-group { margin-top: 10px; border-top: 1px solid var(--cl-border);") && client.includes(".cl-wb-nav button.is-group { margin-left: 8px;"), "分组分隔样式存在");
+  assert.ok(client.includes('t("学习和复习发生在对话里；")') && client.includes('t("工作台负责看路径与节奏。")'), "侧栏底部说明同步为新架构");
+  assert.ok(!client.includes('t("复习发生在对话里；")'), "旧侧栏说明已替换");
+  assert.ok(client.includes('t("最近 28 天 · 颜色越深，当天过的卡越多")'), "趋势热力图说明用学习口径");
+  assert.ok(client.includes('"旧卡待复习": "Old cards due"') && client.includes('"新内容可学": "New items available"') && client.includes('"学习和复习发生在对话里；": "Learning and review happen in the conversation;"'), "新架构文案补齐英文翻译");
+});
+
+
+test("BUG-128 回归：路径屏父子解析支持字母后接数字、归档不计进度、切阶段更新选中且排序保留归档 id", () => {
+  const client = fs.readFileSync(path.join(here, "..", "client.js"), "utf8");
+  const fnStart = client.indexOf("function planTreeOf(nodes) {");
+  const fnEnd = client.indexOf("\n\n    function flattenPlanTree", fnStart);
+  const planTreeOf = new Function(client.slice(fnStart, fnEnd) + "\nreturn planTreeOf;")();
+  const nodes = [
+    { id: "n1", title: "阶段一", status: "todo" },
+    { id: "n1.1", title: "单元 1.1", status: "todo" },
+    { id: "n1.1a", title: "子项 A", status: "todo" },
+    { id: "n1.1a1", title: "课 1", status: "todo" },
+    { id: "n1.1a2", title: "课 2", status: "todo" },
+    { id: "n1.1b", title: "子项 B", status: "todo" },
+    { id: "n1.1e", title: "子项 E", status: "todo" },
+    { id: "n2", title: "阶段二", status: "todo" },
+    { id: "n2.1", title: "单元 2.1", status: "todo" },
+    { id: "n2.1a1", title: "复习 1", status: "todo" },
+  ];
+  const tree = planTreeOf(nodes);
+  assert.deepEqual((tree.childrenOf.get("n1.1a") ?? []).map((n) => n.id), ["n1.1a1", "n1.1a2"], "字母后接数字的节点应挂在 n1.1a 下");
+  assert.deepEqual((tree.childrenOf.get("n1.1") ?? []).map((n) => n.id), ["n1.1a", "n1.1b", "n1.1e"], "n1.1a 不应被当成 n1 的直接子项");
+  assert.deepEqual((tree.childrenOf.get("n2.1") ?? []).map((n) => n.id), ["n2.1a1"], "缺中间节点时应挂最近祖先 n2.1");
+  assert.equal(tree.parentOf.get("n1.1a1"), "n1.1a");
+  const pathStart = client.indexOf("function ScreenPath(");
+  const pathEnd = client.indexOf("function ScreenHint(", pathStart);
+  const block = client.slice(pathStart, pathEnd);
+  assert.ok(block.includes('const activeNodes = nodes.filter((node) => node.status !== "archived")'), "路径树只含非归档节点");
+  assert.ok(block.includes("t(\"{0} 个单元\", [activeNodes.length])"), "单元总数不含归档节点");
+  assert.ok(block.includes("const fullIds = [...ids, ...archivedIds.filter((id) => !ids.includes(id))]"), "保存排序时补回归档节点 id 以满足全量校验");
+  assert.ok(block.includes("if (!currentlyOpen && stageOfNode(selected?.id ?? \"\") !== stageId)"), "展开其他阶段且选中不在该阶段时切换选中");
+  const planSrc = fs.readFileSync(path.join(here, "..", "src/core/plan.mjs"), "utf8");
+  assert.ok(planSrc.includes('const activeNodes = nodes.filter((node) => node.status !== "archived")'), "planViewOf 进度应排除归档节点");
+  assert.ok(planSrc.includes("percent: activeNodes.length === 0 ? 0 : Math.round((done / activeNodes.length) * 100)"), "完成度分母用活跃节点数");
 });
