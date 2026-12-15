@@ -62,6 +62,11 @@ const EN = {
   "完成度": "Completion",
   "路径": "Path",
   "学习路径图": "Learning path map",
+  "工作流视图": "Workflow view",
+  "阶段 {0}": "Stage {0}",
+  "待开始": "Not started",
+  "{0}/{1} 完成": "{0}/{1} done",
+  "阶段按工作流从左到右推进；同一分支内可拖动或上下移节点调整顺序。": "Stages flow left to right; drag or move nodes up and down within a branch to reorder.",
   "从全局看清阶段、分支与下一步": "See the whole route: stages, branches and the next step",
   "查看路径图": "View path map",
   "拖动节点可调整同一分支内的顺序；完成度会随复习自动更新。": "Drag nodes to reorder within a branch; progress updates as you review.",
@@ -1114,29 +1119,59 @@ window.__ModuleLoader__.load({
       .cl-plan-list.cl-open { max-height: 192px; overflow-y: auto; padding-right: 4px; }
       .cl-plan-list.cl-open::-webkit-scrollbar { width: 6px; }
       .cl-plan-list.cl-open::-webkit-scrollbar-thumb { background: var(--cl-line); border-radius: 999px; }
-      .cl-path-tree { display: grid; gap: 10px; margin-top: 10px; }
-      .cl-path-branch { display: grid; gap: 8px; min-width: 0; }
-      .cl-path-children { display: grid; gap: 8px; margin-left: 20px; padding-left: 14px; border-left: 1px dashed var(--cl-border); }
-      .cl-path-node { display: flex; align-items: flex-start; gap: 8px; padding: 10px 11px; border: 1px solid var(--cl-border); border-radius: 8px; background: var(--cl-surface); cursor: grab; transition: border-color .15s, opacity .15s; }
+      .cl-wf-wrap { container-type: inline-size; margin-top: 14px; }
+      .cl-path-tree { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 24px 26px; align-items: start; }
+      .cl-path-branch { position: relative; display: grid; gap: 0; min-width: 0; align-content: start; }
+      .cl-wf-wrap .cl-path-branch:not(:last-child)::after { content: "→"; position: absolute; right: -21px; top: 30px; color: var(--cl-accent); font-size: 16px; line-height: 1; opacity: .7; pointer-events: none; }
+      .cl-path-children { position: relative; display: grid; gap: 22px; margin: 14px 0 0; padding-left: 16px; border-left: 0; }
+      .cl-path-children::before { content: ""; position: absolute; left: 15px; top: -14px; bottom: 14px; width: 2px; border-radius: 2px; background: linear-gradient(180deg, color-mix(in srgb, var(--cl-accent) 55%, transparent), var(--cl-border)); }
+      .cl-path-children > .cl-path-branch { padding-left: 16px; }
+      .cl-path-children > .cl-path-branch::before { content: ""; position: absolute; left: -15px; top: 21px; width: 14px; height: 2px; background: var(--cl-border); }
+      .cl-path-children > .cl-path-branch:not(:first-child)::after { content: "▾"; position: absolute; left: 1px; top: -19px; font-size: 9px; line-height: 1; color: var(--cl-accent); opacity: .85; }
+      .cl-path-node { display: flex; align-items: flex-start; gap: 10px; padding: 11px 12px 11px 10px; border: 1px solid var(--cl-border); border-radius: 12px; background: var(--cl-surface); cursor: grab; transition: border-color .15s, opacity .15s, box-shadow .15s, transform .15s; }
+      .cl-path-node:hover { border-color: color-mix(in srgb, var(--cl-accent) 45%, var(--cl-border)); }
       .cl-path-node:active { cursor: grabbing; }
-      .cl-path-node.is-active { border-color: var(--cl-accent); box-shadow: inset 2px 0 0 var(--cl-accent); }
+      .cl-path-node.is-active { border-color: var(--cl-accent); box-shadow: inset 2px 0 0 var(--cl-accent), 0 8px 18px -16px var(--cl-accent); }
       .cl-path-node.is-done { opacity: .72; }
-      .cl-path-node.is-over { outline: 2px dashed var(--cl-accent); outline-offset: 2px; }
-      .cl-path-node.is-dragging { opacity: .45; }
+      .cl-path-node.is-over { outline: 2px dashed var(--cl-accent); outline-offset: 2px; transform: translateY(-1px); }
+      .cl-path-node.is-dragging { opacity: .42; }
+      .cl-path-node.cl-wf-stage { background: linear-gradient(180deg, color-mix(in srgb, var(--cl-accent) 10%, var(--cl-surface)), var(--cl-surface) 72%); border-color: color-mix(in srgb, var(--cl-accent) 32%, var(--cl-border)); padding: 14px 12px 13px 12px; box-shadow: 0 12px 26px -22px rgba(0,0,0,.5); }
+      .cl-path-node.cl-wf-card { border-radius: 10px; background: var(--cl-surface); }
+      .cl-wf-rail { flex: none; width: 28px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+      .cl-wf-badge { min-width: 26px; height: 26px; padding: 0 5px; display: inline-flex; align-items: center; justify-content: center; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--cl-accent) 38%, var(--cl-border)); background: var(--cl-bg); color: var(--cl-accent); font-size: 10px; font-weight: 700; font-variant-numeric: tabular-nums; }
+      .cl-wf-card .cl-wf-badge { min-width: 24px; height: 24px; border-radius: 8px; border-color: var(--cl-border); color: var(--cl-muted); font-size: 9.5px; }
+      .cl-path-node.is-done .cl-wf-badge { background: var(--cl-accent); border-color: var(--cl-accent); color: var(--cl-bg); }
+      .cl-wf-stage-label { display: inline-flex; padding: 1px 7px; border-radius: 999px; background: var(--cl-accent-dim); color: var(--cl-accent); font-size: 10px; font-weight: 600; letter-spacing: .02em; }
+      .cl-wf-legend { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 7px; font-size: 11px; color: var(--cl-faint); }
+      .cl-wf-legend-item { display: inline-flex; align-items: center; gap: 5px; }
+      .cl-wf-legend-item i { width: 8px; height: 8px; border-radius: 999px; background: var(--cl-faint); display: inline-block; }
+      .cl-wf-legend-item i.is-active { background: var(--cl-accent-2); box-shadow: 0 0 0 3px var(--cl-accent-dim); }
+      .cl-wf-legend-item i.is-done { background: var(--cl-accent); }
+      .cl-wf-legend-hint { margin-left: auto; }
+      .cl-wf-progress { display: flex; align-items: center; gap: 8px; margin-top: 1px; }
+      .cl-wf-progress .cl-bar { flex: 1; min-width: 56px; height: 5px; }
+      .cl-wf-progress span { font-size: 10px; color: var(--cl-muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
       .cl-path-grip { flex: none; color: var(--cl-faint); font-size: 12px; line-height: 1.4; user-select: none; }
       .cl-path-node-main { flex: 1; min-width: 0; display: grid; gap: 5px; }
       .cl-path-node-top { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
-      .cl-path-title { font-size: 13px; font-weight: 600; line-height: 1.45; overflow-wrap: anywhere; }
+      .cl-wf-stage .cl-path-title { font-size: 13.5px; }
+      .cl-path-title { font-size: 12.5px; font-weight: 600; line-height: 1.45; overflow-wrap: anywhere; }
       .cl-path-dot { width: 8px; height: 8px; border-radius: 999px; flex: none; background: var(--cl-faint); }
       .cl-path-node.is-active .cl-path-dot { background: var(--cl-accent-2); box-shadow: 0 0 0 3px var(--cl-accent-dim); }
       .cl-path-node.is-done .cl-path-dot { background: var(--cl-accent); }
       .cl-path-summary { font-size: 11.5px; color: var(--cl-muted); line-height: 1.55; }
       .cl-path-meta { display: flex; gap: 5px; flex-wrap: wrap; }
       .cl-path-actions { display: flex; align-items: center; gap: 4px; flex: none; flex-wrap: wrap; justify-content: flex-end; }
+      .cl-wf-actions { flex-direction: column; align-items: flex-end; }
+      .cl-wf-actions .cl-path-move { width: 22px; height: 22px; }
       .cl-path-move { width: 22px; height: 22px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--cl-border); border-radius: 6px; background: transparent; color: var(--cl-muted); font: inherit; font-size: 11px; cursor: pointer; }
       .cl-path-move:hover:not(:disabled) { color: var(--cl-fg); border-color: var(--cl-accent); }
       .cl-path-move:disabled { opacity: .4; cursor: default; }
       .cl-path-move:focus-visible, .cl-path-node:focus-visible { outline: 2px solid var(--cl-accent); outline-offset: 2px; }
+      @container (max-width: 560px) {
+        .cl-wf-wrap .cl-path-branch:not(:last-child)::after { content: "↓"; right: auto; left: 28px; top: auto; bottom: -22px; }
+        .cl-wf-legend-hint { margin-left: 0; width: 100%; }
+      }
       .cl-list { list-style: none; margin: 0; padding: 0; }
       .cl-list > li { padding: 9px 0; border-top: 1px solid var(--cl-border); }
       .cl-list > li:first-child { border-top: 0; }
@@ -2341,15 +2376,36 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
         saveOrder(ids);
       };
 
-      const renderNode = (node, depth) => {
+      const subtreeStats = (root) => {
+        let done = root.status === "done" ? 1 : 0;
+        let total = 1;
+        const seen = new Set([root.id]);
+        const walk = (node) => {
+          for (const child of tree.childrenOf.get(node.id) ?? []) {
+            if (seen.has(child.id)) continue;
+            seen.add(child.id);
+            total += 1;
+            if (child.status === "done") done += 1;
+            walk(child);
+          }
+        };
+        walk(root);
+        return { done, total };
+      };
+
+      const renderNode = (node, depth, stageIndex = 0) => {
         const children = tree.childrenOf.get(node.id) ?? [];
         const isDone = node.status === "done";
         const isActive = node.status === "active";
+        const isStage = depth === 0;
         const kindLabel = t(kindLabels[node.kind] ?? "概念");
         const deps = (Array.isArray(node.dependsOn) ? node.dependsOn : [])
           .map((id) => byId.get(id))
           .filter((dep) => dep && dep.id !== node.id && !String(node.id ?? "").startsWith(String(dep.id ?? "") + "."));
         const tags = Array.isArray(node.tags) ? node.tags : [];
+        const stats = isStage ? subtreeStats(node) : null;
+        const pct = stats && stats.total ? Math.round((stats.done / stats.total) * 100) : 0;
+        const badge = isStage ? String(stageIndex + 1).padStart(2, "0") : String(node.id ?? "").replace(/^n/i, "");
         const dragFromEvent = (event) => {
           try { return event.dataTransfer?.getData("text/plain") ?? ""; } catch { return ""; }
         };
@@ -2359,7 +2415,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
           h(
             "article",
             {
-              className: "cl-path-node" + (isActive ? " is-active" : "") + (isDone ? " is-done" : "") + (over === node.id ? " is-over" : "") + (dragging === node.id ? " is-dragging" : ""),
+              className: "cl-path-node cl-wf-node " + (isStage ? "cl-wf-stage" : "cl-wf-card") + (isActive ? " is-active" : "") + (isDone ? " is-done" : "") + (over === node.id ? " is-over" : "") + (dragging === node.id ? " is-dragging" : ""),
               draggable: true,
               tabIndex: 0,
               onDragStart: (event) => {
@@ -2384,27 +2440,34 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
                 if (event.key === "ArrowDown" && event.altKey) { event.preventDefault(); moveWithin(node.id, 1); }
               },
             },
-            h("span", { className: "cl-path-grip", title: t("拖动节点可调整同一分支内的顺序"), "aria-hidden": true }, "⋮⋮"),
+            h("div", { className: "cl-wf-rail", "aria-hidden": true },
+              h("span", { className: "cl-wf-badge" }, badge)),
             h("div", { className: "cl-path-node-main" },
               h("div", { className: "cl-path-node-top" },
-                h("span", { className: "cl-path-dot", "aria-hidden": true }),
+                isStage ? h("span", { className: "cl-wf-stage-label" }, t("阶段 {0}", [stageIndex + 1])) : null,
                 h("span", { className: "cl-path-title" }, node.title),
                 h(Chip, { tone: "muted" }, kindLabel),
-                isDone ? h(Chip, { tone: "good" }, t("已完成")) : null),
+                isDone ? h(Chip, { tone: "good" }, t("已完成")) : isActive ? h(Chip, { tone: "accent" }, t("进行中")) : h(Chip, { tone: "muted" }, t("待开始"))),
               node.summary ? h("div", { className: "cl-path-summary" }, node.summary) : null,
+              stats
+                ? h("div", { className: "cl-wf-progress" },
+                    h("div", { className: "cl-bar", "aria-hidden": true }, h("i", { style: { width: pct + "%" } })),
+                    h("span", null, t("{0}/{1} 完成", [stats.done, stats.total])))
+                : null,
               tags.length || deps.length
                 ? h("div", { className: "cl-path-meta" },
                     tags.map((tag) => h(Chip, { key: "tag-" + node.id + "-" + tag, tone: "muted" }, "#" + tag)),
                     deps.map((dep) => h(Chip, { key: "dep-" + node.id + "-" + dep.id, tone: "muted" }, t("依赖：{0}", [dep.id]))))
                 : null),
-            h("div", { className: "cl-path-actions" },
+            h("div", { className: "cl-path-actions cl-wf-actions" },
+              h("span", { className: "cl-path-grip", title: t("拖动节点可调整同一分支内的顺序"), "aria-hidden": true }, "⋮⋮"),
               !isDone
                 ? h(Btn, { size: "sm", variant: isActive ? "primary" : "ghost", onClick: () => onFill(t("开始学习，先学「{0}」这一单元", [node.title])) }, t("先学"))
                 : null,
               h("button", { type: "button", className: "cl-path-move", title: t("上移"), "aria-label": t("上移"), disabled: saving, onClick: () => moveWithin(node.id, -1) }, "↑"),
               h("button", { type: "button", className: "cl-path-move", title: t("下移"), "aria-label": t("下移"), disabled: saving, onClick: () => moveWithin(node.id, 1) }, "↓")),
           ),
-          children.length ? h("div", { className: "cl-path-children" }, children.map((child) => renderNode(child, depth + 1))) : null,
+          children.length ? h("div", { className: "cl-path-children" }, children.map((child) => renderNode(child, depth + 1, stageIndex))) : null,
         );
       };
 
@@ -2416,7 +2479,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
         h(Hero, {
           kicker: t("学习路径") + " · " + t("{0} 个单元", [nodes.length]),
           title: active ? active.title : t("从全局看清阶段、分支与下一步"),
-          sub: t("拖动节点可调整同一分支内的顺序；完成度会随复习自动更新。"),
+          sub: t("阶段按工作流从左到右推进；同一分支内可拖动或上下移节点调整顺序。"),
           actions: [
             h(Btn, { key: "start", variant: "primary", onClick: () => onFill(t("开始学习")) }, t("开始学习")),
             h(Btn, { key: "replan", variant: "ghost", onClick: () => onFill(t("帮我重新排一下学习路径")) }, t("重新排路径")),
@@ -2430,12 +2493,17 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
         h(
           Card,
           { quiet: true },
-          h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 10, flexWrap: "wrap" } },
+          h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 10, flexWrap: "wrap" } },
             h("div", null,
-              Kicker({ children: t("路径图") }),
-              h("div", { className: "cl-faint", style: { fontSize: 11.5, marginTop: 3 } }, t("拖动节点可调整同一分支内的顺序"))),
+              Kicker({ children: t("工作流视图") }),
+              h("div", { className: "cl-wf-legend" },
+                h("span", { className: "cl-wf-legend-item" }, h("i", { "aria-hidden": true }), t("待开始")),
+                h("span", { className: "cl-wf-legend-item" }, h("i", { className: "is-active", "aria-hidden": true }), t("进行中")),
+                h("span", { className: "cl-wf-legend-item" }, h("i", { className: "is-done", "aria-hidden": true }), t("已完成")),
+                h("span", { className: "cl-wf-legend-hint" }, t("拖动节点可调整同一分支内的顺序")))),
             h(Btn, { size: "sm", variant: "ghost", icon: "refresh", disabled: saving, onClick: resetOrder }, t("恢复默认顺序"))),
-          h("div", { className: "cl-path-tree" }, tree.roots.map((root) => renderNode(root, 0))),
+          h("div", { className: "cl-wf-wrap" },
+            h("div", { className: "cl-path-tree" }, tree.roots.map((root, index) => renderNode(root, 0, index)))),
           h("div", { className: "cl-faint", style: { marginTop: 10, fontSize: 11.5 } },
             t("路径由 cl_plan 维护；单元完成度会随复习自动更新。")),
         ),

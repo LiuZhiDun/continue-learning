@@ -477,3 +477,15 @@ test("学习路径图：独立路径屏、树形嵌套、拖动/按钮排序持�
   assert.ok(client.includes('screen === "path" ? h(ScreenPath'), "主路由要挂载路径屏");
   assert.ok(host.includes('path: "/api/continue-learning/plan-order"') && host.includes("planOrderRoute?.()"), "宿主要有 plan-order 路由并在卸载时清理");
 });
+
+test("BUG-122 回归：学习路径屏改为工作流视图（阶段列 + 连接线 + 图例 + 窄版纵向）", () => {
+  const client = fs.readFileSync(path.join(here, "..", "client.js"), "utf8");
+  assert.ok(client.includes('className: "cl-wf-wrap"'), "路径屏要有工作流容器");
+  assert.ok(client.includes('className: "cl-path-node cl-wf-node "') && client.includes('"cl-wf-stage"') && client.includes('"cl-wf-card"'), "阶段列与节点卡要有工作流样式");
+  assert.ok(client.includes('className: "cl-wf-rail"') && client.includes('className: "cl-wf-badge"'), "节点要有流程编号徽标");
+  assert.ok(client.includes('className: "cl-wf-legend"') && client.includes('className: "cl-wf-legend-item"'), "要有状态图例");
+  assert.ok(client.includes('className: "cl-wf-progress"') && client.includes("t(\"{0}/{1} 完成\", [stats.done, stats.total])"), "阶段卡要有子树完成进度条");
+  assert.ok(client.includes(".cl-path-children::before") && client.includes(".cl-wf-wrap .cl-path-branch:not(:last-child)::after"), "节点之间与阶段之间要有工作流连接线/箭头");
+  assert.ok(client.includes("@container (max-width: 560px)") && client.includes('content: "↓"'), "窄版工作流要纵向排列箭头向下");
+  assert.ok(client.includes('"工作流视图": "Workflow view"') && client.includes('"阶段 {0}": "Stage {0}"') && client.includes('"待开始": "Not started"'), "工作流新增文案要有英文翻译");
+});
