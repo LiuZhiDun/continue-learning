@@ -6,7 +6,7 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { ERROR_CODES, ClError, fail } from "../contracts.mjs";
 import { defaultArtifactsDir, loadConfig, saveConfig } from "./config.mjs";
-import { localIso } from "./time.mjs";
+import { dayKey, localIso, toDate } from "./time.mjs";
 
 export const CARDS_FILE = "cards.jsonl";
 export const REVIEWS_FILE = "reviews.jsonl";
@@ -423,6 +423,36 @@ export class Store {
     const list = this.reviewsByCard.get(log.cardId) ?? [];
     list.push(log);
     this.reviewsByCard.set(log.cardId, list);
+  }
+
+  /**
+   * 解析 learning_notes.md 的笔记条目（只读）。
+   * @param {{dayStartHour?: number}} [opts]
+   * @returns {Array<{at: string, day: string|null, project: string|null, text: string}>}
+   */
+  listNotes({ dayStartHour = 4 } = {}) {
+    let raw = "";
+    try {
+      raw = fs.readFileSync(this.notesPath, "utf8");
+    } catch {
+      return [];
+    }
+    const notes = [];
+    for (const block of raw.split(/\n---\n/)) {
+      const match = block.match(/^\s*##\s+(\S+)\s*\n+([\s\S]*)$/);
+      if (!match) continue;
+      const at = match[1].trim();
+      let text = match[2].trim();
+      let project = null;
+      const tagged = text.match(/^\[project:([^\]]+)\]\s*([\s\S]*)$/);
+      if (tagged) {
+        project = tagged[1].trim();
+        text = tagged[2].trim();
+      }
+      const when = toDate(at);
+      notes.push({ at, day: Number.isNaN(when.getTime()) ? null : dayKey(when, dayStartHour), project, text });
+    }
+    return notes;
   }
 
   /** @param {string} text */

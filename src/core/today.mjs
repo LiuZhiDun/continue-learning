@@ -80,6 +80,15 @@ export function buildToday(store, opts = {}) {
   const newQuota = Math.max(0, newPerDay - introducedToday(store, now, dayStartHour, project));
   const newAvailable = cards.filter((card) => card.state === "new").length;
   const reviewedToday = reviewsOnDay(store, now, dayStartHour).length;
+  const todayKey = dayKey(now, dayStartHour);
+  const createdToday = cards.filter((card) => {
+    if (!card.createdAt) return false;
+    const created = toDate(card.createdAt);
+    return !Number.isNaN(created.getTime()) && dayKey(created, dayStartHour) === todayKey;
+  }).length;
+  const notesToday = (typeof store.listNotes === "function" ? store.listNotes({ dayStartHour }) : []).filter(
+    (note) => note.day === todayKey && (project === null || note.project === project),
+  ).length;
   const remainingCap = Math.max(0, dailyCap - reviewedToday);
 
   const goal = store.config.goals ?? null;
@@ -102,6 +111,8 @@ export function buildToday(store, opts = {}) {
     newAvailable,
     dailyCap,
     reviewedToday,
+    createdToday,
+    notesToday,
     planned,
     budgetMinutes,
     minutes,

@@ -203,6 +203,9 @@ function renderQueue(args, value) {
     : "";
   const freshQuota = fresh.quotaLeft ?? value.newQuota ?? 0;
   const streak = value.streak?.days ? `\n连续 ${value.streak.days} 天` : "";
+  const progress = value.createdToday !== undefined || value.notesToday !== undefined
+    ? `\n今日进展：新收 **${value.createdToday ?? 0}** 张卡 · 验收落账 **${value.notesToday ?? 0}** 条`
+    : "";
   const unfinished = Array.isArray(value.unfinishedSessions) ? value.unfinishedSessions.filter((item) => item && item.sessionId) : [];
   const pending = unfinished.length
     ? `\n\n未完成轮次：\n${unfinished
@@ -220,7 +223,7 @@ function renderQueue(args, value) {
           .join("\n")}\n），选项须贴合当前主题并允许自填。${value.ask.instruction ? `\n${value.ask.instruction}` : ""}`
       : "";
   return text(
-    `## 今天\n该复习 **${due.total ?? 0}** 张${due.overdue ? `（其中逾 ${due.overdue}）` : ""} · 还可学 **${freshQuota}** 张新卡\n今天已完成 ${value.todayDone ?? value.reviewedToday ?? 0} 张${streak}${goal}${pending}${ask}`,
+    `## 今天\n该复习 **${due.total ?? 0}** 张${due.overdue ? `（其中逾 ${due.overdue}）` : ""} · 还可学 **${freshQuota}** 张新卡\n今天已复习 ${value.todayDone ?? value.reviewedToday ?? 0} 张${streak}${goal}${progress}${pending}${ask}`,
   );
 }
 
@@ -1021,7 +1024,7 @@ function registerTools(sctx, service) {
     register({
       name: "cl_today",
       description:
-        "今日安排：该复习的卡/新卡额度/每日预算/一句理由/预计分钟/连续天数/未来 7 天负载/目标倒计时/未完成轮次（unfinishedSessions，断点恢复用）。会话开场先调用；用户问「今天学什么」也调用。",
+        "今日安排：该复习的卡/新卡额度/每日预算/一句理由/预计分钟/连续天数/未来 7 天负载/目标倒计时/今日进展（新收卡 createdToday、验收落账 notesToday）/未完成轮次（unfinishedSessions，断点恢复用）。会话开场先调用；用户问「今天学什么」也调用。",
       parameters: {
         project: { type: "string", description: "项目名；省略时按会话/工作区解析。" },
       },
@@ -1347,7 +1350,8 @@ function registerTools(sctx, service) {
           const value = String(args.text ?? "").trim();
           if (!value) throw new ClError("E_VALIDATE", "text 不能为空");
           if (value.length > 2000) throw new ClError("E_VALIDATE", "text 超过 2000 字");
-          const note = args.project ? `[project:${args.project}] ${value}` : value;
+          const project = resolveProjectFor(store, exec, args.project);
+          const note = project ? `[project:${project}] ${value}` : value;
           const path = store.appendNote(note);
           return { ok: true, path };
         } catch (error) {

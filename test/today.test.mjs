@@ -57,3 +57,29 @@ test("buildToday：预算与目标倒计时", async () => {
   assert.equal(today.streak.graceDays, 1);
   assert.ok(Array.isArray(today.forecast) && today.forecast.length === 7);
 });
+
+test("buildToday：今日进展计入新收卡（createdToday）与验收落账（notesToday）", async () => {
+  const { store } = await tempStore();
+  const now = new Date("2026-12-15T13:30:00+08:00");
+  store.now = () => now;
+  await addCards(store, {
+    project: "p",
+    cards: [
+      { front: "新收卡一", source: { kind: "self" } },
+      { front: "新收卡二", source: { kind: "self" } },
+    ],
+  });
+  store.appendNote("[project:p] module1 已验收，3 题待建卡");
+  store.appendNote("[project:q] 别的项目落账");
+  const today = buildToday(store, { now, project: "p" });
+  assert.equal(today.reviewedToday, 0, "建卡不等于复习次数");
+  assert.equal(today.createdToday, 2);
+  assert.equal(today.notesToday, 1);
+  const other = buildToday(store, { now, project: "q" });
+  assert.equal(other.createdToday, 0);
+  assert.equal(other.notesToday, 1);
+  const notes = store.listNotes({ dayStartHour: 4 });
+  assert.equal(notes.length, 2);
+  assert.equal(notes[0].project, "p");
+  assert.match(notes[0].text, /已验收/);
+});

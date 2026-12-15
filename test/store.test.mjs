@@ -66,3 +66,18 @@ test("笔记追加", async () => {
   const body = await readFile(target, "utf8");
   assert.match(body, /闭包/);
 });
+
+test("笔记解析：listNotes 读出时间、项目前缀与正文", async () => {
+  const { store } = await tempStore();
+  const now = new Date("2026-12-15T09:00:00+08:00");
+  store.now = () => now;
+  store.appendNote("[project:p] 第一条");
+  store.appendNote("无项目笔记");
+  const notes = store.listNotes({ dayStartHour: 4 });
+  assert.equal(notes.length, 2);
+  assert.equal(notes[0].project, "p");
+  assert.equal(notes[0].day, "2026-12-15");
+  assert.equal(notes[0].text, "第一条");
+  assert.equal(notes[1].project, null);
+  assert.equal(notes[1].text, "无项目笔记");
+});

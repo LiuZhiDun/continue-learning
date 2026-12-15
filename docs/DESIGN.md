@@ -760,7 +760,7 @@ v1 实现前 8 个；M2 加设置/改期/列表/检索/导出/导入/拟合/来�
 | 目标 | `cl_goal` | 三问：学什么、怎么算学完、每周几分钟；写 `config.goals[].when` |
 | 诊断 | `cl_diagnose` | 从零/有点基础/直接验证 → 阶段、场景、目标、建议路径，写 `diagnose.json` |
 | 计划 | `cl_plan` | 单元/关卡路径写 `plan.json`，`activeNode` 串起每日学习 |
-| 今日 | `cl_today` + 路由 `todayPlan` | 到期/新卡/建议张数/约几分钟/一句理由（省电/标准/推进） |
+| 今日 | `cl_today` + 路由 `todayPlan` | 到期/新卡/建议张数/约几分钟/一句理由（省电/标准/推进）；今日进展（`createdToday` 今日新收卡 / `notesToday` 今日 `cl_note` 验收落账，按项目统计） |
 | 一轮 | `cl_start_session`（可带 `nodeId`/tags） | 三模式 + 每日上限 + 新卡额度 |
 | 复习 | `cl_next_card` 跳过须显式 `skip` | 四键判分、错因、seed |
 | 收尾 | `cl_finish_session` | 串起什么 + 弱项 + 下次时间 + 今日九步 |

@@ -258,10 +258,14 @@ test("关闭工作区后面板回到默认布局（BUG-34）", () => {
   assert.ok(client.includes("const fullView = variant === \"view\";"), "会话视图应始终铺满（A02）");
 });
 
-test("今天已完成同时兼容 buildToday.reviewedToday 与 reviewStatus.todayDone（BUG-76）", () => {
+test("今天已复习同时兼容 buildToday.reviewedToday 与 reviewStatus.todayDone（BUG-76）", () => {
   assert.ok(
-    source.includes("今天已完成 ${value.todayDone ?? value.reviewedToday ?? 0} 张"),
-    "cl_today / cl_review_queue 的「今天已完成」必须两个字段都能读",
+    source.includes("今天已复习 ${value.todayDone ?? value.reviewedToday ?? 0} 张"),
+    "cl_today / cl_review_queue 的「今天已复习」必须两个字段都能读",
+  );
+  assert.ok(
+    source.includes("今日进展：新收") && source.includes("验收落账"),
+    "cl_today 的今日进展要把建卡与验收落账一起露出",
   );
 });
 
