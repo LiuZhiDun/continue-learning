@@ -727,6 +727,33 @@ const EN = {
   "查看学习路径": "View learning path",
   "还没有学过的旧卡。": "No old cards yet.",
   "把今天的理解收个尾": "Wrap up today's understanding",
+  "今天串起": "Connected today",
+  "连续天数": "Streak",
+  "状态构成": "Status breakdown",
+  "页面": "Pages",
+  "健康": "Health",
+  "知识库 · {0} 页": "Notes · {0} pages",
+  "把刚才这段理解整理成一页知识页草稿，先给我看草稿。": "Turn what I just learned into a knowledge page draft; show me the draft first.",
+  "整理成知识页": "Organize into a note",
+  "待审草稿": "Drafts to review",
+  "知识链接": "Links",
+  "健康提醒": "Health alerts",
+  "知识库视图": "Notes view",
+  "还没有知识图谱数据。": "No knowledge graph yet.",
+  "还没有健康检查数据。": "No health check data yet.",
+  "错题 · 近 {0} 天": "Mistakes · last {0} days",
+  "只看错因与最近卡住的几张，不展示分数；在对话里复盘会继续积累。": "See error types and recently stuck cards without scores; reviews in chat keep building this.",
+  "练几道弱项": "Practice weak spots",
+  "看这周节奏": "See this week's rhythm",
+  "近 30 天没答稳": "Shaky recalls · 30 days",
+  "最近 7 天": "Last 7 days",
+  "前 7 天": "Previous 7 days",
+  "涉及卡片": "Cards involved",
+  "错因与标签": "Error types & tags",
+  "学习节奏": "Learning rhythm",
+  "按天看这两周的学习与复习节奏；颜色越深代表当天过的卡越多。": "Daily learning and review rhythm over two weeks; darker means more cards reviewed that day.",
+  "本周学习": "Learned this week",
+  "本周新卡": "New cards this week",
   "说清「今天串起了什么」，再留一个下次可以接着想的 seed。学习内容留在知识库，明天从这里继续。": "Say what connected today and leave a seed to pick up next time. Learning stays in your knowledge base.",
 };
 const ERROR_TEXT = {
@@ -1124,6 +1151,8 @@ window.__ModuleLoader__.load({
         background: var(--cl-surface); color: var(--cl-fg);
         box-shadow: 0 1px 3px rgba(0,0,0,.22);
       }
+      .cl-seg.cl-seg-tabs { max-width: 280px; margin: 0 0 12px; }
+      .cl-seg.cl-seg-tabs button[role="tab"] { padding: 5px 10px; }
       .cl-btn {
         display: inline-flex; align-items: center; gap: 6px;
         border: 1px solid var(--cl-border); background: var(--cl-surface2);
@@ -2841,13 +2870,30 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
         setCopied(true);
         setTimeout(() => setCopied(false), 2000);
       };
+      const todayCards = data.today?.cards ?? [];
+      const reviewedToday = data.today?.reviews ?? 0;
+      const dueLeft = data.queue?.due?.total ?? 0;
+      const streak = data.plan?.streak?.current ?? 0;
       return h("div", null,
+        h(Hero, {
+          kicker: t("收尾"),
+          title: t("把今天的理解收个尾"),
+          sub: t("说清「今天串起了什么」，再留一个下次可以接着想的 seed。学习内容留在知识库，明天从这里继续。"),
+          aside: h(Ring, { value: todayCards.length ? 1 : 0, big: String(todayCards.length), small: t("今天串起") }),
+          actions: [
+            h(Btn, { key: "wrap", variant: "primary", icon: "flag", onClick: () => onFill(t("帮我收尾：说清今天串起了什么，留一个 seed")) }, t("让 agent 带我收尾")),
+            summary ? h(Btn, { key: "copy", icon: "copy", variant: "ghost", onClick: copySummary }, t(copied ? "已复制" : "复制收尾摘要")) : null,
+            h(Btn, { key: "stage", icon: "chart", variant: "ghost", onClick: () => onFill(t("这阵子学得怎么样")) }, t("阶段回顾")),
+            h(Btn, { key: "week", icon: "chart", variant: "ghost", onClick: () => onFill(t("这周怎么样？帮我看看周报")) }, t("看看这一周")),
+          ],
+          stats: [
+            [t("今日已过"), reviewedToday],
+            [t("今天串起"), todayCards.length],
+            [t("连续天数"), streak],
+            [t("待复习"), dueLeft],
+          ],
+        }),
         h(TodayProgress, { plan: data.todayPlan }),
-        h(Card, null,
-          Kicker({ children: t("收尾") }),
-          h("div", { className: "cl-h2", style: { marginTop: 3 } }, t("把今天的理解收个尾")),
-          h("div", { className: "cl-muted", style: { marginTop: 4, fontSize: 12.5 } },
-            t("说清「今天串起了什么」，再留一个下次可以接着想的 seed。学习内容留在知识库，明天从这里继续。"))),
         data.stageReview
           ? h(Card, null,
               Kicker({ children: t("阶段回顾") }),
@@ -2862,19 +2908,14 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
               h("div", { className: "cl-muted", style: { marginTop: 8, fontSize: 12.5 } },
                 t("下一步：{0}", [data.stageReview.next ?? "—"])))
           : null,
-        (data.today?.cards ?? []).length
+        todayCards.length
           ? h(Card, { quiet: true },
               Kicker({ children: t("今天串起来的") }),
               h("ul", { className: "cl-list", style: { marginTop: 4 } },
-                (data.today?.cards ?? []).map((item) => h(ExpandableListRow, { key: item.cardId, item },
+                todayCards.map((item) => h(ExpandableListRow, { key: item.cardId, item },
                   h("span", { style: { fontSize: 12.5 } }, item.front)))),
               h("div", { className: "cl-faint", style: { fontSize: 11, marginTop: 4 } }, t("收尾时挑一条串成一句话，比逐条复述更记得住。")))
-          : null,
-        h("div", { style: { display: "flex", gap: 8, flexWrap: "wrap" } },
-          h(Btn, { variant: "primary", icon: "flag", onClick: () => onFill(t("帮我收尾：说清今天串起了什么，留一个 seed")) }, t("让 agent 带我收尾")),
-          summary ? h(Btn, { icon: "copy", onClick: copySummary }, t(copied ? "已复制" : "复制收尾摘要")) : null,
-          h(Btn, { icon: "chart", onClick: () => onFill(t("这阵子学得怎么样")) }, t("阶段回顾")),
-          h(Btn, { icon: "chart", onClick: () => onFill(t("这周怎么样？帮我看看周报")) }, t("看看这一周"))));
+          : null);
     }
 
     function ScreenSettings({ data, sessionId, onSaved, onToast }) {
@@ -3095,23 +3136,27 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
         }
       };
 
+      const counts = IDEA_COLUMNS.map(([status]) => ideas.filter((idea) => idea.status === status).length);
       return h(
         "div",
         null,
-        h(Card, null,
-          h("div", { className: "cl-row", style: { justifyContent: "space-between", alignItems: "baseline" } },
-            Kicker({ children: t("想法板") }),
-            h("span", { className: "cl-faint cl-mono", style: { fontSize: 10.5 } }, t("{0} 条待验证 · 共 {1} 条", [open, ideas.length]))),
-          h("div", { className: "cl-h2", style: { marginTop: 4 } }, t("想法")),
-          h("div", { className: "cl-statflat", style: { gridTemplateColumns: "repeat(4, minmax(0,1fr))", marginTop: 10 } },
-            IDEA_COLUMNS.map(([status, label]) => h("div", { key: status },
-              h("b", null, String(ideas.filter((idea) => idea.status === status).length)),
-              h("span", null, label)))),
-          h("div", { className: "cl-muted", style: { marginTop: 4, fontSize: 12.5 } },
-            t("对话里冒出的假设、灵感、待验证的判断，先记一笔；把卡片拖到对应列即可改状态。")),
-          h("div", { style: { display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 } },
-            h(Btn, { variant: "primary", icon: "bulb", onClick: () => onFill(t("帮我把刚才这段记成一条想法")) }, t("记一条想法")),
-            h(Btn, { icon: "book", onClick: () => onFill(t("把这段整理成一页知识页草稿")) }, t("沉淀成知识页")))),
+        h(Hero, {
+          kicker: t("{0} 条待验证 · 共 {1} 条", [open, ideas.length]),
+          title: t("想法"),
+          sub: t("对话里冒出的假设、灵感、待验证的判断，先记一笔；把卡片拖到对应列即可改状态。"),
+          actions: [
+            h(Btn, { key: "idea", variant: "primary", icon: "bulb", onClick: () => onFill(t("帮我把刚才这段记成一条想法")) }, t("记一条想法")),
+            h(Btn, { key: "page", icon: "book", variant: "ghost", onClick: () => onFill(t("把这段整理成一页知识页草稿")) }, t("沉淀成知识页")),
+          ],
+          stats: IDEA_COLUMNS.map(([, label], index) => [label, counts[index]]),
+        }),
+        ideas.length > 0
+          ? h(Card, { quiet: true },
+              h(StackBar, {
+                items: IDEA_COLUMNS.map(([, label], index) => [t(label), counts[index]]),
+                title: t("状态构成"),
+              }))
+          : null,
         ideas.length === 0
           ? h(Card, { quiet: true }, h("div", { className: "cl-faint" }, t("还没有想法。看到一个值得记住的念头时，在对话里说「记一条想法」即可。")))
           : h("div", { className: "cl-kanban" },
@@ -3327,17 +3372,34 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
         }
       };
       const pageTotal = pages.filter((page) => page.draft !== true).length;
-      return h(
-        Card,
-        null,
-        h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "baseline" } },
-          h(Kicker, null, t("知识页")),
-          h("div", { className: "cl-row", style: { gap: 8, alignItems: "center" } },
-            h("span", { className: "cl-faint", style: { fontSize: 11 } }, t("{0} 页", [pageTotal]) + (data.drafts ? t(" · {0} 草稿", [data.drafts]) : "")),
-            null)),
-        h("div", { className: "cl-h2", style: { marginTop: 3 } }, t("知识库")),
-        h("div", { className: "cl-sub" }, t("页面只在对话里经 cl_page_* 起草 / 发布；工作台只读，发布前先给你看草稿。")),
-        pages.length === 0
+      const [tab, setTab] = useState("pages");
+      const graphStats = data.graphStats ?? null;
+      const healthCount = healthTotals
+        ? (healthTotals.orphanPages ?? 0) + (healthTotals.brokenLinks ?? 0) + (healthTotals.stalePages ?? 0) + (healthTotals.orphanCards ?? 0) + (healthTotals.drafts ?? 0)
+        : 0;
+      const tabs = [["pages", t("页面")], ["graph", t("图谱")], ["health", t("健康")]];
+      return h("div", null,
+        h(Hero, {
+          kicker: t("知识库 · {0} 页", [pageTotal]),
+          title: t("知识库"),
+          sub: t("页面只在对话里经 cl_page_* 起草 / 发布；工作台只读，发布前先给你看草稿。"),
+          actions: [
+            h(Btn, { key: "organize", variant: "primary", icon: "book", onClick: () => fillComposerPrompt(t("把刚才这段理解整理成一页知识页草稿，先给我看草稿。"), onToast) }, t("整理成知识页")),
+            h(Btn, { key: "export", variant: "ghost", icon: "layers", onClick: () => fillComposerPrompt(t("把知识页导出成知识包（cl_page_export），写进设置里的知识库目录，并告诉我导出到哪里。"), onToast) }, t("导出知识包")),
+          ],
+          stats: [
+            [t("已发布"), pageTotal],
+            [t("待审草稿"), data.drafts ?? 0],
+            [t("知识链接"), graphStats?.links ?? 0],
+            [t("健康提醒"), healthCount],
+          ],
+        }),
+        h("div", { className: "cl-seg cl-seg-tabs", role: "tablist", "aria-label": t("知识库视图") },
+          tabs.map(([key, label]) => h("button", {
+            key, type: "button", role: "tab", "aria-selected": tab === key, "data-on": tab === key ? "1" : "0",
+            onClick: () => setTab(key),
+          }, label))),
+        tab === "pages" ? h(Card, null,         pages.length === 0
           ? h("div", { className: "cl-empty" }, t("还没有页面。让 agent 整理一段内容时会先起草，你确认后再发布。"))
           : h("ul", { className: "cl-list" },
               pages.map((page) => {
@@ -3449,8 +3511,9 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
                             }, t("复制恢复指令"))));
                       })()
                     : null);
-              })),
-        (data.graphStats ?? null) && h("div", { className: "cl-inset", style: { marginTop: 10 } },
+              }))) : null,
+        tab === "graph"
+          ? (graphStats ? h(Card, null,         (data.graphStats ?? null) && h("div", null,
           h(Kicker, null, t("知识图谱")),
           h("div", { className: "cl-faint", style: { fontSize: 12, marginTop: 4 } },
             t("{0} 页 · {1} 条链接 · {2} 个孤页 · {3} 条未解析", [
@@ -3467,9 +3530,12 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
             h("button", { className: "cl-btn ghost", onClick: () => fillComposerPrompt(t("出一张知识图谱（cl_graph by=page）并说明有哪些孤页和未解析链接。"), onToast) }, t("页面级")),
             h("button", { className: "cl-btn ghost", onClick: () => fillComposerPrompt(t("出一张按项目分组的知识图谱（cl_graph by=project）。"), onToast) }, t("按项目")),
             h("button", { className: "cl-btn ghost", onClick: () => fillComposerPrompt(t("出一张按标签分组的知识图谱（cl_graph by=tag）。"), onToast) }, t("按标签")),
-            h("button", { className: "cl-btn ghost", onClick: () => fillComposerPrompt(t("把知识页导出成知识包（cl_page_export），写进设置里的知识库目录，并告诉我导出到哪里。"), onToast) }, t("导出知识包")))) ,
-        healthTotals
-          ? h("div", { className: "cl-inset", style: { marginTop: 10 } },
+            h("button", { className: "cl-btn ghost", onClick: () => fillComposerPrompt(t("把知识页导出成知识包（cl_page_export），写进设置里的知识库目录，并告诉我导出到哪里。"), onToast) }, t("导出知识包"))))) : h(Card, { quiet: true }, h("div", { className: "cl-empty" }, t("还没有知识图谱数据。"))))
+          : null,
+        tab === "health"
+          ? h("div", null,
+              healthTotals ? h(Card, null,         healthTotals
+          ? h("div", null,
               h(Kicker, null, t("知识健康")),
               h(HBars, { items: [
                 [t("孤儿页"), healthTotals.orphanPages ?? 0],
@@ -3492,8 +3558,8 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
                 : null,
               h("div", { className: "cl-row", style: { marginTop: 8, gap: 8 } },
                 h("button", { className: "cl-btn ghost", onClick: () => onCopy?.(healthPrompt) }, t("复制健康检查指令"))))
-          : null,
-        data.toolTrace && data.toolTrace.total > 0
+          : null) : h(Card, { quiet: true }, h("div", { className: "cl-empty" }, t("还没有健康检查数据。"))),
+              data.toolTrace && data.toolTrace.total > 0
           ? h("div", { className: "cl-inset", style: { marginTop: 10 } },
               h(Kicker, null, t("错误与延迟")),
               h("div", { className: "cl-faint", style: { fontSize: 12, marginTop: 4 } },
@@ -3521,25 +3587,42 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
                     }, `${row.tool} · ${row.code ?? "E_UNKNOWN"} · ${String(row.error ?? "").slice(0, 60)}`)))
                 : null,
               h("div", { className: "cl-faint", style: { fontSize: 11, marginTop: 6 } }, t("每次工具调用落一行 trace，存在本工作区 runtime/ 下；只读。")))
+          : null)
           : null,
         h("div", { className: "cl-faint", style: { fontSize: 11, marginTop: 8 } }, t("页面只在对话里经 cl_page_* 起草/发布；工作台只读。")),
       );
     }
 
-    function ScreenErrors({ data }) {
+    function ScreenErrors({ data, onFill }) {
       const errors = data.errors ?? { total: 0, byType: {}, byTag: {}, recent: [] };
       const typeEntries = Object.entries(errors.byType ?? {});
       const tagEntries = Object.entries(errors.byTag ?? {}).slice(0, 8);
       const byCard = new Map((errors.byCard ?? []).map((row) => [row.cardId, row]));
+      const trend = errors.trend ?? {};
+      const last7 = trend.last7 ?? 0;
+      const prev7 = trend.prev7 ?? 0;
       return h(
         "div",
         null,
+        h(Hero, {
+          kicker: t("错题 · 近 {0} 天", [errors.windowDays ?? 30]),
+          title: errors.total > 0 ? t("最近 30 天有 {0} 次没答稳", [errors.total]) : t("最近 30 天没有明显卡点"),
+          sub: t("只看错因与最近卡住的几张，不展示分数；在对话里复盘会继续积累。"),
+          actions: [
+            h(Btn, { key: "weak", variant: "primary", icon: "spark", onClick: () => onFill?.(t("按我的弱项出 5 张")) }, t("练几道弱项")),
+            h(Btn, { key: "week", variant: "ghost", icon: "chart", onClick: () => onFill?.(t("这周怎么样？帮我看看周报")) }, t("看这周节奏")),
+          ],
+          stats: [
+            [t("近 30 天没答稳"), errors.total ?? 0],
+            [t("最近 7 天"), last7],
+            [t("前 7 天"), prev7],
+            [t("涉及卡片"), (errors.byCard ?? []).length],
+          ],
+        }),
         h(
           Card,
           null,
-          Kicker({ children: t("错题") }),
-          h("div", { className: "cl-h2", style: { marginTop: 3 } },
-            errors.total > 0 ? t("最近 30 天有 {0} 次没答稳", [errors.total]) : t("最近 30 天没有明显卡点")),
+          Kicker({ children: t("错因与标签") }),
           typeEntries.length
             ? h("div", null,
                 h("div", { style: { display: "flex", gap: 6, flexWrap: "wrap", marginTop: 8 } },
@@ -3568,6 +3651,9 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
                           ...(item.tags ?? []).slice(0, 3).map((tag) => `#${tag}`),
                           byCard.get(item.cardId) ? t("×{0} · 上次 {1}", [byCard.get(item.cardId).count, relDay(byCard.get(item.cardId).lastAt)]) : null,
                         ].filter(Boolean).join(" · ")))))),
+          errors.nextStep
+            ? h("div", { className: "cl-muted", style: { fontSize: 12.5, marginTop: 8 } }, t("下一步：{0}", [errors.nextStep]))
+            : null,
         ),
       );
     }
@@ -3581,13 +3667,29 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
       return text;
     }
 
-    function ScreenTrends({ data }) {
+    function ScreenTrends({ data, onFill }) {
       const weekly = data.weekly ?? { days: [], totals: {}, weakTags: [], recommendations: [] };
       const days = weekly.days ?? [];
       const max = Math.max(1, ...days.flatMap((day) => [day.learned ?? 0, day.reviewedOnly ?? 0]));
+      const totals = weekly.totals ?? {};
       return h(
         "div",
         null,
+        h(Hero, {
+          kicker: t("趋势"),
+          title: t("学习节奏"),
+          sub: t("按天看这两周的学习与复习节奏；颜色越深代表当天过的卡越多。"),
+          actions: [
+            h(Btn, { key: "errors", variant: "primary", icon: "alert", onClick: () => onFill?.(t("我总在哪些地方卡住")) }, t("看错题")),
+            h(Btn, { key: "stage", variant: "ghost", icon: "chart", onClick: () => onFill?.("这阵子学得怎么样") }, t("阶段回顾")),
+          ],
+          stats: [
+            [t("本周学习"), totals.learnedReviews ?? 0],
+            [t("本周复习"), totals.reviews ?? 0],
+            [t("本周新卡"), totals.newCards ?? 0],
+            [t("涉及卡片"), totals.allCards ?? totals.cards ?? 0],
+          ],
+        }),
         h(
           Card,
           null,
@@ -3633,7 +3735,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
           (weekly.recommendations ?? []).map((line, index) =>
             h("div", { key: index, className: "cl-muted", style: { fontSize: 12.5, padding: "3px 0 3px 16px", position: "relative" } },
               h("span", { style: { position: "absolute", left: 0, color: "var(--cl-accent)" } }, "·"), localizeRec(line))),
-        ),
+        )
       );
     }
 
@@ -4287,8 +4389,8 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
                       screen === "review" ? h(ScreenReview, { data, onCopy, onFill: goChat, go: setScreen }) : null,
                       screen === "pages" ? h(ScreenPages, { data, onCopy, onReload: () => load(""), onToast: (msg) => { setToast(msg); setTimeout(() => setToast(""), 3000); } }) : null,
                       screen === "ideas" ? h(ScreenIdeas, { data, onCopy, onFill: goChat, onReload: () => load(""), onToast: (msg) => { setToast(msg); setTimeout(() => setToast(""), 2500); } }) : null,
-                      screen === "errors" ? h(ScreenErrors, { data }) : null,
-                      screen === "trends" ? h(ScreenTrends, { data }) : null,
+                      screen === "errors" ? h(ScreenErrors, { data, onFill: goChat }) : null,
+                      screen === "trends" ? h(ScreenTrends, { data, onFill: goChat }) : null,
                       screen === "look" ? h(ScreenAppearance, { data, onSaved: () => load("") }) : null,
                       screen === "settings" ? h(ScreenSettings, { data, sessionId, onToast: (msg) => { setToast(msg); setTimeout(() => setToast(""), 2500); }, onSaved: () => load("") }) : null,
                       screen === "finish" ? h(ScreenFinish, { data, onCopy, onFill: goChat }) : null,

@@ -57,8 +57,33 @@ test("v5 全量改版：Hero 组件与各屏标题区统一", () => {
   assert.match(src, /function Hero\(\{ kicker, title, sub, actions, stats, aside \}\)/);
   assert.match(src, /h\(Hero, \{/);
   assert.match(src, /\.cl-sub \{/);
-  assert.match(src, /className: "cl-statflat", style: \{ gridTemplateColumns: "repeat\(4, minmax\(0,1fr\)\)", marginTop: 10 \}/);
+  assert.ok((src.match(/h\(Hero, \{/g) ?? []).length >= 8, "非启动/路径屏也统一使用 Hero");
+  assert.match(src, /cl-seg cl-seg-tabs/);
   assert.match(src, /Kicker\(\{ children: t\("工作区设置"\) \}\),/);
+});
+
+test("BUG-129 回归：非启动/路径页面按新架构统一（子页签、数据可视化、Hero）", () => {
+  const pages = src.slice(src.indexOf("function ScreenPages"), src.indexOf("function ScreenErrors"));
+  assert.match(pages, /h\(Hero, \{/);
+  assert.match(pages, /className: "cl-seg cl-seg-tabs"/);
+  assert.match(pages, /"pages"|"graph"|"health"/);
+  assert.match(pages, /t\("页面"\)/);
+  assert.match(pages, /t\("图谱"\)/);
+  assert.match(pages, /t\("健康"\)/);
+  const errors = src.slice(src.indexOf("function ScreenErrors"), src.indexOf("function ScreenTrends"));
+  assert.match(errors, /h\(Hero, \{/);
+  assert.match(errors, /StackBar/);
+  assert.match(errors, /ExpandableListRow/);
+  const trends = src.slice(src.indexOf("function ScreenTrends"), src.indexOf("function ScreenAppearance"));
+  assert.match(trends, /h\(Hero, \{/);
+  assert.match(trends, /className: "cl-bar/);
+  const ideas = src.slice(src.indexOf("function ScreenIdeas"), src.indexOf("function ScreenPages"));
+  assert.match(ideas, /h\(Hero, \{/);
+  assert.match(ideas, /StackBar/);
+  const finish = src.slice(src.indexOf("function ScreenFinish"), src.indexOf("function ScreenSettings"));
+  assert.match(finish, /h\(Hero, \{/);
+  assert.match(finish, /TodayProgress/);
+  assert.match(src, /"学习节奏": "Learning rhythm"/);
 });
 
 test("导航标签与设计稿一致：今天 / 知识库", () => {
