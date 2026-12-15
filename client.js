@@ -619,6 +619,7 @@ const EN = {
   "收尾串讲 + seed、笔记/知识页、趋势下一步": "Wrap-up thread + seed, notes/pages, next step from trends",
   "新内容走 ④–⑦，旧卡复习走 ⑦–⑧；答错或忘了先补讲再确认。": "New material follows ④–⑦; old-card review follows ⑦–⑧; re-explain and confirm after a miss.",
   "下一步": "Next step",
+  "点一下把这一步交给对话": "Click to start this step in chat",
   "设定目标": "Set goal",
   "帮我设定学习目标": "Help me set a learning goal",
   "开始诊断": "Start diagnosis",
@@ -1304,7 +1305,9 @@ window.__ModuleLoader__.load({
       .cl-flow { margin-top: 14px; padding: 12px 14px; border: 1px solid var(--cl-border); border-radius: 10px; background: color-mix(in srgb, var(--cl-accent) 5%, var(--cl-surface)); }
       .cl-flow .cl-kicker { margin-bottom: 8px; }
       .cl-flow-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
-      .cl-flow-step { min-width: 0; padding: 8px 9px; border: 1px solid var(--cl-border); border-radius: 8px; background: var(--cl-surface); }
+      .cl-flow-step { min-width: 0; padding: 8px 9px; border: 1px solid var(--cl-border); border-radius: 8px; background: var(--cl-surface); text-align: left; color: inherit; font: inherit; cursor: pointer; width: 100%; }
+      .cl-flow-step:hover { border-color: color-mix(in srgb, var(--cl-accent) 55%, var(--cl-border)); }
+      .cl-flow-step:focus-visible, .cl-flow-branch:focus-visible { outline: 2px solid var(--cl-accent); outline-offset: 2px; }
       .cl-flow-step.is-done { opacity: .72; }
       .cl-flow-step.is-now { border-color: var(--cl-accent); background: color-mix(in srgb, var(--cl-accent) 10%, var(--cl-surface)); }
       .cl-flow-head { display: flex; align-items: center; gap: 6px; min-width: 0; }
@@ -1317,7 +1320,9 @@ window.__ModuleLoader__.load({
       .cl-flow-action { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
       .cl-today-flow .cl-kicker { margin-bottom: 8px; }
       .cl-flow-branches { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px; }
-      .cl-flow-branch { min-width: 0; padding: 10px 11px; border: 1px solid var(--cl-border); border-radius: 8px; background: var(--cl-surface); display: flex; flex-direction: column; gap: 6px; }
+      .cl-flow-branch { min-width: 0; padding: 10px 11px; border: 1px solid var(--cl-border); border-radius: 8px; background: var(--cl-surface); display: flex; flex-direction: column; gap: 6px; text-align: left; color: inherit; font: inherit; cursor: pointer; width: 100%; }
+      .cl-flow-branch:hover { border-color: color-mix(in srgb, var(--cl-accent) 55%, var(--cl-border)); }
+      .cl-flow-branch:disabled { cursor: default; }
       .cl-flow-branch-head { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; font-size: 12px; }
       .cl-flow-branch .cl-flow-hint { margin-top: 0; }
       .cl-sub { margin-top: 6px; font-size: 12.5px; line-height: 1.55; color: var(--cl-muted); max-width: 42em; }
@@ -1646,21 +1651,33 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
       const dueTotal = data.queue?.due?.total ?? 0;
       const newLearnable = data.queue?.newLearnable ?? 0;
       const reviews = data.today?.reviews ?? 0;
-      const created = data.todayPlan?.createdToday ?? 0;
+      const todayCards = data.today?.cards ?? [];
       const notes = data.todayPlan?.notesToday ?? 0;
       const pagesCount = data.graphStats?.pages ?? (data.pages ?? []).length;
-      const learnDone = (plan?.progress?.done ?? 0) > 0 || created > 0 || reviews > 0;
+      const learnedToday = todayCards.some((item) => item.reviewKind === "learn" || item.reviewKind === "relearn");
+      const reviewedToday = todayCards.some((item) => item.reviewKind === "review" || item.reviewKind === "relearn");
       const reflectDone = notes > 0 || pagesCount > 0;
       const done = {
         goal: Boolean(goal?.title),
         diagnose: Boolean(data.diagnosis?.phase),
         plan: planNodes.length > 0,
-        learn: learnDone,
-        demo: learnDone,
-        check: learnDone,
+        learn: learnedToday,
+        demo: learnedToday,
+        check: learnedToday,
         quiz: reviews > 0,
-        review: reviews > 0,
+        review: reviewedToday,
         reflect: reflectDone,
+      };
+      const promptFor = (id) => {
+        if (id === "goal") return "帮我设定学习目标";
+        if (id === "diagnose") return "帮我做一次起点诊断";
+        if (id === "plan") return "帮我排一条学习路径";
+        if (id === "learn") return activeNode ? "开始学习，先学「" + activeNode.title + "」这一单元" : "先学一张新内容，讲懂再出题";
+        if (id === "demo") return "先示范一遍：用例子或新旧对照走一遍，让我确认理解";
+        if (id === "check") return "先问我 1–2 个理解问题，确认我听懂了再出题";
+        if (id === "quiz") return "出一道题检验我：我先闭卷回忆，再对照判据给理由";
+        if (id === "review") return dueTotal > 0 ? "开始学习，先复习 " + dueTotal + " 张" : "开始复习该复习的卡";
+        return "今天先到这里，帮我收个尾";
       };
       let current = null;
       let action = null;
@@ -1693,7 +1710,13 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
         h("div", { className: "cl-flow-grid" }, FLOW_STEPS.map((step, index) => {
           const isDone = Boolean(done[step.id]);
           const isNow = current === step.id;
-          return h("div", { key: step.id, className: "cl-flow-step" + (isDone ? " is-done" : "") + (isNow ? " is-now" : "") },
+          return h("button", {
+            type: "button",
+            key: step.id,
+            className: "cl-flow-step" + (isDone ? " is-done" : "") + (isNow ? " is-now" : ""),
+            onClick: () => onFill(promptFor(step.id)),
+            title: t("点一下把这一步交给对话"),
+          },
             h("div", { className: "cl-flow-head" },
               h("span", { className: "cl-flow-num", "aria-hidden": "true" }, isDone ? "✓" : String(index + 1)),
               h("span", { className: "cl-flow-name" }, t(step.label))),
@@ -1702,25 +1725,41 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
         h("div", { className: "cl-flow-foot" },
           h("span", { className: "cl-faint" }, t("新内容走 ④–⑦，旧卡复习走 ⑦–⑧；答错或忘了先补讲再确认。")),
           current && action
-            ? h("div", { className: "cl-flow-action" }, h("span", { className: "cl-faint" }, t("下一步")), action)
+            ? h("div", { className: "cl-flow-action" },
+                h("button", { type: "button", className: "cl-link", onClick: action.props.onClick }, t("下一步")),
+                action)
             : h(Chip, { tone: "good" }, t("这一轮走完了"))));
     }
 
     function TodayFlowGuide({ data, onFill }) {
       const dueTotal = data.queue?.due?.total ?? 0;
       const newLearnable = data.queue?.newLearnable ?? 0;
+      const oldPrompt = t("开始学习，先复习 {0} 张", [dueTotal]);
+      const newPrompt = t("先学一张新内容，讲懂再出题");
       return h("div", { className: "cl-flow-branches" },
-        h("div", { className: "cl-flow-branch" },
+        h("button", {
+          type: "button",
+          className: "cl-flow-branch",
+          disabled: dueTotal <= 0,
+          onClick: dueTotal > 0 ? () => onFill(oldPrompt) : undefined,
+          title: dueTotal > 0 ? t("点一下把这一步交给对话") : undefined,
+        },
           h("div", { className: "cl-flow-branch-head" }, h(Chip, { tone: "warm" }, t("旧卡复习")), h("b", null, t("先回忆再看判据"))),
           h("div", { className: "cl-flow-hint" }, t("闭卷回想 → 作答 → 对照判据 → 判分理由；答错或忘了，再补讲并确认。")),
           dueTotal > 0
-            ? h(Btn, { size: "sm", variant: "ghost", onClick: () => onFill(t("开始学习，先复习 {0} 张", [dueTotal])) }, t("复习 {0} 张旧卡", [dueTotal]))
+            ? h("span", { className: "cl-btn sm ghost" }, t("复习 {0} 张旧卡", [dueTotal]))
             : h("span", { className: "cl-faint" }, t("今天没有该复习的旧卡，先学新内容也行。"))),
-        h("div", { className: "cl-flow-branch" },
+        h("button", {
+          type: "button",
+          className: "cl-flow-branch",
+          disabled: newLearnable <= 0,
+          onClick: newLearnable > 0 ? () => onFill(newPrompt) : undefined,
+          title: newLearnable > 0 ? t("点一下把这一步交给对话") : undefined,
+        },
           h("div", { className: "cl-flow-branch-head" }, h(Chip, { tone: "good" }, t("新内容")), h("b", null, t("先学再测"))),
           h("div", { className: "cl-flow-hint" }, t("导读 → 示范 → 理解确认 → 再建卡出题；没听懂就先补讲，不急着出题。")),
           newLearnable > 0
-            ? h(Btn, { size: "sm", variant: "ghost", onClick: () => onFill(t("先学一张新内容，讲懂再出题")) }, t("先学一张新内容（可学 {0} 张）", [newLearnable]))
+            ? h("span", { className: "cl-btn sm ghost" }, t("先学一张新内容（可学 {0} 张）", [newLearnable]))
             : h("span", { className: "cl-faint" }, t("新卡额度用完了；想学新内容可以直接说「先学一个新主题」，我会先讲解，确认懂了再按需收卡。"))));
     }
 
@@ -1837,8 +1876,8 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
                 key: item.cardId ?? index,
                 item,
                 index,
-                extra: item.reviewedToday ? h(Chip, { tone: "good" }, t("已过")) : h(Chip, { tone: "warm" }, t("待复习")),
-                stateClass: item.reviewedToday ? "is-done" : "is-pending",
+                extra: h(Chip, { tone: "warm" }, t("待复习")),
+                stateClass: "is-pending",
               }))))
           : null,
         newCards.length > 0

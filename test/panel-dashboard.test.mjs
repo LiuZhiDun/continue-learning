@@ -445,3 +445,16 @@ test("先学后测闭环：启动屏展示学习闭环，今天屏区分旧卡�
   assert.ok(client.includes('"学习闭环": "Learning loop"') && client.includes('"先学再测": "Learn first, then quiz"'), "新增文案要有英文翻译");
   assert.ok(!/到期/.test(client), "用户可见文案统一用「该复习」，不能出现旧词「到期」");
 });
+
+test("学习闭环与今天引导可点击预填，旧卡行不再误标已过", () => {
+  const client = fs.readFileSync(path.join(here, "..", "client.js"), "utf8");
+  assert.ok(client.includes('h("button", {') && client.includes('className: "cl-flow-step"') && client.includes('onClick: () => onFill(promptFor(step.id))'), "九步学习闭环每一步要可点击预填对应提示");
+  assert.ok(client.includes('const promptFor = (id) =>') && client.includes('if (id === "demo")') && client.includes('if (id === "check")'), "步骤卡要按步骤映射对应的学习提示");
+  assert.ok(client.includes('h("button", { type: "button", className: "cl-link", onClick: action.props.onClick }, t("下一步"))'), "下一步文字要可点击执行同一动作");
+  assert.ok(client.includes('className: "cl-flow-branch"') && client.includes('onClick: dueTotal > 0 ? () => onFill(oldPrompt) : undefined') && client.includes('onClick: newLearnable > 0 ? () => onFill(newPrompt) : undefined'), "今天屏两条路整卡可点击预填");
+  assert.ok(client.includes('.cl-flow-step:hover') && client.includes('.cl-flow-branch:hover') && client.includes('.cl-flow-step:focus-visible'), "可点击卡片要有 hover/键盘焦点样式");
+  assert.ok(client.includes('"点一下把这一步交给对话": "Click to start this step in chat"'), "新提示文案要有英文翻译");
+  const dueBlock = client.slice(client.indexOf('t("旧卡复习 · {0}"'), client.indexOf('t("新内容 · {0}"'));
+  assert.ok(dueBlock.includes('extra: h(Chip, { tone: "warm" }, t("待复习")),') && !dueBlock.includes("reviewedToday"), "今天屏旧卡复习列表按待复习标记，不再用已过造成与待复习数量矛盾");
+  assert.ok(client.includes('const learnedToday = todayCards.some((item) => item.reviewKind === "learn" || item.reviewKind === "relearn")') && client.includes('learn: learnedToday') && !client.includes('created) > 0 || created > 0') && !client.includes('|| created > 0 || reviews > 0'), "学习闭环的学习/示范/确认步要按今日真实学习记录判定，不把仅建卡当成学完");
+});
