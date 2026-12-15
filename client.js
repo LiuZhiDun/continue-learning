@@ -1461,14 +1461,19 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
     function StackBar({ items, title }) {
       const total = items.reduce((sum, [, value]) => sum + (value || 0), 0) || 1;
       const tones = ["var(--cl-accent)", "var(--cl-warm)", "color-mix(in srgb, var(--cl-accent) 45%, var(--cl-fg))", "color-mix(in srgb, var(--cl-fg) 22%, transparent)"];
+      const toneOf = (item, index) => item[2] ?? tones[index % tones.length];
       return h("div", { className: "cl-stack" },
         h("div", { className: "cl-stack-bar" },
-          items.map(([label, value], index) =>
-            value > 0 ? h("i", { key: label, title: `${label} ${value}`, style: { width: `${(value / total) * 100}%`, background: tones[index % tones.length] } }) : null)),
+          items.map((item, index) => {
+            const [label, value] = item;
+            return value > 0 ? h("i", { key: label, title: `${label} ${value}`, style: { width: `${(value / total) * 100}%`, background: toneOf(item, index) } }) : null;
+          })),
         h("div", { className: "cl-stack-legend" },
           title ? h("span", null, title) : null,
-          items.map(([label, value], index) =>
-            h("span", { key: label }, h("i", { style: { background: tones[index % tones.length] } }), `${label} ${value}`))));
+          items.map((item, index) => {
+            const [label, value] = item;
+            return h("span", { key: label }, h("i", { style: { background: toneOf(item, index) } }), `${label} ${value}`);
+          })));
     }
     function HBars({ items }) {
       const max = Math.max(1, ...items.map(([, value]) => value || 0));
@@ -1867,7 +1872,12 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
           })(),
           (() => {
             const st = data.stages ?? {};
-            const counts = [["待学习", (st.new ?? []).length], ["学习中", (st.learning ?? []).length], ["待复习", (st.review ?? []).length], ["已排期", (st.scheduled ?? []).length]];
+            const counts = [
+              [t("待学习"), (st.new ?? []).length, "color-mix(in srgb, var(--cl-fg) 35%, transparent)"],
+              [t("学习中"), (st.learning ?? []).length, "color-mix(in srgb, var(--cl-accent) 45%, var(--cl-fg))"],
+              [t("待复习"), (st.review ?? []).length, "var(--cl-warm)"],
+              [t("已排期"), (st.scheduled ?? []).length, "var(--cl-accent)"],
+            ];
             const total = counts.reduce((sum, [, n]) => sum + n, 0);
             return total > 0 ? h(StackBar, { items: counts, title: t("构成") }) : null;
           })(),

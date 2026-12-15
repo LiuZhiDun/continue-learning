@@ -398,4 +398,5 @@ test("回归：已复习与待复习用颜色区分（今天屏与待复习屏�
   assert.ok(src.includes(".cl-list > li.is-pending { box-shadow: inset 2px 0 0 var(--cl-warm)") && src.includes(".cl-list > li.is-reviewed { box-shadow: inset 2px 0 0 var(--cl-accent)"), "已复习/待复习行要有不同颜色侧条");
   assert.ok(src.includes('.cl-rowflat.is-pending { box-shadow: inset 2px 0 0 var(--cl-warm)') && src.includes('.cl-rowflat.is-done { box-shadow: inset 2px 0 0 var(--cl-accent)'), "今天屏待复习/已复习行也要有颜色区分");
   assert.ok(src.includes('h(Chip, { tone: "warm" }, t("待复习"))') && src.includes('"已复习": "Reviewed"'), "今天屏待复习标签要用暖色 chip，EN 同步");
+  assert.ok(src.includes('[t("待复习"), (st.review ?? []).length, "var(--cl-warm)"]') && src.includes('[t("已排期"), (st.scheduled ?? []).length, "var(--cl-accent)"]'), "构成堆叠条：待复习用暖色、已排期（已复习）用主色绿，与列表 chip 语义一致");
 });
