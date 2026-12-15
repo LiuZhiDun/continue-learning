@@ -387,11 +387,14 @@ test("能力一览每一项都能放进输入框（BUG-77）", () => {
   }
 });
 
-test("每屏都有「还能做什么」提示行（BUG-78）", () => {
+test("每屏有独有动作时显示「还能做什么」提示行，无则省略（BUG-78 / BUG-131）", () => {
   const client = fs.readFileSync(new URL("../client.js", import.meta.url), "utf8");
   const block = client.slice(client.indexOf("const SCREEN_HINTS"), client.indexOf("function ScreenStart"));
-  for (const key of ["today", "review", "pages", "ideas", "errors", "trends", "finish", "settings"]) {
-    assert.ok(new RegExp(`\\b${key}: \\[`).test(block), `缺少 ${key} 屏的提示行`);
+  for (const key of ["today", "path", "review", "ideas", "finish", "settings"]) {
+    assert.ok(block.includes(`${key}: [["`), `缺少 ${key} 屏的提示行`);
+  }
+  for (const key of ["pages", "errors", "trends"]) {
+    assert.ok(!block.includes(`${key}: [`), `${key} 屏已有页签/主按钮，不应再重复列底栏动作`);
   }
 });
 

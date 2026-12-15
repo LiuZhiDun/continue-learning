@@ -2103,8 +2103,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
               h("div", { className: "cl-h2", style: { marginTop: 0, fontSize: 15 } }, t("今天还没有学习内容")),
               h("div", { className: "cl-muted", style: { marginTop: 4, fontSize: 12.5 } }, t("去「路径」看看下一单元，或直接在对话里说「开始学习」。")),
               h("div", { style: { display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 } },
-                h(Btn, { variant: "primary", icon: "tree", onClick: () => go("path") }, t("查看学习路径")),
-                h(Btn, { variant: "ghost", onClick: () => onFill(t("开始学习")) }, t("开始学习"))))
+                h(Btn, { variant: "primary", icon: "tree", onClick: () => go("path") }, t("查看学习路径"))))
           : null);
     }
 
@@ -2134,14 +2133,11 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
     // 每屏底部的「还能做什么」：只说这里能立刻做的事，点一下放进输入框。
     const SCREEN_HINTS = {
       today: [["换模式", "今天轻一点，只出 3 张"], ["看目标", "看一下我的目标和进度"]],
-      path: [["重新排路径", "帮我重新排一下学习路径"], ["阶段回顾", "这阵子学得怎么样"]],
+      path: [["阶段回顾", "这阵子学得怎么样"]],
       review: [["跳过这张", "跳过这张，下一张"], ["重出一张", "这张重出一次"], ["改期", "把这 2 张卡推到明天"]],
-      pages: [["知识健康", "检查一下知识库健康"], ["图谱", "出一张知识图谱"], ["导出", "把页面导出成 Markdown"]],
       ideas: [["标已证实", "把这条想法标成已证实"], ["标已证伪", "把这条想法标成已证伪"]],
-      errors: [["看周报", "这周过得怎么样"], ["练弱项", "按我的弱项出 5 张"]],
-      trends: [["看错题", "我总在哪些地方卡住"], ["阶段回顾", "这阵子学得怎么样"]],
-      finish: [["阶段回顾", "这阵子学得怎么样"], ["沉淀一句", "把今天最值得记住的一件事沉淀成页"]],
-      settings: [["导出数据", "把学习数据导出"], ["只读模式", "开启只读模式"]],
+      finish: [["沉淀一句", "把今天最值得记住的一件事沉淀成页"]],
+      settings: [["导出数据", "把学习数据导出"]],
     };
 
     function ScreenStart({ data, onCopy, onFill, onChat, go }) {
@@ -2153,6 +2149,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
         ? Math.min(1, (goal.doneThisWeek ?? 0) / Math.max(1, (goal.doneThisWeek ?? 0) + (goal.dueInScope ?? 0)))
         : 0;
       const goalOutcome = data.goalMeta?.outcome ?? data.diagnosis?.target ?? null;
+      const cardCanAdjust = Boolean(goal && (data.diagnosis?.phase || goalOutcome));
       const sessionNow = (data.sessions ?? []).find((session) => session.sessionId === data.scope?.sessionId);
       const nextCard = node
         ? h("div", { style: { marginTop: 12, paddingTop: 10, borderTop: "1px solid var(--cl-border)" } },
@@ -2203,7 +2200,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
           sub: t("先学 → 示范 → 理解确认 → 出题反馈；答错或忘了先补讲再确认。"),
           actions: [
             h(Btn, { key: "go", variant: "primary", onClick: onChat ?? (() => onCopy(t("开始学习"), "chat")) }, t("开始学习")),
-            h(Btn, { key: "goal", variant: "ghost", onClick: () => onFill(t("帮我调整学习目标")) }, t("调整目标")),
+            cardCanAdjust ? null : h(Btn, { key: "goal", variant: "ghost", onClick: () => onFill(t("帮我调整学习目标")) }, t("调整目标")),
           ],
           stats: [
             [t("该复习"), data.queue?.due?.total ?? 0],
@@ -2747,7 +2744,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
 
     function ScreenHint({ screen, onCopy }) {
       const items = SCREEN_HINTS[screen];
-      if (!items) return null;
+      if (!items || items.length === 0) return null;
       return h("div", { className: "cl-faint", style: { fontSize: 11.5, marginTop: 10, display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" } },
         t("还能："),
         items.map((item) => h("button", { key: item[0], className: "cl-link", onClick: () => onCopy(item[1], "hint") }, t(item[0]))));
@@ -2831,9 +2828,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
         }),
         oldCards.length === 0
           ? h(Card, { quiet: true },
-              h("div", { className: "cl-muted", style: { fontSize: 12.5 } }, t("先学新内容并出题，学过的卡会按间隔回到这里。")),
-              h("div", { style: { marginTop: 10 } },
-                h(Btn, { variant: "primary", onClick: () => go("today") }, t("去今天先学"))))
+              h("div", { className: "cl-muted", style: { fontSize: 12.5 } }, t("先学新内容并出题，学过的卡会按间隔回到这里。")))
           : h(Card,
               { quiet: true },
               h("div", { role: "group", "aria-label": t("排序方式"), style: { display: "flex", gap: 6, marginBottom: 8 } },
@@ -3545,8 +3540,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
           h("div", { className: "cl-row", style: { marginTop: 8, gap: 6, flexWrap: "wrap" } },
             h("button", { className: "cl-btn ghost", onClick: () => fillComposerPrompt(t("出一张知识图谱（cl_graph by=page）并说明有哪些孤页和未解析链接。"), onToast) }, t("页面级")),
             h("button", { className: "cl-btn ghost", onClick: () => fillComposerPrompt(t("出一张按项目分组的知识图谱（cl_graph by=project）。"), onToast) }, t("按项目")),
-            h("button", { className: "cl-btn ghost", onClick: () => fillComposerPrompt(t("出一张按标签分组的知识图谱（cl_graph by=tag）。"), onToast) }, t("按标签")),
-            h("button", { className: "cl-btn ghost", onClick: () => fillComposerPrompt(t("把知识页导出成知识包（cl_page_export），写进设置里的知识库目录，并告诉我导出到哪里。"), onToast) }, t("导出知识包"))))) : h(Card, { quiet: true }, h("div", { className: "cl-empty" }, t("还没有知识图谱数据。"))))
+            h("button", { className: "cl-btn ghost", onClick: () => fillComposerPrompt(t("出一张按标签分组的知识图谱（cl_graph by=tag）。"), onToast) }, t("按标签"))))) : h(Card, { quiet: true }, h("div", { className: "cl-empty" }, t("还没有知识图谱数据。"))))
           : null,
         tab === "health"
           ? h("div", null,

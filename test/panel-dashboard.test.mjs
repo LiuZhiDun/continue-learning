@@ -647,3 +647,34 @@ test("BUG-128 回归：路径屏父子解析支持字母后接数字、归档不
   assert.ok(planSrc.includes('const activeNodes = nodes.filter((node) => node.status !== "archived")'), "planViewOf 进度应排除归档节点");
   assert.ok(planSrc.includes("percent: activeNodes.length === 0 ? 0 : Math.round((done / activeNodes.length) * 100)"), "完成度分母用活跃节点数");
 });
+
+
+test("BUG-131 回归：同一屏不重复出现相同动作按钮", () => {
+  const client = fs.readFileSync(path.join(here, "..", "client.js"), "utf8");
+  const hintsStart = client.indexOf("const SCREEN_HINTS = {");
+  const hintsEnd = client.indexOf("\n    };", hintsStart);
+  const hints = client.slice(hintsStart, hintsEnd);
+  assert.ok(!hints.includes("重新排路径"), "路径屏底栏不再重复 Hero 的重新排路径");
+  assert.ok(!hints.includes('pages:') && !hints.includes('errors:') && !hints.includes('trends:'), "已有页签/主按钮的屏不再重复列底栏动作");
+  assert.ok(!hints.includes("只读模式"), "设置屏只读开关不再重复底栏快捷动作");
+  assert.ok(!hints.includes('finish: [["阶段回顾"'), "收尾屏底栏不再重复 Hero 的阶段回顾按钮");
+  assert.ok(hints.includes('path: [["阶段回顾"'), "路径屏保留独有的阶段回顾入口");
+  const reviewStart = client.indexOf("function ScreenReview(");
+  const reviewEnd = client.indexOf("function ScreenFinish(");
+  const review = client.slice(reviewStart, reviewEnd);
+  assert.ok(!review.includes('t("去今天先学")'), "待复习空态不再重复 Hero 的去先学新内容按钮");
+  const todayStart = client.indexOf("function ScreenToday(");
+  const todayEnd = client.indexOf("function ScreenStart(");
+  const today = client.slice(todayStart, todayEnd);
+  const emptyStart = today.indexOf("(!dueCards.length && !newCards.length && !done.length)");
+  assert.ok(emptyStart >= 0 && !today.slice(emptyStart).includes('onFill(t("开始学习"))'), "今日空态不再重复 Hero 的开始学习按钮");
+  const pagesStart = client.indexOf("function ScreenPages(");
+  const pagesEnd = client.indexOf("function ScreenErrors(");
+  const pages = client.slice(pagesStart, pagesEnd);
+  const graphStart = pages.indexOf('tab === "graph"');
+  const graphEnd = pages.indexOf('tab === "health"', graphStart);
+  assert.ok(graphStart >= 0 && graphEnd > graphStart && !pages.slice(graphStart, graphEnd).includes('t("导出知识包")'), "图谱页签不再重复 Hero 的导出知识包按钮");
+  const startStart = client.indexOf("function ScreenStart(");
+  const startBlock = client.slice(startStart, client.indexOf("function planTreeOf(", startStart));
+  assert.ok(startBlock.includes("cardCanAdjust ? null : h(Btn") && startBlock.includes('key: "goal"'), "启动页已有主旨调整按钮时 Hero 不再重复调整目标");
+});
