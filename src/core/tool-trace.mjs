@@ -41,6 +41,7 @@ export function readToolTrace(dir, { limit = 500 } = {}) {
 export function summarizeToolTrace(entries) {
   const rows = entries ?? [];
   const byTool = new Map();
+  const toolDurations = new Map();
   let errors = 0;
   const durations = [];
   const codes = new Map();
@@ -56,11 +57,34 @@ export function summarizeToolTrace(entries) {
       codes.set(code, (codes.get(code) ?? 0) + 1);
     }
     byTool.set(tool, item);
-    durations.push(Number(row.ms) || 0);
+    const ms = Number(row.ms) || 0;
+    if (!toolDurations.has(tool)) toolDurations.set(tool, []);
+    toolDurations.get(tool).push(ms);
+    durations.push(ms);
   }
   const sorted = [...durations].sort((a, b) => a - b);
   // 最近秩法：p=0.95 时取第 ceil(0.95*(n-1)) 个，小样本也稳。
   const percentile = (p) => (sorted.length ? sorted[Math.min(sorted.length - 1, Math.ceil((sorted.length - 1) * p))] : 0);
+  const p95Of = (list) => {
+    if (!list || !list.length) return 0;
+    const arr = [...list].sort((a, b) => a - b);
+    return arr[Math.min(arr.length - 1, Math.ceil((arr.length - 1) * 0.95))];
+  };
+  const byToolList = [...byTool.values()]
+    .map((item) => {
+      const p95 = p95Of(toolDurations.get(item.tool));
+      return {
+        ...item,
+        avgMs: item.calls ? Math.round(item.totalMs / item.calls) : 0,
+        errorRate: item.calls ? item.errors / item.calls : 0,
+        p95,
+      };
+    })
+    .sort((a, b) => b.calls - a.calls);
+  // 最差组件：先看错误率，再看 p95；用于快速定位最需要关注的工具。
+  const worst = [...byToolList]
+    .sort((a, b) => b.errorRate - a.errorRate || b.p95 - a.p95 || b.calls - a.calls)
+    .map((item) => ({ tool: item.tool, calls: item.calls, errors: item.errors, errorRate: item.errorRate, p95: item.p95 }))[0] ?? null;
   const recentErrors = rows.filter((row) => !row.ok).slice(-5).map((row) => ({ tool: row.tool, at: row.at, code: row.code, error: row.error }));
   return {
     total: rows.length,
@@ -68,8 +92,9 @@ export function summarizeToolTrace(entries) {
     errorRate: rows.length ? errors / rows.length : 0,
     p50: percentile(0.5),
     p95: percentile(0.95),
-    byTool: [...byTool.values()].sort((a, b) => b.calls - a.calls).map((item) => ({ ...item, avgMs: item.calls ? Math.round(item.totalMs / item.calls) : 0 })),
+    byTool: byToolList,
     byCode: [...codes.entries()].map(([code, count]) => ({ code, count })).sort((a, b) => b.count - a.count),
+    worst,
     recentErrors,
   };
 }

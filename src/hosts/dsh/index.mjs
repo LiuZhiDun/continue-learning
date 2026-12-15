@@ -11,7 +11,7 @@ import { resolveStateDir, ensureStateDir, defaultArtifactsDir, setConfigValue, S
 import { openStore } from "../../core/store.mjs";
 import { normalizeWorkspaceCwd, resolveWorkspaceTarget } from "../../core/workspace-resolve.mjs";
 import { readLastProject, rememberLastProject, readGlobal, updateGlobal, readGlobalBackground, saveGlobalBackground, clearGlobalBackground, setWorkspaceEnabled, getSessionToggle, setSessionToggle, clearSessionToggle, globalStateDir } from "../../core/config.mjs";
-import { addCards, evidenceTier, rescheduleCards } from "../../core/cards.mjs";
+import { addCards, evidenceTier, rescheduleCards, proposeReschedule, RESCHEDULE_CONFIRM_THRESHOLD } from "../../core/cards.mjs";
 import { createScheduler } from "../../core/fsrs.mjs";
 import { exportState, importState } from "../../core/transfer.mjs";
 import { fitStabilityScale } from "../../core/optimize.mjs";
@@ -20,7 +20,7 @@ import { buildToday } from "../../core/today.mjs";
 import { buildStageReview, stageSentence } from "../../core/stage.mjs";
 import { loopProgress, loopSentence } from "../../core/sop.mjs";
 import { patchConfig } from "../../core/config.mjs";
-import { planView, planViewOf, updatePlan, nodeTagFilter } from "../../core/plan.mjs";
+import { planView, planViewOf, updatePlan, nodeTagFilter, planChangeRisk, proposePlanChange } from "../../core/plan.mjs";
 import { buildDiagnosis, readDiagnosis } from "../../core/diagnose.mjs";
 import { addIdea, listIdeas, updateIdea } from "../../core/ideas.mjs";
 import { Sessions } from "../../core/sessions.mjs";
@@ -44,11 +44,11 @@ const PROMPT_TEXT = `学习协议（continue-learning）：
 - 入口就在对话里：用户用任何「想学」的说法（开始学习、继续学、过一遍、复习一下、来几张、考考我、带我过一过……）就直接开始，不问「是否学习」，也不要让用户复制任何指令。
 - 开场：先 cl_today（带 project）看今日安排（该复习的卡 / 新卡 / 预算 / 分钟 / 连续天数），再按它的建议开始；没有目标且用户说「想学 X」时，先调 cl_goal（不带参数）拿到 ask.fields 与 ask.instruction，再**结合当前项目/工作区与用户诉求自己拟题**用 ask_user_question 逐条问（覆盖必填字段 title/outcome/weeklyMinutes，可选 target/when；题目和选项必须贴合当前主题，不要用固定占位或照搬示例，每题允许自填；不增减无关问题）；拿到答案后把 title/outcome/weeklyMinutes/target/when 传给 cl_goal 落库；「现在到哪一步」单独用 cl_diagnose 问。
 - 开课：路径还空且用户要学新主题时，先 cl_diagnose 问「现在到哪一步」（从零 / 有点基础 / 直接验证），再按它给的建议路径用 cl_plan 落成单元；用户不想建计划就直接开一轮。
-- 开始：cl_today 后按建议出卡。有该复习的卡时问「今天过几张：3 / 8 / 1 张深聊」；空库时**先建卡再开轮**：从这次对话里先收 5–8 个可问的问题（用户确认后 cl_add_cards），再 cl_start_session；不要在 0 卡时先开轮、只能口头讲。
+- 开始：cl_today 后按建议出卡。有该复习的卡时问「今天过几张：3 / 8 / 1 张深聊」；空库时**先建卡再开轮**：从这次对话里先收 5–8 个可问的问题（用户确认后 cl_add_cards），再 cl_start_session；不要在 0 卡时先开轮、只能口头讲。落库前自检：cl_start_session / cl_record_review / cl_plan 写盘前先核对参数与上一步结果（返回 sessionId、是否已记录、计划摘要），再向用户确认或继续。
 - 断点恢复：cl_today 会返回 unfinishedSessions（上次还没收尾的轮次：sessionId / 当前题 / 进度）；用户说「继续 / 接着上次」或有未完成轮次时，先用它接着那轮（用原 sessionId 继续 cl_next_card / cl_record_review），不要另开一轮；会话已落盘，重启或重开工作区后可续。
 - 判分姿态：先复述用户的意思（「你说的 X 是…吗」）再给差距；定义不清就追问定义；不确定就说不确定，不编造「你应该记得」。
 - 可靠性口径（分级而非二元）：web/skill/preset 这类外部来源，有 evidence（url + quote）且可打开算「已核验」，只有链接没引文算「未验证」；note/loose/node 等本地来源算「本地」（可核对、不算外部证据），来源是 self 算「自评」；判分先对照 evidence.quote，再对照 criteria。
-- 判分口径（有效性硬约束）：先复述用户答案的要点，再**逐条对照卡片的 criteria** 说「覆盖了哪几条 / 缺哪几条」，不要引入来源之外的知识；卡片没有 criteria 时，以 back 与 source 摘要为对照基准，并顺口建议补判据；来源标注为 self（自评）时必须说明「这条是自评来源，可能不准确」，不得当成外部事实。
+- 判分口径（有效性硬约束）：先复述用户答案的要点，再**逐条对照卡片的 criteria** 说「覆盖了哪几条 / 缺哪几条」，不要引入来源之外的知识；卡片没有 criteria 时，以 back 与 source 摘要为对照基准，并顺口建议补判据；来源标注为 self（自评）时必须说明「这条是自评来源，可能不准确」，不得当成外部事实。criteria 可带「必答：」「加分：」前缀：必答逐条判，加分可追问一次且不占必答、不单独淘汰。
 - 收尾补一句费曼式总结：用一句最朴素的话说明今天到底弄懂了什么；并按「峰终定律」留一句「今天最值得记住的一件事」+「明天第一件事」。
 - 自主：用户说累/不想学/想休息时，不劝、不催，直接收尾或说「今天就这样，随时回来」；连续天数断了不说教。
 - 实施意图：设目标时顺口问一句「你一般什么时候学」，写进 cl_goal 的 when（如「工作日晚 8 点」），提示比决心更管用。
@@ -83,12 +83,16 @@ const PROMPT_TEXT = `学习协议（continue-learning）：
 - 周报/趋势：用户问「这周怎么样」用 cl_weekly；口径与 cl_coach_status 一致，不展示分数。
 - 每周维护：周报出现「待整理」时先跑 cl_page_health 列清单（孤儿页/断链/久未更新/孤儿卡），问用户整理哪一类，不擅自批量改页；整理稿先给用户看。
 - 增量阅读：用户边读边说「记一段 / 摘录一下 / 加进笔记」时，用 cl_reading_add 追加到草稿并带来源；发布前先给用户看。
-- 错题视图：用户问「总在哪些地方卡住」用 cl_errors；按错因/标签说，不展示分数。返回 suggestions（同一张卡反复卡住）时，先向用户说明卡在哪几层、提议拆小问题 / 补判据 / 换问法，用户确认后才用 cl_add_cards 改卡，不要自动改。
+- 错题视图：用户问「总在哪些地方卡住」用 cl_errors；按错因/标签说，不展示分数。返回 suggestions（同一张卡反复卡住）时，先向用户说明卡在哪几层、提议拆小问题 / 补判据 / 换问法，用户确认后才用 cl_add_cards 改卡，不要自动改。结论先看 byTypeShare / byTagShare 占比与 trend（近 7 天 vs 前 7 天），再按 nextStep 给下一步；按「两段式」回答：先说观察（占比/趋势/反复卡点），再给一句可执行建议。
 - 合并与导出：相似页先用 cl_merge_candidates 给候选，cl_page_merge 必须用户确认；cl_page_export 统一导出 OKF 知识包到设置里的知识库目录（省略 dir 时合并、已存在的跳过），不回写。
 - 图谱与导入：cl_graph 只读派生 Mermaid；cl_import_obsidian 只产候选，确认后用 cl_add_cards 写入。
 - 提醒：会话开始用户没提学习时，可调一次 cl_reminder；每天至多一条，命中（有该复习的卡或新卡）才说，不重复、不施压。
 - 来源：source.kind=skill/preset（或页面）时，用「引用→批判→应用」三步提问，不背原文；判据来自那段来源，不是插件。
 - 联网补充：从网上查到的内容写进卡片或页面时，source.kind 用 web，ref 填链接、title 填页面标题，正文里也要标出出处；插件自身不联网，检索是你在会话里做的，来源不能写成 self。
+- 两段式复习：阶段一闭卷回忆（只给题面，不给判据/提示），先让用户自己答；阶段二逐条对照判据标记「必答 / 加分」与覆盖情况。必答项独立成问；加分项可追问一次、不占必答项。
+- 高风险确认：cl_plan 一次写入超过 3 个节点或含归档操作、cl_reschedule 一次改期超过 5 张时，工具返回 proposal（requiresConfirm:true）。先把摘要给用户看，用户确认后再带 confirm:true 重调；用户不同意就停手不改。
+- 子代理并行：会话较长或要同时查多个来源/文件时，用 subagent 并行提取（只返回要点与出处，不传原始对话）；子任务需要学习上下文时附一张交接卡。
+- 代码执行交宿主：需要在本地验证脚本或数据时，用宿主的命令执行工具；不要在 cl_* 工具参数或用例里嵌套执行外部脚本；结果核对后再引用。
 - 交接卡：要把学习任务交给子 Agent / 子会话 / 另一模型时，在对话里给一张交接卡：项目与工作区、当前目标/单元、sessionId 与当前出题卡、用户已答过的关键要点（只写要点，不抄对话原文）、判分口径（criteria 与来源等级）、下一步；数据以 cl_today / cl_loop_check / cl_errors 为准，不凭记忆编进度。`;
 
 const SETTINGS_KEYS = Object.keys(SETTINGS_SPEC);
@@ -451,10 +455,272 @@ async function recordToolTrace(service, exec, entry) {
   }
 }
 
+// 工具描述四段式指引（何时用 / 何时不用 / 返回 / 示例）：与工具注册同步维护，测试校验 42 项齐全。
+const TOOL_GUIDES = {
+  "cl_review_queue": {
+    "when": "会话开始或用户问今天有哪些要复习时，先看队列摘要",
+    "notWhen": "不要用它取题面或复习记录详情",
+    "returns": "今日该复习与新卡摘要及推荐",
+    "example": "cl_review_queue({project:\"demo-project\"})"
+  },
+  "cl_start_session": {
+    "when": "用户明确要开始一轮学习且库里已有卡时",
+    "notWhen": "空库还没建卡时；不想建计划时可直接开轮",
+    "returns": "sessionId、模式、limit 等会话信息",
+    "example": "cl_start_session({mode:\"standard\",nodeId:\"n1-...\"})"
+  },
+  "cl_next_card": {
+    "when": "需要取出下一张题面时，一次只取一张",
+    "notWhen": "上一张还没判分时不要连续取卡",
+    "returns": "当前卡的题面、criteria、来源等",
+    "example": "cl_next_card({sessionId:\"...\"})"
+  },
+  "cl_record_review": {
+    "when": "用户回忆作答后记录本次评分",
+    "notWhen": "用户还没回答或只是想跳过时（用 skip/retry）",
+    "returns": "下次复习时间、状态等调度结果",
+    "example": "cl_record_review({rating:3,answerSummary:\"要点覆盖\"})"
+  },
+  "cl_finish_session": {
+    "when": "本轮学习结束需要收尾总结与 seed 时",
+    "notWhen": "用户还没答完想继续本轮时",
+    "returns": "本轮串起的要点、弱项、下次 seed",
+    "example": "cl_finish_session({sessionId:\"...\"})"
+  },
+  "cl_today": {
+    "when": "会话开场或用户问今天学什么时",
+    "notWhen": "需要具体卡片内容/判分记录时，用 cl_next_card / cl_errors",
+    "returns": "今日安排、预算、连续天数与未完成会话",
+    "example": "cl_today({project:\"demo-project\"})"
+  },
+  "cl_goal": {
+    "when": "设目标或查看目标；无目标先说想学时先取字段再问",
+    "notWhen": "只是查看今日安排时（用 cl_today）",
+    "returns": "目标状态、剩余天数或需要提问的字段",
+    "example": "cl_goal({title:\"入门\",outcome:\"能讲清\"})"
+  },
+  "cl_diagnose": {
+    "when": "开课前的起点诊断或用户说想直接验证时",
+    "notWhen": "需要查历史卡/复习数字时（用 cl_coach_status）",
+    "returns": "起点判断与建议学习路径",
+    "example": "cl_diagnose({phase:\"beginner\",focus:\"...\"})"
+  },
+  "cl_plan": {
+    "when": "查看学习路径或修订节点/目标；写入超过 3 个节点或归档返回提案需 confirm",
+    "notWhen": "单纯看今日该学什么时（用 cl_today）",
+    "returns": "节点进度、当前单元，或变更提案摘要",
+    "example": "cl_plan({nodes:[{id:\"n1\",title:\"...\"}]})"
+  },
+  "cl_coach_status": {
+    "when": "需要首轮通过率、错题类型、掌握度等教练视角统计时",
+    "notWhen": "只读单张卡的细节时（用 cl_list_cards）",
+    "returns": "按窗口汇总的教练统计",
+    "example": "cl_coach_status({windowDays:30})"
+  },
+  "cl_errors": {
+    "when": "用户问总在哪些地方卡住时",
+    "notWhen": "只是查看今日安排或普通队列时（用 cl_today）",
+    "returns": "错因/标签占比、趋势、下一句建议、反复卡住清单",
+    "example": "cl_errors({windowDays:30})"
+  },
+  "cl_note": {
+    "when": "给教练或未来的自己留一句笔记时",
+    "notWhen": "要改卡片/页面/计划等状态时（用对应工具）",
+    "returns": "笔记文件路径",
+    "example": "cl_note({text:\"...\"})"
+  },
+  "cl_capture": {
+    "when": "把一段理解沉淀成知识页草稿或一条想法时",
+    "notWhen": "未经过用户确认就发布页面时（发布走 cl_page_review）",
+    "returns": "草稿或想法的 id 与状态",
+    "example": "cl_capture({kind:\"page\",title:\"概念\",body:\"...\"})"
+  },
+  "cl_add_cards": {
+    "when": "用户确认要新建/修改/删除卡片时",
+    "notWhen": "用户还没确认卡片内容时；要推进单元进度时用 cl_start_session(nodeId)",
+    "returns": "卡片 id、warnings 等",
+    "example": "cl_add_cards({cards:[{front:\"...\",source:{kind:\"note\",ref:\"...\",title:\"...\"},criteria:[\"必答：...\"]}]})"
+  },
+  "cl_check_sources": {
+    "when": "怀疑卡片来源文件失效时",
+    "notWhen": "只想查看卡片列表时（用 cl_list_cards）",
+    "returns": "按来源检查的存在/hash 结果",
+    "example": "cl_check_sources({project:\"demo-project\"})"
+  },
+  "cl_code_map": {
+    "when": "理解代码仓目录/语言/入口/顶层符号时",
+    "notWhen": "需要读取宿主对话内容或修改仓库时",
+    "returns": "目录树、语言分布、入口与符号",
+    "example": "cl_code_map({path:\"/repo\"})"
+  },
+  "cl_context_brief": {
+    "when": "开场想拿 ≤300 字今日快照时",
+    "notWhen": "要完整队列与细节时（用 cl_today）",
+    "returns": "今日安排、目标、上次与常卡快照",
+    "example": "cl_context_brief({project:\"demo-project\"})"
+  },
+  "cl_export": {
+    "when": "需要把状态打包到空目录备份/迁移时",
+    "notWhen": "只读查看状态时（用 cl_today / cl_coach_status）",
+    "returns": "导出目录与清单",
+    "example": "cl_export({dir:\"/tmp/export\"})"
+  },
+  "cl_graph": {
+    "when": "需要从页面链接派生图谱时",
+    "notWhen": "要修改页面/合并页面时",
+    "returns": "Mermaid 图谱文本",
+    "example": "cl_graph({project:\"demo-project\"})"
+  },
+  "cl_ideas": {
+    "when": "查看想法板或修改想法状态时",
+    "notWhen": "要新建想法时（用 cl_capture kind=idea）",
+    "returns": "想法列表或更新后的状态",
+    "example": "cl_ideas({filter:\"open\"})"
+  },
+  "cl_import": {
+    "when": "从导出目录预览/确认导入时",
+    "notWhen": "不想合并状态时（默认 dryRun 预览）",
+    "returns": "导入预览或结果",
+    "example": "cl_import({dir:\"/tmp/export\",dryRun:true})"
+  },
+  "cl_import_obsidian": {
+    "when": "从 Obsidian 目录解析闪卡候选时",
+    "notWhen": "未经确认直接写入卡片时（确认后用 cl_add_cards）",
+    "returns": "候选卡片数组",
+    "example": "cl_import_obsidian({dir:\"/notes\"})"
+  },
+  "cl_learning_home": {
+    "when": "需要把项目绑定到独立知识库目录时",
+    "notWhen": "普通工作区项目默认不需要单独绑定",
+    "returns": "绑定后的目录与分层结构",
+    "example": "cl_learning_home({dir:\"/knowledge\"})"
+  },
+  "cl_list_cards": {
+    "when": "按项目/状态查看卡片摘要与分页时",
+    "notWhen": "要取题面/判分时（用 cl_next_card）",
+    "returns": "卡片摘要与分页信息",
+    "example": "cl_list_cards({project:\"demo-project\",limit:20})"
+  },
+  "cl_loop_check": {
+    "when": "自查学习闭环走到哪一步、下一步做什么时",
+    "notWhen": "只想看今日队列时（用 cl_today）",
+    "returns": "九步闭环状态与下一步",
+    "example": "cl_loop_check({project:\"demo-project\"})"
+  },
+  "cl_merge_candidates": {
+    "when": "查找可合并的相似页面候选时",
+    "notWhen": "想直接合并时（需用户确认后 cl_page_merge）",
+    "returns": "相似页面配对候选",
+    "example": "cl_merge_candidates({project:\"demo-project\"})"
+  },
+  "cl_optimize": {
+    "when": "用复习记录拟合调度参数且样本足够时",
+    "notWhen": "样本不足或只想看统计时（用 cl_coach_status）",
+    "returns": "拟合结果或样本不足提示",
+    "example": "cl_optimize({})"
+  },
+  "cl_page_export": {
+    "when": "把已发布页面导出为 OKF 知识包时",
+    "notWhen": "想修改页面时（用 cl_page_upsert）",
+    "returns": "导出目录与文件清单",
+    "example": "cl_page_export({project:\"demo-project\"})"
+  },
+  "cl_page_get": {
+    "when": "读取某一页正文、链接与反链时",
+    "notWhen": "只想列表时（用 cl_page_list）",
+    "returns": "页面正文、结构链接与待审草稿",
+    "example": "cl_page_get({slug:\"concept\",project:\"demo-project\"})"
+  },
+  "cl_page_health": {
+    "when": "检查孤儿页/断链/久未更新/孤儿卡时",
+    "notWhen": "要直接改页时（需用户确认后操作）",
+    "returns": "健康检查清单",
+    "example": "cl_page_health({project:\"demo-project\"})"
+  },
+  "cl_page_list": {
+    "when": "按关键词/状态列出或搜索页面时",
+    "notWhen": "需要单页全文时（用 cl_page_get）",
+    "returns": "页面列表与分页",
+    "example": "cl_page_list({status:\"published\"})"
+  },
+  "cl_page_merge": {
+    "when": "用户确认把一页正文并入另一页后",
+    "notWhen": "用户未确认时（先用 cl_merge_candidates 给候选）",
+    "returns": "合并后的页面血缘与状态",
+    "example": "cl_page_merge({fromId:\"...\",intoId:\"...\",confirm:true})"
+  },
+  "cl_page_review": {
+    "when": "用户确认后发布/驳回/删除草稿时",
+    "notWhen": "还没把草稿给用户看时",
+    "returns": "审阅动作结果",
+    "example": "cl_page_review({id:\"...\",action:\"publish\",confirm:true})"
+  },
+  "cl_page_upsert": {
+    "when": "用户明确要求整理页面时起草或修订",
+    "notWhen": "用户确认发布前不要当成已发布",
+    "returns": "草稿页面 id 与状态",
+    "example": "cl_page_upsert({title:\"概念\",body:\"## 定义\"})"
+  },
+  "cl_reading_add": {
+    "when": "用户边读边说记一段/摘录一下时",
+    "notWhen": "要发布页面时（走 cl_page_review）",
+    "returns": "追加后的草稿页面 id",
+    "example": "cl_reading_add({title:\"阅读笔记\",excerpt:\"...\"})"
+  },
+  "cl_recall": {
+    "when": "用户问之前学的/原话/找旧知识时",
+    "notWhen": "需要联网查资料时（插件不联网）",
+    "returns": "本地 BM25+向量混合检索候选",
+    "example": "cl_recall({query:\"上次学的概念\"})"
+  },
+  "cl_reminder": {
+    "when": "会话开始用户没提学习时，可每天调一次看是否有可提示内容",
+    "notWhen": "用户已明确不想被打扰时不再调",
+    "returns": "是否有该复习/新卡可提示",
+    "example": "cl_reminder({project:\"demo-project\"})"
+  },
+  "cl_reschedule": {
+    "when": "用户要求把卡改期或今天先不学；超过 5 张返回提案需 confirm",
+    "notWhen": "用户还没决定具体时间时",
+    "returns": "改期结果或确认提案",
+    "example": "cl_reschedule({cardIds:[\"id1\"],skipLearning:true})"
+  },
+  "cl_search_cards": {
+    "when": "按关键词搜卡片 front/back/标签/判据时",
+    "notWhen": "需要完整卡面/判分时（用 cl_list_cards / cl_next_card）",
+    "returns": "匹配卡片摘要",
+    "example": "cl_search_cards({query:\"间隔\"})"
+  },
+  "cl_settings_set": {
+    "when": "用户要改某个设置项且允许写入时",
+    "notWhen": "readOnly=true 未确认时",
+    "returns": "写入后的配置结果",
+    "example": "cl_settings_set({key:\"newPerDay\",value:\"5\"})"
+  },
+  "cl_stage_review": {
+    "when": "用户问这阵子学得怎么样时",
+    "notWhen": "只看今日安排时（用 cl_today）",
+    "returns": "近 14 天节奏、常卡点与下一步",
+    "example": "cl_stage_review({project:\"demo-project\"})"
+  },
+  "cl_weekly": {
+    "when": "用户问这周怎么样或看周报时",
+    "notWhen": "要看单题细节时（用 cl_list_cards）",
+    "returns": "近 7 天复习量、弱项与建议",
+    "example": "cl_weekly({project:\"demo-project\"})"
+  }
+};
+
+function buildToolDescription(base, guide) {
+  if (!guide) return base;
+  return [base, "何时用：" + guide.when, "何时不用：" + guide.notWhen, "返回：" + guide.returns, "示例：" + guide.example].join("\n");
+}
+
 function registerTools(sctx, service) {
   const disposers = [];
   const register = (definition) => {
-    const wrapped = { ...definition };
+    const guide = TOOL_GUIDES[definition.name];
+    const wrapped = { ...definition, ...(guide ? { description: buildToolDescription(definition.description, guide) } : {}) };
     if (typeof definition.execute === "function") {
       wrapped.execute = async (args, exec) => {
         const started = Date.now();
@@ -957,12 +1223,13 @@ function registerTools(sctx, service) {
     register({
       name: "cl_plan",
       description:
-        "学习计划：查看路径，或按节点修订（标题/类型/概述/依赖/关联标签/卡片预算/状态）。节点按 id upsert，不物理删除。",
+        "学习计划：查看路径，或按节点修订（标题/类型/概述/依赖/关联标签/卡片预算/状态）。节点按 id upsert，不物理删除。一次写入超过 3 个节点或含归档时返回提案（proposal），先经用户确认再带 confirm:true 重调。",
       parameters: {
         nodeId: { type: "string", description: "要改状态的节点 id（与 status 同时用）" },
         status: { type: "string", enum: ["todo", "active", "done", "archived"], description: "节点状态" },
         nodes: { type: "array", description: "要新建或修改的节点数组", items: { type: "object", additionalProperties: true } },
         goal: { type: "object", additionalProperties: true, description: "写入计划里的目标（可选，通常与 cl_goal 一致）" },
+        confirm: { type: "boolean", description: "高风险变更（>3 节点/归档）经用户确认后传 true" },
         project: { type: "string", description: "项目名；省略时按会话/工作区解析。" },
       },
       output: { schema: { type: "object", additionalProperties: true }, render: renderJson },
@@ -973,6 +1240,10 @@ function registerTools(sctx, service) {
           let view;
           if (args.nodeId || args.nodes || args.goal !== undefined) {
             assertWritable(store.config);
+            const risk = planChangeRisk({ nodes: args.nodes, nodeId: args.nodeId, status: args.status });
+            if (risk.risky && args.confirm !== true) {
+              return { ...proposePlanChange(store, { nodeId: args.nodeId, status: args.status, nodes: args.nodes, goal: args.goal }), project };
+            }
             const updated = updatePlan(store, { nodeId: args.nodeId, status: args.status, nodes: args.nodes, goal: args.goal });
             view = planViewOf(updated);
           } else {
@@ -1009,7 +1280,7 @@ function registerTools(sctx, service) {
 
     register({
       name: "cl_errors",
-      description: "错题视图（M4，只读）：窗口内评分 ≤2 的复习，按错因/标签分组，附最近卡面摘要与反复卡住的改进建议（suggestions）；用来决定下一步练什么，不展示分数。",
+      description: "错题视图（M4，只读）：窗口内评分 ≤2 的复习，按错因/标签分组并给出占比（byTypeShare/byTagShare）、近 7 天对比趋势（trend）、下一步建议（nextStep）与反复卡住的改进建议（suggestions）；用来决定下一步练什么，不展示分数。",
       parameters: {
         windowDays: { type: "number", description: "统计窗口天数，默认 30" },
         limit: { type: "number", description: "最近条目上限 1–50，默认 10" },
@@ -1024,6 +1295,13 @@ function registerTools(sctx, service) {
             lines.push(`- ${item.front}${err}${item.answerSummary ? `：${item.answerSummary}` : ""}`);
           }
           if (!value.recent?.length) lines.push("- 最近没有卡住的记录。");
+          if (value.byTypeShare && Object.keys(value.byTypeShare).length) {
+            lines.push("", "## 占比与趋势");
+            lines.push("- 错因占比：" + Object.entries(value.byTypeShare).map(([k, v]) => k + " " + Math.round(v * 100) + "%").join(" / "));
+            if (value.byTagShare && Object.keys(value.byTagShare).length) lines.push("- 标签占比：" + Object.entries(value.byTagShare).map(([k, v]) => k + " " + Math.round(v * 100) + "%").join(" / "));
+            if (value.trend) lines.push("- 趋势：近 7 天 " + value.trend.last7 + " 条，前 7 天 " + value.trend.prev7 + " 条（" + value.trend.direction + "）");
+            if (value.nextStep) lines.push("- 下一步：" + value.nextStep);
+          }
           if (Array.isArray(value.suggestions) && value.suggestions.length) {
             lines.push("", "## 反复卡住的卡（建议，需用户确认后再改卡）");
             for (const item of value.suggestions) {
@@ -1135,16 +1413,21 @@ function registerTools(sctx, service) {
 
     register({
       name: "cl_reschedule",
-      description: "改期（M2/P1）：把卡推到指定时间或下一个学习日；不写复习记录。",
+      description: "改期（M2/P1）：把卡推到指定时间或下一个学习日；不写复习记录。一次改期超过 5 张时返回提案（proposal），先经用户确认再带 confirm:true 重调。",
       parameters: {
         cardIds: { type: "array", items: { type: "string" }, description: "1–50 个卡 id" },
         due: { type: "string", description: "ISO 时间（与 skipLearning 二选一）" },
         skipLearning: { type: "boolean", description: "今天先不学，推到下一个 dayStartHour" },
+        confirm: { type: "boolean", description: "批量改期（>5 张）经用户确认后传 true" },
       },
       output: { schema: { type: "object", additionalProperties: true }, render: renderJson },
       async execute(args, exec) {
         try {
           const { store } = await service.ready(exec);
+          const ids = [...new Set(args.cardIds ?? [])].filter(Boolean);
+          if (ids.length > RESCHEDULE_CONFIRM_THRESHOLD && args.confirm !== true) {
+            return proposeReschedule(store, { cardIds: ids, due: args.due, skipLearning: args.skipLearning === true });
+          }
           return rescheduleCards(store, { cardIds: args.cardIds ?? [], due: args.due, skipLearning: args.skipLearning === true });
         } catch (error) {
           throw toolError(error);
@@ -1701,7 +1984,7 @@ function registerTools(sctx, service) {
               id: { type: "string", description: "update/delete 时必填" },
               front: { type: "string", description: "一句具体问题/题面" },
               back: { type: "string", description: "参考要点（可选）" },
-              criteria: { type: "array", items: { type: "string" }, description: "判据要点" },
+              criteria: { type: "array", items: { type: "string" }, description: "判据要点；可用「必答：」「加分：」前缀分级" },
               evidence: {
                 type: "object",
                 description: "证据：{url, quote, fetchedAt}；web/skill/preset 来源强烈建议填写（缺了会被标为未验证）",

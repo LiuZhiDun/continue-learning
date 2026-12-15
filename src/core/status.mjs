@@ -204,7 +204,35 @@ export function errorView(store, opts = {}) {
       hint: `这张卡在最近 ${windowDays} 天里卡住 ${item.count} 次：先问用户卡在概念、步骤、边界还是表达，提出拆小问题 / 补判据 / 换问法的建议，用户确认后再用 cl_add_cards 改卡；不要自动改。`,
     }));
 
-  return { windowDays, project, total: logs.length, byType, byTag, byCard: [...byCardMap.values()], recent, suggestions };
+  // 诊断增强（2026-12-15）：错因/标签占比、近 7 天 vs 前 7 天趋势、下一步建议。
+  const share = (map) =>
+    Object.fromEntries(Object.entries(map).map(([key, count]) => [key, logs.length ? Math.round((count / logs.length) * 1000) / 1000 : 0]));
+  const nowMs = now.getTime();
+  const last7 = logs.filter((log) => toDate(log.reviewedAt).getTime() >= nowMs - 7 * 86400000).length;
+  const prev7 = logs.filter((log) => {
+    const at = toDate(log.reviewedAt).getTime();
+    return at >= nowMs - 14 * 86400000 && at < nowMs - 7 * 86400000;
+  }).length;
+  const trend = { last7, prev7, direction: last7 > prev7 ? "up" : last7 < prev7 ? "down" : "flat" };
+  const topType = Object.entries(byType).sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+  const nextByType = {
+    concept: "优先补概念：把定义、边界与反例各做成一张小卡，先用自己的话复述再对照判据。",
+    step: "优先拆步骤：把流程按先后拆成小问题，逐步确认每一步的判断依据。",
+    boundary: "优先补边界：为易混条件各加一张对照卡，先判断「什么时候不适用」。",
+    expression: "优先练表达：先用自己的话讲一遍，再对照判据补漏，不背原文。",
+  };
+  let nextStep;
+  if (logs.length === 0) nextStep = "窗口内没有低分记录：按当前节奏继续即可。";
+  else if (suggestions.length > 0) nextStep = "先处理反复卡住的卡：向用户确认卡在哪一层，再决定拆小问题、补判据或换问法。";
+  else nextStep = nextByType[topType] ?? "先看占比最高的错因，再决定下一轮重点练哪几张卡。";
+
+  return {
+    windowDays, project, total: logs.length, byType, byTag, byCard: [...byCardMap.values()], recent, suggestions,
+    byTypeShare: share(byType),
+    byTagShare: share(byTag),
+    trend,
+    nextStep,
+  };
 }
 
 /**

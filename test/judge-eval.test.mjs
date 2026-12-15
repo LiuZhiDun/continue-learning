@@ -37,3 +37,10 @@ test("evaluateJudge 汇总一致率与混淆矩阵并渲染报告", () => {
   assert.match(report, /κ/);
   assert.match(report, /判定/);
 });
+
+
+test("规则基线 judge 支持「必答：/加分：」判据前缀", () => {
+  assert.equal(ruleJudge({ criteria: ["必答：终止条件"], answer: "要设置终止条件" }), 4);
+  assert.equal(ruleJudge({ criteria: ["必答：终止条件"], answer: "必答：终止条件" }), 4);
+  assert.equal(ruleJudge({ criteria: ["必答：终止条件"], answer: "必答" }), 0);
+});

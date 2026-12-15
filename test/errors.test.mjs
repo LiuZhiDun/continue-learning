@@ -66,3 +66,19 @@ test("错题视图：同一张卡反复卡住给出改进建议（只读，不�
   assert.match(view.suggestions[0].hint, /用户确认后再用 cl_add_cards 改卡/);
   assert.equal(store.cards.get("c1").front, "卡 A", "只读视图不应改卡");
 });
+
+
+test("错题视图：占比/趋势/下一步字段齐全且趋势按 7 天窗口计算", async () => {
+  const { store } = await tempStore();
+  const now = new Date("2026-12-14T10:00:00+08:00");
+  store.appendCardEvent(cardFixture({ id: "c1", project: "p1", tags: ["地图"], createdAt: now.toISOString() }), "card_created");
+  store.appendReview(log({ id: "r1", cardId: "c1", project: "p1", rating: 1, errorType: "concept", reviewedAt: "2026-12-02T10:00:00+08:00" }));
+  store.appendReview(log({ id: "r2", cardId: "c1", project: "p1", rating: 1, errorType: "concept", reviewedAt: "2026-12-10T10:00:00+08:00" }));
+  store.appendReview(log({ id: "r3", cardId: "c1", project: "p1", rating: 2, errorType: "step", reviewedAt: "2026-12-12T10:00:00+08:00" }));
+  const view = errorView(store, { project: "p1", windowDays: 30, limit: 10, now });
+  assert.equal(view.byTypeShare.concept, 0.667);
+  assert.equal(view.byTypeShare.step, 0.333);
+  assert.equal(view.byTagShare["地图"], 1);
+  assert.deepEqual(view.trend, { last7: 2, prev7: 1, direction: "up" });
+  assert.match(view.nextStep, /先处理反复卡住的卡|优先补概念|占比最高的错因/);
+});

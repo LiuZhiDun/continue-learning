@@ -1,5 +1,6 @@
 // 判分评测：一致性（κ）、混淆矩阵、规则基线 judge。不读宿主内容、不联网。
 import { tokenize } from "./retrieval.mjs";
+import { criterionLevel } from "./cards.mjs";
 
 /** Cohen's κ：pairs = [[human, judge], ...]，取值 0–5。 */
 export function cohenKappa(pairs) {
@@ -23,7 +24,10 @@ export function cohenKappa(pairs) {
 
 /** 规则基线 judge：判据关键词覆盖率 → 0–5。它只是评测对标，不是真判分。 */
 export function ruleJudge(sample) {
-  const criteria = (sample?.criteria ?? []).map((item) => String(item ?? "").trim()).filter(Boolean);
+  // 判据可能带「必答：/加分：」前缀；匹配时只看正文，避免前缀词干扰基线。
+  const criteria = (sample?.criteria ?? [])
+    .map((item) => criterionLevel(item).text)
+    .filter(Boolean);
   const answer = String(sample?.answer ?? "").toLowerCase();
   if (!criteria.length) return 3;
   let hit = 0;

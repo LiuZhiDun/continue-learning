@@ -42,3 +42,17 @@ test("空 trace 汇总不报错", () => {
   assert.equal(summary.errorRate, 0);
   assert.equal(summary.p95, 0);
 });
+
+
+test("按工具错误率与 p95、最差组件", () => {
+  const summary = summarizeToolTrace([
+    { tool: "a", ms: 10, ok: true },
+    { tool: "a", ms: 20, ok: true },
+    { tool: "b", ms: 30, ok: false, code: "E_STATE" },
+    { tool: "b", ms: 40, ok: true },
+  ]);
+  const b = summary.byTool.find((item) => item.tool === "b");
+  assert.equal(b.errorRate, 0.5);
+  assert.equal(b.p95, 40);
+  assert.equal(summary.worst.tool, "b");
+});

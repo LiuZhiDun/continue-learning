@@ -10,6 +10,8 @@ const PLAN_FILE = "plan.json";
 const SCHEMA_VERSION = 1;
 const KINDS = Object.freeze(["concept", "practice", "project", "review"]);
 const STATUSES = Object.freeze(["todo", "active", "done", "archived"]);
+/** 一次 upsert 超过 3 个节点视为高风险，需先提案预览再 confirm。 */
+export const PLAN_NODE_CONFIRM_THRESHOLD = 3;
 
 function planPath(store) {
   return path.join(store.dir, PLAN_FILE);
@@ -117,6 +119,41 @@ export function updatePlan(store, input = {}) {
   }
 
   return writePlan(store, plan);
+}
+
+/** 高风险变更判定：一次写入 >3 个节点，或任何归档操作。 */
+export function planChangeRisk(input = {}) {
+  const reasons = [];
+  const nodes = Array.isArray(input.nodes) ? input.nodes : [];
+  if (nodes.length > PLAN_NODE_CONFIRM_THRESHOLD) reasons.push(`批量写入 ${nodes.length} 个节点`);
+  if (input.status === "archived") reasons.push("归档节点");
+  if (nodes.some((node) => node && node.status === "archived")) reasons.push("节点含 archived");
+  return { risky: reasons.length > 0, reasons };
+}
+
+/** 高风险计划变更的提案预览：只读，不写盘。 */
+export function proposePlanChange(store, input = {}) {
+  const plan = readPlan(store);
+  const risk = planChangeRisk(input);
+  const nodes = Array.isArray(input.nodes) ? input.nodes : [];
+  const upsertIds = nodes.map((node) => node?.id).filter(Boolean);
+  const existingIds = new Set(plan.nodes.map((node) => node.id));
+  const summary = {
+    currentNodes: plan.nodes.length,
+    upsertNodes: nodes.length,
+    newNodes: nodes.filter((node) => node?.id && !existingIds.has(String(node.id))).length,
+    updatedNodes: upsertIds.filter((id) => existingIds.has(String(id))).length,
+    statusChange: input.nodeId ? { nodeId: input.nodeId, from: plan.nodes.find((n) => n.id === input.nodeId)?.status ?? null, to: input.status ?? null } : null,
+    goalChange: input.goal !== undefined,
+    reasons: risk.reasons,
+  };
+  return {
+    ok: true,
+    proposal: true,
+    requiresConfirm: true,
+    summary,
+    message: `高风险计划变更（${risk.reasons.join("、")}）：请先向用户展示变更摘要，确认后带 confirm:true 重调 cl_plan`,
+  };
 }
 
 /** 视图：节点完成度、当前节点、下一节点。 */

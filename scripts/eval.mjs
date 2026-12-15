@@ -7,6 +7,7 @@ import path from "node:path";
 import { openStore } from "../src/core/store.mjs";
 import { coachStatus } from "../src/core/status.mjs";
 import { fitStabilityScale } from "../src/core/optimize.mjs";
+import { readToolTrace, summarizeToolTrace } from "../src/core/tool-trace.mjs";
 import { dayKey, toDate } from "../src/core/time.mjs";
 
 const dir = process.argv[2] ?? path.join(os.homedir(), ".continue-learning");
@@ -70,6 +71,7 @@ console.log(
       byDay,
       byMethod,
       fit,
+      toolTrace: summarizeToolTrace(readToolTrace(dir, { limit: 5000 })),
     },
     null,
     2,

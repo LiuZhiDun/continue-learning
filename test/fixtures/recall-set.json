@@ -1,0 +1,18 @@
+{
+  "docs": [
+    { "id": "c1", "text": "FSRS 调度 间隔重复 stability 难度 复习间隔 算法 卡片" },
+    { "id": "c2", "text": "间隔重复 记忆保持 提取练习 主动回忆 检索" },
+    { "id": "c3", "text": "Ebbinghaus 遗忘曲线 复习时间表 学习计划 周期" },
+    { "id": "c4", "text": "BM25 检索 倒排索引 词频 逆文档频率 排序" },
+    { "id": "c5", "text": "向量检索 余弦相似度 哈希投影 RRF 融合 排序" },
+    { "id": "c6", "text": "DOM Accessible Name 无障碍 按钮 标签 语义" }
+  ],
+  "queries": [
+    { "query": "FSRS 间隔重复 调度", "expect": ["c1"] },
+    { "query": "BM25 倒排索引 词频", "expect": ["c4"] },
+    { "query": "向量检索 RRF 融合", "expect": ["c5"] },
+    { "query": "遗忘曲线 复习时间表", "expect": ["c3"] },
+    { "query": "主动回忆 提取练习", "expect": ["c2"] },
+    { "query": "无障碍 按钮 Accessible Name", "expect": ["c6"] }
+  ]
+}

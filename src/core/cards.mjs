@@ -17,6 +17,8 @@ import { localIso } from "./time.mjs";
 import { newId } from "./store.mjs";
 
 export const MAX_CARDS_PER_CALL = 10;
+/** 改期批量确认阈值：一次超过 5 张视为高风险，需先提案预览再 confirm。 */
+export const RESCHEDULE_CONFIRM_THRESHOLD = 5;
 
 /** 需要「外部事实」来源的 kind：这些来源必须有判据与引文，否则可靠性无从谈起。 */
 export const EXTERNAL_FACT_KINDS = ["web", "skill", "preset"];
@@ -26,6 +28,33 @@ export const EXTERNAL_FACT_KINDS = ["web", "skill", "preset"];
 const EXTERNAL_KINDS = new Set(["web", "skill", "preset"]);
 
 export const isExternalSource = (kind) => EXTERNAL_KINDS.has(kind ?? "");
+
+/**
+ * 判据分级：前缀「必答：/必答:/required:」或「加分：/加分:/bonus:」；无前缀按必答。
+ * 只做字符串约定解析，不改卡片存储格式（criteria 仍是 string[]）。
+ * @param {string} text
+ * @returns {{level: "required"|"bonus", text: string}}
+ */
+export function criterionLevel(text) {
+  const raw = String(text ?? "").trim();
+  const match = /^(必答|加分|required|bonus)\s*[:：]\s*(.*)$/i.exec(raw);
+  if (!match) return { level: "required", text: raw };
+  const level = match[1].toLowerCase() === "加分" || match[1].toLowerCase() === "bonus" ? "bonus" : "required";
+  return { level, text: match[2].trim() };
+}
+
+/** 把 criteria 拆成必答 / 加分两组（无前缀一律必答）。 */
+export function parseCriteria(criteria) {
+  const required = [];
+  const bonus = [];
+  for (const entry of criteria ?? []) {
+    const parsed = criterionLevel(entry);
+    if (!parsed.text) continue;
+    if (parsed.level === "bonus") bonus.push(parsed.text);
+    else required.push(parsed.text);
+  }
+  return { required, bonus };
+}
 
 export function evidenceTier(card) {
   const kind = card?.source?.kind ?? "self";
@@ -263,23 +292,45 @@ export { truncate };
  * @param {import("./store.mjs").Store} store
  * @param {{cardIds: string[], due?: string, skipLearning?: boolean}} input
  */
-export function rescheduleCards(store, { cardIds, due, skipLearning = false }) {
-  if (store.config.readOnly) fail(ERROR_CODES.READ_ONLY, "当前是只读模式，未改期");
-  const ids = [...new Set(cardIds ?? [])].filter(Boolean).slice(0, 50);
-  if (ids.length === 0) fail(ERROR_CODES.VALIDATE, "cardIds 不能为空");
+function rescheduleTarget(store, { due, skipLearning }) {
   if (!due && !skipLearning) fail(ERROR_CODES.VALIDATE, "due 与 skipLearning 至少给一个");
-  let target;
   if (skipLearning) {
     const now = new Date();
     const dayStartHour = store.config.dayStartHour ?? 4;
     const base = new Date(now);
     if (now.getHours() >= dayStartHour) base.setDate(base.getDate() + 1);
     base.setHours(dayStartHour, 0, 0, 0);
-    target = base;
-  } else {
-    target = new Date(due);
-    if (Number.isNaN(target.getTime())) fail(ERROR_CODES.VALIDATE, "due 不是合法时间（ISO 格式）");
+    return base;
   }
+  const target = new Date(due);
+  if (Number.isNaN(target.getTime())) fail(ERROR_CODES.VALIDATE, "due 不是合法时间（ISO 格式）");
+  return target;
+}
+
+/** 批量改期超过阈值时的高风险提案预览：只读，不写盘。 */
+export function proposeReschedule(store, { cardIds, due, skipLearning = false }) {
+  const ids = [...new Set(cardIds ?? [])].filter(Boolean).slice(0, 50);
+  if (ids.length === 0) fail(ERROR_CODES.VALIDATE, "cardIds 不能为空");
+  const target = rescheduleTarget(store, { due, skipLearning });
+  const items = ids.map((cardId) => ({ cardId, exists: Boolean(store.getCard(cardId)) }));
+  const dueIso = localIso(target);
+  return {
+    ok: true,
+    proposal: true,
+    requiresConfirm: true,
+    count: items.length,
+    items,
+    due: dueIso,
+    summary: { changes: items.length, due: dueIso },
+    message: `将把 ${items.length} 张卡改期到 ${dueIso}：请先把清单给用户确认，再带 confirm:true 重调 cl_reschedule`,
+  };
+}
+
+export function rescheduleCards(store, { cardIds, due, skipLearning = false }) {
+  if (store.config.readOnly) fail(ERROR_CODES.READ_ONLY, "当前是只读模式，未改期");
+  const ids = [...new Set(cardIds ?? [])].filter(Boolean).slice(0, 50);
+  if (ids.length === 0) fail(ERROR_CODES.VALIDATE, "cardIds 不能为空");
+  const target = rescheduleTarget(store, { due, skipLearning });
   const results = [];
   for (const cardId of ids) {
     const card = store.getCard(cardId);

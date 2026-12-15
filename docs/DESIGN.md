@@ -1204,6 +1204,39 @@ M3 收敛时为"今日 + 复习 + 收尾 + 设置"四屏 + 知识页审阅最小
 - 幂等：所有写事件带 id，重放去重；`cl_reschedule` 等可重复调用且结果不变。
 - 失败注入：`test/reliability.test.mjs` 覆盖 trace 写失败、坏日志行、空库、异常分块、重复评分、κ 的非法输入。
 
+
+### 19.6 判据分级
+
+- 判据条目支持可选前缀「必答：」「加分：」（中英文与半角冒号均可）：`criterionLevel(text)` → `{level, text}`，`parseCriteria(criteria)` → `{required, bonus}`。
+- 不带前缀按必答处理；空条目忽略；`ruleJudge` 匹配前先去前缀，避免「必答」字样白送分。
+- 面板与知识页展示判据时按同一规则拆分展示（必答 / 加分）。
+
+### 19.7 错题视图诊断
+
+- `cl_errors` 在 `byType` / `byTag` / `byCard` / `suggestions` 之外补充：
+  - `byTypeShare` / `byTagShare`：窗口内低分记录中各错因/标签的占比（保留 3 位小数）；
+  - `trend`：`{last7, prev7, direction}`，最近 7 天与前 7 天低分条数对比；
+  - `nextStep`：无低分→按节奏继续；有反复卡住→先处理反复卡住的卡；否则按占比最高错因给练法（概念 / 步骤 / 边界 / 表达）。
+- 只读派生，不写盘、不自动改卡。
+
+### 19.8 高风险改动确认
+
+- `cl_reschedule`：一次改期张数 > `RESCHEDULE_CONFIRM_THRESHOLD`（5）且未带 `confirm: true` 时，返回 `{proposal: true, requiresConfirm: true, count, items, due, summary, message}`，不写盘。
+- `cl_plan`：本次 `nodes` 数 > `PLAN_NODE_CONFIRM_THRESHOLD`（3）、或 `nodeId` 的 `status === "archived"`、或任一节点的 `status === "archived"` 且未带 `confirm: true` 时，返回提案（含当前/新增/更新节点数、状态变化、目标变化与原因），不写盘。
+- 参数 schema 中对应 `confirm` 声明为 boolean，并在工具描述写明「提案不写盘」。
+
+### 19.9 工具描述与学习协议
+
+- 42 个 `cl_*` 工具统一用 `TOOL_GUIDES` + `buildToolDescription(base, guide)` 生成四段式描述：何时用 / 何时不用 / 返回 / 示例。
+- 协议文本补充：落库前自检、两段式复习、高风险确认（提案 → `confirm:true`）、子代理并行（提取要点出处，不传原文）、代码执行交宿主。
+
+### 19.10 离线评测与 trace 报表
+
+- `scripts/eval.mjs` 输出在原有评测结果上增加 `toolTrace`（`summarizeToolTrace`，默认最近 5000 行）。
+- `scripts/trace-report.mjs [stateDir]`：读取工作区 `runtime/tool-trace.jsonl` 并打印 summary（总调用/错误码/按工具错误率与 p95/最差组件）。
+- `scripts/eval-offline.mjs`：运行检索黄金集（`test/fixtures/recall-set.json`）与判分一致性评测；`src/core/eval-offline.mjs` 提供 `evaluateRecall`（recall@k / MRR@k / nDCG@k）与 `runOfflineSuite`（门槛：recall@k ≥ 0.8、κ ≥ 0.6）。
+- `test/improvements.test.mjs` 与 `test/offline-eval.test.mjs` 覆盖以上回归。
+
 ## 附录 A：参考
 
 - FSRS 论文与 ts-fsrs 实现（调度算法语义对齐）；
