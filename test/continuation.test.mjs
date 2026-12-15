@@ -19,6 +19,6 @@ test("协议与宿主：断点恢复 / 交接卡 / 反思建议 / 发布合并�
   assert.match(source, /planViewOf\(updated\)/, "cl_plan 写后不应二次读盘");
   assert.ok(
     source.includes("const note = project ? `[project:${project}] ${value}` : value;"),
-    "cl_note 要按解析出的项目打标，便于今日验收落账按项目统计",
+    "cl_note 要按解析出的项目打标，便于今日笔记落账按项目统计",
   );
 });

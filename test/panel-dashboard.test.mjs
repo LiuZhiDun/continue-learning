@@ -347,11 +347,43 @@ test("面板回归：插件版本只在「全局设置」显示，工作区屏�
   assert.ok(host.includes("const PLUGIN_VERSION ="), "宿主需要统一的插件版本读取");
 });
 
-test("面板回归：今天屏与启动屏把今日进展做成显著区块（新学卡 / 今天已复习 / 验收落账）", () => {
+test("面板回归：今天屏与启动屏把今日进展做成显著区块（新学卡 / 今天已复习 / 笔记落账）", () => {
   assert.ok(src.includes('function TodayProgress({ plan })'), "缺少今日进展组件 TodayProgress");
   assert.ok(src.includes('h(TodayProgress, { plan })'), "今天屏要渲染显著今日进展区块");
   assert.ok(src.includes('h(TodayProgress, { plan: data.todayPlan })'), "启动屏要渲染同样的今日进展区块");
-  assert.ok(src.includes('t("新学卡")') && src.includes('t("今天已复习")') && src.includes('t("验收落账")'), "进展区块要分别露出新学卡、今天已复习、验收落账");
+  assert.ok(src.includes('t("新学卡")') && src.includes('t("今天已复习")') && src.includes('t("笔记落账")'), "进展区块要分别露出新学卡、今天已复习、笔记落账");
   assert.ok(src.includes('.cl-progress-grid b {') && src.includes('font-size: 23px'), "进展区块要用与复习同等视觉权重的大数字");
   assert.ok(src.includes('createdToday ?? 0') && src.includes('reviewedToday ?? 0') && src.includes('notesToday ?? 0'), "进展区块要读 todayPlan 的新学 / 复习 / 验收数字");
+  assert.ok(src.includes('className: "cl-help", title: helpText'), "进展三格每项要带 ? 说明（helpText）");
+  assert.ok(src.includes('编码固化 · 建卡') && src.includes('间隔提取 · 复习') && src.includes('笔记落账 · 记录'), "? 说明要写清对应学习方法阶段");
+});
+
+test("回归：待复习屏柱图不重叠、导航徽标与阶段计数口径一致", () => {
+  const host = fs.readFileSync(path.join(here, "..", "src", "hosts", "dsh", "index.mjs"), "utf8");
+  assert.ok(!src.includes('className: "cl-bars", style: { height: 56'), "柱图容器不得锁死 56px 内联高度（子项会向上溢出盖住 kicker）");
+  assert.ok(src.includes(".cl-bars { display: flex; align-items: flex-end; gap: 10px; min-height: 108px;"), "柱图容器应为 min-height，允许随内容撑开");
+  assert.ok(src.includes("today: data?.todayPlan?.due?.total ?? 0"), "今天徽标要取 todayPlan.due.total（对象不能直接当数字）");
+  assert.ok(src.includes("review: data?.queue?.due?.total ?? 0"), "待复习徽标要取 queue.due.total（不存在 queue.counts）");
+  assert.ok(src.includes("pages: (data?.pages ?? []).filter((page) => page.draft !== true).length"), "知识库徽标不计纯草稿页，与知识库页计数同口径");
+  assert.ok(host.includes("card.state !== \"new\" && new Date(card.due ?? 0) <= now"), "收中到期的卡要进待复习组（与队列该复习同口径）");
+  assert.ok(host.includes("card.state === \"learning\" && new Date(card.due ?? 0) > now"), "学习中只放未到期的学习中卡");
+});
+
+test("回归：新卡可学 = min(额度, 库存)，各入口不虚报额度", () => {
+  const host = fs.readFileSync(path.join(here, "..", "src", "hosts", "dsh", "index.mjs"), "utf8");
+  assert.ok(src.includes('"新卡可学": "New cards to learn"'), "EN 缺「新卡可学」");
+  assert.ok(src.includes('[t("新卡可学"), data.queue?.newLearnable ?? 0]'), "启动屏统计格要显示可学新卡数");
+  assert.ok(host.includes("newLearnable: queue.new.learnable"), "状态接口要下发 newLearnable");
+  assert.ok(host.includes("const freshQuota = fresh.learnable ?? fresh.quotaLeft ?? value.newQuota ?? 0;"), "cl_today/cl_review_queue 渲染要优先用可学数");
+});
+
+test("回归：页面数据口径（草稿标记按 id、详情/导出按视图、状态修订用 id）", () => {
+  const host = fs.readFileSync(path.join(here, "..", "src", "hosts", "dsh", "index.mjs"), "utf8");
+  assert.ok(host.includes("const draftIds = new Set(drafts.items.map((page) => page.id));"), "待审草稿标记要按 id 匹配");
+  assert.ok(host.includes("hasDraft: draftIds.has(page.id)"), "已发布页的待审标记按 id 判定");
+  assert.ok(host.includes("revisions: pageRevisions(store, page.id, 4)"), "状态接口取修订要传 page.id（不是 slug）");
+  assert.ok(host.includes('hasDraft: Boolean(draftView && entry.store.publishedPages.get(page.id))'), "纯草稿页不应再标 hasDraft，避免已发布/草稿切换残留");
+  assert.ok(host.includes('const page = body?.view === "draft" && draftView ? draftView : (publishedView ?? found);'), "导出要按当前视图选择已发布/草稿对象");
+  assert.ok(src.includes('view: info.view ?? "published"'), "面板导出要带上当前查看视图");
+  assert.ok(src.includes("const publishedPages = allPages.filter((page) => page.draft !== true);"), "今天屏知识页计数只算已发布页（纯草稿另列）");
 });

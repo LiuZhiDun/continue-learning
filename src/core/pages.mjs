@@ -610,6 +610,51 @@ export function pageHealth(store, opts = {}) {
 }
 
 /**
+ * 笔记入知识库：把一条 cl_note 笔记追加到该项目的知识库页草稿《学习笔记》。
+ * 页面不存在则新建草稿；已发布页会生成新草稿修订（发布仍走 cl_page_review 确认）。
+ * @param {import("./store.mjs").Store} store
+ * @param {{text: string, project?: string|null, at?: string}} input
+ */
+export function appendNoteToKnowledge(store, input = {}) {
+  if (store.config.readOnly) fail(ERROR_CODES.READ_ONLY, "当前是只读模式，未写入知识页");
+  const text = assertText(input.text, "text", 4000);
+  const project = input.project ?? null;
+  const all = [...store.draftPages.values(), ...store.publishedPages.values(), ...store.rejectedPages.values()];
+  const existing = all.find((p) => p.title === "学习笔记" && (p.project ?? null) === project) ?? null;
+  const stamp = localIso(input.at ? new Date(input.at) : store.now()).slice(0, 16).replace("T", " ");
+  const block = `## ${stamp}\n\n${text}`;
+  const body = [existing?.body ?? "", block].filter(Boolean).join("\n\n");
+  let saved;
+  try {
+    saved = draftPage(store, {
+      id: existing?.id,
+      title: "学习笔记",
+      slug: existing?.slug ?? "learning-notes",
+      kind: existing?.kind ?? "concept",
+      body,
+      project,
+      tags: existing?.tags ?? ["笔记"],
+      sources: existing?.sources?.length ? existing.sources : [{ kind: "note", ref: "learning_notes.md", title: "学习笔记" }],
+      cardIds: existing?.cardIds,
+    });
+  } catch (error) {
+    if (error?.code === ERROR_CODES.CONFLICT && !existing) {
+      saved = draftPage(store, {
+        title: "学习笔记",
+        kind: "concept",
+        body,
+        project,
+        tags: ["笔记"],
+        sources: [{ kind: "note", ref: "learning_notes.md", title: "学习笔记" }],
+      });
+    } else {
+      throw error;
+    }
+  }
+  return { id: saved.id, slug: saved.slug, title: saved.title, status: saved.status, revision: saved.revision };
+}
+
+/**
  * 增量阅读（M5，写草稿）：把一段摘录追加到页面的最新草稿修订。
  * 页面不存在时新建草稿；只追加、不改已发布版本；发布仍走 cl_page_review。
  * @param {import("./store.mjs").Store} store

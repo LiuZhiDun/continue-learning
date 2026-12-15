@@ -524,14 +524,14 @@ S' = S + (S'f - S)·(I/S) 或 S + (S'r - S)·(I/S)
 | `cl_review_queue` | M0 | 今日到期/候选摘要 | `project?` |
 | `cl_coach_status` | M0 | 盲区/趋势/统计口径 | `windowDays?` |
 | `cl_add_cards` | v1 | 建卡/改卡/删卡（删需确认） | `cards[]` `mode?(create/update/delete)` `project?` `sessionId?` `confirm?` |
-| `cl_note` | M0 | 教练笔记 | `text` `project?` |
+| `cl_note` | M0 | 教练笔记（保存到 `learning_notes.md` 并默认追加到知识库页草稿《学习笔记》） | `text` `project?` |
 | `cl_page_get` | M3 | 读取页面（正文 + 派生 links/backlinks + 关联卡是否变化 + 是否有草稿） | `id?` 或 `slug`+`project` |
 | `cl_page_list` | M3 | 列/搜页面（默认只看已发布，可看草稿） | `query?` `project?` `status?` `kind?` `limit?` `offset?` |
 | `cl_page_upsert` | M3 | 起草或修订页面（只存草稿；中文标题需显式 slug） | `id?` `title` `slug?` `kind?` `body` `project?` `tags?` `cardIds?` `sources?` |
 | `cl_page_review` | M3 | 审阅：发布/驳回/墓碑删除（三者都需确认） | `id` `action(publish/reject/delete)` `confirm` |
 | `cl_page_merge` | M3 | 合并：把 from 正文并入 into 并发布，原页保留 | `fromId` `intoId` `confirm` |
 | `cl_goal` | M6 | 目标三问（学什么/怎么算学完/每周分钟/截止/何时学），写 `config.goals` | `title?` `outcome?` `whenBy?` `weeklyMinutes?` `when?` `scope?` `kind?` `confirm?` |
-| `cl_today` | M6 | 今日计划：到期/新卡额度/建议张数/约几分钟/理由/连续天数/未来 7 天 | `project?` |
+| `cl_today` | M6 | 今日计划：该复习/新卡额度与可学新卡/建议张数/约几分钟/理由/连续天数/未来 7 天 | `project?` |
 | `cl_diagnose` | M6 | 起点诊断：从零/有点基础/直接验证 → 阶段与建议路径，写 `diagnose.json` | `level?` `goals?` `source?` `project?` |
 | `cl_plan` | M6 | 单元/关卡路径写 `plan.json`，`activeNode` 串起每日学习 | `nodes?` `activeNode?` `goal?` `project?` |
 | `cl_stage_review` | M6 | 阶段回顾：近 14 天节奏、两个最卡的点、下一步（写 `lastStageAt`） | `project?` |
@@ -760,7 +760,7 @@ v1 实现前 8 个；M2 加设置/改期/列表/检索/导出/导入/拟合/来�
 | 目标 | `cl_goal` | 三问：学什么、怎么算学完、每周几分钟；写 `config.goals[].when` |
 | 诊断 | `cl_diagnose` | 从零/有点基础/直接验证 → 阶段、场景、目标、建议路径，写 `diagnose.json` |
 | 计划 | `cl_plan` | 单元/关卡路径写 `plan.json`，`activeNode` 串起每日学习 |
-| 今日 | `cl_today` + 路由 `todayPlan` | 到期/新卡/建议张数/约几分钟/一句理由（省电/标准/推进）；今日进展（`createdToday` 今日新收卡 / `reviewedToday` 今日复习 / `notesToday` 今日 `cl_note` 验收落账，按项目统计；面板今天屏与启动屏用独立三格区块展示） |
+| 今日 | `cl_today` + 路由 `todayPlan` | 该复习/新卡可学（`newLearnable` = min(当日额度, 库内新卡)）/建议张数/约几分钟/一句理由（省电/标准/推进）；今日进展（`createdToday` 今日新收卡 / `reviewedToday` 今日复习 / `notesToday` 今日 `cl_note` 笔记落账，按项目统计；面板今天屏与启动屏用独立三格区块展示） |
 | 一轮 | `cl_start_session`（可带 `nodeId`/tags） | 三模式 + 每日上限 + 新卡额度 |
 | 复习 | `cl_next_card` 跳过须显式 `skip` | 四键判分、错因、seed |
 | 收尾 | `cl_finish_session` | 串起什么 + 弱项 + 下次时间 + 今日九步 |
@@ -793,6 +793,8 @@ v1 实现前 8 个；M2 加设置/改期/列表/检索/导出/导入/拟合/来�
 术语：界面与对话统一说「该复习」（= 排期时间已到的卡，含逾期）；「到期」只作内部字段名 `due` 的注释沿用，不再出现在用户可见文案里。
 
 口径：`due.total` 含逾期；`overdue` 是其中已过 `due` 的部分，两者不重复计数。今日页显示「到期 12 · 其中逾期 4」（弱提示，不主动弹）；`cl_coach_status` 与 `cl_review_queue` 同口径。
+
+新卡与阶段口径：`buildQueue` 输出 `new.quotaLeft`（当日剩余额度）、`new.available`（库内可用新卡）、`new.learnable = min(quotaLeft, available)`；用户可见的「还能学 N 张新卡」、面板启动/今天屏、`cl_context_brief` 与 `cl_review_queue` 统一取可学数。待复习阶段分组优先按排期是否已到：`learning` 但 `due <= now` 的卡进「今天该过」，与队列该复习同口径；导航徽标取 `todayPlan.due.total` / `queue.due.total` / 已发布页数。
 
 掌握度（派生）：按卡三档——`不稳`（state=new/learning 或近 5 次均分 < 2.5）、`在长`（review 且 2.5–4）、`已稳`（review 且均分 ≥ 4 且 lapses ≤ 1）。证据链 = 最近 N 次 review 的 `rating`/`source`/`errorType`，随 `cl_coach_status` 返回；不落新表、不进复习界面。
 
@@ -890,6 +892,8 @@ M3 收敛时为"今日 + 复习 + 收尾 + 设置"四屏 + 知识页审阅最小
 - 笔记格式：Markdown + frontmatter + `[[wikilink]]`/`#tag`，可被任意 Markdown 工具读；插件不做双向同步、不把调度写回笔记。
 - 页面投影（2026-12-11，用户确认「自动投影」）：`draftPage`/`reviewPage(publish)`/`mergePages` 成功后把页面写成 `<知识库目录>/10-knowledge/<slug>.md`（`kind=index|moc` → `00-index/`；标签 `problem` → `30-problems/`；`kind=project` 或项目页 → `20-projects/`），文件 = frontmatter（`id/title/slug/kind/project/status/revision/created/updated/tags/source: continue-learning`）+ 正文；文件名即 slug，`[[slug]]` 在 Obsidian 里可直接跳转；投影**每次整体覆盖**，不读回外部编辑（state 仍是真相源）；写入失败只记 `W_SYNC` 警告，不阻断工具。知识库目录可整体用 Obsidian 打开（含 `00-index/10-knowledge/20-projects/30-problems/90-reviews` 分层，见 §? 知识库产物）。
 - 知识页与用户自己的知识文档是两件事：知识页在插件状态目录、由插件管理；工作区里的文档仍归用户/agent，插件不读不写。
+- 页面身份与视图：页面以 `id` 为唯一键，同 id 的草稿与已发布视为同一页的两个视图（`hasDraft`），不同 id 即使 slug 相同也不串页；`cl_page_get({id})` 草稿优先、`cl_page_get({slug})` 已发布优先；知识库列表行、待审标记、修订历史与面板导出都按 id 取页；`cl_page_export` 默认在已发布修订上导出，显式 `view: "draft"` 才导出草稿快照。
+- 笔记默认入知识库：`cl_note` 除写 `learning_notes.md` 外，默认把正文追加到当前项目的知识库页草稿《学习笔记》（稳定 id、按 `## YYYY-MM-DD HH:MM` 分段；只读拒绝；仍走 `cl_page_review` 发布）。
 
 ### 12.1 导出包与导入
 

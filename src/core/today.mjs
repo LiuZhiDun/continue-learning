@@ -79,6 +79,7 @@ export function buildToday(store, opts = {}) {
   const overdue = dueCards.filter((card) => toDate(card.due) < startToday).length;
   const newQuota = Math.max(0, newPerDay - introducedToday(store, now, dayStartHour, project));
   const newAvailable = cards.filter((card) => card.state === "new").length;
+  const newLearnable = Math.min(newQuota, newAvailable);
   const reviewedToday = reviewsOnDay(store, now, dayStartHour).length;
   const todayKey = dayKey(now, dayStartHour);
   const createdToday = cards.filter((card) => {
@@ -94,12 +95,12 @@ export function buildToday(store, opts = {}) {
   const goal = store.config.goals ?? null;
   const weeklyMinutes = Number(goal?.weeklyMinutes ?? 0);
   const budgetMinutes = weeklyMinutes > 0 ? Math.max(5, Math.round(weeklyMinutes / 7)) : 15;
-  const planned = Math.min(dueCards.length + Math.min(newQuota, newAvailable), remainingCap);
+  const planned = Math.min(dueCards.length + newLearnable, remainingCap);
   const minutes = planned === 0 ? 0 : Math.max(3, Math.min(budgetMinutes, planned * 2));
 
   const parts = [];
   if (dueCards.length > 0) parts.push(`该复习 ${dueCards.length} 张`);
-  if (newQuota > 0) parts.push(`新卡 ${newQuota} 张额度`);
+  if (newQuota > 0) parts.push(newLearnable > 0 ? `新卡还能学 ${newLearnable} 张` : "新卡已学完");
   if (remainingCap === 0) parts.push("今日已到上限");
   const reason = parts.length ? parts.join(" · ") : "今天没有该复习的卡，按自己的节奏来";
 
@@ -109,6 +110,7 @@ export function buildToday(store, opts = {}) {
     due: { total: dueCards.length, overdue },
     newQuota,
     newAvailable,
+    newLearnable,
     dailyCap,
     reviewedToday,
     createdToday,

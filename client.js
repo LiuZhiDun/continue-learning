@@ -129,6 +129,9 @@ const EN = {
   "收尾": "Wrap up",
   "收尾时说清「今天串起了什么」，再留一个下次可以接着想的 seed。": "In the wrap-up, say what you connected today and leave a seed to pick up next time.",
   "新卡额度": "New-card allowance",
+  "新卡可学": "New cards to learn",
+  "今天想学点新的也行，新卡可学在下面。": "Feel like something new? New cards to learn are below.",
+  "草稿在「知识库」里等你审": "Drafts are waiting for your review in Notes",
   "是（任何工具都不写盘）": "Yes (no tool writes to disk)",
   "最近 30 天有 {0} 次没答稳": "{0} shaky recalls in the last 30 days",
   "最近 30 天没有明显卡点": "No clear sticking points in the last 30 days",
@@ -296,12 +299,15 @@ const EN = {
   "今天学不动，把卡推后不惩罚": "Can't study today? Pushing cards back carries no penalty",
   "今天已经过了 · {0}": "Reviewed today · {0}",
   "今天已过": "Reviewed today",
-  "今日进展：新收 {0} 张卡 · 验收落账 {1} 条": "Today's progress: {0} new cards · {1} acceptance notes",
+  "今日进展：新收 {0} 张卡 · 笔记落账 {1} 条": "Today's progress: {0} new cards · {1} notes logged",
   "今日进展": "Today's progress",
   "新学 {0} · 复习 {1} · 验收 {2}": "Learned {0} · Reviewed {1} · Notes {2}",
   "新学卡": "New cards",
   "今天已复习": "Reviewed today",
-  "验收落账": "Acceptance notes",
+  "笔记落账": "Notes logged",
+  "编码固化 · 建卡：今天新收进卡库的卡片张数（含从验收要点整理出的卡）。": "Encoding · cards: cards newly added to the library today (including cards built from acceptance points).",
+  "间隔提取 · 复习：今天完成判分并记入复习的次数，不含只看不评。": "Spaced retrieval · review: reviews graded and recorded today, excluding ungraded browsing.",
+  "笔记落账 · 记录：今天用 cl_note 记下的笔记条数（含模块验收、阅读与调研记录），不进入复习排期；笔记会默认追加到知识库页草稿《学习笔记》。": "Notes log · notes: notes recorded with cl_note today (module acceptance, reading, research), not scheduled for review; notes are appended to the knowledge page draft \"学习笔记\" by default.",
   "今天想学点新的也行，新卡额度在下面。": "Feel like something new? New-card allowance is below.",
   "今天该过": "Due today",
   "今天轻一点，只出 3 张": "Lighter today — just 3 cards",
@@ -1121,7 +1127,7 @@ window.__ModuleLoader__.load({
       .cl-wb-wide .cl-header { flex-wrap: wrap; }
       @media (max-width: 940px) { .cl-kanban { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
       @media (max-width: 760px) { .cl-page-split { grid-template-columns: minmax(0, 1fr); } }
-      .cl-bars { display: flex; align-items: flex-end; gap: 10px; height: 108px; margin: 6px 0 2px; }
+      .cl-bars { display: flex; align-items: flex-end; gap: 10px; min-height: 108px; margin: 6px 0 2px; }
       .cl-bars > div { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 5px; min-width: 0; }
       .cl-bars i {
         width: 100%; max-width: 26px; border-radius: 4px 4px 2px 2px;
@@ -1489,27 +1495,32 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
       const reviewed = plan?.reviewedToday ?? 0;
       const notes = plan?.notesToday ?? 0;
       if (newCards === 0 && reviewed === 0 && notes === 0) return null;
-      const cell = (value, label) => h("div", { className: value > 0 ? "is-on" : "" }, h("b", null, String(value)), h("span", null, label));
+      const cell = (value, label, helpText) => h("div", { className: value > 0 ? "is-on" : "" },
+        h("b", null, String(value)),
+        h("span", null, label, h("span", { className: "cl-help", title: helpText, "aria-label": helpText }, "?")));
       return h("div", { className: "cl-progress" },
         h("div", { className: "cl-kicker" },
           h("span", null, t("今日进展")),
           h("span", null, t("新学 {0} · 复习 {1} · 验收 {2}", [newCards, reviewed, notes]))),
         h("div", { className: "cl-progress-grid" },
-          cell(newCards, t("新学卡")),
-          cell(reviewed, t("今天已复习")),
-          cell(notes, t("验收落账"))));
+          cell(newCards, t("新学卡"), t("编码固化 · 建卡：今天新收进卡库的卡片张数（含从验收要点整理出的卡）。")),
+          cell(reviewed, t("今天已复习"), t("间隔提取 · 复习：今天完成判分并记入复习的次数，不含只看不评。")),
+          cell(notes, t("笔记落账"), t("笔记落账 · 记录：今天用 cl_note 记下的笔记条数（含模块验收、阅读与调研记录），不进入复习排期；笔记会默认追加到知识库页草稿《学习笔记》。"))));
     }
 
     function ScreenToday({ data, onCopy, onFill, onChat, go }) {
       const due = data.queue?.due ?? { total: 0, overdue: 0 };
       const goal = data.goal;
       const plan = data.todayPlan;
+      const allPages = data.pages ?? [];
+      const publishedPages = allPages.filter((page) => page.draft !== true);
+      const draftCount = data.drafts ?? allPages.filter((page) => page.draft === true).length;
       const cards = data.queue?.cards ?? [];
       const done = data.today?.cards ?? [];
       const dateText = new Date().toLocaleDateString(loc(), { year: "numeric", month: "long", day: "numeric", weekday: "short" });
       const dueText = due.total > 0
         ? (due.overdue > 0 ? t("{0} 张逾期，不催，回来就好。", [due.overdue]) : t("三五张就够，按自己的节奏来。"))
-        : t("今天想学点新的也行，新卡额度在下面。");
+        : t("今天想学点新的也行，新卡可学在下面。");
       const row = (item, index, extra) => h("div", { className: "cl-rowflat", key: item.cardId ?? index },
         h("span", { className: "cl-mono" }, String(index + 1).padStart(2, "0")),
         h("div", { className: "cl-what" }, item.front),
@@ -1557,7 +1568,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
                   item.criteriaTotal > 0 ? h("span", { className: "cl-faint", style: { fontSize: 10.5 } }, t("判据 {0}/{1}", [Array.isArray(item.criteriaHit) ? item.criteriaHit.length : 0, item.criteriaTotal])) : null,
                   h(Chip, { tone: (item.rating ?? 0) <= 2 ? "muted" : "good" }, t(RATING_TEXT_4[item.rating ?? 3] ?? "已过")))))))
           : null,
-        goal || (data.pages ?? []).length
+        goal || publishedPages.length || draftCount
           ? h("div", { className: "cl-sect" },
               goal
                 ? h("div", { style: { paddingTop: 2 } },
@@ -1567,12 +1578,14 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
                       h("button", { className: "cl-link", onClick: () => go("start") }, t("调整"))),
                     h("div", { className: "cl-faint", style: { fontSize: 11.5, marginTop: 3 } }, t("近 7 天过了 {0} 张 · 该复习 {1} 张", [goal.doneThisWeek ?? 0, goal.dueInScope ?? 0])))
                 : null,
-              (data.pages ?? []).length > 0
+              publishedPages.length > 0 || draftCount > 0
                 ? h("div", { style: { marginTop: 10 } },
-                    h("div", { className: "cl-kicker" }, h("span", null, t("知识页")), h("span", null, t("{0} 页", [(data.pages ?? []).length]))),
-                    h("div", null, (data.pages ?? []).slice(0, 4).map((page) => h("div", { className: "cl-rowflat", key: page.slug },
-                      h("span", { className: "cl-mono" }, "·"),
-                      h("div", { className: "cl-what" }, page.title)))))
+                    h("div", { className: "cl-kicker" }, h("span", null, t("知识页")), h("span", null, t("{0} 页", [publishedPages.length]) + (draftCount ? t(" · {0} 草稿", [draftCount]) : ""))),
+                    publishedPages.length > 0
+                      ? h("div", null, publishedPages.slice(0, 4).map((page) => h("div", { className: "cl-rowflat", key: page.slug },
+                          h("span", { className: "cl-mono" }, "·"),
+                          h("div", { className: "cl-what" }, page.title))))
+                      : h("div", { className: "cl-faint", style: { fontSize: 11.5 } }, t("草稿在「知识库」里等你审")))
                 : null)
           : null);
     }
@@ -1635,7 +1648,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
           ],
           stats: [
             [t("该复习"), data.queue?.due?.total ?? 0],
-            [t("新卡额度"), data.queue?.newQuotaLeft ?? 0],
+            [t("新卡可学"), data.queue?.newLearnable ?? 0],
             [t("连续"), t("{0} 天", [data.todayPlan?.streak?.current ?? 0])],
             [t("本周复习"), data.goal?.doneWeekReviews ?? 0],
           ],
@@ -1831,7 +1844,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
             const label = (day, index) => index === 0 ? t("今天") : index === 1 ? t("明天") : (day.date ?? "").slice(5);
             return h("div", { className: "cl-sect" },
               h("div", { className: "cl-kicker" }, h("span", null, t("未来 7 天")), h("span", null, t("按排期"))),
-              h("div", { className: "cl-bars", style: { height: 56, marginTop: 8 } },
+              h("div", { className: "cl-bars", style: { marginTop: 8 } },
                 list.map((day, index) => h("div", { key: day.date },
                   h("i", { style: { height: Math.max(3, Math.round((day.count / max) * 40)) } }),
                   h("span", { className: "cl-faint", style: { fontSize: 9.5 } }, label(day, index)),
@@ -2387,6 +2400,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
             cwd: session.cwd,
             sessionId: session.sessionId,
             id: info.page.id,
+            view: info.view ?? "published",
           });
           // 直接写到知识库目录，不触发浏览器下载、不弹文件资源管理器（用户要求 2026-12-13）。
           const target = value.path ?? value.filename;
@@ -3236,9 +3250,9 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
       }, [data?.ui?.theme, data?.ui?.veil, data?.ui?.background]);
       const labels = { ...Object.fromEntries(WB_NAV.map(([key, label]) => [key, label])), look: t("全局设置") };
       const navBadges = {
-        today: data?.todayPlan?.due ?? 0,
-        review: data?.queue?.counts?.review ?? 0,
-        pages: data?.pages?.length ?? 0,
+        today: data?.todayPlan?.due?.total ?? 0,
+        review: data?.queue?.due?.total ?? 0,
+        pages: (data?.pages ?? []).filter((page) => page.draft !== true).length,
         ideas: (data?.ideas ?? []).filter((row) => (row.status ?? "open") === "open").length,
       };
       const subs = {

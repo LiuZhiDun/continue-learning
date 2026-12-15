@@ -19,7 +19,8 @@ export function buildContextBrief(store, { project = null, now = new Date() } = 
   const lastCard = last ? store.getCard(last.cardId) : null;
 
   const parts = [];
-  parts.push(`今天：该复习 ${today.due?.total ?? 0} 张 · 新卡 ${today.newQuota ?? 0} 张额度 · 建议 ${today.planned ?? 0} 张 · 约 ${today.minutes ?? 0} 分钟`);
+  const newLearnable = Math.min(today.newQuota ?? 0, today.newAvailable ?? 0);
+  parts.push(`今天：该复习 ${today.due?.total ?? 0} 张 · 新卡可学 ${newLearnable} 张 · 建议 ${today.planned ?? 0} 张 · 约 ${today.minutes ?? 0} 分钟`);
   if (scopedGoal?.daysLeft !== null && scopedGoal?.daysLeft !== undefined) parts.push(`目标「${scopedGoal.title}」剩 ${scopedGoal.daysLeft} 天`);
   if (stage.next) parts.push(`下一步：${stage.next}`);
   if (lastCard) parts.push(`上次：${String(lastCard.front ?? "").slice(0, 24)}${last.answerSummary ? `（${String(last.answerSummary).slice(0, 20)}）` : ""}`);

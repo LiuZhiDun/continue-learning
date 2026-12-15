@@ -36,3 +36,11 @@ test("只读模式下仍可投递提醒（提醒不写学习状态，属于可�
   assert.equal(result.ok, true);
   assert.equal(result.due, 1);
 });
+
+test("空库但还有新卡额度时不打扰（可学=0）", async () => {
+  const { store } = await tempStore();
+  setConfigValue(store, { key: "newPerDay", value: 5 });
+  const result = reminderCheck(store, { now: NOW });
+  assert.equal(result.ok, false);
+  assert.equal(result.reason, "empty");
+});

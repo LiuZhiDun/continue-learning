@@ -331,7 +331,7 @@ export function weeklySummary(store, opts = {}) {
  * 只由配置 + 队列派生；投递记录写 reminders.jsonl（不重写历史）。
  * @param {import("./store.mjs").Store} store
  * @param {{now?: Date, project?: string|null}} [opts]
- * @returns {{ok: boolean, reason?: "silent"|"already"|"empty", day?: string, due?: number, overdue?: number, newQuotaLeft?: number, goal?: object|null}}
+ * @returns {{ok: boolean, reason?: "silent"|"already"|"empty", day?: string, due?: number, overdue?: number, newQuotaLeft?: number, newAvailable?: number, newLearnable?: number, goal?: object|null}}
  */
 export function reminderCheck(store, opts = {}) {
   const now = opts.now ?? new Date();
@@ -350,8 +350,10 @@ export function reminderCheck(store, opts = {}) {
       .map((log) => log.cardId),
   ).size;
   const newQuotaLeft = Math.max(0, (config.newPerDay ?? 5) - introducedToday);
-  if (dueCards.length === 0 && newQuotaLeft === 0) return { ok: false, reason: "empty" };
-  const reminder = { day, at: localIso(now), project: project ?? null, due: dueCards.length, overdue, newQuotaLeft };
+  const newAvailable = cards.filter((card) => card.state === "new").length;
+  const newLearnable = Math.min(newQuotaLeft, newAvailable);
+  if (dueCards.length === 0 && newLearnable === 0) return { ok: false, reason: "empty" };
+  const reminder = { day, at: localIso(now), project: project ?? null, due: dueCards.length, overdue, newQuotaLeft, newAvailable, newLearnable };
   store.appendReminder(reminder);
   return { ok: true, ...reminder, goal: goalStatus(store, { now }) };
 }

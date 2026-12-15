@@ -32,3 +32,12 @@ test("目标与下次动作会进快照", async () => {
   assert.match(brief.text, /实测目标/);
   assert.match(brief.text, /剩/);
 });
+
+test("快照里的新卡数量按可学数报（min 额度与库存），不虚报额度", async () => {
+  const { store } = await tempStore();
+  const emptyBrief = buildContextBrief(store, { project: "p1", now: NOW });
+  assert.match(emptyBrief.text, /新卡可学 0 张/);
+  store.appendCardEvent(cardFixture({ id: "n1", project: "p1", state: "new", due: NOW.toISOString() }), "card_created");
+  const oneBrief = buildContextBrief(store, { project: "p1", now: NOW });
+  assert.match(oneBrief.text, /新卡可学 1 张/);
+});

@@ -27,7 +27,7 @@ import { Sessions } from "../../core/sessions.mjs";
 import { coachStatus, errorView, goalStatus, reminderCheck } from "../../core/status.mjs";
 import { scaffoldLearningDir } from "../../core/knowledge-layout.mjs";
 import { graphMindmap as pageGraphMindmap, graphMermaidBy, TEMPLATES as pageTemplates } from "../../core/pages.mjs";
-import { addReading, backlinks as pageBacklinks, cardsChangedSince, draftPage, exportPages, findPageByContent, getPage, listPages, mergeCandidates, mergePages, pageExportPath, pageHealth, pageRevisions, resolveLinks, reviewPage, slugify, syncPageFile } from "../../core/pages.mjs";
+import { addReading, appendNoteToKnowledge, backlinks as pageBacklinks, cardsChangedSince, draftPage, exportPages, findPageByContent, getPage, listPages, mergeCandidates, mergePages, pageExportPath, pageHealth, pageRevisions, resolveLinks, reviewPage, slugify, syncPageFile } from "../../core/pages.mjs";
 import { parseObsidianFlashcards } from "../../core/obsidian.mjs";
 import { buildContextBrief } from "../../core/context-brief.mjs";
 import { searchDocs, collectDocuments } from "../../core/retrieval.mjs";
@@ -76,7 +76,7 @@ const PROMPT_TEXT = `学习协议（continue-learning）：
 - 检索与快照：开场可用 cl_context_brief 拿 ≤300 字今日快照（该复习 / 目标 / 上次 / 常卡），不必反复读状态；用户问「之前学的 / 哪张卡的原话 / 找一下旧知识」用 cl_recall（本地 BM25 + 向量混合检索，返回卡片 id 与页面 slug，不联网），拿到候选后按覆盖度挑 3–5 条。
 - 学完一节 / 口头验收后立刻沉淀：判分结束就主动给出「收成 N 张卡」的题面 + 判据（来源标好）并问一句要不要建；不要等用户问「最近有哪些卡」才补。
 - 列卡前先回看刚验收的要点：用户问「看看有哪些卡 / 今天学什么」前，若对话里刚口头过完但未入库，先提示「刚聊的 X 条还没进卡库，要不要先收进去」，再列现有卡。
-- 进度落账：过完课程模块后顺手用 cl_note 记一句（如「module1 已验收，3 题待建卡」），避免下次只看到旧卡。
+- 进度落账：过完课程模块后顺手用 cl_note 记一句（如「module1 已验收，3 题待建卡」），避免下次只看到旧卡；笔记会默认追加到知识库页草稿《学习笔记》。
 - 建卡：用户确认后才调 cl_add_cards；web/skill/preset 来源必须带 criteria（缺了会被拒），并尽量带 evidence {url, quote, fetchedAt}；一卡一题、必须带 source（无来源 kind=self）；一次 ≤10 张；建完邀请复习。工具返回 warnings 时（缺 criteria / 自评来源）要在对话里如实转述一句，不要吞掉。直接 cl_add_cards 建的卡不绑定学习路径单元、不推进单元进度；已有学习路径时在单元内学习请用 cl_start_session({nodeId}) 限定出卡范围。
 - 话术：不出现「考试 / 得分 / 正确率 / 及格 / 排名」；说「过一遍 / 聊一轮 / 回顾」；口径统一说「该复习」，不用其他旧词替代；断档不施压，用户回来第一句是「回来就好」。
 - 目标：config.goals 存在时队列会返回 goal 进度；可展示倒计时，但目标不改变该复习的口径。
@@ -201,10 +201,10 @@ function renderQueue(args, value) {
   const goal = value.goal?.title
     ? `\n目标：**${value.goal.title}**${value.goal.daysLeft != null ? ` · 还剩 ${value.goal.daysLeft} 天` : " · 未设截止"}${value.goal.doneThisWeek != null ? ` · 本周 ${value.goal.doneThisWeek} 张` : ""}`
     : "";
-  const freshQuota = fresh.quotaLeft ?? value.newQuota ?? 0;
+  const freshQuota = fresh.learnable ?? fresh.quotaLeft ?? value.newQuota ?? 0;
   const streak = value.streak?.days ? `\n连续 ${value.streak.days} 天` : "";
   const progress = value.createdToday !== undefined || value.notesToday !== undefined
-    ? `\n今日进展：新收 **${value.createdToday ?? 0}** 张卡 · 验收落账 **${value.notesToday ?? 0}** 条`
+    ? `\n今日进展：新收 **${value.createdToday ?? 0}** 张卡 · 笔记落账 **${value.notesToday ?? 0}** 条`
     : "";
   const unfinished = Array.isArray(value.unfinishedSessions) ? value.unfinishedSessions.filter((item) => item && item.sessionId) : [];
   const pending = unfinished.length
@@ -246,7 +246,8 @@ function renderReminder(_args, value) {
   }
   const parts = [];
   parts.push(`今天有 ${value.due} 张该复习${value.overdue > 0 ? `（其中 ${value.overdue} 张逾期）` : ""}。`);
-  if (value.newQuotaLeft > 0) parts.push(`新卡还能学 ${value.newQuotaLeft} 张。`);
+  const newLearnable = value.newLearnable ?? value.newQuotaLeft ?? 0;
+  if (newLearnable > 0) parts.push(`新卡还能学 ${newLearnable} 张。`);
   if (value.goal) {
     parts.push(value.goal.daysLeft != null ? `目标「${value.goal.title}」还剩 ${value.goal.daysLeft} 天。` : `目标「${value.goal.title}」未设截止。`);
   }
@@ -1024,7 +1025,7 @@ function registerTools(sctx, service) {
     register({
       name: "cl_today",
       description:
-        "今日安排：该复习的卡/新卡额度/每日预算/一句理由/预计分钟/连续天数/未来 7 天负载/目标倒计时/今日进展（新收卡 createdToday、验收落账 notesToday）/未完成轮次（unfinishedSessions，断点恢复用）。会话开场先调用；用户问「今天学什么」也调用。",
+        "今日安排：该复习的卡/新卡额度/每日预算/一句理由/预计分钟/连续天数/未来 7 天负载/目标倒计时/今日进展（新收卡 createdToday、笔记落账 notesToday）/未完成轮次（unfinishedSessions，断点恢复用）。会话开场先调用；用户问「今天学什么」也调用。",
       parameters: {
         project: { type: "string", description: "项目名；省略时按会话/工作区解析。" },
       },
@@ -1337,7 +1338,7 @@ function registerTools(sctx, service) {
 
     register({
       name: "cl_note",
-      description: "给教练/未来的自己留一句笔记（写入 learning_notes.md，不参与调度）。",
+      description: "给教练/未来的自己留一句笔记（写入 learning_notes.md，不参与调度；同时默认追加到知识库页草稿《学习笔记》，发布仍走 cl_page_review）。",
       parameters: {
         text: { type: "string", description: "笔记内容，≤2000 字" },
         project: { type: "string", description: "项目名（可选，仅用于记录）" },
@@ -1353,7 +1354,8 @@ function registerTools(sctx, service) {
           const project = resolveProjectFor(store, exec, args.project);
           const note = project ? `[project:${project}] ${value}` : value;
           const path = store.appendNote(note);
-          return { ok: true, path };
+          const page = appendNoteToKnowledge(store, { text: value, project });
+          return { ok: true, path, page };
         } catch (error) {
           throw toolError(error);
         }
@@ -2361,10 +2363,10 @@ function registerUiRoute(sctx, service) {
       const queue = buildQueue(store, { now, project, limit: 20 });
       const pages = listPages(store, { project, status: "published", limit: 20 });
       const drafts = listPages(store, { project, status: "draft", limit: 20 });
-      const draftSlugs = new Set(drafts.items.map((page) => page.slug));
+      const draftIds = new Set(drafts.items.map((page) => page.id));
       const pageRows = [
-        ...pages.items.map((page) => ({ ...page, hasDraft: draftSlugs.has(page.slug) })),
-        ...drafts.items.filter((page) => !pages.items.some((row) => row.slug === page.slug)).map((page) => ({ ...page, draft: true })),
+        ...pages.items.map((page) => ({ ...page, hasDraft: draftIds.has(page.id) })),
+        ...drafts.items.filter((page) => !pages.items.some((row) => row.id === page.id)).map((page) => ({ ...page, draft: true })),
       ];
       const errors = errorView(store, { now, project: project === "default" ? null : project, limit: 8 });
       const weekly = weeklySummary(store, { now, project: project === "default" ? null : project });
@@ -2426,6 +2428,8 @@ function registerUiRoute(sctx, service) {
           queue: {
             due: queue.due,
             newQuotaLeft: queue.new.quotaLeft,
+            newAvailable: queue.new.available,
+            newLearnable: queue.new.learnable,
             capped: queue.capped,
             cards: queue.items.slice(0, 50).map((card) => ({
               cardId: card.id,
@@ -2448,9 +2452,12 @@ function registerUiRoute(sctx, service) {
               sourceTitle: card.source?.title ?? null,
             });
             const fresh = scoped.filter((card) => card.state === "new");
-            const learning = scoped.filter((card) => card.state === "learning");
+            // 分类按排期是否已到优先：已到排期的卡（含学习中逾期）一律进待复习，和队列该复习同口径。
+            const learning = scoped
+              .filter((card) => card.state === "learning" && new Date(card.due ?? 0) > now)
+              .sort((a, b) => new Date(a.due ?? 0) - new Date(b.due ?? 0));
             const dueList = scoped
-              .filter((card) => card.state !== "new" && card.state !== "learning" && new Date(card.due ?? 0) <= now)
+              .filter((card) => card.state !== "new" && new Date(card.due ?? 0) <= now)
               .sort((a, b) => new Date(a.due ?? 0) - new Date(b.due ?? 0));
             const scheduled = scoped
               .filter((card) => card.state !== "new" && card.state !== "learning" && new Date(card.due ?? 0) > now)
@@ -2506,7 +2513,7 @@ function registerUiRoute(sctx, service) {
             draft: page.draft === true,
             hasDraft: page.hasDraft === true,
             updatedAt: page.updatedAt,
-            revisions: pageRevisions(store, page.slug, 4).map((entry) => ({ revision: entry.revision, at: entry.at, title: entry.title })),
+            revisions: pageRevisions(store, page.id, 4).map((entry) => ({ revision: entry.revision, at: entry.at, title: entry.title })),
           })),
           drafts: drafts.total,
           health: (() => {
@@ -2719,7 +2726,7 @@ function registerUiRoute(sctx, service) {
             tags: Array.isArray(shown.tags) ? shown.tags : [],
             updatedAt: shown.updatedAt ?? null,
             backlinks: pageBacklinks(entry.store, page).map((entry2) => ({ slug: entry2.slug ?? null, title: entry2.title ?? entry2.slug, project: entry2.project ?? null })),
-            hasDraft: Boolean(draftView),
+            hasDraft: Boolean(draftView && entry.store.publishedPages.get(page.id)),
             draftRevision: draftView?.revision ?? null,
             publishedRevision: page.status === "published" ? page.revision ?? null : null,
           },
@@ -2746,8 +2753,12 @@ function registerUiRoute(sctx, service) {
       if (!id) return json({ ok: false, error: { code: ERROR_CODES.VALIDATE, message: "缺少页面 id，无法导出" } });
       const entry = await resolveBodyEntry(body, true);
       if (!entry) return json({ ok: false, error: { code: ERROR_CODES.VALIDATE, message: MISSING_WORKSPACE_HINT } });
-      const page = getPage(entry.store, { id });
-      if (!page) return json({ ok: false, error: { code: ERROR_CODES.NOT_FOUND, message: "页面不存在，无法导出" } });
+      const found = getPage(entry.store, { id });
+      if (!found) return json({ ok: false, error: { code: ERROR_CODES.NOT_FOUND, message: "页面不存在，无法导出" } });
+      const publishedView = entry.store.publishedPages.get(found.id) ?? null;
+      const draftView = entry.store.draftPages.get(found.id) ?? null;
+      // 面板导出按当前视图落文件：默认已发布；view=draft 且确有草稿时导出草稿投影（仅草稿页始终导出草稿）。
+      const page = body?.view === "draft" && draftView ? draftView : (publishedView ?? found);
       // 面板导出与全文导出统一：都写设置里的知识库目录，按桶落文件（OKF 结构），不再另开 pages/ 目录。
       const file = syncPageFile(entry.store, page, { force: true });
       if (!file) {

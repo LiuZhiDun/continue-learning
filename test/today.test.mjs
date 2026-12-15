@@ -58,7 +58,7 @@ test("buildToday：预算与目标倒计时", async () => {
   assert.ok(Array.isArray(today.forecast) && today.forecast.length === 7);
 });
 
-test("buildToday：今日进展计入新收卡（createdToday）与验收落账（notesToday）", async () => {
+test("buildToday：今日进展计入新收卡（createdToday）与笔记落账（notesToday）", async () => {
   const { store } = await tempStore();
   const now = new Date("2026-12-15T13:30:00+08:00");
   store.now = () => now;
@@ -82,4 +82,27 @@ test("buildToday：今日进展计入新收卡（createdToday）与验收落账�
   assert.equal(notes.length, 2);
   assert.equal(notes[0].project, "p");
   assert.match(notes[0].text, /已验收/);
+});
+
+test("buildToday：可学新卡 = min(额度, 库存)，空库不虚报", async () => {
+  const { store } = await tempStore();
+  const now = new Date("2026-12-10T10:00:00");
+  const empty = buildToday(store, { now, project: "p" });
+  assert.equal(empty.newQuota, 5);
+  assert.equal(empty.newAvailable, 0);
+  assert.equal(empty.newLearnable, 0);
+  assert.equal(empty.planned, 0);
+  assert.doesNotMatch(empty.reason, /新卡还能学/);
+  await addCards(store, {
+    project: "p",
+    cards: [
+      { front: "可学一", source: { kind: "self" } },
+      { front: "可学二", source: { kind: "self" } },
+    ],
+  });
+  const today = buildToday(store, { now, project: "p" });
+  assert.equal(today.newAvailable, 2);
+  assert.equal(today.newLearnable, 2);
+  assert.equal(today.planned, 2);
+  assert.match(today.reason, /新卡还能学 2 张/);
 });

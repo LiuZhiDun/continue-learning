@@ -264,8 +264,8 @@ test("今天已复习同时兼容 buildToday.reviewedToday 与 reviewStatus.toda
     "cl_today / cl_review_queue 的「今天已复习」必须两个字段都能读",
   );
   assert.ok(
-    source.includes("今日进展：新收") && source.includes("验收落账"),
-    "cl_today 的今日进展要把建卡与验收落账一起露出",
+    source.includes("今日进展：新收") && source.includes("笔记落账"),
+    "cl_today 的今日进展要把建卡与笔记落账一起露出",
   );
 });
 

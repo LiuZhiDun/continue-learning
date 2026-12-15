@@ -88,6 +88,8 @@ export function buildQueue(store, opts) {
   const remainingCap = Math.max(0, dailyCap - todayCount);
   // 新卡额度按项目算：别的项目今天已引入的新卡不能吃掉本项目的额度（与 cl_today 同口径，BUG-77）。
   const newQuota = Math.max(0, newPerDay - introducedToday(store, now, dayStartHour, opts.project));
+  const newAvailable = newAll.length;
+  const newLearnable = Math.min(newQuota, newAvailable);
 
   let due = dueAll;
   let fresh = newAll.slice(0, newQuota);
@@ -105,7 +107,7 @@ export function buildQueue(store, opts) {
   return {
     items: picked,
     due: { total: dueAll.length, overdue },
-    new: { quotaLeft: newQuota },
+    new: { quotaLeft: newQuota, available: newAvailable, learnable: newLearnable },
     capped: remainingCap === 0,
     mode,
     limit,
@@ -141,9 +143,12 @@ export function reviewStatus(store, opts = {}) {
     ? store.reviews[store.reviews.length - 1].reviewedAt
     : null;
 
+  const newQuotaLeft = Math.max(0, (store.config.newPerDay ?? 5) - introducedToday(store, now, dayStartHour, project));
+  const newAvailable = cards.filter((card) => card.state === "new").length;
+
   return {
     due: { total: dueCards.length, overdue: overdue.length, byProject },
-    new: { quotaLeft: Math.max(0, (store.config.newPerDay ?? 5) - introducedToday(store, now, dayStartHour, project)) },
+    new: { quotaLeft: newQuotaLeft, available: newAvailable, learnable: Math.min(newQuotaLeft, newAvailable) },
     candidates: store.candidates.length,
     nextDueAt: nextDueAt ? localIso(new Date(nextDueAt)) : null,
     lastReviewedAt: lastReview,

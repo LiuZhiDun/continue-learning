@@ -97,3 +97,21 @@ test("新卡额度按项目计：别的项目不让本项目的额度归零（BU
   assert.equal(introducedToday(store, now, store.config.dayStartHour ?? 4, "p1"), 0);
   assert.equal(introducedToday(store, now, store.config.dayStartHour ?? 4, "p2"), 5);
 });
+
+test("新卡可学 = min(额度, 库存)：额度没用完但库空时不虚报", async () => {
+  const { store } = await tempStore();
+  const empty = buildQueue(store, { now: NOW, project: "p1", mode: "standard" });
+  assert.equal(empty.new.quotaLeft, 5, "额度仍是配置口径");
+  assert.equal(empty.new.available, 0, "库里没有新卡");
+  assert.equal(empty.new.learnable, 0, "可学新卡不能虚报成额度");
+  assert.deepEqual(empty.items, []);
+  store.appendCardEvent(cardFixture({ id: "n1", project: "p1", state: "new", createdAt: NOW.toISOString() }), "card_created");
+  store.appendCardEvent(cardFixture({ id: "n2", project: "p1", state: "new", createdAt: NOW.toISOString() }), "card_created");
+  const q = buildQueue(store, { now: NOW, project: "p1", mode: "standard" });
+  assert.equal(q.new.available, 2);
+  assert.equal(q.new.learnable, 2);
+  const st = reviewStatus(store, { now: NOW, project: "p1" });
+  assert.equal(st.new.quotaLeft, 5);
+  assert.equal(st.new.available, 2);
+  assert.equal(st.new.learnable, 2);
+});
