@@ -17,6 +17,7 @@ import { exportState, importState } from "../../core/transfer.mjs";
 import { fitStabilityScale } from "../../core/optimize.mjs";
 import { buildQueue, reviewsOnDay, reviewStatus } from "../../core/queue.mjs";
 import { buildToday } from "../../core/today.mjs";
+import { queueSummary } from "../../core/tool-view.mjs";
 import { buildStageReview, stageSentence } from "../../core/stage.mjs";
 import { loopProgress, loopSentence } from "../../core/sop.mjs";
 import { patchConfig } from "../../core/config.mjs";
@@ -198,15 +199,15 @@ function renderCodeMap(args, value) {
 }
 
 function renderQueue(args, value) {
-  const due = value.due ?? {};
-  const fresh = value.new ?? {};
-  const goal = value.goal?.title
-    ? `\n目标：**${value.goal.title}**${value.goal.daysLeft != null ? ` · 还剩 ${value.goal.daysLeft} 天` : " · 未设截止"}${value.goal.doneThisWeek != null ? ` · 本周 ${value.goal.doneThisWeek} 张` : ""}`
+  const summary = queueSummary(value);
+  const due = summary.due;
+  const goal = summary.goal?.title
+    ? `\n目标：**${summary.goal.title}**${summary.goal.daysLeft != null ? ` · 还剩 ${summary.goal.daysLeft} 天` : " · 未设截止"}${summary.goal.doneThisWeek != null ? ` · 本周 ${summary.goal.doneThisWeek} 张` : ""}`
     : "";
-  const freshQuota = fresh.learnable ?? fresh.quotaLeft ?? value.newQuota ?? 0;
-  const streak = value.streak?.days ? `\n连续 ${value.streak.days} 天` : "";
-  const progress = value.createdToday !== undefined || value.notesToday !== undefined
-    ? `\n今日进展：新收 **${value.createdToday ?? 0}** 张卡 · 笔记落账 **${value.notesToday ?? 0}** 条`
+  const freshQuota = summary.freshQuota;
+  const streak = summary.streakDays ? `\n连续 ${summary.streakDays} 天` : "";
+  const progress = summary.progress
+    ? `\n今日进展：新收 **${summary.progress.createdToday}** 张卡 · 笔记落账 **${summary.progress.notesToday}** 条`
     : "";
   const unfinished = Array.isArray(value.unfinishedSessions) ? value.unfinishedSessions.filter((item) => item && item.sessionId) : [];
   const pending = unfinished.length
@@ -225,7 +226,7 @@ function renderQueue(args, value) {
           .join("\n")}\n），选项须贴合当前主题并允许自填。${value.ask.instruction ? `\n${value.ask.instruction}` : ""}`
       : "";
   return text(
-    `## 今天\n该复习 **${due.total ?? 0}** 张${due.overdue ? `（其中逾 ${due.overdue}）` : ""} · 还可学 **${freshQuota}** 张新卡\n今天已复习 ${value.todayDone ?? value.reviewedToday ?? 0} 张${streak}${goal}${progress}${pending}${ask}`,
+    `## 今天\n该复习 **${due.total ?? 0}** 张${due.overdue ? `（其中逾 ${due.overdue}）` : ""} · 还可学 **${freshQuota}** 张新卡\n今天已复习 ${summary.reviewedToday} 张${streak}${goal}${progress}${pending}${ask}`,
   );
 }
 

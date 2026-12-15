@@ -260,7 +260,7 @@ test("关闭工作区后面板回到默认布局（BUG-34）", () => {
 
 test("今天已复习同时兼容 buildToday.reviewedToday 与 reviewStatus.todayDone（BUG-76）", () => {
   assert.ok(
-    source.includes("今天已复习 ${value.todayDone ?? value.reviewedToday ?? 0} 张"),
+    source.includes("今天已复习 ${summary.reviewedToday} 张"),
     "cl_today / cl_review_queue 的「今天已复习」必须两个字段都能读",
   );
   assert.ok(

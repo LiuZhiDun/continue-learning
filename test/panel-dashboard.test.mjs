@@ -385,7 +385,9 @@ test("回归：新卡可学 = min(额度, 库存)，各入口不虚报额度", (
   assert.ok(src.includes('"新卡可学": "New cards to learn"'), "EN 缺「新卡可学」");
   assert.ok(src.includes('[t("新卡可学"), data.queue?.newLearnable ?? 0]'), "启动屏统计格要显示可学新卡数");
   assert.ok(host.includes("newLearnable: queue.new.learnable"), "状态接口要下发 newLearnable");
-  assert.ok(host.includes("const freshQuota = fresh.learnable ?? fresh.quotaLeft ?? value.newQuota ?? 0;"), "cl_today/cl_review_queue 渲染要优先用可学数");
+  const toolView = fs.readFileSync(path.join(here, "..", "src", "core", "tool-view.mjs"), "utf8");
+  assert.ok(host.includes("queueSummary(value)"), "renderQueue 应走统一的 queueSummary 归一");
+  assert.ok(toolView.includes("const freshQuota = fresh.learnable ?? fresh.quotaLeft ?? today.newLearnable ?? today.newAvailable ?? today.newQuota ?? 0;"), "cl_today/cl_review_queue 渲染要优先用可学数并兼容三入口字段");
 });
 
 test("回归：页面数据口径（草稿标记按 id、详情/导出按视图、状态修订用 id）", () => {
