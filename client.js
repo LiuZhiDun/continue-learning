@@ -63,6 +63,15 @@ const EN = {
   "路径": "Path",
   "学习路径图": "Learning path map",
   "工作流视图": "Workflow view",
+  "路径大纲": "Path outline",
+  "全部展开": "Expand all",
+  "全部收起": "Collapse all",
+  "单元 {0}": "Unit {0}",
+  "标签与依赖": "Tags and dependencies",
+  "点击阶段标题展开或收起，点击单元查看详情": "Click a stage title to expand or collapse it; click a unit for details",
+  "进度随学习与复习自动更新；排序只影响展示顺序。": "Progress updates with learning and reviews; ordering only affects display.",
+  "选择左侧任一单元查看详情": "Select a unit on the left to see details",
+  "先学这一单元": "Learn this unit first",
   "阶段 {0}": "Stage {0}",
   "待开始": "Not started",
   "{0}/{1} 完成": "{0}/{1} done",
@@ -1120,56 +1129,59 @@ window.__ModuleLoader__.load({
       .cl-plan-list.cl-open::-webkit-scrollbar { width: 6px; }
       .cl-plan-list.cl-open::-webkit-scrollbar-thumb { background: var(--cl-line); border-radius: 999px; }
       .cl-wf-wrap { container-type: inline-size; margin-top: 14px; }
-      .cl-path-tree { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 24px 26px; align-items: start; }
-      .cl-path-branch { position: relative; display: grid; gap: 0; min-width: 0; align-content: start; }
-      .cl-wf-wrap .cl-path-branch:not(:last-child)::after { content: "→"; position: absolute; right: -21px; top: 30px; color: var(--cl-accent); font-size: 16px; line-height: 1; opacity: .7; pointer-events: none; }
-      .cl-path-children { position: relative; display: grid; gap: 22px; margin: 14px 0 0; padding-left: 16px; border-left: 0; }
-      .cl-path-children::before { content: ""; position: absolute; left: 15px; top: -14px; bottom: 14px; width: 2px; border-radius: 2px; background: linear-gradient(180deg, color-mix(in srgb, var(--cl-accent) 55%, transparent), var(--cl-border)); }
-      .cl-path-children > .cl-path-branch { padding-left: 16px; }
-      .cl-path-children > .cl-path-branch::before { content: ""; position: absolute; left: -15px; top: 21px; width: 14px; height: 2px; background: var(--cl-border); }
-      .cl-path-children > .cl-path-branch:not(:first-child)::after { content: "▾"; position: absolute; left: 1px; top: -19px; font-size: 9px; line-height: 1; color: var(--cl-accent); opacity: .85; }
-      .cl-path-node { display: flex; align-items: flex-start; gap: 10px; padding: 11px 12px 11px 10px; border: 1px solid var(--cl-border); border-radius: 12px; background: var(--cl-surface); cursor: grab; transition: border-color .15s, opacity .15s, box-shadow .15s, transform .15s; }
-      .cl-path-node:hover { border-color: color-mix(in srgb, var(--cl-accent) 45%, var(--cl-border)); }
-      .cl-path-node:active { cursor: grabbing; }
-      .cl-path-node.is-active { border-color: var(--cl-accent); box-shadow: inset 2px 0 0 var(--cl-accent), 0 8px 18px -16px var(--cl-accent); }
-      .cl-path-node.is-done { opacity: .72; }
-      .cl-path-node.is-over { outline: 2px dashed var(--cl-accent); outline-offset: 2px; transform: translateY(-1px); }
-      .cl-path-node.is-dragging { opacity: .42; }
-      .cl-path-node.cl-wf-stage { background: linear-gradient(180deg, color-mix(in srgb, var(--cl-accent) 10%, var(--cl-surface)), var(--cl-surface) 72%); border-color: color-mix(in srgb, var(--cl-accent) 32%, var(--cl-border)); padding: 14px 12px 13px 12px; box-shadow: 0 12px 26px -22px rgba(0,0,0,.5); }
-      .cl-path-node.cl-wf-card { border-radius: 10px; background: var(--cl-surface); }
-      .cl-wf-rail { flex: none; width: 28px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
-      .cl-wf-badge { min-width: 26px; height: 26px; padding: 0 5px; display: inline-flex; align-items: center; justify-content: center; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--cl-accent) 38%, var(--cl-border)); background: var(--cl-bg); color: var(--cl-accent); font-size: 10px; font-weight: 700; font-variant-numeric: tabular-nums; }
-      .cl-wf-card .cl-wf-badge { min-width: 24px; height: 24px; border-radius: 8px; border-color: var(--cl-border); color: var(--cl-muted); font-size: 9.5px; }
-      .cl-path-node.is-done .cl-wf-badge { background: var(--cl-accent); border-color: var(--cl-accent); color: var(--cl-bg); }
+      .cl-path-b { display: grid; grid-template-columns: minmax(0, 1.09fr) minmax(0, 0.91fr); gap: 16px; align-items: start; }
+      .cl-path-outline { display: grid; gap: 10px; min-width: 0; }
+      .cl-path-stage { border: 1px solid var(--cl-border); border-radius: 14px; background: var(--cl-surface); overflow: hidden; }
+      .cl-path-stage-head { display: flex; align-items: flex-start; gap: 10px; padding: 12px 12px 11px; cursor: pointer; transition: background .15s, border-color .15s; }
+      .cl-path-stage-head:hover { background: color-mix(in srgb, var(--cl-accent) 4%, transparent); }
+      .cl-path-stage-head.is-over { outline: 2px dashed var(--cl-accent); outline-offset: -2px; }
+      .cl-path-stage-head.is-dragging { opacity: .45; }
+      .cl-path-stage-head:focus-visible { outline: 2px solid var(--cl-accent); outline-offset: -2px; }
+      .cl-path-stage-badge { flex: none; min-width: 28px; height: 24px; padding: 0 5px; display: inline-flex; align-items: center; justify-content: center; border-radius: 8px; background: var(--cl-accent-dim); color: var(--cl-accent); font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; }
+      .cl-path-stage-main { flex: 1; min-width: 0; display: grid; gap: 7px; }
+      .cl-path-stage-meta { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
       .cl-wf-stage-label { display: inline-flex; padding: 1px 7px; border-radius: 999px; background: var(--cl-accent-dim); color: var(--cl-accent); font-size: 10px; font-weight: 600; letter-spacing: .02em; }
+      .cl-path-stage-title { flex-basis: 100%; font-size: 13px; font-weight: 600; line-height: 1.45; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+      .cl-path-stage-progress { display: flex; align-items: center; gap: 8px; }
+      .cl-path-stage-chevron { flex: none; align-self: center; color: var(--cl-faint); font-size: 11px; line-height: 1; }
+      .cl-path-children { display: grid; gap: 6px; padding: 0 8px 8px; }
+      .cl-path-row { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 8px 9px; border: 1px solid transparent; border-radius: 9px; background: transparent; cursor: grab; transition: border-color .15s, background .15s, opacity .15s; }
+      .cl-path-row:hover { background: color-mix(in srgb, var(--cl-accent) 5%, transparent); }
+      .cl-path-row:active { cursor: grabbing; }
+      .cl-path-row.is-selected { background: color-mix(in srgb, var(--cl-accent) 10%, transparent); border-color: color-mix(in srgb, var(--cl-accent) 34%, var(--cl-border)); }
+      .cl-path-row.is-done { opacity: .66; }
+      .cl-path-row.is-over { outline: 2px dashed var(--cl-accent); outline-offset: -1px; }
+      .cl-path-row.is-dragging { opacity: .4; }
+      .cl-path-row:focus-visible { outline: 2px solid var(--cl-accent); outline-offset: 1px; }
+      .cl-path-row-id { flex: none; min-width: 26px; font-size: 10.5px; color: var(--cl-faint); font-variant-numeric: tabular-nums; }
+      .cl-path-row-title { flex: 1; min-width: 0; font-size: 12.5px; line-height: 1.45; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .cl-path-row-status { flex: none; }
+      .cl-path-grip { flex: none; color: var(--cl-faint); font-size: 11px; line-height: 1.2; letter-spacing: -2px; user-select: none; opacity: .55; }
+      .cl-path-row:hover .cl-path-grip, .cl-path-row.is-selected .cl-path-grip { opacity: 1; }
+      .cl-path-detail { position: sticky; top: 8px; min-width: 0; display: grid; gap: 10px; padding: 14px 14px 13px; border: 1px solid color-mix(in srgb, var(--cl-accent) 22%, var(--cl-border)); border-radius: 14px; background: linear-gradient(180deg, color-mix(in srgb, var(--cl-accent) 5%, var(--cl-surface)), var(--cl-surface) 42%); }
+      .cl-path-detail-kicker { font-size: 10.5px; color: var(--cl-faint); font-weight: 600; letter-spacing: .02em; }
+      .cl-path-detail-title { font-size: 15px; font-weight: 700; line-height: 1.45; overflow-wrap: anywhere; }
+      .cl-path-detail-chips { display: flex; gap: 5px; flex-wrap: wrap; }
+      .cl-path-detail-summary { font-size: 12px; color: var(--cl-muted); line-height: 1.65; }
+      .cl-path-detail-section { display: grid; gap: 6px; padding-top: 10px; border-top: 1px solid var(--cl-border); }
+      .cl-path-detail-label { font-size: 10px; color: var(--cl-faint); }
+      .cl-path-detail-actions { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+      .cl-path-detail-hint { font-size: 11px; color: var(--cl-faint); line-height: 1.55; }
       .cl-wf-legend { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 7px; font-size: 11px; color: var(--cl-faint); }
       .cl-wf-legend-item { display: inline-flex; align-items: center; gap: 5px; }
       .cl-wf-legend-item i { width: 8px; height: 8px; border-radius: 999px; background: var(--cl-faint); display: inline-block; }
       .cl-wf-legend-item i.is-active { background: var(--cl-accent-2); box-shadow: 0 0 0 3px var(--cl-accent-dim); }
       .cl-wf-legend-item i.is-done { background: var(--cl-accent); }
       .cl-wf-legend-hint { margin-left: auto; }
-      .cl-wf-progress { display: flex; align-items: center; gap: 8px; margin-top: 1px; }
+      .cl-wf-progress { display: flex; align-items: center; gap: 8px; }
       .cl-wf-progress .cl-bar { flex: 1; min-width: 56px; height: 5px; }
       .cl-wf-progress span { font-size: 10px; color: var(--cl-muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
-      .cl-path-grip { flex: none; color: var(--cl-faint); font-size: 12px; line-height: 1.4; user-select: none; }
-      .cl-path-node-main { flex: 1; min-width: 0; display: grid; gap: 5px; }
-      .cl-path-node-top { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
-      .cl-wf-stage .cl-path-title { font-size: 13.5px; }
-      .cl-path-title { font-size: 12.5px; font-weight: 600; line-height: 1.45; overflow-wrap: anywhere; }
-      .cl-path-dot { width: 8px; height: 8px; border-radius: 999px; flex: none; background: var(--cl-faint); }
-      .cl-path-node.is-active .cl-path-dot { background: var(--cl-accent-2); box-shadow: 0 0 0 3px var(--cl-accent-dim); }
-      .cl-path-node.is-done .cl-path-dot { background: var(--cl-accent); }
-      .cl-path-summary { font-size: 11.5px; color: var(--cl-muted); line-height: 1.55; }
-      .cl-path-meta { display: flex; gap: 5px; flex-wrap: wrap; }
-      .cl-path-actions { display: flex; align-items: center; gap: 4px; flex: none; flex-wrap: wrap; justify-content: flex-end; }
-      .cl-wf-actions { flex-direction: column; align-items: flex-end; }
-      .cl-wf-actions .cl-path-move { width: 22px; height: 22px; }
-      .cl-path-move { width: 22px; height: 22px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--cl-border); border-radius: 6px; background: transparent; color: var(--cl-muted); font: inherit; font-size: 11px; cursor: pointer; }
+      .cl-path-move { height: 26px; padding: 0 9px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--cl-border); border-radius: 7px; background: transparent; color: var(--cl-muted); font: inherit; font-size: 11px; cursor: pointer; }
       .cl-path-move:hover:not(:disabled) { color: var(--cl-fg); border-color: var(--cl-accent); }
       .cl-path-move:disabled { opacity: .4; cursor: default; }
-      .cl-path-move:focus-visible, .cl-path-node:focus-visible { outline: 2px solid var(--cl-accent); outline-offset: 2px; }
-      @container (max-width: 560px) {
-        .cl-wf-wrap .cl-path-branch:not(:last-child)::after { content: "↓"; right: auto; left: 28px; top: auto; bottom: -22px; }
+      @container (max-width: 640px) {
+        .cl-wf-wrap .cl-path-b { grid-template-columns: 1fr; }
+        .cl-wf-wrap .cl-path-detail { position: static; }
         .cl-wf-legend-hint { margin-left: 0; width: 100%; }
       }
       .cl-list { list-style: none; margin: 0; padding: 0; }
@@ -2286,6 +2298,8 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
       const [dragging, setDragging] = useState(null);
       const [over, setOver] = useState(null);
       const [saving, setSaving] = useState(false);
+      const [selectedId, setSelectedId] = useState(null);
+      const [openStages, setOpenStages] = useState(null);
 
       if (!plan || nodes.length === 0) {
         return h(
@@ -2306,6 +2320,48 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
       const tree = planTreeOf(nodes);
       const byId = new Map(nodes.map((node) => [node.id, node]));
       const kindLabels = { concept: "概念", practice: "实践", project: "项目", review: "复习" };
+      const nodeMeta = new Map();
+      tree.roots.forEach((root, stageIndex) => {
+        const walk = (node, depth) => {
+          nodeMeta.set(node.id, { stageIndex, depth, isRoot: depth === 0 });
+          for (const child of tree.childrenOf.get(node.id) ?? []) walk(child, depth + 1);
+        };
+        walk(root, 0);
+      });
+      const stageOfNode = (nodeId) => {
+        let cur = byId.get(nodeId) ?? null;
+        const seen = new Set();
+        while (cur && tree.parentOf.has(cur.id) && !seen.has(cur.id)) {
+          seen.add(cur.id);
+          cur = byId.get(tree.parentOf.get(cur.id)) ?? null;
+        }
+        return cur?.id ?? null;
+      };
+      const activeNode = plan.activeNode ?? null;
+      const firstRoot = tree.roots[0] ?? null;
+      const firstRowNode = firstRoot ? ((tree.childrenOf.get(firstRoot.id) ?? [])[0] ?? firstRoot) : null;
+      const fallbackSelected = (activeNode && byId.get(activeNode.id)) || firstRowNode || nodes[0];
+      const selected = byId.get(selectedId) || fallbackSelected;
+      const initialOpen = new Set();
+      if (firstRoot) initialOpen.add(firstRoot.id);
+      if (activeNode) {
+        const stageId = stageOfNode(activeNode.id);
+        if (stageId) initialOpen.add(stageId);
+      }
+      const stageOpen = openStages ?? initialOpen;
+      const allOpen = tree.roots.length > 0 && tree.roots.every((root) => stageOpen.has(root.id));
+
+      const toggleStage = (stageId) => {
+        setOpenStages((prev) => {
+          const next = new Set(prev ?? initialOpen);
+          if (next.has(stageId)) next.delete(stageId);
+          else next.add(stageId);
+          return next;
+        });
+      };
+      const toggleAllStages = () => {
+        setOpenStages(allOpen ? new Set() : new Set(tree.roots.map((root) => root.id)));
+      };
 
       const cloneTree = (nextRoots, nextChildren) => ({
         roots: nextRoots,
@@ -2393,93 +2449,122 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
         return { done, total };
       };
 
-      const renderNode = (node, depth, stageIndex = 0) => {
-        const children = tree.childrenOf.get(node.id) ?? [];
+      const dragFromEvent = (event) => {
+        try { return event.dataTransfer?.getData("text/plain") ?? ""; } catch { return ""; }
+      };
+      const dragProps = (node) => ({
+        draggable: true,
+        onDragStart: (event) => {
+          setDragging(node.id);
+          try {
+            event.dataTransfer.effectAllowed = "move";
+            event.dataTransfer.setData("text/plain", node.id);
+          } catch {}
+        },
+        onDragEnd: () => { setDragging(null); setOver(null); },
+        onDragOver: (event) => { event.preventDefault(); if (over !== node.id) setOver(node.id); },
+        onDragLeave: () => { if (over === node.id) setOver(null); },
+        onDrop: (event) => {
+          event.preventDefault();
+          const dragId = dragging ?? dragFromEvent(event);
+          setDragging(null);
+          setOver(null);
+          if (dragId) dropOn(dragId, node.id);
+        },
+      });
+
+      const renderRow = (node) => {
         const isDone = node.status === "done";
         const isActive = node.status === "active";
-        const isStage = depth === 0;
+        const isSelected = selected?.id === node.id;
         const kindLabel = t(kindLabels[node.kind] ?? "概念");
-        const deps = (Array.isArray(node.dependsOn) ? node.dependsOn : [])
-          .map((id) => byId.get(id))
-          .filter((dep) => dep && dep.id !== node.id && !String(node.id ?? "").startsWith(String(dep.id ?? "") + "."));
-        const tags = Array.isArray(node.tags) ? node.tags : [];
-        const stats = isStage ? subtreeStats(node) : null;
-        const pct = stats && stats.total ? Math.round((stats.done / stats.total) * 100) : 0;
-        const badge = isStage ? String(stageIndex + 1).padStart(2, "0") : String(node.id ?? "").replace(/^n/i, "");
-        const dragFromEvent = (event) => {
-          try { return event.dataTransfer?.getData("text/plain") ?? ""; } catch { return ""; }
-        };
+        const label = String(node.id ?? "").replace(/^n/i, "");
+        const statusChip = isDone
+          ? h(Chip, { tone: "good" }, t("已完成"))
+          : isActive
+            ? h(Chip, { tone: "accent" }, t("进行中"))
+            : h(Chip, { tone: "muted" }, kindLabel);
         return h(
           "div",
-          { key: node.id, className: "cl-path-branch" },
-          h(
-            "article",
-            {
-              className: "cl-path-node cl-wf-node " + (isStage ? "cl-wf-stage" : "cl-wf-card") + (isActive ? " is-active" : "") + (isDone ? " is-done" : "") + (over === node.id ? " is-over" : "") + (dragging === node.id ? " is-dragging" : ""),
-              draggable: true,
-              tabIndex: 0,
-              onDragStart: (event) => {
-                setDragging(node.id);
-                try {
-                  event.dataTransfer.effectAllowed = "move";
-                  event.dataTransfer.setData("text/plain", node.id);
-                } catch {}
-              },
-              onDragEnd: () => { setDragging(null); setOver(null); },
-              onDragOver: (event) => { event.preventDefault(); if (over !== node.id) setOver(node.id); },
-              onDragLeave: () => { if (over === node.id) setOver(null); },
-              onDrop: (event) => {
-                event.preventDefault();
-                const dragId = dragging ?? dragFromEvent(event);
-                setDragging(null);
-                setOver(null);
-                if (dragId) dropOn(dragId, node.id);
-              },
-              onKeyDown: (event) => {
-                if (event.key === "ArrowUp" && event.altKey) { event.preventDefault(); moveWithin(node.id, -1); }
-                if (event.key === "ArrowDown" && event.altKey) { event.preventDefault(); moveWithin(node.id, 1); }
-              },
+          Object.assign({
+            key: node.id,
+            className: "cl-path-row" + (isSelected ? " is-selected" : "") + (isDone ? " is-done" : "") + (isActive ? " is-active" : "") + (over === node.id ? " is-over" : "") + (dragging === node.id ? " is-dragging" : ""),
+            tabIndex: 0,
+            role: "button",
+            "aria-pressed": isSelected,
+            onClick: () => setSelectedId(node.id),
+            onKeyDown: (event) => {
+              if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setSelectedId(node.id); }
+              if (event.key === "ArrowUp" && event.altKey) { event.preventDefault(); moveWithin(node.id, -1); }
+              if (event.key === "ArrowDown" && event.altKey) { event.preventDefault(); moveWithin(node.id, 1); }
             },
-            h("div", { className: "cl-wf-rail", "aria-hidden": true },
-              h("span", { className: "cl-wf-badge" }, badge)),
-            h("div", { className: "cl-path-node-main" },
-              h("div", { className: "cl-path-node-top" },
-                isStage ? h("span", { className: "cl-wf-stage-label" }, t("阶段 {0}", [stageIndex + 1])) : null,
-                h("span", { className: "cl-path-title" }, node.title),
-                h(Chip, { tone: "muted" }, kindLabel),
-                isDone ? h(Chip, { tone: "good" }, t("已完成")) : isActive ? h(Chip, { tone: "accent" }, t("进行中")) : h(Chip, { tone: "muted" }, t("待开始"))),
-              node.summary ? h("div", { className: "cl-path-summary" }, node.summary) : null,
-              stats
-                ? h("div", { className: "cl-wf-progress" },
-                    h("div", { className: "cl-bar", "aria-hidden": true }, h("i", { style: { width: pct + "%" } })),
-                    h("span", null, t("{0}/{1} 完成", [stats.done, stats.total])))
-                : null,
-              tags.length || deps.length
-                ? h("div", { className: "cl-path-meta" },
-                    tags.map((tag) => h(Chip, { key: "tag-" + node.id + "-" + tag, tone: "muted" }, "#" + tag)),
-                    deps.map((dep) => h(Chip, { key: "dep-" + node.id + "-" + dep.id, tone: "muted" }, t("依赖：{0}", [dep.id]))))
-                : null),
-            h("div", { className: "cl-path-actions cl-wf-actions" },
-              h("span", { className: "cl-path-grip", title: t("拖动节点可调整同一分支内的顺序"), "aria-hidden": true }, "⋮⋮"),
-              !isDone
-                ? h(Btn, { size: "sm", variant: isActive ? "primary" : "ghost", onClick: () => onFill(t("开始学习，先学「{0}」这一单元", [node.title])) }, t("先学"))
-                : null,
-              h("button", { type: "button", className: "cl-path-move", title: t("上移"), "aria-label": t("上移"), disabled: saving, onClick: () => moveWithin(node.id, -1) }, "↑"),
-              h("button", { type: "button", className: "cl-path-move", title: t("下移"), "aria-label": t("下移"), disabled: saving, onClick: () => moveWithin(node.id, 1) }, "↓")),
-          ),
-          children.length ? h("div", { className: "cl-path-children" }, children.map((child) => renderNode(child, depth + 1, stageIndex))) : null,
+          }, dragProps(node)),
+          h("span", { className: "cl-path-grip", title: t("拖动节点可调整同一分支内的顺序"), "aria-hidden": true }, "⋮⋮"),
+          h("span", { className: "cl-path-row-id" }, label),
+          h("span", { className: "cl-path-row-title", title: node.title }, node.title),
+          h("span", { className: "cl-path-row-status" }, statusChip),
         );
       };
 
+      const renderStage = (root, stageIndex) => {
+        const children = tree.childrenOf.get(root.id) ?? [];
+        const rows = children.length ? children : [root];
+        const isOpen = stageOpen.has(root.id);
+        const stats = subtreeStats(root);
+        const pct = stats.total ? Math.round((stats.done / stats.total) * 100) : 0;
+        const kindLabel = t(kindLabels[root.kind] ?? "概念");
+        return h(
+          "section",
+          { key: root.id, className: "cl-path-stage" + (isOpen ? " is-open" : "") },
+          h(
+            "div",
+            Object.assign({
+              className: "cl-path-stage-head" + (over === root.id ? " is-over" : "") + (dragging === root.id ? " is-dragging" : ""),
+              role: "button",
+              tabIndex: 0,
+              "aria-expanded": isOpen,
+              onClick: () => toggleStage(root.id),
+              onKeyDown: (event) => {
+                if (event.key === "Enter" || event.key === " ") { event.preventDefault(); toggleStage(root.id); }
+                if (event.key === "ArrowUp" && event.altKey) { event.preventDefault(); moveWithin(root.id, -1); }
+                if (event.key === "ArrowDown" && event.altKey) { event.preventDefault(); moveWithin(root.id, 1); }
+              },
+            }, dragProps(root)),
+            h("span", { className: "cl-path-stage-badge" }, String(stageIndex + 1).padStart(2, "0")),
+            h("div", { className: "cl-path-stage-main" },
+              h("div", { className: "cl-path-stage-meta" },
+                h("span", { className: "cl-wf-stage-label" }, t("阶段 {0}", [stageIndex + 1])),
+                h(Chip, { tone: "muted" }, kindLabel)),
+              h("span", { className: "cl-path-stage-title" }, root.title),
+              h("div", { className: "cl-wf-progress" },
+                h("div", { className: "cl-bar", "aria-hidden": true }, h("i", { style: { width: pct + "%" } })),
+                h("span", null, t("{0}/{1} 完成", [stats.done, stats.total])))),
+            h("span", { className: "cl-path-stage-chevron", "aria-hidden": true }, isOpen ? "▾" : "▸"),
+          ),
+          isOpen ? h("div", { className: "cl-path-children" }, rows.map((node) => renderRow(node))) : null,
+        );
+      };
+
+      const selectedMeta = selected ? nodeMeta.get(selected.id) : null;
+      const selectedKind = selected ? t(kindLabels[selected.kind] ?? "概念") : "";
+      const selectedDone = selected?.status === "done";
+      const selectedActive = selected?.status === "active";
+      const selectedLabel = selected ? String(selected.id ?? "").replace(/^n/i, "") : "";
+      const selectedDeps = selected
+        ? (Array.isArray(selected.dependsOn) ? selected.dependsOn : [])
+            .map((id) => byId.get(id))
+            .filter((dep) => dep && dep.id !== selected.id && !String(selected.id ?? "").startsWith(String(dep.id ?? "") + "."))
+        : [];
+      const selectedTags = selected && Array.isArray(selected.tags) ? selected.tags : [];
+
       const progress = plan.progress ?? { done: 0, total: nodes.length, percent: 0 };
-      const active = plan.activeNode ?? null;
       return h(
         "div",
         null,
         h(Hero, {
           kicker: t("学习路径") + " · " + t("{0} 个单元", [nodes.length]),
-          title: active ? active.title : t("从全局看清阶段、分支与下一步"),
-          sub: t("阶段按工作流从左到右推进；同一分支内可拖动或上下移节点调整顺序。"),
+          title: activeNode ? activeNode.title : t("从全局看清阶段、分支与下一步"),
+          sub: t("拖动节点可调整同一分支内的顺序；完成度会随复习自动更新。"),
           actions: [
             h(Btn, { key: "start", variant: "primary", onClick: () => onFill(t("开始学习")) }, t("开始学习")),
             h(Btn, { key: "replan", variant: "ghost", onClick: () => onFill(t("帮我重新排一下学习路径")) }, t("重新排路径")),
@@ -2495,15 +2580,50 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
           { quiet: true },
           h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 10, flexWrap: "wrap" } },
             h("div", null,
-              Kicker({ children: t("工作流视图") }),
+              Kicker({ children: t("路径大纲") }),
               h("div", { className: "cl-wf-legend" },
                 h("span", { className: "cl-wf-legend-item" }, h("i", { "aria-hidden": true }), t("待开始")),
                 h("span", { className: "cl-wf-legend-item" }, h("i", { className: "is-active", "aria-hidden": true }), t("进行中")),
                 h("span", { className: "cl-wf-legend-item" }, h("i", { className: "is-done", "aria-hidden": true }), t("已完成")),
-                h("span", { className: "cl-wf-legend-hint" }, t("拖动节点可调整同一分支内的顺序")))),
-            h(Btn, { size: "sm", variant: "ghost", icon: "refresh", disabled: saving, onClick: resetOrder }, t("恢复默认顺序"))),
+                h("span", { className: "cl-wf-legend-hint" }, t("点击阶段标题展开或收起，点击单元查看详情")))),
+            h("div", { style: { display: "flex", gap: 6, flexWrap: "wrap" } },
+              h(Btn, { size: "sm", variant: "ghost", disabled: saving, onClick: toggleAllStages }, t(allOpen ? "全部收起" : "全部展开")),
+              h(Btn, { size: "sm", variant: "ghost", icon: "refresh", disabled: saving, onClick: resetOrder }, t("恢复默认顺序")))),
           h("div", { className: "cl-wf-wrap" },
-            h("div", { className: "cl-path-tree" }, tree.roots.map((root, index) => renderNode(root, 0, index)))),
+            h("div", { className: "cl-path-b" },
+              h("div", { className: "cl-path-outline" }, tree.roots.map((root, index) => renderStage(root, index))),
+              h("aside", { className: "cl-path-detail", "aria-live": "polite" },
+                selected
+                  ? [
+                      h("div", { key: "kicker", className: "cl-path-detail-kicker" },
+                        t("阶段 {0}", [(selectedMeta?.stageIndex ?? 0) + 1]) + " · " + t("单元 {0}", [selectedLabel])),
+                      h("div", { key: "title", className: "cl-path-detail-title" }, selected.title),
+                      h("div", { key: "chips", className: "cl-path-detail-chips" },
+                        h(Chip, { tone: "muted" }, selectedKind),
+                        selectedDone
+                          ? h(Chip, { tone: "good" }, t("已完成"))
+                          : selectedActive
+                            ? h(Chip, { tone: "accent" }, t("进行中"))
+                            : h(Chip, { tone: "muted" }, t("待开始"))),
+                      selected.summary ? h("div", { key: "summary", className: "cl-path-detail-summary" }, selected.summary) : null,
+                      selectedTags.length || selectedDeps.length
+                        ? h("div", { key: "meta", className: "cl-path-detail-section" },
+                            h("div", { className: "cl-path-detail-label" }, t("标签与依赖")),
+                            h("div", { className: "cl-path-meta" },
+                              selectedTags.map((tag) => h(Chip, { key: "tag-" + selected.id + "-" + tag, tone: "muted" }, "#" + tag)),
+                              selectedDeps.map((dep) => h(Chip, { key: "dep-" + selected.id + "-" + dep.id, tone: "muted" }, t("依赖：{0}", [dep.id])))))
+                        : null,
+                      h("div", { key: "actions", className: "cl-path-detail-actions" },
+                        !selectedDone
+                          ? h(Btn, { variant: selectedActive ? "primary" : "primary", icon: "play", onClick: () => onFill(t("开始学习，先学「{0}」这一单元", [selected.title])) }, t("先学这一单元"))
+                          : null,
+                        h("button", { type: "button", className: "cl-path-move", disabled: saving, onClick: () => moveWithin(selected.id, -1) }, "↑ " + t("上移")),
+                        h("button", { type: "button", className: "cl-path-move", disabled: saving, onClick: () => moveWithin(selected.id, 1) }, "↓ " + t("下移"))),
+                      h("div", { key: "hint", className: "cl-path-detail-hint" }, t("进度随学习与复习自动更新；排序只影响展示顺序。")),
+                    ]
+                  : h("div", { className: "cl-path-detail-hint" }, t("选择左侧任一单元查看详情"))),
+            ),
+          ),
           h("div", { className: "cl-faint", style: { marginTop: 10, fontSize: 11.5 } },
             t("路径由 cl_plan 维护；单元完成度会随复习自动更新。")),
         ),

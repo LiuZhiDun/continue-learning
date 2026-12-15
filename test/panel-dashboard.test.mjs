@@ -467,9 +467,9 @@ test("学习路径图：独立路径屏、树形嵌套、拖动/按钮排序持�
   assert.ok(client.includes('["path", "路径", "tree"]'), "导航要有「路径」屏（树形图标）");
   assert.ok(client.includes("function ScreenPath("), "缺少独立路径屏组件 ScreenPath");
   assert.ok(client.includes("function planTreeOf(") && client.includes("function flattenPlanTree("), "需要把节点按父子关系构树并可展开回顺序");
-  assert.ok(client.includes('className: "cl-path-tree"') && client.includes('className: "cl-path-children"'), "路径图要有树形层级样式");
+  assert.ok(client.includes('className: "cl-path-outline"') && client.includes('className: "cl-path-children"'), "路径图要有树形大纲层级样式");
   assert.ok(client.includes("draggable: true") && client.includes("onDragStart:") && client.includes("onDrop:"), "节点要支持拖动排序");
-  assert.ok(client.includes("onClick: () => moveWithin(node.id, -1)") && client.includes("onClick: () => moveWithin(node.id, 1)"), "提供上移/下移按钮便于键盘与触屏");
+  assert.ok(client.includes("onClick: () => moveWithin(selected.id, -1)") && client.includes("onClick: () => moveWithin(selected.id, 1)"), "详情面板提供上移/下移按钮便于键盘与触屏");
   assert.ok(client.includes('"/api/continue-learning/plan-order"') && client.includes('t("顺序已保存")'), "拖动后要保存顺序并提示");
   assert.ok(client.includes('t("只能在同一个分支内调整顺序")'), "跨分支拖动要有明确提示");
   assert.ok(client.includes('t("查看路径图")') && client.includes('go?.("path")'), "启动屏路径卡要有查看路径图入口");
@@ -478,14 +478,18 @@ test("学习路径图：独立路径屏、树形嵌套、拖动/按钮排序持�
   assert.ok(host.includes('path: "/api/continue-learning/plan-order"') && host.includes("planOrderRoute?.()"), "宿主要有 plan-order 路由并在卸载时清理");
 });
 
-test("BUG-122 回归：学习路径屏改为工作流视图（阶段列 + 连接线 + 图例 + 窄版纵向）", () => {
+test("BUG-123 回归：路径屏改为树形大纲 + 详情面板（版本 B），默认只展开首阶段", () => {
   const client = fs.readFileSync(path.join(here, "..", "client.js"), "utf8");
-  assert.ok(client.includes('className: "cl-wf-wrap"'), "路径屏要有工作流容器");
-  assert.ok(client.includes('className: "cl-path-node cl-wf-node "') && client.includes('"cl-wf-stage"') && client.includes('"cl-wf-card"'), "阶段列与节点卡要有工作流样式");
-  assert.ok(client.includes('className: "cl-wf-rail"') && client.includes('className: "cl-wf-badge"'), "节点要有流程编号徽标");
-  assert.ok(client.includes('className: "cl-wf-legend"') && client.includes('className: "cl-wf-legend-item"'), "要有状态图例");
-  assert.ok(client.includes('className: "cl-wf-progress"') && client.includes("t(\"{0}/{1} 完成\", [stats.done, stats.total])"), "阶段卡要有子树完成进度条");
-  assert.ok(client.includes(".cl-path-children::before") && client.includes(".cl-wf-wrap .cl-path-branch:not(:last-child)::after"), "节点之间与阶段之间要有工作流连接线/箭头");
-  assert.ok(client.includes("@container (max-width: 560px)") && client.includes('content: "↓"'), "窄版工作流要纵向排列箭头向下");
-  assert.ok(client.includes('"工作流视图": "Workflow view"') && client.includes('"阶段 {0}": "Stage {0}"') && client.includes('"待开始": "Not started"'), "工作流新增文案要有英文翻译");
+  assert.ok(client.includes('className: "cl-path-b"'), "路径屏要有版本 B 双栏容器");
+  assert.ok(client.includes('className: "cl-path-outline"') && client.includes('className: "cl-path-stage"'), "左侧要有可折叠阶段大纲");
+  assert.ok(client.includes('className: "cl-path-row"') && client.includes('className: "cl-path-detail"'), "左侧为紧凑节点行，右侧为详情面板");
+  assert.ok(client.includes('t("阶段 {0}", [stageIndex + 1])') && client.includes('t("单元 {0}", [selectedLabel])'), "详情要标明阶段与单元编号");
+  assert.ok(client.includes('t(allOpen ? "全部收起" : "全部展开")') && client.includes('t("恢复默认顺序")'), "顶部要有全部展开/收起与恢复默认顺序");
+  assert.ok(client.includes("if (firstRoot) initialOpen.add(firstRoot.id);"), "默认只展开第一个阶段");
+  assert.ok(client.includes('onClick: () => toggleStage(root.id)') && client.includes('"aria-expanded": isOpen'), "点击阶段标题可展开/收起");
+  assert.ok(client.includes('onClick: () => setSelectedId(node.id)'), "点击节点选中并更新详情");
+  assert.ok(client.includes('selected.summary ? h("div"') && client.includes('selectedTags.map') && client.includes('selectedDeps.map'), "详情面板展示摘要、标签与依赖");
+  assert.ok(client.includes('t("先学这一单元")') && client.includes('moveWithin(selected.id, -1)'), "详情面板提供先学与上下移");
+  assert.ok(client.includes("@container (max-width: 640px)") && client.includes(".cl-wf-wrap .cl-path-b { grid-template-columns: 1fr; }"), "窄版要转为单列");
+  assert.ok(client.includes('"路径大纲": "Path outline"') && client.includes('"全部展开": "Expand all"') && client.includes('"全部收起": "Collapse all"') && client.includes('"单元 {0}": "Unit {0}"'), "版本 B 新增文案要有英文翻译");
 });
