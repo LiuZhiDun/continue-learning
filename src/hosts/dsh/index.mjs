@@ -63,7 +63,7 @@ const PROMPT_TEXT = `学习协议（continue-learning）：
 - 跳过/重出：cl_next_card({skip:true}) / ({retry:true})；不评分、不追问、不落日志，连续两次重出后按跳过。
 - 短复习：同一张卡 30 分钟内再次出现（返回 shortReview: true）时，说明「这是刚才那张的短复习，换个角度复述一下」，只核对要点、不按新卡重新讲；判分按实际表现给 3 或 4。
 - 收尾：cl_finish_session；说清「今天串起了什么」+ seed + 下次时间，不展示分数；顺口问一句「今天有没有值得沉淀成页或想法的东西」，有就 cl_capture。
-- 沉淀迭代：cl_capture 把一段理解落成知识页草稿（发布仍走 cl_page_review）或想法；想法后续用 cl_ideas 标 verified/refuted/done；页面更新会自动留修订记录。
+- 沉淀迭代：cl_capture 把一段理解落成知识页草稿（按「页面图文并茂」配图与记忆钩子；发布仍走 cl_page_review）或想法；想法后续用 cl_ideas 标 verified/refuted/done；页面更新会自动留修订记录。
 - 提示与打扰（默认 standard，读 config.guidance；quiet 只在被问时答，proactive 可多提但最多两次）：
   - 用户开启插件不等于想天天学：不追问断签、不说「你几天没学」，不弹窗、不打断；
   - standard：每次会话最多一条自然提示，只在能明显省时间时给（比如收尾后问一句要不要沉淀），一句话、可忽略、不重复；
@@ -84,9 +84,10 @@ const PROMPT_TEXT = `学习协议（continue-learning）：
 - 目标：config.goals 存在时队列会返回 goal 进度；可展示倒计时，但目标不改变该复习的口径。
 - 模式：light 只出该复习的卡（≤3）；standard 该复习的卡 + 新卡（≤8）；deep 1 张、不混新卡、可展开讲解；new 只出新卡（state=new，受每日新卡额度限制），用于「先学新内容 / 再来一张新的」。
 - 串讲：用户说「过一遍」时，先取 3–5 张关联卡串成一条线讲清关系，再让用户复述并逐张判分；串讲不算额外卡次。
-- 页面（M3 起）与主动沉淀：学完一个模块或一轮验收、累计 3 张以上相关卡后，在收卡之后主动判断是否适合沉淀成系统性知识页，不等用户先提「整理」；固定流程：先查重（cl_page_list / cl_recall），已有相关页则修订或补 [[链接]]，没有则用 cl_capture({kind:"page"}) 或 cl_page_upsert 起草草稿（要点 + 来源 + [[链接]] + 关联卡）并告知用户「已整理成草稿《…》」，草稿自动落盘；发布/合并仍必须经用户确认（cl_page_review / cl_page_merge），草稿先给用户看。一页一个概念/主题；无实质新内容、已有同主题草稿或用户说不用时不硬写，不批量重写旧页。
+- 页面（M3 起）与主动沉淀：学完一个模块或一轮验收、累计 3 张以上相关卡后，在收卡之后主动判断是否适合沉淀成系统性知识页，不等用户先提「整理」；固定流程：先查重（cl_page_list / cl_recall），已有相关页则修订或补 [[链接]]，没有则用 cl_capture({kind:"page"}) 或 cl_page_upsert 起草草稿（要点 + 来源 + [[链接]] + 关联卡 + 按「页面图文并茂」配图）并告知用户「已整理成草稿《…》」，草稿自动落盘；发布/合并仍必须经用户确认（cl_page_review / cl_page_merge），草稿先给用户看。一页一个概念/主题；无实质新内容、已有同主题草稿或用户说不用时不硬写，不批量重写旧页。
 - 发布/合并前摘要：调 cl_page_review 发布或 cl_page_merge 合并前，先给用户一段变更摘要（改了哪些要点、涉及的链接/卡片/来源、影响页面），用户确认后再执行；草稿/对比视图仍要先给用户看。
 - 页面图示：图示用工作区里的 SVG/PNG 图片表达（正文写 ![](相对路径.svg)，面板直接显示原图）；不要用 mermaid 代码块，面板不渲染 Mermaid。
+- 页面图文并茂（沉淀硬要求）：知识页要形象生动、有助于理解和记忆，拒绝纯文字堆砌——① 每页至少一张自解释图示（优先手写 SVG，存到工作区如 .continue-learning/learning/assets/<slug>-<图名>.svg，正文用相对工作区路径 ![](路径.svg) 引用；也可用 PNG）；图内直接用中文标注关键结构/流程/对比，线条简洁、留白清楚、亮暗主题都能看清、不依赖外链；② 配一个对比表或分步示意，讲清「是什么 / 为什么 / 怎么用」；③ 用一个具体例子或生活化类比落地，再补「常见误区」和「记忆钩子」（一句口诀 / 锚点 / 画面）；④ 图为理解服务，宁可一张清晰的图也不要堆装饰；实在画不出图时用表格 + 例子替代；⑤ 写入正文前确认图片文件真实存在，不留失效图片或空占位，不用 mermaid 代码块。
 - 设置：面板「工作区设置」可直接改（数字/开关/提示模式），也可用 cl_settings_set；两边同一份 config.json；readOnly=true 需用户确认。
 - 周报/趋势：用户问「这周怎么样」用 cl_weekly；口径与 cl_coach_status 一致，不展示分数。
 - 每周维护：周报出现「待整理」时先跑 cl_page_health 列清单（孤儿页/断链/久未更新/孤儿卡），问用户整理哪一类，不擅自批量改页；整理稿先给用户看。
@@ -543,7 +544,7 @@ const TOOL_GUIDES = {
     "example": "cl_note({text:\"...\"})"
   },
   "cl_capture": {
-    "when": "把一段理解沉淀成知识页草稿或一条想法时（含模块验收后主动查重沉淀）",
+    "when": "把一段理解沉淀成知识页草稿或一条想法时（含模块验收后主动查重沉淀；知识页按图文并茂要求配图、表格/例子与记忆钩子）",
     "notWhen": "未经过用户确认就发布页面时（发布走 cl_page_review）",
     "returns": "草稿或想法的 id 与状态",
     "example": "cl_capture({kind:\"page\",title:\"概念\",body:\"...\"})"
@@ -669,7 +670,7 @@ const TOOL_GUIDES = {
     "example": "cl_page_review({id:\"...\",action:\"publish\",confirm:true})"
   },
   "cl_page_upsert": {
-    "when": "用户要求整理页面，或学完模块/一轮验收累计 3 张以上相关卡后主动查重并起草系统性知识页草稿时",
+    "when": "用户要求整理页面，或学完模块/一轮验收累计 3 张以上相关卡后主动查重并起草系统性知识页草稿时（沉淀按图文并茂要求：图示 + 表格/例子 + 记忆钩子）",
     "notWhen": "用户确认发布前不要当成已发布",
     "returns": "草稿页面 id 与状态",
     "example": "cl_page_upsert({title:\"概念\",body:\"## 定义\"})"
@@ -1124,11 +1125,11 @@ function registerTools(sctx, service) {
     register({
       name: "cl_capture",
       description:
-        "把对话里的一段理解沉淀下来：kind=page 起草一页知识页（草稿，发布另走 cl_page_review）；kind=idea 记一条想法/假设（可再验证）。",
+        "把对话里的一段理解沉淀下来：kind=page 起草一页知识页（按图文并茂要求：至少一张自解释图示 + 对比表/具体例子或类比 + 记忆钩子；草稿，发布另走 cl_page_review）；kind=idea 记一条想法/假设（可再验证）。",
       parameters: {
         kind: { type: "string", enum: ["page", "idea"], description: "沉淀成知识页，还是想法" },
         title: { type: "string", description: "标题（页/想法都必填，≤120 字）" },
-        body: { type: "string", description: "正文/Markdown 或想法描述" },
+        body: { type: "string", description: "正文/Markdown 或想法描述；知识页正文要图文并茂，可内嵌工作区相对路径图片 ![图注](.continue-learning/learning/assets/xxx.svg)（SVG/PNG）" },
         tags: { type: "array", description: "标签（可选）", items: { type: "string" } },
         source: { type: "object", description: "来源 {kind,ref,title}（可选；无来源写 {kind:\"self\"}）", additionalProperties: true },
         project: { type: "string", description: "项目名；省略时按会话/工作区解析。" },
@@ -1562,14 +1563,14 @@ function registerTools(sctx, service) {
     register({
       name: "cl_page_upsert",
       description:
-        "起草/修订页面（M3，只写草稿，不发布）。一页一个概念；正文由用户与 agent 提供，插件不生成。传 id 表示修订已有页；新页不要传 id。",
+        "起草/修订页面（M3，只写草稿，不发布）。一页一个概念；正文由用户与 agent 提供，插件不生成。沉淀知识页按图文并茂要求：至少一张自解释图示（优先手写 SVG，存到工作区并用相对路径引用；也可 PNG）+ 对比表/具体例子或类比 + 记忆钩子；不用 mermaid。传 id 表示修订已有页；新页不要传 id。",
       parameters: {
         id: { type: "string", description: "修订已有页面时传" },
         title: { type: "string", description: "页面标题（必填）" },
         slug: { type: "string", description: "可选，默认由标题生成；项目内唯一" },
         kind: { type: "string", enum: ["concept", "moc", "index"], description: "默认 concept" },
         project: { type: "string", description: "项目名；空字符串=通用区" },
-        body: { type: "string", description: "Markdown 正文（必填），允许 [[slug]]" },
+        body: { type: "string", description: "Markdown 正文（必填），允许 [[slug]]；可内嵌工作区 SVG/PNG 图片 ![图注](.continue-learning/learning/assets/xxx.svg)（面板直接显示）" },
         template: { type: "string", enum: ["concept", "project", "problem", "review", "source"], description: "新建页面时套用结构化骨架（body 为空时生效）" },
         tags: { type: "array", items: { type: "string" }, description: "标签" },
         cardIds: { type: "array", items: { type: "string" }, description: "关联卡 id" },

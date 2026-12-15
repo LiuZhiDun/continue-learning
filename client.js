@@ -470,7 +470,7 @@ const EN = {
   "把学习数据导出": "Export my learning data",
   "把容易忘的点做成可复习的卡": "Turn easily forgotten points into reviewable cards",
   "把每天新卡改成 8 张": "Set new cards per day to 8",
-  "把知识页《{0}》（slug：{1}，id：{2}）扩写成更完整的一页：保留现有结构与观点，补充定义、关键机制、一个具体例子、适用边界与常见误区；需要图示时可以引用工作区图片或用 [[相关页]] 连接。写回时用 cl_page_upsert 传 id={2}（只写草稿，等我确认再发布），完成前先说明改动分成哪几块。": "Expand the knowledge page “{0}” (slug: {1}, id: {2}) into a fuller page: keep the existing structure and points, add definitions, key mechanisms, a concrete example, boundaries and common pitfalls; for diagrams you may reference workspace images or link with [[related page]]. When writing back, call cl_page_upsert with id={2} (draft only; wait for my confirmation before publishing) and first explain which parts you'll change.",
+  "把知识页《{0}》（slug：{1}，id：{2}）扩写成图文并茂、更好懂也更好记的一页：保留现有结构与观点，补充定义、关键机制、一个具体例子或生活化类比、适用边界与常见误区；配至少一张自解释图示（优先手写 SVG，存到工作区如 .continue-learning/learning/assets/<slug>-图示.svg，正文用相对工作区路径 ![](路径.svg) 引用；也可用 PNG）和一张对比表或分步示意，再加一句「记忆钩子」（口诀 / 画面 / 锚点）；图要准确清晰、不堆装饰，不用 mermaid。写回时用 cl_page_upsert 传 id={2}（只写草稿，等我确认再发布），完成前先说明改动分成哪几块。": "Expand the knowledge page “{0}” (slug: {1}, id: {2}) into an illustrated, clearer and more memorable page: keep the existing structure and points, add definitions, key mechanisms, a concrete example or everyday analogy, boundaries and common pitfalls; include at least one self-explanatory diagram (hand-written SVG preferred, saved under the workspace such as .continue-learning/learning/assets/<slug>-diagram.svg, referenced with a workspace-relative path ![](path.svg); PNG also works) plus a comparison table or step-by-step visual, and end with a memory hook (mnemonic / image / anchor); keep diagrams accurate and clean, no decorative clutter, no mermaid. When writing back, call cl_page_upsert with id={2} (draft only; wait for my confirmation before publishing) and first explain which parts you'll change.",
   "把知识页导出成知识包（cl_page_export），写进设置里的知识库目录，并告诉我导出到哪里。": "Export the knowledge pages as a knowledge pack (cl_page_export) into the learning folder set in Settings, and tell me where it was exported.",
   "把这 2 张卡推到明天": "Push these 2 cards to tomorrow",
   "把这 3 张卡推到明天": "Push these 3 cards to tomorrow",
@@ -3353,7 +3353,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
       };
       const expandPage = (page) => {
         const prompt = t(
-          "把知识页《{0}》（slug：{1}，id：{2}）扩写成更完整的一页：保留现有结构与观点，补充定义、关键机制、一个具体例子、适用边界与常见误区；需要图示时可以引用工作区图片或用 [[相关页]] 连接。写回时用 cl_page_upsert 传 id={2}（只写草稿，等我确认再发布），完成前先说明改动分成哪几块。",
+          "把知识页《{0}》（slug：{1}，id：{2}）扩写成图文并茂、更好懂也更好记的一页：保留现有结构与观点，补充定义、关键机制、一个具体例子或生活化类比、适用边界与常见误区；配至少一张自解释图示（优先手写 SVG，存到工作区如 .continue-learning/learning/assets/<slug>-图示.svg，正文用相对工作区路径 ![](路径.svg) 引用；也可用 PNG）和一张对比表或分步示意，再加一句「记忆钩子」（口诀 / 画面 / 锚点）；图要准确清晰、不堆装饰，不用 mermaid。写回时用 cl_page_upsert 传 id={2}（只写草稿，等我确认再发布），完成前先说明改动分成哪几块。",
           [page.title, page.slug, page.id],
         );
         fillComposerPrompt(prompt, onToast);
