@@ -538,7 +538,7 @@ S' = S + (S'f - S)·(I/S) 或 S + (S'r - S)·(I/S)
 | `cl_capture` | M6 | 沉淀：页面草稿（带修订）或想法，来源可选；页面修订保留 diff | `kind?(page/idea)` `title` `body` `tags?` `source?` `id?` `slug?` `project?` |
 | `cl_ideas` | M6 | 列想法 / 改状态 / 改正文 | `action?(list/status/update)` `id?` `status?` `title?` `body?` `limit?` `project?` |
 | `cl_loop_check` | M6 | 九步闭环自检：回读工作区，指出每步是否走完与下一步 | `project?` |
-| `cl_weekly` | M4 | 近 7 天周摘要：复习量/新增/弱项标签/按天分布/建议 | `project?` |
+| `cl_weekly` | M4 | 近 7 天周摘要：学习/复习量（按 `reviewKind=learn` 与其它拆分）、新增/弱项标签/按天分布（`learned`、`reviewedOnly`）/建议 | `project?` |
 | `cl_errors` | M4 | 错题视图：窗口内评分 ≤2 的复习按错因/标签分组（只读） | `windowDays?` `limit?` `project?` |
 | `cl_reminder` | M4 | 每日提醒：至多一次/天、可静音、空库不打扰（投递写 `reminders.jsonl`） | `project?` |
 | `cl_merge_candidates` | M4 | 同项目标题相似的合并候选（只读） | `project?` `limit?` |

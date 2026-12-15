@@ -23,9 +23,29 @@ test("周摘要：近 7 天统计与弱项标签", async () => {
   store.appendReview(log({ id: "r1", rating: 1, cardId: "c1" }));
   store.appendReview(log({ id: "r2", rating: 2, cardId: "c1" }));
   const summary = weeklySummary(store, { project: "p1" });
+  assert.equal(summary.totals.reviews, 2, "两条 review 日志都计入复习次数");
   assert.equal(summary.totals.cards, 1);
   assert.equal(summary.totals.weakReviews, 2);
   assert.equal(summary.weakTags[0].tag, "RAG");
+});
+
+test("趋势两维度：weeklySummary 拆开学习与复习（reviewKind=learn vs 其它，历史缺字段按复习）", async () => {
+  const { store } = await tempStore();
+  store.appendCardEvent(cardFixture({ id: "c1", project: "p1" }), "card_created");
+  store.appendCardEvent(cardFixture({ id: "c2", project: "p1" }), "card_created");
+  store.appendReview(log({ id: "r1", cardId: "c1", rating: 3, reviewKind: "learn" }));
+  store.appendReview(log({ id: "r2", cardId: "c2", rating: 2, reviewKind: "review" }));
+  store.appendReview(log({ id: "r3", cardId: "c1", rating: 1, reviewKind: "relearn" }));
+  const summary = weeklySummary(store, { project: "p1" });
+  assert.equal(summary.totals.learnedReviews, 1, "reviewKind=learn 计入学习次数");
+  assert.equal(summary.totals.learnedCards, 1, "学习维度去重卡数");
+  assert.equal(summary.totals.reviews, 2, "复习/重学计入复习次数，不与学习混算");
+  assert.equal(summary.totals.cards, 2, "复习维度去重卡数");
+  assert.equal(summary.totals.allCards, 2, "涉及卡数仍为全部");
+  const today = summary.days[summary.days.length - 1];
+  assert.equal(today.learned, 1, "当天学习柱");
+  assert.equal(today.reviewedOnly, 2, "当天复习柱");
+  assert.equal(today.reviewed, 2, "原有 reviewed 字段保留");
 });
 
 test("合并候选：标题相似的两页", async () => {

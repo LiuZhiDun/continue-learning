@@ -278,14 +278,20 @@ export function weeklySummary(store, opts = {}) {
   const since = now.getTime() - 7 * 86400000;
   const inProject = (value) => project === undefined || (value ?? null) === project;
   const reviews = store.reviews.filter((log) => inProject(log.project) && toDate(log.reviewedAt).getTime() >= since);
+  const learnLogs = reviews.filter((log) => log.reviewKind === "learn");
+  const reviewLogs = reviews.filter((log) => log.reviewKind !== "learn");
   const days = [];
   for (let i = 6; i >= 0; i -= 1) {
     const day = new Date(now.getTime() - i * 86400000);
     const key = dayKey(day, store.config.dayStartHour ?? 4);
     const reviewed = reviews.filter((log) => dayKey(toDate(log.reviewedAt), store.config.dayStartHour ?? 4) === key);
+    const learned = reviewed.filter((log) => log.reviewKind === "learn");
+    const reviewedOnly = reviewed.filter((log) => log.reviewKind !== "learn");
     days.push({
       date: key,
       reviewed: new Set(reviewed.map((log) => log.cardId)).size,
+      learned: new Set(learned.map((log) => log.cardId)).size,
+      reviewedOnly: new Set(reviewedOnly.map((log) => log.cardId)).size,
       again: reviewed.filter((log) => log.rating === 0 || log.rating === 1).length,
     });
   }
@@ -301,6 +307,8 @@ export function weeklySummary(store, opts = {}) {
     .listCards()
     .filter((card) => inProject(card.project) && toDate(card.createdAt ?? card.due).getTime() >= since).length;
   const total = new Set(reviews.map((log) => log.cardId)).size;
+  const learnCards = new Set(learnLogs.map((log) => log.cardId)).size;
+  const reviewCards = new Set(reviewLogs.map((log) => log.cardId)).size;
   const recommendations = [];
   if (total === 0) recommendations.push("这周还没复习；从 3 张该复习的卡开始就够了。");
   else if ([...weakTags.values()].some((count) => count >= 2)) {
@@ -313,7 +321,15 @@ export function weeklySummary(store, opts = {}) {
   return {
     since: localIso(new Date(since)),
     days,
-    totals: { reviews: reviews.length, cards: total, newCards, weakReviews: reviews.filter((log) => log.rating <= 2).length },
+    totals: {
+      reviews: reviewLogs.length,
+      cards: reviewCards,
+      learnedReviews: learnLogs.length,
+      learnedCards: learnCards,
+      allCards: total,
+      newCards,
+      weakReviews: reviews.filter((log) => log.rating <= 2).length,
+    },
     maintenance: {
       orphanPages: health.totals.orphanPages,
       brokenLinks: health.totals.brokenLinks,

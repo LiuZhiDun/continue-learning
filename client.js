@@ -434,6 +434,12 @@ const EN = {
   "把这段整理成一页知识页草稿": "Turn this passage into a knowledge page draft",
   "把页面导出成 Markdown": "Export pages as Markdown",
   "按天看节奏：柱高代表当天复习张数，空白是休息日。": "Rhythm by day: bar height is reviews that day; blanks are rest days.",
+  "按天看节奏：每组左柱是当天学习张数，右柱是复习张数，空白是休息日。": "Daily rhythm: left bar is cards learned that day, right bar is cards reviewed; blanks are rest days.",
+  "学习": "Learned",
+  "复习": "Reviews",
+  "学习 {0} 次 · 复习 {1} 次 · 新卡 {2}": "{0} learned · {1} reviews · {2} new cards",
+  "学习 {0} 张": "{0} learned",
+  "复习 {0} 张": "{0} reviewed",
   "按工具：": "By tool: ",
   "按我的弱项出 5 张": "Give me 5 cards from my weak spots",
   "按排期": "By schedule",
@@ -1136,6 +1142,14 @@ window.__ModuleLoader__.load({
       }
       .cl-bars i.is-pending { background: linear-gradient(180deg, var(--cl-warm), color-mix(in srgb, var(--cl-warm) 45%, transparent)); }
       .cl-bars i.is-empty { background: color-mix(in srgb, var(--cl-fg) 22%, transparent); }
+      .cl-bars.cl-bars-split > div { justify-content: flex-end; }
+      .cl-bar-pair { display: flex; align-items: flex-end; justify-content: center; gap: 3px; height: 76px; width: 100%; }
+      .cl-bars.cl-bars-split i { width: 10px; max-width: 12px; }
+      .cl-bars i.is-learn { background: linear-gradient(180deg, var(--cl-accent), color-mix(in srgb, var(--cl-accent) 45%, transparent)); }
+      .cl-bars i.is-review { background: linear-gradient(180deg, var(--cl-warm), color-mix(in srgb, var(--cl-warm) 45%, transparent)); }
+      .cl-bar-dot { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 4px; vertical-align: middle; }
+      .cl-bar-dot.is-learn { background: var(--cl-accent); }
+      .cl-bar-dot.is-review { background: var(--cl-warm); }
       .cl-heat { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-top: 10px; }
       .cl-heat i { display: block; aspect-ratio: 1 / 1; border-radius: 3px; background: color-mix(in srgb, var(--cl-accent) calc(var(--d, .1) * 100%), transparent); }
       /* 会话视图侧栏可收起：收起后留一条窄条，点箭头展开。 */
@@ -2706,7 +2720,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
     function ScreenTrends({ data }) {
       const weekly = data.weekly ?? { days: [], totals: {}, weakTags: [], recommendations: [] };
       const days = weekly.days ?? [];
-      const max = Math.max(1, ...days.map((day) => day.reviewed));
+      const max = Math.max(1, ...days.flatMap((day) => [day.learned ?? 0, day.reviewedOnly ?? 0]));
       return h(
         "div",
         null,
@@ -2715,14 +2729,22 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
           null,
           h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "baseline" } },
             h(Kicker, null, t("近 7 天")),
-            h("span", { className: "cl-faint cl-mono", style: { fontSize: 11 } }, t("复习 {0} 次 · 新卡 {1}", [weekly.totals?.reviews ?? 0, weekly.totals?.newCards ?? 0]))),
-          h("div", { className: "cl-sub" }, t("按天看节奏：柱高代表当天复习张数，空白是休息日。")),
-          h("div", { className: "cl-bars" },
-            days.map((day) =>
-              h("div", { key: day.date },
-                h("span", { className: "cl-faint cl-mono", style: { fontSize: 10 } }, String(day.reviewed || "")),
-                h("i", { style: { height: Math.max(3, Math.round((day.reviewed / max) * 72)), opacity: day.reviewed ? 1 : 0.18 } }),
-                h("span", { className: "cl-faint", style: { fontSize: 10 } }, (day.date ?? "").slice(5))))),
+            h("span", { className: "cl-faint cl-mono", style: { fontSize: 11 } }, t("学习 {0} 次 · 复习 {1} 次 · 新卡 {2}", [weekly.totals?.learnedReviews ?? 0, weekly.totals?.reviews ?? 0, weekly.totals?.newCards ?? 0]))),
+          h("div", { className: "cl-sub" }, t("按天看节奏：每组左柱是当天学习张数，右柱是复习张数，空白是休息日。")),
+          h("div", { style: { display: "flex", gap: 12, alignItems: "center", fontSize: 11, margin: "8px 0 2px" } },
+            h("span", { className: "cl-faint" }, h("span", { className: "cl-bar-dot is-learn" }), t("学习")),
+            h("span", { className: "cl-faint" }, h("span", { className: "cl-bar-dot is-review" }), t("复习"))),
+          h("div", { className: "cl-bars cl-bars-split" },
+            days.map((day) => {
+              const learned = day.learned ?? 0;
+              const reviewed = day.reviewedOnly ?? 0;
+              return h("div", { key: day.date },
+                h("div", { className: "cl-bar-pair" },
+                  h("i", { className: "is-learn", title: t("学习 {0} 张", [learned]), style: { height: Math.max(3, Math.round((learned / max) * 72)), opacity: learned ? 1 : 0.18 } }),
+                  h("i", { className: "is-review", title: t("复习 {0} 张", [reviewed]), style: { height: Math.max(3, Math.round((reviewed / max) * 72)), opacity: reviewed ? 1 : 0.18 } })),
+                h("span", { className: "cl-faint cl-mono", style: { fontSize: 9.5 } }, `${learned} · ${reviewed}`),
+                h("span", { className: "cl-faint", style: { fontSize: 10 } }, (day.date ?? "").slice(5)));
+            })),
           (data.history ?? []).length > 0
             ? h("div", null,
                 h("div", { className: "cl-heat" },
@@ -2734,7 +2756,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
                 h("div", { className: "cl-faint", style: { fontSize: 10.5, marginTop: 6 } }, t("最近 28 天 · 颜色越深复习越多")))
             : null,
           h("div", { className: "cl-muted", style: { fontSize: 12, marginTop: 8 } },
-            t("涉及 {0} 张卡 · {1} 轮", [weekly.totals?.cards ?? 0, weekly.totals?.sessions ?? 0])),
+            t("涉及 {0} 张卡 · {1} 轮", [weekly.totals?.allCards ?? weekly.totals?.cards ?? 0, weekly.totals?.sessions ?? 0])),
         ),
         h(
           Card,

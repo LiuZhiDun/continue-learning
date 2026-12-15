@@ -256,7 +256,7 @@ function renderReminder(_args, value) {
 
 function renderWeekly(args, value) {
   const totals = value.totals ?? {};
-  const days = (value.days ?? []).map((day) => `${day.date.slice(5)} ${day.reviewed}`).join(" · ");
+  const days = (value.days ?? []).map((day) => `${day.date.slice(5)} 学${day.learned ?? 0} 复${day.reviewedOnly ?? 0}`).join(" · ");
   const weak = value.weakTags?.length ? `\n弱项：${value.weakTags.map((item) => `${item.tag}×${item.count}`).join("、")}` : "";
   const rec = value.recommendations?.length ? `\n\n${value.recommendations.join("\n")}` : "";
   const m = value.maintenance ?? {};
@@ -268,7 +268,7 @@ function renderWeekly(args, value) {
     m.drafts ? `待审草稿 ${m.drafts}` : "",
   ].filter(Boolean);
   const maintain = pending.length ? `\n\n待整理：${pending.join(" · ")}（要整理就说一声，我先跑 cl_page_health 列出清单）` : "";
-  return text(`## 这一周\n复习 **${totals.reviews ?? 0}** 次（${totals.cards ?? 0} 张卡）· 新增 **${totals.newCards ?? 0}** 张 · 没想起来 ${totals.weakReviews ?? 0} 次\n${days}${weak}${rec}${maintain}`);
+  return text(`## 这一周\n学习 **${totals.learnedReviews ?? 0}** 次（${totals.learnedCards ?? 0} 张卡）· 复习 **${totals.reviews ?? 0}** 次（${totals.cards ?? 0} 张卡）· 新增 **${totals.newCards ?? 0}** 张 · 没想起来 ${totals.weakReviews ?? 0} 次\n${days}${weak}${rec}${maintain}`);
 }
 
 /** 会话内卡片：知识健康（M5，只读）。 */

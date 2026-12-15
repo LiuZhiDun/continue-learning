@@ -23,6 +23,7 @@
 - 离线评测与报表：新增检索黄金集离线评测脚本与 `test/offline-eval.test.mjs`（recall/MRR/nDCG + judge κ 门槛 + 全流程不联网场景）；新增 `scripts/trace-report.mjs` 输出工具 trace 报表；工具 trace 汇总增加按工具错误率/p95 与最差组件。
 
 ### Changed
+- 趋势屏按「学习 / 复习」两个维度区分：`weeklySummary` 每天新增 `learned`（`reviewKind === "learn"` 的去重卡数）与 `reviewedOnly`（复习/重学），总计新增 `learnedReviews` / `learnedCards` / `allCards` 且 `reviews/cards` 只统计复习与重学；趋势屏每组显示学习柱（主色）与复习柱（暖色）并带图例与双数值，28 天热力与 `cl_weekly` 同步拆分口径。
 - 已复习 / 待复习用颜色区分：今天屏「今天先过这些」的待复习行用暖色侧条 + 暖色「待复习」chip，「今天已经过了」用主色侧条；待复习屏在阶段与按排期列表里给已复习（已排期/到期未到）行加主色侧条与绿色「已复习」chip，待复习行用暖色侧条与暖色「待复习」chip；「未来 7 天」柱状图与「构成」堆叠条同步这套语义色（待复习暖色、已排期/已复习主色绿、空值弱化灰）（BUG-112）。
 - 「笔记落账」统一取代「验收落账」：今日进展第三格、`cl_today`、学习协议与工具描述中英文一致；`cl_note` 仍按解析项目打标并计入今日笔记落账。
 - 新卡数量按「可学新卡 = min(当日额度, 库内新卡)」展示：`buildQueue` 输出 `new.available` / `new.learnable`，`cl_today` / `cl_context_brief` / `cl_review_queue` / `cl_reminder` 与面板启动屏、今天屏统一读可学数；空库或库存不足时不再虚报额度，空库提醒不打扰。

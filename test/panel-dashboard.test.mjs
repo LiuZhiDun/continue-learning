@@ -281,6 +281,16 @@ test("U03 口径回归：cl_weekly 渲染用「复习 N 次（M 张卡）」，�
 });
 
 
+test("趋势屏两维度回归：柱图拆成学习/复习两组柱并带图例，cl_weekly 同步拆分口径", () => {
+  const host = fs.readFileSync(new URL("../src/hosts/dsh/index.mjs", import.meta.url), "utf8");
+  assert.ok(src.includes('className: "cl-bars cl-bars-split"'), "趋势屏柱图要区分学习/复习两组柱");
+  assert.ok(src.includes('className: "is-learn"') && src.includes('className: "is-review"'), "每天要有学习柱与复习柱");
+  assert.ok(src.includes('cl-bar-dot is-learn') && src.includes('cl-bar-dot is-review') && src.includes('t("学习")') && src.includes('t("复习")'), "趋势屏要有学习/复习图例");
+  assert.ok(src.includes('t("学习 {0} 次 · 复习 {1} 次 · 新卡 {2}"'), "趋势屏总计要分别显示学习、复习与新卡");
+  assert.ok(src.includes('"学习 {0} 次 · 复习 {1} 次 · 新卡 {2}": "{0} learned · {1} reviews · {2} new cards"'), "新增中文字串要有对应英文");
+  assert.ok(host.includes("学习 **${totals.learnedReviews ?? 0}** 次（${totals.learnedCards ?? 0} 张卡）"), "cl_weekly 也要拆开学习与复习，口径与面板一致");
+});
+
 test("BUG-106 回归：学习路径卡渲染全部单元（不再只显示前 4 个）", () => {
   const start = src.indexOf('t("学习路径")');
   const end = src.indexOf('t("路径由 cl_plan 维护；单元完成度会随复习自动更新。")', start);
