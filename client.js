@@ -64,6 +64,9 @@ const EN = {
   "学习路径图": "Learning path map",
   "工作流视图": "Workflow view",
   "路径大纲": "Path outline",
+  "收起子项": "Collapse sub-items",
+  "展开子项": "Expand sub-items",
+  "{0} 项": "{0} items",
   "全部展开": "Expand all",
   "全部收起": "Collapse all",
   "单元 {0}": "Unit {0}",
@@ -1152,18 +1155,36 @@ window.__ModuleLoader__.load({
       .cl-path-stage-title { flex-basis: 100%; font-size: 13px; font-weight: 600; line-height: 1.45; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
       .cl-path-stage-progress { display: flex; align-items: center; gap: 8px; }
       .cl-path-stage-chevron { flex: none; align-self: center; color: var(--cl-faint); font-size: 11px; line-height: 1; }
-      .cl-path-children { display: grid; gap: 6px; padding: 0 8px 8px; }
+      .cl-path-children { display: grid; gap: 6px; padding: 0 8px 10px 10px; }
+      .cl-path-node { min-width: 0; display: grid; gap: 4px; }
+      .cl-path-tree-children { display: grid; gap: 4px; margin-left: 11px; padding-left: 10px; border-left: 1px dashed color-mix(in srgb, var(--cl-border) 68%, var(--cl-accent) 32%); }
+      .cl-path-tree-children > .cl-path-node { position: relative; }
+      .cl-path-tree-children > .cl-path-node::before { content: ""; position: absolute; left: -10px; top: 17px; width: 9px; height: 1px; background: color-mix(in srgb, var(--cl-border) 68%, var(--cl-accent) 32%); }
+      .cl-path-children > .cl-path-node > .cl-path-row { padding: 9px 9px; }
+      .cl-path-children > .cl-path-node > .cl-path-row .cl-path-row-title { font-size: 13px; font-weight: 600; }
       .cl-path-row { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 8px 9px; border: 1px solid transparent; border-radius: 9px; background: transparent; cursor: grab; transition: border-color .15s, background .15s, opacity .15s; }
       .cl-path-row:hover { background: color-mix(in srgb, var(--cl-accent) 5%, transparent); }
       .cl-path-row:active { cursor: grabbing; }
       .cl-path-row.is-selected { background: color-mix(in srgb, var(--cl-accent) 10%, transparent); border-color: color-mix(in srgb, var(--cl-accent) 34%, var(--cl-border)); }
+      .cl-path-row.is-branch { background: color-mix(in srgb, var(--cl-accent) 3%, transparent); }
+      .cl-path-row.is-branch .cl-path-row-title { font-weight: 650; }
       .cl-path-row.is-done { opacity: .66; }
       .cl-path-row.is-over { outline: 2px dashed var(--cl-accent); outline-offset: -1px; }
       .cl-path-row.is-dragging { opacity: .4; }
       .cl-path-row:focus-visible { outline: 2px solid var(--cl-accent); outline-offset: 1px; }
+      .cl-path-caret { flex: none; width: 16px; height: 18px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: none; background: transparent; color: var(--cl-faint); font: inherit; font-size: 11px; line-height: 1; cursor: pointer; border-radius: 4px; }
+      .cl-path-caret:hover { color: var(--cl-fg); background: color-mix(in srgb, var(--cl-accent) 8%, transparent); }
+      .cl-path-caret:focus-visible { outline: 2px solid var(--cl-accent); outline-offset: 1px; }
+      .cl-path-caret.is-leaf { pointer-events: none; opacity: 0; }
       .cl-path-row-id { flex: none; min-width: 26px; font-size: 10.5px; color: var(--cl-faint); font-variant-numeric: tabular-nums; }
       .cl-path-row-title { flex: 1; min-width: 0; font-size: 12.5px; line-height: 1.45; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .cl-path-row-count { flex: none; font-size: 10px; color: var(--cl-faint); white-space: nowrap; }
       .cl-path-row-status { flex: none; }
+      .cl-path-tree-children .cl-path-row { padding: 6px 8px; border-radius: 8px; }
+      .cl-path-tree-children .cl-path-row-title { font-size: 12px; font-weight: 450; color: var(--cl-muted); }
+      .cl-path-tree-children .cl-path-row.is-selected .cl-path-row-title { color: var(--cl-fg); }
+      .cl-path-tree-children .cl-path-row-id { min-width: 30px; font-size: 10px; }
+      .cl-path-tree-children .cl-path-row.is-branch .cl-path-row-title { font-weight: 600; color: var(--cl-fg); }
       .cl-path-grip { flex: none; color: var(--cl-faint); font-size: 11px; line-height: 1.2; letter-spacing: -2px; user-select: none; opacity: .55; }
       .cl-path-row:hover .cl-path-grip, .cl-path-row.is-selected .cl-path-grip { opacity: 1; }
       .cl-path-detail { position: sticky; top: 8px; min-width: 0; display: grid; gap: 10px; padding: 14px 14px 13px; border: 1px solid color-mix(in srgb, var(--cl-accent) 22%, var(--cl-border)); border-radius: 14px; background: linear-gradient(180deg, color-mix(in srgb, var(--cl-accent) 5%, var(--cl-surface)), var(--cl-surface) 42%); }
@@ -2192,8 +2213,17 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
       const parentOf = new Map();
       const roots = [];
       for (const node of list) {
-        const match = /^(.+)\.\d+[a-z]?$/i.exec(String(node.id ?? ""));
-        let parent = match && byId.has(match[1]) ? match[1] : null;
+        const id = String(node.id ?? "");
+        let parent = null;
+        const suffixLetter = /^(.+\.\d+)[a-z]+$/i.exec(id);
+        if (suffixLetter && byId.has(suffixLetter[1])) parent = suffixLetter[1];
+        if (!parent) {
+          let prefix = id;
+          while (!parent && prefix.includes(".")) {
+            prefix = prefix.slice(0, prefix.lastIndexOf("."));
+            if (prefix && byId.has(prefix)) parent = prefix;
+          }
+        }
         if (!parent) {
           for (const dep of Array.isArray(node.dependsOn) ? node.dependsOn : []) {
             if (byId.has(dep) && dep !== node.id) { parent = dep; break; }
@@ -2252,6 +2282,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
       const [saving, setSaving] = useState(false);
       const [selectedId, setSelectedId] = useState(null);
       const [openStages, setOpenStages] = useState(null);
+      const [closedBranches, setClosedBranches] = useState(() => new Set());
 
       if (!plan || nodes.length === 0) {
         return h(
@@ -2311,8 +2342,17 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
           return next;
         });
       };
+      const toggleBranch = (nodeId) => {
+        setClosedBranches((prev) => {
+          const next = new Set(prev ?? []);
+          if (next.has(nodeId)) next.delete(nodeId);
+          else next.add(nodeId);
+          return next;
+        });
+      };
       const toggleAllStages = () => {
         setOpenStages(allOpen ? new Set() : new Set(tree.roots.map((root) => root.id)));
+        if (!allOpen) setClosedBranches(new Set());
       };
 
       const cloneTree = (nextRoots, nextChildren) => ({
@@ -2425,12 +2465,13 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
         },
       });
 
-      const renderRow = (node) => {
+      const renderRow = (node, depth, hasChildren, branchOpen) => {
         const isDone = node.status === "done";
         const isActive = node.status === "active";
         const isSelected = selected?.id === node.id;
         const kindLabel = t(kindLabels[node.kind] ?? "概念");
         const label = String(node.id ?? "").replace(/^n/i, "");
+        const childCount = (tree.childrenOf.get(node.id) ?? []).length;
         const statusChip = isDone
           ? h(Chip, { tone: "good" }, t("已完成"))
           : isActive
@@ -2439,11 +2480,11 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
         return h(
           "div",
           Object.assign({
-            key: node.id,
-            className: "cl-path-row" + (isSelected ? " is-selected" : "") + (isDone ? " is-done" : "") + (isActive ? " is-active" : "") + (over === node.id ? " is-over" : "") + (dragging === node.id ? " is-dragging" : ""),
+            className: "cl-path-row" + (hasChildren ? " is-branch" : "") + (depth > 1 ? " is-nested" : "") + (isSelected ? " is-selected" : "") + (isDone ? " is-done" : "") + (isActive ? " is-active" : "") + (over === node.id ? " is-over" : "") + (dragging === node.id ? " is-dragging" : ""),
             tabIndex: 0,
             role: "button",
             "aria-pressed": isSelected,
+            "data-depth": depth,
             onClick: () => setSelectedId(node.id),
             onKeyDown: (event) => {
               if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setSelectedId(node.id); }
@@ -2451,16 +2492,41 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
               if (event.key === "ArrowDown" && event.altKey) { event.preventDefault(); moveWithin(node.id, 1); }
             },
           }, dragProps(node)),
+          hasChildren
+            ? h("button", {
+                type: "button",
+                className: "cl-path-caret",
+                "aria-expanded": branchOpen,
+                "aria-label": branchOpen ? t("收起子项") : t("展开子项"),
+                title: branchOpen ? t("收起子项") : t("展开子项"),
+                draggable: false,
+                onClick: (event) => { event.stopPropagation(); toggleBranch(node.id); },
+              }, branchOpen ? "▾" : "▸")
+            : h("span", { className: "cl-path-caret is-leaf", "aria-hidden": true }),
           h("span", { className: "cl-path-grip", title: t("拖动节点可调整同一分支内的顺序"), "aria-hidden": true }, "⋮⋮"),
           h("span", { className: "cl-path-row-id" }, label),
           h("span", { className: "cl-path-row-title", title: node.title }, node.title),
+          hasChildren ? h("span", { className: "cl-path-row-count" }, t("{0} 项", [childCount])) : null,
           h("span", { className: "cl-path-row-status" }, statusChip),
+        );
+      };
+
+      const renderNode = (node, depth) => {
+        const children = tree.childrenOf.get(node.id) ?? [];
+        const hasChildren = children.length > 0;
+        const branchOpen = !closedBranches.has(node.id);
+        return h(
+          "div",
+          { key: node.id, className: "cl-path-node" + (depth > 1 ? " is-nested" : "") },
+          renderRow(node, depth, hasChildren, branchOpen),
+          hasChildren && branchOpen
+            ? h("div", { className: "cl-path-tree-children", "data-depth": depth + 1 }, children.map((child) => renderNode(child, depth + 1)))
+            : null,
         );
       };
 
       const renderStage = (root, stageIndex) => {
         const children = tree.childrenOf.get(root.id) ?? [];
-        const rows = children.length ? children : [root];
         const isOpen = stageOpen.has(root.id);
         const stats = subtreeStats(root);
         const pct = stats.total ? Math.round((stats.done / stats.total) * 100) : 0;
@@ -2493,7 +2559,12 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
                 h("span", null, t("{0}/{1} 完成", [stats.done, stats.total])))),
             h("span", { className: "cl-path-stage-chevron", "aria-hidden": true }, isOpen ? "▾" : "▸"),
           ),
-          isOpen ? h("div", { className: "cl-path-children" }, rows.map((node) => renderRow(node))) : null,
+          isOpen
+            ? h("div", { className: "cl-path-children" },
+                children.length
+                  ? children.map((node) => renderNode(node, 1))
+                  : renderNode(root, 1))
+            : null,
         );
       };
 

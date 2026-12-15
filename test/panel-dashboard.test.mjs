@@ -500,3 +500,32 @@ test("BUG-123 回归：路径屏改为树形大纲 + 详情面板（版本 B）�
   assert.ok(client.includes("@container (max-width: 640px)") && client.includes(".cl-wf-wrap .cl-path-b { grid-template-columns: 1fr; }"), "窄版要转为单列");
   assert.ok(client.includes('"路径大纲": "Path outline"') && client.includes('"全部展开": "Expand all"') && client.includes('"全部收起": "Collapse all"') && client.includes('"单元 {0}": "Unit {0}"'), "版本 B 新增文案要有英文翻译");
 });
+
+
+test("BUG-125 回归：路径屏任意深度树形层次与子项折叠", () => {
+  const client = fs.readFileSync(path.join(here, "..", "client.js"), "utf8");
+  const fnStart = client.indexOf("function planTreeOf(nodes) {");
+  const fnEnd = client.indexOf("\n\n    function flattenPlanTree", fnStart);
+  assert.ok(fnStart >= 0 && fnEnd > fnStart, "缺少 planTreeOf 实现");
+  const planTreeOf = new Function(client.slice(fnStart, fnEnd) + "\nreturn planTreeOf;")();
+  const nodes = [
+    { id: "n1", title: "阶段", status: "todo" },
+    { id: "n1.1", title: "单元", status: "todo" },
+    { id: "n1.1a", title: "子项 A", status: "todo" },
+    { id: "n1.1a.1", title: "子项 A1", status: "todo" },
+    { id: "n1.1a.1b", title: "子项 A1b", status: "todo" },
+    { id: "n1.2", title: "下一单元", status: "todo" },
+  ];
+  const tree = planTreeOf(nodes);
+  assert.deepEqual(tree.roots.map((node) => node.id), ["n1"], "n1 应是根阶段");
+  assert.deepEqual((tree.childrenOf.get("n1") ?? []).map((node) => node.id), ["n1.1", "n1.2"], "直接子项应挂 n1");
+  assert.deepEqual((tree.childrenOf.get("n1.1") ?? []).map((node) => node.id), ["n1.1a"], "带字母后缀的子项应挂到 1.1 下而不是与 1.1 同级");
+  assert.deepEqual((tree.childrenOf.get("n1.1a") ?? []).map((node) => node.id), ["n1.1a.1"], "多级数字子项应继续嵌套");
+  assert.deepEqual((tree.childrenOf.get("n1.1a.1") ?? []).map((node) => node.id), ["n1.1a.1b"], "任意更深层级也应保持父子关系");
+  assert.ok(client.includes("const renderNode = (node, depth) =>"), "路径屏应递归渲染节点");
+  assert.ok(client.includes("children.map((child) => renderNode(child, depth + 1))"), "子项应递归渲染任意深度");
+  assert.ok(client.includes('className: "cl-path-tree-children"'), "嵌套子项要有层级容器");
+  assert.ok(client.includes("toggleBranch(node.id)") && client.includes('"aria-expanded": branchOpen'), "有子项的节点应可折叠");
+  assert.ok(client.includes(".cl-path-tree-children { display: grid; gap: 4px; margin-left: 11px; padding-left: 10px; border-left: 1px dashed"), "嵌套层级要有缩进与连接线");
+  assert.ok(client.includes('"收起子项": "Collapse sub-items"') && client.includes('"展开子项": "Expand sub-items"') && client.includes('"{0} 项": "{0} items"'), "新增层级文案要有英文翻译");
+});
