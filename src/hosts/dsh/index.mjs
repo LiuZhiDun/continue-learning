@@ -39,6 +39,9 @@ import { codeMap } from "../../core/code-map.mjs";
 export const inject = ["tools", "systemPrompt"];
 
 // DESIGN §8.2 的学习协议：进入 system prompt，告诉 agent 何时用什么工具、怎么说话。
+const PLUGIN_VERSION = (() => {
+  try { return JSON.parse(fs.readFileSync(new URL("../../../package.json", import.meta.url), "utf8")).version ?? null; } catch { return null; }
+})();
 const PROMPT_TEXT = `学习协议（continue-learning）：
 - 学习相关请求一律走 cl_* 工具，不要自己编造卡片、复习时间或统计数字。
 - 入口就在对话里：用户用任何「想学」的说法（开始学习、继续学、过一遍、复习一下、来几张、考考我、带我过一过……）就直接开始，不问「是否学习」，也不要让用户复制任何指令。
@@ -71,8 +74,11 @@ const PROMPT_TEXT = `学习协议（continue-learning）：
 - 代码地图：项目理解先用 cl_code_map（只读：目录树/语言/入口/顶层符号），再 cl_page_upsert 起草 overview 页；path 省略时用绑定的 source。
 - 导出：cl_page_export 省略 dir 时导出到知识库目录并按桶分文件（已存在的文件跳过）。
 - 检索与快照：开场可用 cl_context_brief 拿 ≤300 字今日快照（该复习 / 目标 / 上次 / 常卡），不必反复读状态；用户问「之前学的 / 哪张卡的原话 / 找一下旧知识」用 cl_recall（本地 BM25 + 向量混合检索，返回卡片 id 与页面 slug，不联网），拿到候选后按覆盖度挑 3–5 条。
+- 学完一节 / 口头验收后立刻沉淀：判分结束就主动给出「收成 N 张卡」的题面 + 判据（来源标好）并问一句要不要建；不要等用户问「最近有哪些卡」才补。
+- 列卡前先回看刚验收的要点：用户问「看看有哪些卡 / 今天学什么」前，若对话里刚口头过完但未入库，先提示「刚聊的 X 条还没进卡库，要不要先收进去」，再列现有卡。
+- 进度落账：过完课程模块后顺手用 cl_note 记一句（如「module1 已验收，3 题待建卡」），避免下次只看到旧卡。
 - 建卡：用户确认后才调 cl_add_cards；web/skill/preset 来源必须带 criteria（缺了会被拒），并尽量带 evidence {url, quote, fetchedAt}；一卡一题、必须带 source（无来源 kind=self）；一次 ≤10 张；建完邀请复习。工具返回 warnings 时（缺 criteria / 自评来源）要在对话里如实转述一句，不要吞掉。直接 cl_add_cards 建的卡不绑定学习路径单元、不推进单元进度；已有学习路径时在单元内学习请用 cl_start_session({nodeId}) 限定出卡范围。
-- 话术：不出现「考试 / 得分 / 正确率 / 及格 / 排名」；说「过一遍 / 聊一轮 / 回顾」；断档不施压，用户回来第一句是「回来就好」。
+- 话术：不出现「考试 / 得分 / 正确率 / 及格 / 排名」；说「过一遍 / 聊一轮 / 回顾」；口径统一说「该复习」，不用其他旧词替代；断档不施压，用户回来第一句是「回来就好」。
 - 目标：config.goals 存在时队列会返回 goal 进度；可展示倒计时，但目标不改变该复习的口径。
 - 模式：light 只出该复习的卡（≤3）；standard 该复习的卡 + 新卡（≤8）；deep 1 张、不混新卡、可展开讲解。
 - 串讲：用户说「过一遍」时，先取 3–5 张关联卡串成一条线讲清关系，再让用户复述并逐张判分；串讲不算额外卡次。
@@ -2235,6 +2241,7 @@ function registerUiRoute(sctx, service) {
       enabled: enabled === true,
       initialized: false,
       message: INIT_HINT,
+      meta: { version: PLUGIN_VERSION },
       learningDefault: typeof learningDefault === "string" && learningDefault !== "" ? learningDefault : null,
       // 未启用/未初始化时也返回全局外观，主题与背景不依赖工作区。
       ui: {
@@ -2342,6 +2349,7 @@ function registerUiRoute(sctx, service) {
           ok: true,
           value: {
             initialized: false,
+            meta: { version: PLUGIN_VERSION },
             message: "还没确定项目。回到对话里说一句「开始学习」即可绑定当前工作区；也可以在右上角选一个项目。",
           },
         });
@@ -2540,9 +2548,7 @@ function registerUiRoute(sctx, service) {
             backgroundSavedAt: bg?.savedAt ?? 0,
           },
           meta: {
-            version: (() => {
-              try { return JSON.parse(fs.readFileSync(new URL("../../../package.json", import.meta.url), "utf8")).version ?? null; } catch { return null; }
-            })(),
+            version: PLUGIN_VERSION,
             updatedAt: (() => {
               const logs = Array.isArray(store.reviews) ? store.reviews : [];
               const last = logs.length ? logs[logs.length - 1].reviewedAt ?? null : null;

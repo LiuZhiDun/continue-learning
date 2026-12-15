@@ -328,3 +328,21 @@ test("学习路径卡折叠缩放：超过 4 个单元时限高滚动并可展�
   assert.ok(src.includes(".cl-plan-list.cl-collapsed { max-height: 136px; overflow: hidden; }"), "折叠态高度需完整露出 4 行（约 136px）");
   assert.ok(src.includes(".cl-plan-list.cl-open { max-height: 192px; overflow-y: auto;"), "展开态需限高约 6 行并内部滚动，避免行被裁切或挤掉固定内容");
 });
+
+
+test("面板回归：插件版本只在「全局设置」显示，工作区屏不显示版本/更新时间；未初始化状态也带版本", () => {
+  const host = fs.readFileSync(path.join(here, "..", "src", "hosts", "dsh", "index.mjs"), "utf8");
+  const todayStart = src.indexOf("function ScreenToday");
+  const startFn = src.indexOf("function ScreenStart");
+  assert.ok(todayStart > 0 && startFn > todayStart, "找不到 ScreenToday/ScreenStart");
+  const todayBlock = src.slice(todayStart, startFn);
+  assert.ok(!todayBlock.includes("meta?.version"), "工作区「今天」屏不应显示插件版本");
+  assert.ok(!todayBlock.includes("更新于"), "工作区「今天」屏不应显示更新时间");
+  const lookStart = src.indexOf("function ScreenAppearance");
+  assert.ok(lookStart > 0, "找不到 ScreenAppearance");
+  const lookEnd = src.indexOf("let bgBlobUrl = null;", lookStart);
+  const lookBlock = src.slice(lookStart, lookEnd);
+  assert.ok(lookBlock.includes('t("插件版本")') && lookBlock.includes("data?.meta?.version"), "全局设置缺少「插件版本」展示");
+  assert.ok(host.includes("meta: { version: PLUGIN_VERSION }"), "未初始化/未绑定项目状态也要返回插件版本");
+  assert.ok(host.includes("const PLUGIN_VERSION ="), "宿主需要统一的插件版本读取");
+});
