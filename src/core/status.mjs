@@ -281,46 +281,73 @@ export function goalStatus(store, opts = {}) {
 export function weeklySummary(store, opts = {}) {
   const now = opts.now ?? new Date();
   const project = opts.project === undefined ? undefined : opts.project ?? null;
+  const dayStartHour = store.config.dayStartHour ?? 4;
   const since = now.getTime() - 7 * 86400000;
   const inProject = (value) => project === undefined || (value ?? null) === project;
-  const reviews = store.reviews.filter((log) => inProject(log.project) && toDate(log.reviewedAt).getTime() >= since);
-  const learnLogs = reviews.filter((log) => log.reviewKind === "learn");
-  const reviewLogs = reviews.filter((log) => log.reviewKind !== "learn");
+  const allCards = new Set();
+  const learnCardSet = new Set();
+  const reviewCardSet = new Set();
+  const byDay = new Map();
+  const weakTags = new Map();
+  let reviewLogCount = 0;
+  let learnLogCount = 0;
+  let weakReviews = 0;
+  for (const log of store.reviews ?? []) {
+    if (!inProject(log.project)) continue;
+    const atMs = toDate(log.reviewedAt).getTime();
+    if (!(atMs >= since)) continue;
+    allCards.add(log.cardId);
+    const key = dayKey(new Date(atMs), dayStartHour);
+    let day = byDay.get(key);
+    if (!day) {
+      day = { cards: new Set(), learnCards: new Set(), reviewCards: new Set(), again: 0 };
+      byDay.set(key, day);
+    }
+    day.cards.add(log.cardId);
+    if (log.reviewKind === "learn") {
+      learnLogCount += 1;
+      learnCardSet.add(log.cardId);
+      day.learnCards.add(log.cardId);
+    } else {
+      reviewLogCount += 1;
+      reviewCardSet.add(log.cardId);
+      day.reviewCards.add(log.cardId);
+    }
+    if (log.rating === 0 || log.rating === 1) day.again += 1;
+    if (log.rating <= 2) {
+      weakReviews += 1;
+      const card = store.getCard(log.cardId);
+      for (const tag of card?.tags ?? []) {
+        if (tag.startsWith("project/")) continue;
+        weakTags.set(tag, (weakTags.get(tag) ?? 0) + 1);
+      }
+    }
+  }
   const days = [];
   for (let i = 6; i >= 0; i -= 1) {
     const day = new Date(now.getTime() - i * 86400000);
-    const key = dayKey(day, store.config.dayStartHour ?? 4);
-    const reviewed = reviews.filter((log) => dayKey(toDate(log.reviewedAt), store.config.dayStartHour ?? 4) === key);
-    const learned = reviewed.filter((log) => log.reviewKind === "learn");
-    const reviewedOnly = reviewed.filter((log) => log.reviewKind !== "learn");
+    const key = dayKey(day, dayStartHour);
+    const entry = byDay.get(key);
     days.push({
       date: key,
-      reviewed: new Set(reviewed.map((log) => log.cardId)).size,
-      learned: new Set(learned.map((log) => log.cardId)).size,
-      reviewedOnly: new Set(reviewedOnly.map((log) => log.cardId)).size,
-      again: reviewed.filter((log) => log.rating === 0 || log.rating === 1).length,
+      reviewed: entry ? entry.cards.size : 0,
+      learned: entry ? entry.learnCards.size : 0,
+      reviewedOnly: entry ? entry.reviewCards.size : 0,
+      again: entry ? entry.again : 0,
     });
-  }
-  const weakTags = new Map();
-  for (const log of reviews.filter((item) => item.rating <= 2)) {
-    const card = store.getCard(log.cardId);
-    for (const tag of card?.tags ?? []) {
-      if (tag.startsWith("project/")) continue;
-      weakTags.set(tag, (weakTags.get(tag) ?? 0) + 1);
-    }
   }
   const newCards = store
     .listCards()
     .filter((card) => inProject(card.project) && toDate(card.createdAt ?? card.due).getTime() >= since).length;
-  const total = new Set(reviews.map((log) => log.cardId)).size;
-  const learnCards = new Set(learnLogs.map((log) => log.cardId)).size;
-  const reviewCards = new Set(reviewLogs.map((log) => log.cardId)).size;
+  const total = allCards.size;
+  const learnCards = learnCardSet.size;
+  const reviewCards = reviewCardSet.size;
   const recommendations = [];
   if (total === 0) recommendations.push("这周还没复习；从 3 张该复习的卡开始就够了。");
   else if ([...weakTags.values()].some((count) => count >= 2)) {
     recommendations.push(`弱项集中在「${[...weakTags.entries()].sort((a, b) => b[1] - a[1])[0][0]}」，下周优先复习。`);
   } else recommendations.push("这周比较均匀；保持节奏即可。");
-  const health = pageHealth(store, {
+  const health = opts.health ?? pageHealth(store, {
     project: project === undefined ? undefined : project,
     now,
   });
@@ -328,13 +355,13 @@ export function weeklySummary(store, opts = {}) {
     since: localIso(new Date(since)),
     days,
     totals: {
-      reviews: reviewLogs.length,
+      reviews: reviewLogCount,
       cards: reviewCards,
-      learnedReviews: learnLogs.length,
+      learnedReviews: learnLogCount,
       learnedCards: learnCards,
       allCards: total,
       newCards,
-      weakReviews: reviews.filter((log) => log.rating <= 2).length,
+      weakReviews,
     },
     maintenance: {
       orphanPages: health.totals.orphanPages,

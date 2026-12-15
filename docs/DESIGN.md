@@ -130,7 +130,7 @@
 1. **注册**：`client.js` 注入 `conversation.input.overlay`；`apply()` 预先取 `sessions`、`workspaces` 两个服务。
 2. **props**：槽位只给 `sessionId` 与 `inputActions`（官方标准属性）；`inputActions` 由 `rememberComposerActions` 保存，供「预填提示词」使用。
 3. **身份解析**（最脆弱的一环）：`sessions.current` → `byId[id].cwd` → `header.cwd` → 工作区登记反查（按 `sessionIds` 找 workspace 的 `path`）。失败写 `session-cwd-missing`，成功写 `session-workspace-lookup`。
-4. **拉状态**：`POST /api/continue-learning/state` → `resolveContext()` → `resolveWorkspaceTarget()`（单一判定入口），返回 `enabled` / `project` / `learningDefault`。
+4. **拉状态**：`POST /api/continue-learning/state` → `resolveContext()` → `resolveWorkspaceTarget()`（单一判定入口），返回 `enabled` / `project` / `learningDefault`。状态接口对同一「工作区 / 项目 / 来源 / 会话 / 目录」组合使用 5 秒短 TTL + 状态文件指纹缓存（`cards/reviews/config/pages/plan/sessions/global.json/background.*` 等的 mtimeNs + size；任一文件变化立即失效），`scope.jsonl` 也按文件签名缓存解析结果；缓存命中时直接返回、不再执行队列/今日/页面等重派生（BUG-115）。
 5. **渲染**：`data-on=enabled`；座位样式独立注入 `<head>`，面板关闭时不回退成宿主默认胶囊。
 6. **点击**：`POST /api/continue-learning/toggle` → `toggleHandler` 写全局 `global.json` 的 `workspaces[dir].enabled`，并落 `toggle-args` 日志；**工作区还没解析出来时（刚重启、会话未绑定）不报错**，先写 `global.json` 的 `sessionToggles[sessionId]` 并回 `{pending:true}`，等下一次状态请求解析出目录后落地到 `workspaces[dir].enabled` 再清掉会话开关（日志 `toggle-materialized`）。
 7. **回刷**：toggle 成功后立即重拉 state；另有 15s 轮询兜底。

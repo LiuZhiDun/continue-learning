@@ -24,6 +24,7 @@
 - 离线评测与报表：新增检索黄金集离线评测脚本与 `test/offline-eval.test.mjs`（recall/MRR/nDCG + judge κ 门槛 + 全流程不联网场景）；新增 `scripts/trace-report.mjs` 输出工具 trace 报表；工具 trace 汇总增加按工具错误率/p95 与最差组件。
 
 ### Changed
+- 面板状态接口性能优化（BUG-115）：`/api/continue-learning/state` 增加 5 秒短 TTL + 状态文件指纹（mtimeNs/size）响应缓存，状态文件一变立即失效，命中缓存不再重算；未命中时 `scope.jsonl` 按文件签名缓存、`plan.json` / `page-revisions.jsonl` 只读一次，卡片/复习单趟归类（新卡额度、今日投影、未来 7 天、阶段分组、周趋势、页面健康/图谱共享索引），数据增长后面板首开与切换不再卡顿，学习/面板数据口径不变。
 - 趋势屏按「学习 / 复习」两个维度区分：`weeklySummary` 每天新增 `learned`（`reviewKind === "learn"` 的去重卡数）与 `reviewedOnly`（复习/重学），总计新增 `learnedReviews` / `learnedCards` / `allCards` 且 `reviews/cards` 只统计复习与重学；趋势屏每组显示学习柱（主色）与复习柱（暖色）并带图例与双数值，28 天热力与 `cl_weekly` 同步拆分口径。
 - 已复习 / 待复习用颜色区分：今天屏「今天先过这些」的待复习行用暖色侧条 + 暖色「待复习」chip，「今天已经过了」用主色侧条；待复习屏在阶段与按排期列表里给已复习（已排期/到期未到）行加主色侧条与绿色「已复习」chip，待复习行用暖色侧条与暖色「待复习」chip；「未来 7 天」柱状图与「构成」堆叠条同步这套语义色（待复习暖色、已排期/已复习主色绿、空值弱化灰）（BUG-112）。
 - 「笔记落账」统一取代「验收落账」：今日进展第三格、`cl_today`、学习协议与工具描述中英文一致；`cl_note` 仍按解析项目打标并计入今日笔记落账。

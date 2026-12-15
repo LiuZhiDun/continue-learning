@@ -21,13 +21,13 @@ import { buildStageReview, stageSentence } from "../../core/stage.mjs";
 import { loopProgress, loopSentence } from "../../core/sop.mjs";
 import { patchConfig } from "../../core/config.mjs";
 import { planView, planViewOf, updatePlan, nodeTagFilter, planChangeRisk, proposePlanChange } from "../../core/plan.mjs";
-import { buildDiagnosis, readDiagnosis } from "../../core/diagnose.mjs";
+import { buildDiagnosis } from "../../core/diagnose.mjs";
 import { addIdea, listIdeas, updateIdea } from "../../core/ideas.mjs";
 import { Sessions } from "../../core/sessions.mjs";
 import { coachStatus, errorView, goalStatus, reminderCheck } from "../../core/status.mjs";
 import { scaffoldLearningDir } from "../../core/knowledge-layout.mjs";
 import { graphMindmap as pageGraphMindmap, graphMermaidBy, TEMPLATES as pageTemplates } from "../../core/pages.mjs";
-import { addReading, appendNoteToKnowledge, backlinks as pageBacklinks, cardsChangedSince, draftPage, exportPages, findPageByContent, getPage, listPages, mergeCandidates, mergePages, pageExportPath, pageHealth, pageRevisions, resolveLinks, reviewPage, slugify, syncPageFile } from "../../core/pages.mjs";
+import { addReading, appendNoteToKnowledge, backlinks as pageBacklinks, cardsChangedSince, draftPage, exportPages, findPageByContent, getPage, listPages, mergeCandidates, mergePages, pageExportPath, pageHealth, pageLinkIndex, pageRevisions, pageRevisionsMap, resolveLinks, reviewPage, slugify, syncPageFile } from "../../core/pages.mjs";
 import { parseObsidianFlashcards } from "../../core/obsidian.mjs";
 import { buildContextBrief } from "../../core/context-brief.mjs";
 import { searchDocs, collectDocuments } from "../../core/retrieval.mjs";
@@ -2128,6 +2128,54 @@ const MISSING_WORKSPACE_HINT =
 
 function registerUiRoute(sctx, service) {
   const json = (value) => Response.json(value, { headers: { "cache-control": "no-store" } });
+  // 面板状态是重派生视图：面板每 10s 轮询一次、切屏/刷新也会重发。
+  // 短 TTL 缓存（默认 5s）配合文件指纹，命中时直接返回上一次结果；任何状态文件变化立即失效。
+  const STATE_CACHE_TTL_MS = Number(process.env.CL_STATE_CACHE_TTL_MS ?? 5000);
+  const STATE_CACHE_MAX = 12;
+  const stateCache = new Map();
+  const scopeFileCache = new Map();
+  const STATE_FILE_SIGNATURES = [
+    "cards.jsonl",
+    "reviews.jsonl",
+    "config.json",
+    "candidates.json",
+    "learning_notes.md",
+    "pages.jsonl",
+    "page-revisions.jsonl",
+    "plan.json",
+    "ideas.jsonl",
+    "reminders.jsonl",
+    "scope.jsonl",
+    "workspaces.jsonl",
+    "sessions.jsonl",
+    "activity.json",
+    "runtime/tool-trace.jsonl",
+  ];
+  const GLOBAL_STATE_FILES = ["global.json", "background.json", "background.bin"];
+  const fileSignature = (file) => {
+    try {
+      const stat = fs.statSync(file, { bigint: true });
+      return `${stat.mtimeNs}:${stat.size}`;
+    } catch {
+      return "-";
+    }
+  };
+  const workspaceStateSignature = (dir) => {
+    if (!dir) return "";
+    return STATE_FILE_SIGNATURES.map((rel) => fileSignature(path.join(dir, ".continue-learning", rel))).join("|");
+  };
+  const globalStateSignature = () => {
+    const dir = globalStateDir();
+    return GLOBAL_STATE_FILES.map((rel) => fileSignature(path.join(dir, rel))).join("|");
+  };
+  const rememberState = (key, signature, value) => {
+    stateCache.delete(key);
+    stateCache.set(key, { signature, at: Date.now(), value });
+    while (stateCache.size > STATE_CACHE_MAX) {
+      const oldest = stateCache.keys().next().value;
+      stateCache.delete(oldest);
+    }
+  };
     // 路由侧解析：优先客户端给的 cwd；没有 cwd 时，只在「已知绑定过该会话」的状态目录里找，
     // 绝不跨工作区兜底，避免新会话显示上一个工作区的项目。
     // 客户端可能把状态目录（…/.continue-learning）当工作区 cwd 传上来：统一还原成工作区根，
@@ -2136,6 +2184,15 @@ function registerUiRoute(sctx, service) {
 
     const readScopeFile = async (dir) => {
       const file = path.join(dir, ".continue-learning", "scope.jsonl");
+      let signature;
+      try {
+        const stat = await fs.promises.stat(file, { bigint: true });
+        signature = `${stat.mtimeNs}:${stat.size}`;
+      } catch {
+        return [];
+      }
+      const cached = scopeFileCache.get(file);
+      if (cached && cached.signature === signature) return cached.rows;
       const text = await fs.promises.readFile(file, "utf8");
       const rows = [];
       for (const line of text.split("\n")) {
@@ -2146,6 +2203,11 @@ function registerUiRoute(sctx, service) {
         } catch {
           /* 坏行跳过 */
         }
+      }
+      scopeFileCache.set(file, { signature, rows });
+      if (scopeFileCache.size > 64) {
+        const oldest = scopeFileCache.keys().next().value;
+        scopeFileCache.delete(oldest);
       }
       return rows;
     };
@@ -2243,6 +2305,7 @@ function registerUiRoute(sctx, service) {
   // 工作区未初始化时，外观/语言仍应可用：把全局配置一并返回。
   const uninitializedView = (enabled = false, learningDefault = null) => {
     const bg = readGlobalBackground();
+    const global = readGlobal();
     return {
       enabled: enabled === true,
       initialized: false,
@@ -2251,12 +2314,12 @@ function registerUiRoute(sctx, service) {
       learningDefault: typeof learningDefault === "string" && learningDefault !== "" ? learningDefault : null,
       // 未启用/未初始化时也返回全局外观，主题与背景不依赖工作区。
       ui: {
-        ...readGlobal().appearance,
-        debugUiLog: readGlobal().debug.uiLog === true,
+        ...global.appearance,
+        debugUiLog: global.debug?.uiLog === true,
         background: Boolean(bg),
         backgroundSavedAt: bg?.savedAt ?? 0,
-        language: readGlobal().language ?? null,
-        lastProject: readGlobal().display.lastProject ?? null,
+        language: global.language ?? null,
+        lastProject: global.display?.lastProject ?? null,
       },
     };
   };
@@ -2307,6 +2370,7 @@ function registerUiRoute(sctx, service) {
         throw error;
       }
       const now = new Date();
+      const dayStartHour = store.config.dayStartHour ?? 4;
       const explicit = typeof body?.project === "string" && body.project.trim() !== ""
         ? normalizeProject(body.project.trim())
         : null;
@@ -2360,6 +2424,13 @@ function registerUiRoute(sctx, service) {
           },
         });
       }
+      const cacheKey = `${workspaceView?.dir ?? ""}|${workspaceView?.reason ?? ""}|${workspaceDirCandidate ?? ""}|${cwdHint ?? ""}|${project}|${scopeSource}|${typeof body?.sessionId === "string" ? body.sessionId : ""}`;
+      const stateSignature = `${workspaceStateSignature(workspaceView?.dir ?? "")}|${globalStateSignature()}`;
+      const cacheNow = Date.now();
+      const cachedState = stateCache.get(cacheKey);
+      if (cachedState && cachedState.signature === stateSignature && cacheNow - cachedState.at < STATE_CACHE_TTL_MS) {
+        return json({ ok: true, value: cachedState.value });
+      }
       const queue = buildQueue(store, { now, project, limit: 20 });
       const cardDetail = (card) => ({
         back: card.back ?? "",
@@ -2368,15 +2439,21 @@ function registerUiRoute(sctx, service) {
         source: card.source ?? null,
         evidence: card.evidence ?? null,
       });
+      const scopedCards = store.listCards().filter(
+        (card) => project === "default" || (card.project ?? "default") === project,
+      );
       const pages = listPages(store, { project, status: "published", limit: 20 });
       const drafts = listPages(store, { project, status: "draft", limit: 20 });
       const draftIds = new Set(drafts.items.map((page) => page.id));
+      const publishedIds = new Set(pages.items.map((page) => page.id));
       const pageRows = [
         ...pages.items.map((page) => ({ ...page, hasDraft: draftIds.has(page.id) })),
-        ...drafts.items.filter((page) => !pages.items.some((row) => row.id === page.id)).map((page) => ({ ...page, draft: true })),
+        ...drafts.items.filter((page) => !publishedIds.has(page.id)).map((page) => ({ ...page, draft: true })),
       ];
-      const errors = errorView(store, { now, project: project === "default" ? null : project, limit: 50 });
-      const weekly = weeklySummary(store, { now, project: project === "default" ? null : project });
+      const scopedProject = project === "default" ? null : project;
+      const health = pageHealth(store, { project: scopedProject, now, limit: 5 });
+      const errors = errorView(store, { now, project: scopedProject, limit: 50 });
+      const weekly = weeklySummary(store, { now, project: scopedProject, health });
       const activeSessions = [...sessions.sessions.values()]
         .filter((session) => session.project === project && session.state === "active")
         .map((session) => ({
@@ -2385,9 +2462,9 @@ function registerUiRoute(sctx, service) {
           reviewed: session.reviewed.size,
           limit: session.limit,
         }));
-      const todayAll = reviewsOnDay(store, now, store.config.dayStartHour ?? 4);
+      const todayAll = reviewsOnDay(store, now, dayStartHour);
       const today = project === "default" ? todayAll : todayAll.filter((log) => (log.project ?? "default") === project);
-      const dayStartHour = store.config.dayStartHour ?? 4;
+      const todayIds = new Set(today.map((log) => log.cardId));
       const history = (() => {
         const counts = new Map();
         for (const log of store.reviews) {
@@ -2405,27 +2482,31 @@ function registerUiRoute(sctx, service) {
         return out;
       })();
       const future7 = (() => {
-        const scoped = store.listCards().filter((card) => project === "default" || (card.project ?? "default") === project);
+        const start = startOfToday(now, dayStartHour).getTime();
         const out = [];
-        const start = startOfToday(now, dayStartHour);
         for (let i = 0; i < 7; i += 1) {
-          const to = new Date(start.getTime() + (i + 1) * 86400000);
-          const from = new Date(start.getTime() + i * 86400000);
-          const count = scoped.filter((card) => {
-            if (card.state === "new") return false;
-            const due = toDate(card.due ?? 0).getTime();
-            return i === 0 ? due <= to.getTime() : due > from.getTime() && due <= to.getTime();
-          }).length;
-          out.push({ date: dayKey(from, dayStartHour), count });
+          const from = new Date(start + i * 86400000);
+          out.push({ date: dayKey(from, dayStartHour), count: 0 });
+        }
+        const endToday = start + 86400000;
+        for (const card of scopedCards) {
+          if (card.state === "new") continue;
+          const due = toDate(card.due ?? 0).getTime();
+          if (!Number.isFinite(due)) continue;
+          let bucketIndex;
+          if (due <= endToday) bucketIndex = 0;
+          else bucketIndex = Math.ceil((due - start) / 86400000) - 1;
+          if (bucketIndex >= 0 && bucketIndex < out.length) out[bucketIndex].count += 1;
         }
         return out;
       })();
       const bg = globalUiStore.readBackground();
       const goal = goalStatus(store, { now });
       const scopedGoal = goal && (!goal.scope || goal.scope === project) ? goal : null;
-      return json({
-        ok: true,
-        value: {
+      const globalState = readGlobal();
+      const planSnapshot = planView(store);
+      const revisionMap = pageRevisionsMap(store, pageRows.map((page) => page.id), 4);
+      const value = {
           enabled: true,
           workspace: workspaceView,
           now: localIso(now),
@@ -2443,11 +2524,10 @@ function registerUiRoute(sctx, service) {
               front: card.front,
               ...cardDetail(card),
               state: card.state,
-              reviewedToday: today.some((log) => log.cardId === card.id),
+              reviewedToday: todayIds.has(card.id),
             })),
           },
           stages: (() => {
-            const scoped = store.listCards().filter((card) => project === "default" || (card.project ?? "default") === project);
             const row = (card) => ({
               cardId: card.id,
               front: card.front,
@@ -2460,17 +2540,22 @@ function registerUiRoute(sctx, service) {
               quote: typeof card.evidence?.quote === "string" && card.evidence.quote.trim() !== "" ? String(card.evidence.quote).slice(0, 140) : null,
               sourceTitle: card.source?.title ?? null,
             });
-            const fresh = scoped.filter((card) => card.state === "new");
+            const fresh = [];
+            const learning = [];
+            const dueList = [];
+            const scheduled = [];
+            for (const card of scopedCards) {
+              const dueDate = new Date(card.due ?? 0);
+              if (card.state === "new") fresh.push(card);
+              else if (card.state === "learning" && dueDate > now) learning.push(card);
+              else if (card.state !== "new" && dueDate <= now) dueList.push(card);
+              else if (card.state !== "new" && card.state !== "learning" && dueDate > now) scheduled.push(card);
+            }
+            const byDue = (a, b) => new Date(a.due ?? 0) - new Date(b.due ?? 0);
             // 分类按排期是否已到优先：已到排期的卡（含学习中逾期）一律进待复习，和队列该复习同口径。
-            const learning = scoped
-              .filter((card) => card.state === "learning" && new Date(card.due ?? 0) > now)
-              .sort((a, b) => new Date(a.due ?? 0) - new Date(b.due ?? 0));
-            const dueList = scoped
-              .filter((card) => card.state !== "new" && new Date(card.due ?? 0) <= now)
-              .sort((a, b) => new Date(a.due ?? 0) - new Date(b.due ?? 0));
-            const scheduled = scoped
-              .filter((card) => card.state !== "new" && card.state !== "learning" && new Date(card.due ?? 0) > now)
-              .sort((a, b) => new Date(a.due ?? 0) - new Date(b.due ?? 0));
+            learning.sort(byDue);
+            dueList.sort(byDue);
+            scheduled.sort(byDue);
             const stabilityTier = (card) => {
               const days = Number(card.stability);
               if (!Number.isFinite(days) || days <= 0) return "unknown";
@@ -2512,19 +2597,19 @@ function registerUiRoute(sctx, service) {
               return rows;
             })(),
           },
-          todayPlan: buildToday(store, { project, now }),
+          todayPlan: buildToday(store, { project, now, cards: scopedCards }),
           history,
           future7,
           loop: (() => {
-            const progress = loopProgress(store, { project, now });
+            const progress = loopProgress(store, { project, now, plan: planSnapshot });
             return { ...progress, sentence: loopSentence(progress) };
           })(),
           stageReview: (() => {
-            const review = buildStageReview(store, { project, now });
+            const review = buildStageReview(store, { project, now, plan: planSnapshot });
             return { ...review, sentence: stageSentence(review) };
           })(),
-          plan: planView(store),
-          diagnosis: readDiagnosis(store),
+          plan: planSnapshot,
+          diagnosis: planSnapshot.diagnosis ?? null,
           ideas: listIdeas(store, { project, limit: 20 }),
           pages: pageRows.map((page) => ({
             id: page.id,
@@ -2534,23 +2619,26 @@ function registerUiRoute(sctx, service) {
             draft: page.draft === true,
             hasDraft: page.hasDraft === true,
             updatedAt: page.updatedAt,
-            revisions: pageRevisions(store, page.id, 4).map((entry) => ({ revision: entry.revision, at: entry.at, title: entry.title })),
+            revisions: (revisionMap.get(page.id) ?? []).map((entry) => ({ revision: entry.revision, at: entry.at, title: entry.title })),
           })),
           drafts: drafts.total,
-          health: (() => {
-            const health = pageHealth(store, { project: project === "default" ? null : project, now, limit: 5 });
-            return { totals: health.totals, orphanPages: health.orphanPages.slice(0, 3), brokenLinks: health.brokenLinks.slice(0, 3), stalePages: (health.stalePages ?? []).slice(0, 3) };
-          })(),
+          health: {
+            totals: health.totals,
+            orphanPages: health.orphanPages.slice(0, 3),
+            brokenLinks: health.brokenLinks.slice(0, 3),
+            stalePages: (health.stalePages ?? []).slice(0, 3),
+          },
           graphStats: (() => {
             const scoped = [...store.publishedPages.values()].filter(
               (page) => project === "default" || project === undefined ? true : (page.project ?? null) === (project ?? null),
             );
             const slugs = new Set(scoped.map((page) => page.slug));
+            const linkIndex = pageLinkIndex(store);
             let links = 0;
             const backlinks = new Map(scoped.map((page) => [page.slug, 0]));
             let unresolved = 0;
             for (const page of scoped) {
-              for (const link of resolveLinks(store, page)) {
+              for (const link of resolveLinks(store, page, linkIndex)) {
                 if (link.slug === page.slug) continue;
                 if (link.pageId || slugs.has(link.slug)) {
                   links += 1;
@@ -2572,10 +2660,10 @@ function registerUiRoute(sctx, service) {
           sessions: activeSessions,
           ui: {
             // 外观是全局共享配置：只以 global.json 为准，不读工作区 store，也不读旧 shared.json。
-            ...readGlobal().appearance,
-            debugUiLog: readGlobal().debug.uiLog === true,
-            language: readGlobal().language ?? null,
-            lastProject: readGlobal().display.lastProject ?? null,
+            ...globalState.appearance,
+            debugUiLog: globalState.debug?.uiLog === true,
+            language: globalState.language ?? null,
+            lastProject: globalState.display?.lastProject ?? null,
             background: Boolean(bg),
             backgroundSavedAt: bg?.savedAt ?? 0,
           },
@@ -2599,8 +2687,9 @@ function registerUiRoute(sctx, service) {
             artifactsDir: store.config.project?.artifactsDir ?? null,
             learningDefault: workspaceDir ?? workspaceDirCandidate ?? cwdHint ?? store.artifactsDir ?? null,
           },
-        },
-      });
+      };
+      rememberState(cacheKey, stateSignature, value);
+      return json({ ok: true, value });
     } catch (error) {
       return json({ ok: false, error: { code: error?.code ?? "E_INTERNAL", message: error?.message ?? "状态读取失败" } });
     }

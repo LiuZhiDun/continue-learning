@@ -42,14 +42,14 @@ export function computeStreak(reviews, opts = {}) {
 }
 
 /** 未来 n 天每天要复习的卡片数（含逾期归到第 0 天）。 */
-export function forecastDue(store, { now = new Date(), project = null, days = 7, dayStartHour = 4 } = {}) {
+export function forecastDue(store, { now = new Date(), project = null, days = 7, dayStartHour = 4, cards = null } = {}) {
   const start = startOfDay(dayKey(now, dayStartHour), dayStartHour).getTime();
   const buckets = Array.from({ length: days }, (_, index) => {
     const key = shiftDay(dayKey(new Date(start), dayStartHour), index);
     return { day: key, count: 0 };
   });
   const byKey = new Map(buckets.map((bucket) => [bucket.day, bucket]));
-  for (const card of store.listCards()) {
+  for (const card of cards ?? store.listCards()) {
     if (!cardInProject(card, project)) continue;
     if (card.state === "new") continue;
     const due = toDate(card.due);
@@ -73,7 +73,7 @@ export function buildToday(store, opts = {}) {
   const newPerDay = opts.newPerDay ?? store.config.newPerDay ?? 5;
   const project = opts.project ?? null;
 
-  const cards = store.listCards().filter((card) => cardInProject(card, project));
+  const cards = (opts.cards ?? store.listCards()).filter((card) => cardInProject(card, project));
   const dueCards = cards.filter((card) => card.state !== "new" && toDate(card.due) <= now);
   const startToday = startOfDay(dayKey(now, dayStartHour), dayStartHour);
   const overdue = dueCards.filter((card) => toDate(card.due) < startToday).length;
@@ -120,7 +120,7 @@ export function buildToday(store, opts = {}) {
     minutes,
     reason,
     streak: computeStreak(store.reviews, { now, dayStartHour, graceDays: goal?.graceDays ?? 0 }),
-    forecast: forecastDue(store, { now, project, dayStartHour }),
+    forecast: forecastDue(store, { now, project, dayStartHour, cards }),
     goal: goal
       ? { title: goal.title, target: goal.target ?? null, outcome: goal.outcome ?? null, weeklyMinutes, graceDays: goal.graceDays ?? 0, daysLeft }
       : null,

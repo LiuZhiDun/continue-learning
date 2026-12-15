@@ -21,13 +21,13 @@ export const LOOP_STAGES = Object.freeze([
 ]);
 
 /** @param {object} store @param {object} opts */
-export function loopProgress(store, { project = null, now = new Date(), dayStartHour = 4 } = {}) {
+export function loopProgress(store, { project = null, now = new Date(), dayStartHour = 4, plan: preloadedPlan = null } = {}) {
   const p = normalizeProject(project);
   const config = store.config ?? {};
   const goalRaw = config.goals ?? null;
   const goal = goalRaw && (goalRaw.scope ?? null) === p ? goalRaw : null;
-  const diagnosis = readDiagnosis(store);
-  const plan = planView(store);
+  const plan = preloadedPlan ?? planView(store);
+  const diagnosis = plan.diagnosis ?? readDiagnosis(store);
   const reviews = (store.reviews ?? []).filter((review) => review.project === p);
   const cards = store.listCards().filter((card) => (card.project ?? null) === p);
   const pageCount = listPages(store, { project: p }).items.length + listPages(store, { project: p, status: "draft" }).items.length;

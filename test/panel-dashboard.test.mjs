@@ -376,8 +376,8 @@ test("回归：待复习屏柱图不重叠、导航徽标与阶段计数口径�
   assert.ok(src.includes("today: data?.todayPlan?.due?.total ?? 0"), "今天徽标要取 todayPlan.due.total（对象不能直接当数字）");
   assert.ok(src.includes("review: data?.queue?.due?.total ?? 0"), "待复习徽标要取 queue.due.total（不存在 queue.counts）");
   assert.ok(src.includes("pages: (data?.pages ?? []).filter((page) => page.draft !== true).length"), "知识库徽标不计纯草稿页，与知识库页计数同口径");
-  assert.ok(host.includes("card.state !== \"new\" && new Date(card.due ?? 0) <= now"), "收中到期的卡要进待复习组（与队列该复习同口径）");
-  assert.ok(host.includes("card.state === \"learning\" && new Date(card.due ?? 0) > now"), "学习中只放未到期的学习中卡");
+  assert.ok(host.includes("else if (card.state !== \"new\" && dueDate <= now) dueList.push(card);"), "收中到期的卡要进待复习组（与队列该复习同口径）");
+  assert.ok(host.includes("else if (card.state === \"learning\" && dueDate > now) learning.push(card);"), "学习中只放未到期的学习中卡");
 });
 
 test("回归：新卡可学 = min(额度, 库存)，各入口不虚报额度", () => {
@@ -392,7 +392,8 @@ test("回归：页面数据口径（草稿标记按 id、详情/导出按视图�
   const host = fs.readFileSync(path.join(here, "..", "src", "hosts", "dsh", "index.mjs"), "utf8");
   assert.ok(host.includes("const draftIds = new Set(drafts.items.map((page) => page.id));"), "待审草稿标记要按 id 匹配");
   assert.ok(host.includes("hasDraft: draftIds.has(page.id)"), "已发布页的待审标记按 id 判定");
-  assert.ok(host.includes("revisions: pageRevisions(store, page.id, 4)"), "状态接口取修订要传 page.id（不是 slug）");
+  assert.ok(host.includes("const revisionMap = pageRevisionsMap(store, pageRows.map((page) => page.id), 4);"), "状态接口一次按 page.id 批量取修订（不是 slug、不逐页读文件）");
+  assert.ok(host.includes("revisions: (revisionMap.get(page.id) ?? []).map((entry) => ({ revision: entry.revision, at: entry.at, title: entry.title })),"), "状态接口按 page.id 从修订映射取每条页面的修订");
   assert.ok(host.includes('hasDraft: Boolean(draftView && entry.store.publishedPages.get(page.id))'), "纯草稿页不应再标 hasDraft，避免已发布/草稿切换残留");
   assert.ok(host.includes('const page = body?.view === "draft" && draftView ? draftView : (publishedView ?? found);'), "导出要按当前视图选择已发布/草稿对象");
   assert.ok(src.includes('view: info.view ?? "published"'), "面板导出要带上当前查看视图");
@@ -413,7 +414,7 @@ test("学习内容完整可见：卡片行可展开完整内容（题面/答案/
   assert.ok(host.includes("back: card.back ?? \"\"") && host.includes("criteria: Array.isArray(card.criteria) ? card.criteria : []"), "卡片详情要含答案与判据");
   assert.ok(host.includes("answerSummary: log.answerSummary ?? null") && host.includes("criteriaHit: Array.isArray(log.criteriaHit) ? log.criteriaHit : null"), "今日已过行要带判分理由与命中判据");
   assert.ok(host.includes("if (rows.length >= 50) break;"), "今日已过卡列表上限要足够展示全部学习内容");
-  assert.ok(host.includes('project === "default" ? null : project, limit: 50'), "错题页最近记录要能展示窗口内全部卡片");
+  assert.ok(host.includes("errorView(store, { now, project: scopedProject, limit: 50 })"), "错题页最近记录要能展示窗口内全部卡片");
   const errTest = fs.readFileSync(path.join(here, "..", "src", "core", "status.mjs"), "utf8");
   assert.ok(errTest.includes("back: card?.back ?? \"\"") && errTest.includes("criteria: Array.isArray(card?.criteria) ? card.criteria : []"), "errorView recent 要带完整卡片内容");
 });

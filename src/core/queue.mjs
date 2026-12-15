@@ -21,16 +21,20 @@ export function reviewsOnDay(store, now, dayStartHour) {
 /** 今日已引入的新卡数（首次复习在今天）。 */
 export function introducedToday(store, now, dayStartHour, project = undefined) {
   const inScope = (log) => project === undefined || (log.project ?? null) === (project ?? null);
-  const firsts = new Set();
-  const seen = new Set();
-  for (const log of [...store.reviews].filter(inScope).sort((a, b) => toDate(a.reviewedAt) - toDate(b.reviewedAt))) {
-    const key = dayKey(toDate(log.reviewedAt), dayStartHour);
-    if (!seen.has(log.cardId)) {
-      seen.add(log.cardId);
-      if (key === dayKey(now, dayStartHour)) firsts.add(log.cardId);
-    }
+  const todayKey = dayKey(now, dayStartHour);
+  const firstAt = new Map();
+  for (const log of store.reviews) {
+    if (!inScope(log)) continue;
+    const at = toDate(log.reviewedAt).getTime();
+    if (!Number.isFinite(at)) continue;
+    const prev = firstAt.get(log.cardId);
+    if (prev === undefined || at < prev) firstAt.set(log.cardId, at);
   }
-  return firsts.size;
+  let count = 0;
+  for (const at of firstAt.values()) {
+    if (dayKey(new Date(at), dayStartHour) === todayKey) count += 1;
+  }
+  return count;
 }
 
 /** 交错排列：按首个 tag 轮转，避免同主题连续。 */

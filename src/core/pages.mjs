@@ -159,21 +159,36 @@ export function draftPage(store, input) {
  */
 /** 页面修订史（append-only page-revisions.jsonl），最近 n 条。 */
 export function pageRevisions(store, pageId, limit = 5) {
+  return pageRevisionsMap(store, [pageId], limit).get(pageId) ?? [];
+}
+
+/** 批量取多个页面的最近修订（一次读文件）；返回 Map<pageId, revisions[]>。 */
+export function pageRevisionsMap(store, pageIds, limit = 5) {
+  const wanted = new Set(pageIds ?? []);
+  const max = Math.max(1, Math.min(50, limit));
+  const result = new Map();
+  if (wanted.size === 0) return result;
   const file = path.join(store.dir, "page-revisions.jsonl");
-  if (!fs.existsSync(file)) return [];
-  const rows = [];
+  if (!fs.existsSync(file)) return result;
+  const rowsByPage = new Map();
   for (const line of fs.readFileSync(file, "utf8").split("\n")) {
     if (!line.trim()) continue;
     try {
       const event = JSON.parse(line);
-      if (event.pageId === pageId) rows.push(event);
+      if (!wanted.has(event.pageId)) continue;
+      const rows = rowsByPage.get(event.pageId) ?? [];
+      rows.push(event);
+      rowsByPage.set(event.pageId, rows);
     } catch {
       // 跳过坏行
     }
   }
-  // 面板按「最近的版本在前」展示（BUG-82）：升序会让最新一版沉到列表底部。
-  rows.sort((a, b) => (Number(b.revision) || 0) - (Number(a.revision) || 0) || String(b.at ?? "").localeCompare(String(a.at ?? "")));
-  return rows.slice(0, Math.max(1, Math.min(50, limit)));
+  for (const [id, rows] of rowsByPage) {
+    // 面板按「最近的版本在前」展示（BUG-82）：升序会让最新一版沉到列表底部。
+    rows.sort((a, b) => (Number(b.revision) || 0) - (Number(a.revision) || 0) || String(b.at ?? "").localeCompare(String(a.at ?? "")));
+    result.set(id, rows.slice(0, max));
+  }
+  return result;
 }
 
 export function getPage(store, { id, slug, project } = {}) {
@@ -477,13 +492,21 @@ function normalizeLink(text) {
     .slice(0, 80);
 }
 
+/** 已发布页索引：key = project + slug。 */
+export function pageLinkIndex(store) {
+  const index = new Map();
+  for (const page of store.publishedPages.values()) {
+    index.set(`${page.project ?? ""}\u0000${page.slug}`, page);
+  }
+  return index;
+}
+
 /** 解析链接：同 project 已发布页优先；未解析保留 slug。 */
-export function resolveLinks(store, page) {
+export function resolveLinks(store, page, index = null) {
   const slugs = parseLinks(page.body);
-  const pool = [...store.publishedPages.values()];
+  const pool = index ?? pageLinkIndex(store);
   return slugs.map((slug) => {
-    const target =
-      pool.find((p) => p.slug === slug && (p.project ?? null) === (page.project ?? null)) ?? null;
+    const target = pool.get(`${page.project ?? ""}\u0000${slug}`) ?? null;
     return { slug, pageId: target?.id ?? null, title: target?.title ?? null };
   });
 }
@@ -562,9 +585,13 @@ export function pageHealth(store, opts = {}) {
   const limit = Math.min(100, Math.max(1, opts.limit ?? 20));
   const inScope = (page) => project === undefined || (page.project ?? null) === project;
   const pages = [...store.publishedPages.values()].filter(inScope);
+  const linkIndex = pageLinkIndex(store);
+  const resolvedByPage = new Map();
   const refCount = new Map();
   for (const page of pages) {
-    for (const slug of parseLinks(page.body)) refCount.set(slug, (refCount.get(slug) ?? 0) + 1);
+    const resolved = resolveLinks(store, page, linkIndex);
+    resolvedByPage.set(page.id, resolved);
+    for (const link of resolved) refCount.set(link.slug, (refCount.get(link.slug) ?? 0) + 1);
   }
   const orphans = [];
   const stale = [];
@@ -573,7 +600,7 @@ export function pageHealth(store, opts = {}) {
     if (!(page.cardIds ?? []).length && !refCount.has(page.slug)) {
       orphans.push({ id: page.id, slug: page.slug, title: page.title, updatedAt: page.updatedAt });
     }
-    for (const link of resolveLinks(store, page)) {
+    for (const link of resolvedByPage.get(page.id) ?? []) {
       if (link.pageId) continue;
       const key = `${page.id}:${link.slug}`;
       if (!broken.has(key)) {
