@@ -399,6 +399,25 @@ test("回归：页面数据口径（草稿标记按 id、详情/导出按视图�
   assert.ok(src.includes("const publishedPages = allPages.filter((page) => page.draft !== true);"), "今天屏知识页计数只算已发布页（纯草稿另列）");
 });
 
+test("学习内容完整可见：卡片行可展开完整内容（题面/答案/判据/理由/来源/引文/标签）", () => {
+  const host = fs.readFileSync(path.join(here, "..", "src", "hosts", "dsh", "index.mjs"), "utf8");
+  assert.ok(src.includes("function CardDetail({ item })"), "缺少完整内容组件 CardDetail");
+  assert.ok(src.includes("function ExpandableFlatRow(") && src.includes("function ExpandableListRow("), "学习行需要可点击/键盘展开");
+  assert.ok(src.includes('role: "button"') && src.includes('"aria-expanded": open'), "展开行要可访问（role=button + aria-expanded）");
+  assert.ok(src.includes("onKeyDown: (event) =>") && src.includes('event.key === "Enter"'), "支持键盘 Enter/Space 展开");
+  assert.ok(src.includes('t("参考答案")') && src.includes('t("判据（{0} 条）"') && src.includes('t("判分理由")') && src.includes('t("来源信息")') && src.includes('t("引文")') && src.includes('t("标签")'), "展开区要展示完整学习内容");
+  assert.ok(src.includes('t("点一行看完整内容")'), "今天已过区块文案要说明可点开看完整内容");
+  assert.ok(src.includes('"参考答案": "Reference answer"') && src.includes('"点一行看完整内容": "Click a row to see full content"'), "新增文案要有英文翻译");
+  assert.ok(host.includes("const cardDetail = (card) => ({"), "宿主状态接口需要统一卡片详情投影");
+  assert.ok(host.includes("...cardDetail(card)"), "队列/阶段/今日行都要带完整卡片详情");
+  assert.ok(host.includes("back: card.back ?? \"\"") && host.includes("criteria: Array.isArray(card.criteria) ? card.criteria : []"), "卡片详情要含答案与判据");
+  assert.ok(host.includes("answerSummary: log.answerSummary ?? null") && host.includes("criteriaHit: Array.isArray(log.criteriaHit) ? log.criteriaHit : null"), "今日已过行要带判分理由与命中判据");
+  assert.ok(host.includes("if (rows.length >= 50) break;"), "今日已过卡列表上限要足够展示全部学习内容");
+  assert.ok(host.includes('project === "default" ? null : project, limit: 50'), "错题页最近记录要能展示窗口内全部卡片");
+  const errTest = fs.readFileSync(path.join(here, "..", "src", "core", "status.mjs"), "utf8");
+  assert.ok(errTest.includes("back: card?.back ?? \"\"") && errTest.includes("criteria: Array.isArray(card?.criteria) ? card.criteria : []"), "errorView recent 要带完整卡片内容");
+});
+
 test("回归：已复习与待复习用颜色区分（今天屏与待复习屏）", () => {
   const host = fs.readFileSync(path.join(here, "..", "src", "hosts", "dsh", "index.mjs"), "utf8");
   assert.ok(host.includes("reps: card.reps ?? 0"), "状态接口的阶段卡行要带 reps，供界面区分已复习");

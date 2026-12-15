@@ -182,10 +182,16 @@ export function errorView(store, opts = {}) {
       return {
         cardId: log.cardId,
         front: card?.front ?? "",
+        back: card?.back ?? "",
+        criteria: Array.isArray(card?.criteria) ? card.criteria : [],
+        source: card?.source ?? null,
+        evidence: card?.evidence ?? null,
         tags: card?.tags ?? [],
         rating: log.rating,
         errorType: log.errorType ?? null,
         answerSummary: log.answerSummary ?? null,
+        criteriaHit: Array.isArray(log.criteriaHit) ? log.criteriaHit : null,
+        criteriaTotal: log.criteriaTotal ?? (card?.criteria ?? []).length,
         reviewedAt: log.reviewedAt,
       };
     });

@@ -11,6 +11,26 @@ function log(overrides = {}) {
   };
 }
 
+test("错题视图：recent 带完整卡片内容供 UI 展开（题面/答案/判据/来源/判分理由）", async () => {
+  const { store } = await tempStore();
+  const now = new Date().toISOString();
+  const source = { kind: "web", ref: "https://example.test/a", title: "文章" };
+  const evidence = { url: "https://example.test/a", quote: "原文引文", fetchedAt: now };
+  store.appendCardEvent(cardFixture({
+    id: "c1", project: "p1", front: "问题", back: "完整答案", criteria: ["要点一", "要点二"], tags: ["RAG"], source, evidence, createdAt: now,
+  }), "card_created");
+  store.appendReview(log({ id: "r1", cardId: "c1", rating: 1, errorType: "concept", criteriaHit: [0], criteriaTotal: 2, answerSummary: "漏了第二条" }));
+  const view = errorView(store, { project: "p1", windowDays: 30, limit: 10 });
+  const row = view.recent[0];
+  assert.equal(row.back, "完整答案");
+  assert.deepEqual(row.criteria, ["要点一", "要点二"]);
+  assert.deepEqual(row.source, source);
+  assert.equal(row.evidence.quote, "原文引文");
+  assert.deepEqual(row.criteriaHit, [0]);
+  assert.equal(row.criteriaTotal, 2);
+  assert.equal(row.answerSummary, "漏了第二条");
+});
+
 test("错题视图：按错因与标签分组，只保留低分", async () => {
   const { store } = await tempStore();
   const now = new Date().toISOString();

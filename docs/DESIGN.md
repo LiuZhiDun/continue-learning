@@ -796,6 +796,8 @@ v1 实现前 8 个；M2 加设置/改期/列表/检索/导出/导入/拟合/来�
 
 新卡与阶段口径：`buildQueue` 输出 `new.quotaLeft`（当日剩余额度）、`new.available`（库内可用新卡）、`new.learnable = min(quotaLeft, available)`；用户可见的「还能学 N 张新卡」、面板启动/今天屏、`cl_context_brief` 与 `cl_review_queue` 统一取可学数。待复习阶段分组优先按排期是否已到：`learning` 但 `due <= now` 的卡进「今天该过」，与队列该复习同口径；导航徽标取 `todayPlan.due.total` / `queue.due.total` / 已发布页数。
 
+学习内容完整可见（BUG-114）：状态接口的队列/阶段/今日行与 `cl_errors.recent` 统一携带卡片正文 `back`、`criteria`、`tags`、`source`、`evidence` 及判分覆盖 `criteriaHit`/`criteriaTotal`、`answerSummary`；今日已过与错题最近条目上限 50 条，面板行可点击或键盘展开查看完整学习内容（题面/参考答案/判据/判分理由/来源信息/引文/链接/标签）。
+
 掌握度（派生）：按卡三档——`不稳`（state=new/learning 或近 5 次均分 < 2.5）、`在长`（review 且 2.5–4）、`已稳`（review 且均分 ≥ 4 且 lapses ≤ 1）。证据链 = 最近 N 次 review 的 `rating`/`source`/`errorType`，随 `cl_coach_status` 返回；不落新表、不进复习界面。
 
 ### 9.2 入口

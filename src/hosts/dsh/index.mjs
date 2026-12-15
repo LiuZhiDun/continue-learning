@@ -2361,6 +2361,13 @@ function registerUiRoute(sctx, service) {
         });
       }
       const queue = buildQueue(store, { now, project, limit: 20 });
+      const cardDetail = (card) => ({
+        back: card.back ?? "",
+        criteria: Array.isArray(card.criteria) ? card.criteria : [],
+        tags: card.tags ?? [],
+        source: card.source ?? null,
+        evidence: card.evidence ?? null,
+      });
       const pages = listPages(store, { project, status: "published", limit: 20 });
       const drafts = listPages(store, { project, status: "draft", limit: 20 });
       const draftIds = new Set(drafts.items.map((page) => page.id));
@@ -2368,7 +2375,7 @@ function registerUiRoute(sctx, service) {
         ...pages.items.map((page) => ({ ...page, hasDraft: draftIds.has(page.id) })),
         ...drafts.items.filter((page) => !pages.items.some((row) => row.id === page.id)).map((page) => ({ ...page, draft: true })),
       ];
-      const errors = errorView(store, { now, project: project === "default" ? null : project, limit: 8 });
+      const errors = errorView(store, { now, project: project === "default" ? null : project, limit: 50 });
       const weekly = weeklySummary(store, { now, project: project === "default" ? null : project });
       const activeSessions = [...sessions.sessions.values()]
         .filter((session) => session.project === project && session.state === "active")
@@ -2434,7 +2441,7 @@ function registerUiRoute(sctx, service) {
             cards: queue.items.slice(0, 50).map((card) => ({
               cardId: card.id,
               front: card.front,
-              tags: card.tags ?? [],
+              ...cardDetail(card),
               state: card.state,
               reviewedToday: today.some((log) => log.cardId === card.id),
             })),
@@ -2444,6 +2451,7 @@ function registerUiRoute(sctx, service) {
             const row = (card) => ({
               cardId: card.id,
               front: card.front,
+              ...cardDetail(card),
               state: card.state,
               reps: card.reps ?? 0,
               due: card.due ?? null,
@@ -2486,8 +2494,20 @@ function registerUiRoute(sctx, service) {
                 seen.add(log.cardId);
                 const card = store.getCard(log.cardId);
                 if (!card) continue;
-                rows.push({ cardId: log.cardId, front: card.front, rating: log.rating ?? null, due: card.due ?? null, reviewedAt: log.reviewedAt ?? null, sourceTier: evidenceTier(card), criteriaHit: log.criteriaHit ?? null, criteriaTotal: log.criteriaTotal ?? (card.criteria ?? []).length });
-                if (rows.length >= 10) break;
+                rows.push({
+                  cardId: log.cardId,
+                  front: card.front,
+                  ...cardDetail(card),
+                  rating: log.rating ?? null,
+                  due: card.due ?? null,
+                  reviewedAt: log.reviewedAt ?? null,
+                  sourceTier: evidenceTier(card),
+                  criteriaHit: Array.isArray(log.criteriaHit) ? log.criteriaHit : null,
+                  criteriaTotal: log.criteriaTotal ?? (card.criteria ?? []).length,
+                  answerSummary: log.answerSummary ?? null,
+                  reviewKind: log.reviewKind ?? null,
+                });
+                if (rows.length >= 50) break;
               }
               return rows;
             })(),

@@ -344,6 +344,16 @@ const EN = {
   "列一下知识页": "List the knowledge pages",
   "判据 {0} 条": "{0} criteria",
   "判据 {0}/{1}": "Criteria {0}/{1}",
+  "题面": "Prompt",
+  "参考答案": "Reference answer",
+  "判据（{0} 条）": "Criteria ({0})",
+  "判分理由": "Grading note",
+  "来源信息": "Source",
+  "引文": "Quote",
+  "链接": "Link",
+  "标签": "Tags",
+  "已命中": "Hit",
+  "点一行看完整内容": "Click a row to see full content",
   "去设置": "Go to settings",
   "参数不合法": "Invalid value",
   "只对当前工作区生效，换工作区不共享；改动立即写入本工作区。全局项在右上「全局设置」。": "Applies to this workspace only; changes save immediately. Global items are under “Global settings” at the top right.",
@@ -1247,6 +1257,20 @@ window.__ModuleLoader__.load({
       .cl-rowflat:first-child { border-top: 0; }
       .cl-rowflat.is-pending { box-shadow: inset 2px 0 0 var(--cl-warm); padding-left: 8px; }
       .cl-rowflat.is-done { box-shadow: inset 2px 0 0 var(--cl-accent); padding-left: 8px; }
+      .cl-rowflat.cl-expandable { display: block; padding-top: 0; padding-bottom: 0; }
+      .cl-rowflat.cl-expandable.is-pending, .cl-rowflat.cl-expandable.is-done { padding-left: 8px; }
+      .cl-rowflat-head { display: flex; align-items: baseline; gap: 10px; padding: 11px 0; cursor: pointer; }
+      .cl-list > li.cl-expandable { padding-top: 0; padding-bottom: 0; }
+      .cl-list > li.cl-expandable.is-pending, .cl-list > li.cl-expandable.is-reviewed { padding-left: 8px; }
+      .cl-list-head { display: flex; gap: 8px; align-items: baseline; padding: 9px 0; cursor: pointer; }
+      .cl-rowflat-head:focus-visible, .cl-list-head:focus-visible { outline: 2px solid var(--cl-accent); outline-offset: 2px; border-radius: 6px; }
+      .cl-caret { flex: none; width: 12px; font-size: 10px; color: var(--cl-faint); line-height: 1.6; }
+      .cl-detail { margin-top: 2px; padding: 10px 0 12px 18px; border-top: 1px dashed var(--cl-border); display: grid; gap: 7px; font-size: 12px; line-height: 1.55; }
+      .cl-detail-k { font-size: 10.5px; color: var(--cl-faint); letter-spacing: .02em; }
+      .cl-detail-v { color: var(--cl-fg); white-space: pre-wrap; overflow-wrap: anywhere; }
+      .cl-detail-list { margin: 4px 0 0; padding-left: 18px; display: grid; gap: 3px; }
+      .cl-detail-list li { padding: 0; border: 0; }
+      .cl-detail-src { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; color: var(--cl-muted); overflow-wrap: anywhere; }
       .cl-list > li.is-pending { box-shadow: inset 2px 0 0 var(--cl-warm); padding-left: 8px; }
       .cl-list > li.is-reviewed { box-shadow: inset 2px 0 0 var(--cl-accent); padding-left: 8px; }
       .cl-rowflat .cl-mono { width: 20px; flex: none; font-size: 10.5px; color: var(--cl-faint); }
@@ -1534,6 +1558,65 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
           cell(notes, t("笔记落账"), t("笔记落账 · 记录：今天用 cl_note 记下的笔记条数（含模块验收、阅读与调研记录），不进入复习排期；笔记会默认追加到知识库页草稿《学习笔记》。"))));
     }
 
+    function CardDetail({ item }) {
+      const criteria = Array.isArray(item.criteria) ? item.criteria : [];
+      const hit = Array.isArray(item.criteriaHit) ? item.criteriaHit : null;
+      const tags = Array.isArray(item.tags) ? item.tags : [];
+      const source = item.source ?? null;
+      const evidence = item.evidence ?? null;
+      const answer = [item.back, item.answer].find((value) => typeof value === "string" && value.trim() !== "") ?? "";
+      const sourceBits = source ? [source.kind, source.title, source.ref].filter((value) => value !== undefined && value !== null && value !== "").map(String) : [];
+      if (!item.front && !answer && !criteria.length && !item.answerSummary && !sourceBits.length && !evidence?.quote && !evidence?.url && !tags.length) return null;
+      return h("div", { className: "cl-detail" },
+        item.front ? h("div", null, h("div", { className: "cl-detail-k" }, t("题面")), h("div", { className: "cl-detail-v" }, item.front)) : null,
+        answer ? h("div", null, h("div", { className: "cl-detail-k" }, t("参考答案")), h("div", { className: "cl-detail-v" }, answer)) : null,
+        criteria.length ? h("div", null,
+          h("div", { className: "cl-detail-k" }, t("判据（{0} 条）", [criteria.length])),
+          h("ol", { className: "cl-detail-list" }, criteria.map((criterion, i) => h("li", { key: i },
+            h("span", { className: "cl-detail-v" }, criterion),
+            hit && hit.includes(i) ? h(Chip, { tone: "good" }, t("已命中")) : null)))) : null,
+        item.answerSummary ? h("div", null, h("div", { className: "cl-detail-k" }, t("判分理由")), h("div", { className: "cl-detail-v" }, item.answerSummary)) : null,
+        sourceBits.length ? h("div", null, h("div", { className: "cl-detail-k" }, t("来源信息")), h("div", { className: "cl-detail-src" }, sourceBits.join(" · "))) : null,
+        evidence?.quote ? h("div", null, h("div", { className: "cl-detail-k" }, t("引文")), h("div", { className: "cl-detail-v" }, evidence.quote)) : null,
+        evidence?.url ? h("div", null, h("div", { className: "cl-detail-k" }, t("链接")), h("div", { className: "cl-detail-src" }, evidence.url)) : null,
+        tags.length ? h("div", null, h("div", { className: "cl-detail-k" }, t("标签")), h("div", { className: "cl-detail-v" }, tags.map((tag) => "#" + tag).join(" "))) : null);
+    }
+
+    function ToggleHead({ open, onToggle, className, children }) {
+      return h("div", {
+        className,
+        role: "button",
+        tabIndex: 0,
+        "aria-expanded": open,
+        onClick: onToggle,
+        onKeyDown: (event) => {
+          if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onToggle(); }
+        },
+      }, children);
+    }
+
+    function ExpandableFlatRow({ item, index, extra, stateClass }) {
+      const [open, setOpen] = useState(false);
+      const toggle = () => setOpen((value) => !value);
+      return h("div", { className: "cl-rowflat cl-expandable" + (stateClass ? " " + stateClass : "") },
+        h(ToggleHead, { open, onToggle: toggle, className: "cl-rowflat-head" },
+          h("span", { className: "cl-caret", "aria-hidden": "true" }, open ? "▾" : "▸"),
+          h("span", { className: "cl-mono" }, String(index + 1).padStart(2, "0")),
+          h("div", { className: "cl-what" }, item.front),
+          h("div", { style: { display: "flex", gap: 6, alignItems: "center", flex: "none", flexWrap: "wrap", justifyContent: "flex-end" } }, extra)),
+        open ? h(CardDetail, { item }) : null);
+    }
+
+    function ExpandableListRow({ item, className, children }) {
+      const [open, setOpen] = useState(false);
+      const toggle = () => setOpen((value) => !value);
+      return h("li", { className: (className ? className + " " : "") + "cl-expandable" },
+        h(ToggleHead, { open, onToggle: toggle, className: "cl-list-head" },
+          children,
+          h("span", { className: "cl-caret", "aria-hidden": "true" }, open ? "▾" : "▸")),
+        open ? h(CardDetail, { item }) : null);
+    }
+
     function ScreenToday({ data, onCopy, onFill, onChat, go }) {
       const due = data.queue?.due ?? { total: 0, overdue: 0 };
       const goal = data.goal;
@@ -1547,10 +1630,6 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
       const dueText = due.total > 0
         ? (due.overdue > 0 ? t("{0} 张逾期，不催，回来就好。", [due.overdue]) : t("三五张就够，按自己的节奏来。"))
         : t("今天想学点新的也行，新卡可学在下面。");
-      const row = (item, index, extra, stateClass) => h("div", { className: "cl-rowflat" + (stateClass ? " " + stateClass : ""), key: item.cardId ?? index },
-        h("span", { className: "cl-mono" }, String(index + 1).padStart(2, "0")),
-        h("div", { className: "cl-what" }, item.front),
-        h("div", { style: { display: "flex", gap: 6, alignItems: "center", flex: "none", flexWrap: "wrap", justifyContent: "flex-end" } }, extra));
       return h("div", null,
         h("div", { className: "cl-hero" },
           h("div", { className: "cl-hero-top" },
@@ -1583,17 +1662,26 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
         cards.length > 0
           ? h("div", { className: "cl-sect" },
               h("div", { className: "cl-kicker" }, h("span", null, t("今天先过这些 · {0}", [cards.length])), h("span", null, t("先自己答，再对照判据"))),
-              h("div", null, cards.map((item, index) => row(item, index,
-                item.reviewedToday ? h(Chip, { tone: "good" }, t("已过")) : h(Chip, { tone: "warm" }, t("待复习")),
-                item.reviewedToday ? "is-done" : "is-pending"))))
+              h("div", null, cards.map((item, index) => h(ExpandableFlatRow, {
+                key: item.cardId ?? index,
+                item,
+                index,
+                extra: item.reviewedToday ? h(Chip, { tone: "good" }, t("已过")) : h(Chip, { tone: "warm" }, t("待复习")),
+                stateClass: item.reviewedToday ? "is-done" : "is-pending",
+              }))))
           : null,
         done.length > 0
           ? h("div", { className: "cl-sect" },
-              h("div", { className: "cl-kicker" }, h("span", null, t("今天已经过了 · {0}", [done.length])), h("span", null, t("点一行看原文与判据"))),
-              h("div", null, done.map((item, index) => row(item, index,
-                h("div", { style: { display: "flex", gap: 6, alignItems: "center" } },
+              h("div", { className: "cl-kicker" }, h("span", null, t("今天已经过了 · {0}", [done.length])), h("span", null, t("点一行看完整内容"))),
+              h("div", null, done.map((item, index) => h(ExpandableFlatRow, {
+                key: item.cardId ?? index,
+                item,
+                index,
+                extra: h("div", { style: { display: "flex", gap: 6, alignItems: "center" } },
                   item.criteriaTotal > 0 ? h("span", { className: "cl-faint", style: { fontSize: 10.5 } }, t("判据 {0}/{1}", [Array.isArray(item.criteriaHit) ? item.criteriaHit.length : 0, item.criteriaTotal])) : null,
-                  h(Chip, { tone: (item.rating ?? 0) <= 2 ? "muted" : "good" }, t(RATING_TEXT_4[item.rating ?? 3] ?? "已过"))), "is-done"))))
+                  h(Chip, { tone: (item.rating ?? 0) <= 2 ? "muted" : "good" }, t(RATING_TEXT_4[item.rating ?? 3] ?? "已过"))),
+                stateClass: "is-done",
+              }))))
           : null,
         goal || publishedPages.length || draftCount
           ? h("div", { className: "cl-sect" },
@@ -1910,7 +1998,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
                 h("ul", { className: "cl-list", style: { marginTop: 4 } },
                   sorted.map((item, index) => {
                     const rs = reviewState(item);
-                    return h("li", { key: item.cardId, className: rs.cls || undefined },
+                    return h(ExpandableListRow, { key: item.cardId, item, className: rs.cls || undefined },
                       h("div", { style: { display: "flex", gap: 8, alignItems: "baseline" } },
                         h("span", { className: "cl-mono cl-faint", style: { fontSize: 11, flex: "none" } }, String(index + 1).padStart(2, "0")),
                         h("span", { style: { fontSize: 12.5 } }, item.front),
@@ -1936,7 +2024,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
                   rows.map((item) => {
                     seq += 1;
                     const rs = reviewState(item);
-                    return h("li", { key: item.cardId, className: rs.cls || undefined },
+                    return h(ExpandableListRow, { key: item.cardId, item, className: rs.cls || undefined },
                       h("div", { style: { display: "flex", gap: 8, alignItems: "baseline" } },
                         h("span", { className: "cl-mono cl-faint", style: { fontSize: 11, flex: "none" } }, String(seq).padStart(2, "0")),
                         h("span", { style: { fontSize: 12.5 } }, item.front),
@@ -2005,7 +2093,8 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
           ? h(Card, { quiet: true },
               Kicker({ children: t("今天串起来的") }),
               h("ul", { className: "cl-list", style: { marginTop: 4 } },
-                (data.today?.cards ?? []).slice(0, 3).map((item) => h("li", { key: item.cardId, style: { fontSize: 12.5 } }, item.front))),
+                (data.today?.cards ?? []).map((item) => h(ExpandableListRow, { key: item.cardId, item },
+                  h("span", { style: { fontSize: 12.5 } }, item.front)))),
               h("div", { className: "cl-faint", style: { fontSize: 11, marginTop: 4 } }, t("收尾时挑一条串成一句话，比逐条复述更记得住。")))
           : null,
         h("div", { style: { display: "flex", gap: 8, flexWrap: "wrap" } },
@@ -2696,14 +2785,15 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
             ? h("div", { className: "cl-empty" }, t("还没有记录。"))
             : h("ul", { className: "cl-list" },
                 (errors.recent ?? []).map((item, index) =>
-                  h("li", { key: item.cardId + index },
-                    h("div", { style: { fontSize: 12.5 } }, item.front),
-                    h("div", { className: "cl-faint", style: { fontSize: 11, marginTop: 2 } },
-                      [
-                        item.errorType,
-                        ...(item.tags ?? []).slice(0, 3).map((tag) => `#${tag}`),
-                        byCard.get(item.cardId) ? t("×{0} · 上次 {1}", [byCard.get(item.cardId).count, relDay(byCard.get(item.cardId).lastAt)]) : null,
-                      ].filter(Boolean).join(" · "))))),
+                  h(ExpandableListRow, { key: item.cardId + index, item },
+                    h("div", null,
+                      h("div", { style: { fontSize: 12.5 } }, item.front),
+                      h("div", { className: "cl-faint", style: { fontSize: 11, marginTop: 2 } },
+                        [
+                          item.errorType,
+                          ...(item.tags ?? []).slice(0, 3).map((tag) => `#${tag}`),
+                          byCard.get(item.cardId) ? t("×{0} · 上次 {1}", [byCard.get(item.cardId).count, relDay(byCard.get(item.cardId).lastAt)]) : null,
+                        ].filter(Boolean).join(" · ")))))),
         ),
       );
     }
