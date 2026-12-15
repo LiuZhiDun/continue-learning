@@ -1134,6 +1134,8 @@ window.__ModuleLoader__.load({
         width: 100%; max-width: 26px; border-radius: 4px 4px 2px 2px;
         background: linear-gradient(180deg, var(--cl-accent), color-mix(in srgb, var(--cl-accent) 45%, transparent));
       }
+      .cl-bars i.is-pending { background: linear-gradient(180deg, var(--cl-warm), color-mix(in srgb, var(--cl-warm) 45%, transparent)); }
+      .cl-bars i.is-empty { background: color-mix(in srgb, var(--cl-fg) 22%, transparent); }
       .cl-heat { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-top: 10px; }
       .cl-heat i { display: block; aspect-ratio: 1 / 1; border-radius: 3px; background: color-mix(in srgb, var(--cl-accent) calc(var(--d, .1) * 100%), transparent); }
       /* 会话视图侧栏可收起：收起后留一条窄条，点箭头展开。 */
@@ -1866,7 +1868,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
               h("div", { className: "cl-kicker" }, h("span", null, t("未来 7 天")), h("span", null, t("按排期"))),
               h("div", { className: "cl-bars", style: { marginTop: 8 } },
                 list.map((day, index) => h("div", { key: day.date },
-                  h("i", { style: { height: Math.max(3, Math.round((day.count / max) * 40)) } }),
+                  h("i", { className: !day.count ? "is-empty" : (index === 0 ? "is-pending" : undefined), style: { height: Math.max(3, Math.round((day.count / max) * 40)) } }),
                   h("span", { className: "cl-faint", style: { fontSize: 9.5 } }, label(day, index)),
                   h("span", { className: "cl-faint cl-mono", style: { fontSize: 10 } }, String(day.count))))));
           })(),
