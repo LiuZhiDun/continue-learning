@@ -19,6 +19,11 @@ test("协议与宿主：断点恢复 / 交接卡 / 反思建议 / 发布合并�
   assert.match(prompt, /cl_note 只记进度，不等于建卡/s, "cl_note 不能代替建卡");
   assert.match(prompt, /口径统一说「该复习」，不用其他旧词替代/s, "话术要统一说「该复习」");
   assert.match(hostDoc, /该复习.*不用其他旧词替代/s, "DESIGN 协议要同步话术口径");
+  assert.match(prompt, /页面（M3 起）与主动沉淀：.*学完一个模块或一轮验收、累计 3 张以上相关卡.*不等用户先提「整理」.*查重.*cl_capture\(\{kind:"page"\}\).*cl_page_upsert.*告知用户.*发布\/合并.*用户确认/s, "协议要要求模块验收后主动查重起草知识页草稿并告知，发布/合并仍确认");
+  assert.match(prompt, /无实质新内容、已有同主题草稿或用户说不用时不硬写/s, "主动沉淀要有防灌水约束");
+  assert.match(prompt, /按「页面与主动沉淀」一条主动查重并起草系统性知识页草稿/s, "协议要在收卡后衔接主动沉淀");
+  assert.match(hostDoc, /页面与主动沉淀：.*主动判断.*查重.*起草.*告知.*发布\/合并仍须用户确认/s, "DESIGN 要同步主动沉淀协议");
+  assert.doesNotMatch(prompt, /只在用户明确要求整理时/, "旧限制应移除");
   assert.match(source, /unfinishedSessions: sessions\.unfinished\(project\)/, "cl_today 要返回未完成轮次");
   assert.match(source, /planViewOf\(updated\)/, "cl_plan 写后不应二次读盘");
   assert.ok(

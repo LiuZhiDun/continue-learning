@@ -38,7 +38,7 @@
 ## 3. LLM Wiki 维护环（[llm-wiki 模式](https://github.com/zosmaai/pi-llm-wiki)）
 
 1. **raw**：来源原文/摘录进 `00-raw/`（`cl_reading_add` 或手动）；
-2. **compile**：agent 把 raw 编译成一页一概念的知识页（`cl_page_upsert` 起草 → 用户确认 → 发布）；
+2. **compile**：agent 把 raw 编译成一页一概念的知识页（`cl_page_upsert` 起草 → 用户确认 → 发布）；学完一个模块/一轮验收并累计 ≥3 张相关卡后，agent 主动先查重再起草草稿（`cl_capture(kind=page)` / `cl_page_upsert`）并告知用户，不等用户先提「整理」；无实质新内容、已有同主题草稿或用户说不用时不硬写，发布/合并仍须用户确认；
 3. **index/log**：每次发布/导出自动维护 `index.md` 与 `log.md`（幂等，不重复追加）；
 4. **maintain**：`cl_page_health` 查断链/孤儿/久未更新；`cl_merge_candidates` 合并重复页；
 5. **export**：`cl_page_export`（`format:"okf"`）产出可被 Obsidian / OKF 工具直接读取的 bundle。
