@@ -2148,7 +2148,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
       const goal = data.goal;
       const plan = data.plan;
       const planNodes = plan?.nodes ?? [];
-      const node = plan?.activeNode ?? planNodes.find((item) => item.status !== "done" && item.status !== "archived") ?? null;
+      const node = nextPlanNode(plan);
       const progress = goal
         ? Math.min(1, (goal.doneThisWeek ?? 0) / Math.max(1, (goal.doneThisWeek ?? 0) + (goal.dueInScope ?? 0)))
         : 0;
@@ -2330,6 +2330,22 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
       return out;
     }
 
+    function nextPlanNode(plan) {
+      const nodes = (plan?.nodes ?? []).filter((node) => node.status !== "archived");
+      if (!nodes.length) return null;
+      const active = plan?.activeNode && nodes.find((node) => node.id === plan.activeNode.id);
+      if (active && active.status !== "done") return active;
+      const tree = planTreeOf(nodes);
+      const byId = new Map(nodes.map((node) => [node.id, node]));
+      const ordered = flattenPlanTree(tree).map((id) => byId.get(id)).filter(Boolean);
+      const pending = ordered.filter((node) => node.status !== "done");
+      if (!pending.length) return null;
+      // 优先落到可执行的叶子节点，避免「下一步」指向阶段/章节容器
+      return pending.find((node) => (tree.childrenOf.get(node.id) ?? []).length === 0)
+        || pending.find((node) => (tree.childrenOf.get(node.id) ?? []).every((child) => child.status === "done"))
+        || pending[0];
+    }
+
     function naturalCompareId(a, b) {
       const key = (id) => String(id ?? "").toLowerCase().replace(/(\d+)/g, (digits) => digits.padStart(12, "0"));
       const left = key(a);
@@ -2386,13 +2402,13 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
       };
       const activeNode = plan.activeNode ?? null;
       const firstRoot = tree.roots[0] ?? null;
-      const firstRowNode = firstRoot ? ((tree.childrenOf.get(firstRoot.id) ?? [])[0] ?? firstRoot) : null;
-      const fallbackSelected = (activeNode && byId.get(activeNode.id)) || firstRowNode || activeNodes[0];
+      const nextNode = nextPlanNode(plan);
+      const fallbackSelected = (activeNode && byId.get(activeNode.id)) || (nextNode && byId.get(nextNode.id)) || activeNodes[0];
       const selected = byId.get(selectedId) || fallbackSelected;
       const initialOpen = new Set();
       if (firstRoot) initialOpen.add(firstRoot.id);
-      if (activeNode) {
-        const stageId = stageOfNode(activeNode.id);
+      if (fallbackSelected) {
+        const stageId = stageOfNode(fallbackSelected.id);
         if (stageId) initialOpen.add(stageId);
       }
       const stageOpen = openStages ?? initialOpen;

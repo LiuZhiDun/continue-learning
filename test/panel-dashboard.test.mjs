@@ -582,6 +582,38 @@ test("BUG-127 回归：其余页面按先学后测架构统一（今天双轨、
 });
 
 
+test("BUG-130 回归：启动页与路径屏的「下一步」落到第一个可执行叶子节点，不指阶段/章节容器", () => {
+  const client = fs.readFileSync(path.join(here, "..", "client.js"), "utf8");
+  const fnStart = client.indexOf("function planTreeOf(nodes) {");
+  const fnEnd = client.indexOf("\n\n    function naturalCompareId", fnStart);
+  assert.ok(fnStart >= 0 && fnEnd > fnStart, "缺少 planTreeOf/nextPlanNode 实现");
+  const nextPlanNode = new Function(client.slice(fnStart, fnEnd) + "\nreturn nextPlanNode;")();
+  const nodes = [
+    { id: "n1", title: "阶段一", status: "todo" },
+    { id: "n1.1", title: "单元 1.1", status: "todo" },
+    { id: "n1.1a", title: "模块 A", status: "todo" },
+    { id: "n1.1a1", title: "课 1", status: "todo" },
+    { id: "n1.1a2", title: "课 2", status: "todo" },
+    { id: "n1.2", title: "单元 1.2", status: "todo" },
+  ];
+  const picked = nextPlanNode({ nodes });
+  assert.equal(picked.id, "n1.1a1", "没有 activeNode 时应选第一个未完成叶子节点，而不是阶段 n1 或分支 n1.1");
+  const active = { id: "n1.2", title: "单元 1.2", status: "active" };
+  assert.equal(nextPlanNode({ nodes: [...nodes, active], activeNode: active }).id, "n1.2", "有 activeNode 时优先按 agent 指定的进行中单元");
+  const withDone = nodes.map((node) => node.id === "n1.1a1" ? { ...node, status: "done" } : node);
+  assert.equal(nextPlanNode({ nodes: withDone }).id, "n1.1a2", "已完成的叶子节点要跳过");
+  assert.equal(nextPlanNode({ nodes: nodes.map((node) => ({ ...node, status: "done" })) }), null, "全部完成时不再返回下一步");
+  assert.equal(nextPlanNode({ nodes: [{ id: "n1", title: "归档", status: "archived" }] }), null, "归档节点不计入下一步");
+  const startFn = client.indexOf("function ScreenStart(");
+  const startBlock = client.slice(startFn, client.indexOf("function planTreeOf(", startFn));
+  assert.ok(startBlock.includes("const node = nextPlanNode(plan);"), "启动页下一步要复用 nextPlanNode，而不是直接取 plan.nodes 的第一个未完成节点");
+  const pathFn = client.indexOf("function ScreenPath(");
+  const pathBlock = client.slice(pathFn, client.indexOf("function ScreenHint(", pathFn));
+  assert.ok(pathBlock.includes("const nextNode = nextPlanNode(plan);") && pathBlock.includes("(nextNode && byId.get(nextNode.id))"), "路径屏默认选中也要落到同一个下一步节点");
+  assert.ok(pathBlock.includes("if (fallbackSelected)") && pathBlock.includes("const stageId = stageOfNode(fallbackSelected.id);"), "默认展开要覆盖下一步节点所在阶段");
+});
+
+
 test("BUG-128 回归：路径屏父子解析支持字母后接数字、归档不计进度、切阶段更新选中且排序保留归档 id", () => {
   const client = fs.readFileSync(path.join(here, "..", "client.js"), "utf8");
   const fnStart = client.indexOf("function planTreeOf(nodes) {");
