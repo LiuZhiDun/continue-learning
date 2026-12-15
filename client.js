@@ -1725,9 +1725,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
         h("div", { className: "cl-flow-foot" },
           h("span", { className: "cl-faint" }, t("新内容走 ④–⑦，旧卡复习走 ⑦–⑧；答错或忘了先补讲再确认。")),
           current && action
-            ? h("div", { className: "cl-flow-action" },
-                h("button", { type: "button", className: "cl-link", onClick: action.props.onClick }, t("下一步")),
-                action)
+            ? h("div", { className: "cl-flow-action" }, action)
             : h(Chip, { tone: "good" }, t("这一轮走完了"))));
     }
 

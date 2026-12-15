@@ -450,7 +450,7 @@ test("学习闭环与今天引导可点击预填，旧卡行不再误标已过",
   const client = fs.readFileSync(path.join(here, "..", "client.js"), "utf8");
   assert.ok(client.includes('h("button", {') && client.includes('className: "cl-flow-step"') && client.includes('onClick: () => onFill(promptFor(step.id))'), "九步学习闭环每一步要可点击预填对应提示");
   assert.ok(client.includes('const promptFor = (id) =>') && client.includes('if (id === "demo")') && client.includes('if (id === "check")'), "步骤卡要按步骤映射对应的学习提示");
-  assert.ok(client.includes('h("button", { type: "button", className: "cl-link", onClick: action.props.onClick }, t("下一步"))'), "下一步文字要可点击执行同一动作");
+  assert.ok(!client.includes('h("button", { type: "button", className: "cl-link", onClick: action.props.onClick }, t("下一步"))'), "学习闭环底部只保留一个下一步动作按钮，不重复渲染「下一步」");
   assert.ok(client.includes('className: "cl-flow-branch"') && client.includes('onClick: dueTotal > 0 ? () => onFill(oldPrompt) : undefined') && client.includes('onClick: newLearnable > 0 ? () => onFill(newPrompt) : undefined'), "今天屏两条路整卡可点击预填");
   assert.ok(client.includes('.cl-flow-step:hover') && client.includes('.cl-flow-branch:hover') && client.includes('.cl-flow-step:focus-visible'), "可点击卡片要有 hover/键盘焦点样式");
   assert.ok(client.includes('"点一下把这一步交给对话": "Click to start this step in chat"'), "新提示文案要有英文翻译");
