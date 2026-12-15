@@ -291,22 +291,33 @@ test("趋势屏两维度回归：柱图拆成学习/复习两组柱并带图例�
   assert.ok(host.includes("学习 **${totals.learnedReviews ?? 0}** 次（${totals.learnedCards ?? 0} 张卡）"), "cl_weekly 也要拆开学习与复习，口径与面板一致");
 });
 
-test("BUG-106 回归：学习路径卡渲染全部单元（不再只显示前 4 个）", () => {
-  const start = src.indexOf('t("学习路径")');
-  const end = src.indexOf('t("路径由 cl_plan 维护；单元完成度会随复习自动更新。")', start);
-  assert.ok(start > 0 && end > start, "学习路径卡区块缺失");
-  const block = src.slice(start, end);
-  assert.ok(/data\.plan\.nodes\.map\(\(node(?:, i)?\) =>/.test(block), "学习路径卡应渲染全部 nodes");
-  assert.ok(!/data\.plan\.nodes\.slice\(\s*0\s*,\s*4\s*\)/.test(block), "不能再把学习路径截断为前 4 个单元（BUG-106）");
-  assert.ok(src.includes('data.plan.progress.total'), "标题计数继续显示全部单元数 total");
+test("BUG-106 回归：路径单元全量列表归路径屏，启动页只保留下一步入口", () => {
+  const startFn = src.indexOf("function ScreenStart(");
+  const pathFn = src.indexOf("function ScreenPath(", startFn);
+  const pathEnd = src.indexOf("function ScreenHint(", pathFn);
+  const startBlock = src.slice(startFn, pathFn);
+  const pathBlock = src.slice(pathFn, pathEnd);
+  assert.ok(pathBlock.includes("planTreeOf(nodes)") && pathBlock.includes("tree.roots.length"), "路径屏应继续渲染完整路径树");
+  assert.ok(!/nodes\.slice\(\s*0\s*,\s*4\s*\)/.test(pathBlock), "路径屏不能截断为前 4 个单元（BUG-106 不回退）");
+  assert.ok(!startBlock.includes("data.plan.nodes.map("), "启动页不再重复渲染完整学习路径列表");
+  assert.ok(startBlock.includes('t("查看路径图")') && startBlock.includes('go?.("path")'), "启动页保留通往路径屏的入口");
+  assert.ok(startBlock.includes('t("{0}/{1} 单元", [plan.progress.done, plan.progress.total])'), "下一步摘要继续显示全部单元进度 total");
 });
 
-test("学习路径卡每个单元前带递增编号（用户真实使用反馈）", () => {
-  const start = src.indexOf('t("学习路径")');
-  const end = src.indexOf('t("路径由 cl_plan 维护；单元完成度会随复习自动更新。")', start);
-  const block = src.slice(start, end);
-  assert.ok(block.includes("data.plan.nodes.map((node, i) =>"), "学习路径卡需要带索引映射");
-  assert.ok(block.includes('String(i + 1) + "."'), "每个单元前应显示 1 起始编号");
+test("BUG-124 回归：启动页合并摘要卡并把低频内容折叠，不再堆叠十个区块", () => {
+  const startFn = src.indexOf("function ScreenStart(");
+  const startBlock = src.slice(startFn, src.indexOf("function ScreenPath(", startFn));
+  assert.ok(startBlock.includes("TodayProgress"), "启动页保留今日进展区块");
+  assert.ok(startBlock.includes('t("学习主旨")') && startBlock.includes("goalOutcome"), "学习主旨合入目标摘要卡");
+  assert.ok(startBlock.includes('t("目标")') && startBlock.includes('t("学习主旨")') && startBlock.includes('t("下一步")'), "目标、主旨、下一步合并在同一张摘要卡");
+  assert.ok(startBlock.includes('h("details", { className: "cl-start-details" }') && startBlock.includes('h(LearningFlow'), "学习闭环折叠进 details 且保留组件");
+  assert.ok(startBlock.includes('t("能力一览")') && startBlock.includes("CAP_ITEMS.filter"), "能力一览折叠但保留全部条目");
+  assert.ok(!startBlock.includes('t("开始一轮")'), "启动页去掉独立的开始一轮卡");
+  assert.ok(!startBlock.includes('t("复制一句起步话")') || startBlock.includes("cl-start-foot"), "起步话等动作收进底部一行");
+  assert.ok(!startBlock.includes("cl-plan-list"), "启动页不再有完整学习路径列表");
+  assert.ok(!startBlock.includes('t("工作区设置")') || startBlock.includes("去设置"), "工作区设置合并为底部摘要与去设置入口");
+  assert.ok(!startBlock.includes('t("开课向导")') || startBlock.includes("!goal && !planNodes.length"), "开课向导只在无目标且无路径时显示");
+  assert.ok(src.includes(".cl-start-details > summary") && src.includes(".cl-start-foot"), "折叠区与底部摘要行有对应样式");
 });
 
 test("体验项回归：亮色默认主色在白底与淡底上对比度 ≥ 4.5（hero 无独立光晕）", () => {
@@ -326,17 +337,13 @@ test("体验项回归：亮色默认主色在白底与淡底上对比度 ≥ 4.5
   assert.ok(!/radial-gradient|text-shadow|box-shadow/.test((src.match(/\.cl-hero[^{]*\{[^}]*\}/g) ?? []).join("")), "hero 不应有独立光晕/阴影样式");
 });
 
-test("学习路径卡折叠缩放：超过 4 个单元时限高滚动并可展开/收起（不挤掉下方固定内容）", () => {
-  const start = src.indexOf('t("学习路径")');
-  const end = src.indexOf('t("路径由 cl_plan 维护；单元完成度会随复习自动更新。")', start);
-  const block = src.slice(start, end);
-  assert.ok(block.includes('cl-plan-list'), "学习路径列表需要限高滚动容器");
-  assert.ok(block.includes('setPathOpen'), "需要展开/收起状态切换");
-  assert.ok(block.includes('展开其余 {0} 个单元'), "超过 4 个单元时需要展开入口");
-  assert.ok(block.includes('收起单元列表'), "展开后需要收起入口");
-  assert.ok(block.includes('data.plan.nodes.map((node, i) =>'), "折叠时仍保留全部单元渲染（BUG-106 不回退）");
-  assert.ok(src.includes(".cl-plan-list.cl-collapsed { max-height: 136px; overflow: hidden; }"), "折叠态高度需完整露出 4 行（约 136px）");
-  assert.ok(src.includes(".cl-plan-list.cl-open { max-height: 192px; overflow-y: auto;"), "展开态需限高约 6 行并内部滚动，避免行被裁切或挤掉固定内容");
+test("BUG-124 回归：启动页启动细节折叠与底部入口组件存在", () => {
+  const startFn = src.indexOf("function ScreenStart(");
+  const startBlock = src.slice(startFn, src.indexOf("function ScreenPath(", startFn));
+  assert.ok(startBlock.includes('!goal && !planNodes.length && data.diagnosis?.phase'), "开课向导显示条件收敛");
+  assert.ok(startBlock.includes('t("开始学习")') && startBlock.includes('t("调整目标")'), "主操作仍保留开始学习与调整目标");
+  assert.ok(startBlock.includes("nextCard") && startBlock.includes('node.status !== "done" ? h(Btn'), "下一步单元保留先学按钮（BUG-92 不回退）");
+  assert.ok(startBlock.includes('t("看知识页")') && startBlock.includes('t("今天先不学")') && startBlock.includes('t("复制一句起步话")'), "底部保留知识页、起步话与今天先不学入口");
 });
 
 
