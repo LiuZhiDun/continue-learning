@@ -408,6 +408,7 @@ Page = 一篇可通读的主题页；是知识组织单元，不是课程、不�
 - `config.json` 顶层 `schemaVersion: 1`（与 `src/core/config.mjs` 一致；`scope.jsonl`、`sessions.jsonl` 为新增文件，旧版本忽略，无需重写迁移）；卡与日志行内有 `v` 字段。
 - 页面与卡片共用 `schemaVersion`；页面字段或事件语义变化同样升版本并写迁移。
 - `plan.json` 自 2026-12-15 起 `schemaVersion: 2`：节点新增可选 `order`（拖动排序持久化），无 `order` 的旧文件按节点 id 自然排序读取；写入旧版本文件前先备份 `plan.json.v<旧版本>.bak`，备份失败则 fail-closed 不写入。
+- `cl_plan` / `updatePlan` 对已存在节点的 upsert 为部分更新：只覆盖传入字段，未传的 `title / kind / status / summary / dependsOn / tags / cards` 保留原值；未传 `order` 保留原顺序；新节点仍要求 `title` 并按默认值补全。
 - 路径屏的父子关系由 `planTreeOf` 从 id 推导并支持任意深度：`n1.1a` 归到 `n1.1`（字母后缀）、`n1.1.1` 归到 `n1.1`（逐段前缀），推导不到时回退 `dependsOn`，再找不到则为根阶段；渲染递归任意层并支持每个分支折叠，拖动排序只在同一父分支内生效。
 - 迁移脚本放 `migrations/`，按版本顺序执行，先备份到 `backups/`。
 - 不向前兼容的破坏性变更必须写迁移脚本，否则拒绝启动（fail-closed）。

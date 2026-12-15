@@ -1236,7 +1236,7 @@ function registerTools(sctx, service) {
     register({
       name: "cl_plan",
       description:
-        "学习计划：查看路径，或按节点修订（标题/类型/概述/依赖/关联标签/卡片预算/状态）。节点按 id upsert，不物理删除。一次写入超过 3 个节点或含归档时返回提案（proposal），先经用户确认再带 confirm:true 重调。",
+        "学习计划：查看路径，或按节点修订（标题/类型/概述/依赖/关联标签/卡片预算/状态）。节点按 id upsert（只更新传入字段，未传字段保留原值），不物理删除。一次写入超过 3 个节点或含归档时返回提案（proposal），先经用户确认再带 confirm:true 重调。",
       parameters: {
         nodeId: { type: "string", description: "要改状态的节点 id（与 status 同时用）" },
         status: { type: "string", enum: ["todo", "active", "done", "archived"], description: "节点状态" },

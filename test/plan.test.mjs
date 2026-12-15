@@ -86,6 +86,32 @@ test("plan：节点自然排序与拖动排序持久化（树形路径）", asyn
   assert.ok(Number.isFinite(readPlan(store).nodes.find((node) => node.id === "n3").order));
 });
 
+test("plan：修订节点只更新传入字段并保留 order（BUG-126 回归）", async () => {
+  const { store } = await tempStore();
+  updatePlan(store, {
+    nodes: [
+      { id: "u1", title: "基础", kind: "practice", status: "active", summary: "原有摘要", dependsOn: ["u0"], tags: ["agent"], cards: 2 },
+      { id: "u2", title: "后续", kind: "concept" },
+    ],
+  });
+  reorderPlan(store, ["u2", "u1"]);
+  updatePlan(store, { nodes: [{ id: "u1", title: "基础（修订）" }] });
+  let u1 = readPlan(store).nodes.find((node) => node.id === "u1");
+  assert.equal(u1.title, "基础（修订）");
+  assert.equal(u1.kind, "practice");
+  assert.equal(u1.status, "active");
+  assert.equal(u1.summary, "原有摘要");
+  assert.deepEqual(u1.dependsOn, ["u0"]);
+  assert.deepEqual(u1.tags, ["agent"]);
+  assert.equal(u1.cards, 2);
+  assert.equal(u1.order, 1, "部分修订不应丢掉已有 order");
+  assert.deepEqual(planView(store).nodes.map((node) => node.id), ["u2", "u1"]);
+  updatePlan(store, { nodes: [{ id: "u1", order: 0 }] });
+  u1 = readPlan(store).nodes.find((node) => node.id === "u1");
+  assert.equal(u1.summary, "原有摘要");
+  assert.equal(u1.tags[0], "agent");
+});
+
 test("plan：schemaVersion 2 迁移旧文件前先备份", async () => {
   const fs = await import("node:fs");
   const path = await import("node:path");

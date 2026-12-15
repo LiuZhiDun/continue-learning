@@ -75,35 +75,44 @@ function writePlan(store, plan) {
   return next;
 }
 
-function validateNode(input, index) {
+function validateNode(input, index, previous = null) {
   const invalid = (message) => new ClError(ERROR_CODES.VALIDATE, `nodes[${index}] ${message}`);
   if (input === null || typeof input !== "object") throw invalid("必须是对象");
-  const title = String(input.title ?? "").trim();
+  const title = input.title === undefined ? (previous?.title ?? "") : String(input.title).trim();
   if (!title || title.length > 80) throw invalid("title 必须是 1–80 字");
-  const kind = String(input.kind ?? "concept");
+  const kind = input.kind === undefined ? (previous?.kind ?? "concept") : String(input.kind);
   if (!KINDS.includes(kind)) throw invalid(`kind 必须是 ${KINDS.join(" / ")}`);
-  const status = String(input.status ?? "todo");
+  const status = input.status === undefined ? (previous?.status ?? "todo") : String(input.status);
   if (!STATUSES.includes(status)) throw invalid(`status 必须是 ${STATUSES.join(" / ")}`);
-  const dependsOn = Array.isArray(input.dependsOn) ? input.dependsOn.map(String) : [];
-  const tags = Array.isArray(input.tags) ? input.tags.map((tag) => String(tag).trim()).filter(Boolean) : [];
+  const dependsOn = input.dependsOn === undefined
+    ? (Array.isArray(previous?.dependsOn) ? previous.dependsOn.map(String) : [])
+    : (Array.isArray(input.dependsOn) ? input.dependsOn.map(String) : []);
+  const tags = input.tags === undefined
+    ? (Array.isArray(previous?.tags) ? previous.tags.map((tag) => String(tag).trim()).filter(Boolean) : [])
+    : (Array.isArray(input.tags) ? input.tags.map((tag) => String(tag).trim()).filter(Boolean) : []);
+  const summary = input.summary === undefined
+    ? (previous?.summary == null ? "" : String(previous.summary).slice(0, 300))
+    : (input.summary == null ? "" : String(input.summary).slice(0, 300));
   const node = {
     id: input.id ? String(input.id) : null,
     title,
     kind,
     status,
-    summary: input.summary == null ? "" : String(input.summary).slice(0, 300),
+    summary,
     dependsOn,
     tags,
   };
-  if (input.cards != null) {
+  if (input.cards !== undefined) {
     const cards = Number(input.cards);
     if (!Number.isInteger(cards) || cards < 0) throw invalid("cards 必须是非负整数");
     node.cards = cards;
+  } else if (previous?.cards != null) {
+    node.cards = previous.cards;
   }
-  if (input.order != null && Number.isFinite(Number(input.order))) node.order = Number(input.order);
+  if (input.order !== undefined && input.order !== null && Number.isFinite(Number(input.order))) node.order = Number(input.order);
+  else if (previous && Number.isFinite(Number(previous.order))) node.order = Number(previous.order);
   return node;
 }
-
 /**
  * 修订计划：upsert 节点 / 改状态 / 写目标与诊断。
  * @param {ReturnType<import("./store.mjs").Store>} store
@@ -115,25 +124,20 @@ export function updatePlan(store, input = {}) {
   if (input.diagnosis !== undefined) plan.diagnosis = input.diagnosis;
 
   if (Array.isArray(input.nodes) && input.nodes.length > 0) {
-    const upserts = input.nodes.map(validateNode);
     const byId = new Map(plan.nodes.map((node) => [node.id, node]));
-    for (const node of upserts) {
+    input.nodes.forEach((raw, index) => {
+      const rawId = raw && raw.id ? String(raw.id) : null;
+      const previous = rawId ? byId.get(rawId) : null;
+      const node = validateNode(raw, index, previous);
       const id = node.id ?? `n${byId.size + 1}-${Date.now().toString(36)}`;
-      const previous = byId.get(id);
-      byId.set(id, {
-        ...(previous ?? {}),
-        ...node,
-        id,
-        order: previous?.order ?? byId.size,
-      });
-      delete byId.get(id).order;
-    }
+      byId.set(id, { ...(previous ?? {}), ...node, id });
+    });
     plan.nodes = [...byId.values()];
-    // 已存在用户自定义顺序时，新节点默认排到末尾。
-    if (plan.nodes.some((node) => Number.isFinite(node.order))) {
+    // 已存在用户自定义顺序时，新节点默认排到末尾；已有节点保留原 order。
+    if (plan.nodes.some((node) => Number.isFinite(Number(node.order)))) {
       let max = 0;
-      for (const node of plan.nodes) if (Number.isFinite(node.order) && node.order > max) max = node.order;
-      for (const node of plan.nodes) if (!Number.isFinite(node.order)) node.order = (max += 1);
+      for (const node of plan.nodes) if (Number.isFinite(Number(node.order)) && Number(node.order) > max) max = Number(node.order);
+      for (const node of plan.nodes) if (!Number.isFinite(Number(node.order))) node.order = (max += 1);
     }
   }
 
