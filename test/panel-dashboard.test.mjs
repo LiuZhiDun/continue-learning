@@ -388,3 +388,13 @@ test("回归：页面数据口径（草稿标记按 id、详情/导出按视图�
   assert.ok(src.includes('view: info.view ?? "published"'), "面板导出要带上当前查看视图");
   assert.ok(src.includes("const publishedPages = allPages.filter((page) => page.draft !== true);"), "今天屏知识页计数只算已发布页（纯草稿另列）");
 });
+
+test("回归：已复习与待复习用颜色区分（今天屏与待复习屏）", () => {
+  const host = fs.readFileSync(path.join(here, "..", "src", "hosts", "dsh", "index.mjs"), "utf8");
+  assert.ok(host.includes("reps: card.reps ?? 0"), "状态接口的阶段卡行要带 reps，供界面区分已复习");
+  assert.ok(src.includes("reviewState") && src.includes('label: t("已复习"), tone: "good", cls: "is-reviewed"'), "待复习屏要给已复习行用绿色（good）标记");
+  assert.ok(src.includes('label: t("待复习"), tone: "warm", cls: "is-pending"'), "待复习屏要给待复习行用暖色（warm）标记");
+  assert.ok(src.includes(".cl-list > li.is-pending { box-shadow: inset 2px 0 0 var(--cl-warm)") && src.includes(".cl-list > li.is-reviewed { box-shadow: inset 2px 0 0 var(--cl-accent)"), "已复习/待复习行要有不同颜色侧条");
+  assert.ok(src.includes('.cl-rowflat.is-pending { box-shadow: inset 2px 0 0 var(--cl-warm)') && src.includes('.cl-rowflat.is-done { box-shadow: inset 2px 0 0 var(--cl-accent)'), "今天屏待复习/已复习行也要有颜色区分");
+  assert.ok(src.includes('h(Chip, { tone: "warm" }, t("待复习"))') && src.includes('"已复习": "Reviewed"'), "今天屏待复习标签要用暖色 chip，EN 同步");
+});

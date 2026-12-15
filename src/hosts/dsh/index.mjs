@@ -2445,6 +2445,7 @@ function registerUiRoute(sctx, service) {
               cardId: card.id,
               front: card.front,
               state: card.state,
+              reps: card.reps ?? 0,
               due: card.due ?? null,
               sourceTier: evidenceTier(card),
               criteriaTotal: (card.criteria ?? []).length,

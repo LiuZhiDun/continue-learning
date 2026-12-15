@@ -407,6 +407,7 @@ const EN = {
   "当前是只读模式": "Read-only mode",
   "当前没有进行中的单元": "No unit in progress",
   "待学": "To learn",
+  "已复习": "Reviewed",
   "待学习": "To learn",
   "待验证": "To verify",
   "想法板": "Ideas board",
@@ -1228,6 +1229,10 @@ window.__ModuleLoader__.load({
       .cl-sub { margin-top: 6px; font-size: 12.5px; line-height: 1.55; color: var(--cl-muted); max-width: 42em; }
       .cl-rowflat { display: flex; align-items: baseline; gap: 10px; padding: 11px 0; border-top: 1px solid var(--cl-border); }
       .cl-rowflat:first-child { border-top: 0; }
+      .cl-rowflat.is-pending { box-shadow: inset 2px 0 0 var(--cl-warm); padding-left: 8px; }
+      .cl-rowflat.is-done { box-shadow: inset 2px 0 0 var(--cl-accent); padding-left: 8px; }
+      .cl-list > li.is-pending { box-shadow: inset 2px 0 0 var(--cl-warm); padding-left: 8px; }
+      .cl-list > li.is-reviewed { box-shadow: inset 2px 0 0 var(--cl-accent); padding-left: 8px; }
       .cl-rowflat .cl-mono { width: 20px; flex: none; font-size: 10.5px; color: var(--cl-faint); }
       .cl-rowflat .cl-what { flex: 1; min-width: 0; font-size: 12.5px; line-height: 1.45; }
       .cl-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
@@ -1521,7 +1526,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
       const dueText = due.total > 0
         ? (due.overdue > 0 ? t("{0} 张逾期，不催，回来就好。", [due.overdue]) : t("三五张就够，按自己的节奏来。"))
         : t("今天想学点新的也行，新卡可学在下面。");
-      const row = (item, index, extra) => h("div", { className: "cl-rowflat", key: item.cardId ?? index },
+      const row = (item, index, extra, stateClass) => h("div", { className: "cl-rowflat" + (stateClass ? " " + stateClass : ""), key: item.cardId ?? index },
         h("span", { className: "cl-mono" }, String(index + 1).padStart(2, "0")),
         h("div", { className: "cl-what" }, item.front),
         h("div", { style: { display: "flex", gap: 6, alignItems: "center", flex: "none", flexWrap: "wrap", justifyContent: "flex-end" } }, extra));
@@ -1558,7 +1563,8 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
           ? h("div", { className: "cl-sect" },
               h("div", { className: "cl-kicker" }, h("span", null, t("今天先过这些 · {0}", [cards.length])), h("span", null, t("先自己答，再对照判据"))),
               h("div", null, cards.map((item, index) => row(item, index,
-                item.reviewedToday ? h(Chip, { tone: "good" }, t("已过")) : h(Chip, { tone: "muted" }, t("待学"))))))
+                item.reviewedToday ? h(Chip, { tone: "good" }, t("已过")) : h(Chip, { tone: "warm" }, t("待复习")),
+                item.reviewedToday ? "is-done" : "is-pending"))))
           : null,
         done.length > 0
           ? h("div", { className: "cl-sect" },
@@ -1566,7 +1572,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
               h("div", null, done.map((item, index) => row(item, index,
                 h("div", { style: { display: "flex", gap: 6, alignItems: "center" } },
                   item.criteriaTotal > 0 ? h("span", { className: "cl-faint", style: { fontSize: 10.5 } }, t("判据 {0}/{1}", [Array.isArray(item.criteriaHit) ? item.criteriaHit.length : 0, item.criteriaTotal])) : null,
-                  h(Chip, { tone: (item.rating ?? 0) <= 2 ? "muted" : "good" }, t(RATING_TEXT_4[item.rating ?? 3] ?? "已过")))))))
+                  h(Chip, { tone: (item.rating ?? 0) <= 2 ? "muted" : "good" }, t(RATING_TEXT_4[item.rating ?? 3] ?? "已过"))), "is-done"))))
           : null,
         goal || publishedPages.length || draftCount
           ? h("div", { className: "cl-sect" },
@@ -1814,6 +1820,14 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
       const cards = data.queue?.cards ?? [];
       const sessions = data.sessions ?? [];
       const [sortBy, setSortBy] = useState("stage");
+      const nowMs = new Date(data.now ?? Date.now()).getTime();
+      const reviewState = (item) => {
+        if (item.state === "new") return { label: t("新卡"), tone: "muted", cls: "" };
+        if (item.state === "learning") return { label: t("学习中"), tone: "accent", cls: "" };
+        const dueMs = new Date(item.due ?? 0).getTime();
+        if (item.state === "scheduled" || (Number.isFinite(dueMs) && dueMs > nowMs)) return { label: t("已复习"), tone: "good", cls: "is-reviewed" };
+        return { label: t("待复习"), tone: "warm", cls: "is-pending" };
+      };
       return h(
         "div",
         null,
@@ -1867,15 +1881,17 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
               return h("div", null,
                 h("div", { className: "cl-kicker" }, t("按排期 · {0}", [sorted.length])),
                 h("ul", { className: "cl-list", style: { marginTop: 4 } },
-                  sorted.map((item, index) =>
-                    h("li", { key: item.cardId },
+                  sorted.map((item, index) => {
+                    const rs = reviewState(item);
+                    return h("li", { key: item.cardId, className: rs.cls || undefined },
                       h("div", { style: { display: "flex", gap: 8, alignItems: "baseline" } },
                         h("span", { className: "cl-mono cl-faint", style: { fontSize: 11, flex: "none" } }, String(index + 1).padStart(2, "0")),
                         h("span", { style: { fontSize: 12.5 } }, item.front),
-                        item.state === "new" ? h(Chip, { tone: "muted" }, t("新卡")) : null,
+                        h(Chip, { tone: rs.tone }, rs.label),
                         TIER_LABEL[item.sourceTier ?? "self"] ? h(Chip, { tone: item.sourceTier && item.sourceTier !== "self" ? "good" : "muted", title: item.quote || item.sourceTitle || undefined }, t(TIER_LABEL[item.sourceTier ?? "self"])) : null,
                         item.criteriaTotal > 0 ? h(Chip, { tone: "muted", title: t("这次判分覆盖的判据条数") }, t("判据 {0} 条", [item.criteriaTotal])) : null,
-                        h("span", { className: "cl-faint", style: { fontSize: 10.5, marginLeft: "auto" } }, relDay(item.due)))))));
+                        h("span", { className: "cl-faint", style: { fontSize: 10.5, marginLeft: "auto" } }, relDay(item.due))));
+                  })));
             }
             const stages = data.stages ?? null;
             const groups = stages
@@ -1892,10 +1908,12 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
                 h("ul", { className: "cl-list", style: { marginTop: 4 } },
                   rows.map((item) => {
                     seq += 1;
-                    return h("li", { key: item.cardId },
+                    const rs = reviewState(item);
+                    return h("li", { key: item.cardId, className: rs.cls || undefined },
                       h("div", { style: { display: "flex", gap: 8, alignItems: "baseline" } },
                         h("span", { className: "cl-mono cl-faint", style: { fontSize: 11, flex: "none" } }, String(seq).padStart(2, "0")),
                         h("span", { style: { fontSize: 12.5 } }, item.front),
+                        h(Chip, { tone: rs.tone }, rs.label),
                         TIER_LABEL[item.sourceTier ?? "self"] ? h(Chip, { tone: item.sourceTier && item.sourceTier !== "self" ? "good" : "muted", title: item.quote || item.sourceTitle || undefined }, t(TIER_LABEL[item.sourceTier ?? "self"])) : null,
                         item.criteriaTotal > 0 ? h(Chip, { tone: "muted", title: t("这次判分覆盖的判据条数") }, t("判据 {0} 条", [item.criteriaTotal])) : null,
                         item.tier === "fragile" ? h(Chip, { tone: "muted" }, t("易忘")) : null,
