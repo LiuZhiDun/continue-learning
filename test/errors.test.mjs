@@ -49,3 +49,20 @@ test("错题视图：按卡聚合次数与上次时间（UI 显示 ×n · 上次
   assert.equal(view.byCard[0].count, 2);
   assert.equal(view.byCard[0].lastAt, "2026-12-11T10:00:00+08:00");
 });
+
+test("错题视图：同一张卡反复卡住给出改进建议（只读，不自动改卡）", async () => {
+  const { store } = await tempStore();
+  const now = new Date("2026-12-12T00:00:00+08:00");
+  store.appendCardEvent(cardFixture({ id: "c1", project: "p1", front: "卡 A", createdAt: now.toISOString() }), "card_created");
+  store.appendCardEvent(cardFixture({ id: "c2", project: "p1", front: "卡 B", createdAt: now.toISOString() }), "card_created");
+  store.appendReview(log({ id: "r1", cardId: "c1", rating: 1, project: "p1", reviewedAt: "2026-12-10T10:00:00+08:00" }));
+  store.appendReview(log({ id: "r2", cardId: "c1", rating: 2, project: "p1", reviewedAt: "2026-12-11T10:00:00+08:00" }));
+  store.appendReview(log({ id: "r3", cardId: "c2", rating: 1, project: "p1", reviewedAt: "2026-12-11T11:00:00+08:00" }));
+  const view = errorView(store, { project: "p1", windowDays: 30, limit: 10, now });
+  assert.equal(view.suggestions.length, 1);
+  assert.equal(view.suggestions[0].cardId, "c1");
+  assert.equal(view.suggestions[0].front, "卡 A");
+  assert.equal(view.suggestions[0].count, 2);
+  assert.match(view.suggestions[0].hint, /用户确认后再用 cl_add_cards 改卡/);
+  assert.equal(store.cards.get("c1").front, "卡 A", "只读视图不应改卡");
+});

@@ -342,7 +342,7 @@ Page = 一篇可通读的主题页；是知识组织单元，不是课程、不�
 | 归属 | 内容 | 位置 | 说明 |
 |---|---|---|---|
 | 全局（插件系统级） | 外观主题/深浅/自定义配色/遮罩/填充方式、界面语言、背景图、调试开关与运行日志（`log.jsonl`、`exports/`）、工作区启停登记（`workspaces`）、座位按钮的按会话补登（`sessionToggles`，解析出目录后清掉）、最近项目（仅展示兜底） | `~/.continue-learning/`：`global.json` + `background.bin`/`background.json` + `log.jsonl` + `exports/` | 不随工作区隔离；换工作区、换会话都不变；无任何工作区时也须可用；`cl_settings_set` 写 `ui.*` 时落到这里 |
-| 工作区 | 卡片、复习、页面、会话绑定、活动提示、目标、提醒开关、`project.*`、`readOnly`、FSRS 参数、学习计划/关卡（`plan.json`）、想法（`ideas.jsonl`）、页面修订（`page-revisions.jsonl`）、闭环进度（`config.loop`） | `<工作区>/.continue-learning/`：`config.json` + `*.jsonl` + `pages/` + `learning/` | 一库一世界，不串味 |
+| 工作区 | 卡片、复习、页面、会话绑定与轮次快照（`sessions.jsonl`）、活动提示、目标、提醒开关、`project.*`、`readOnly`、FSRS 参数、学习计划/关卡（`plan.json`）、想法（`ideas.jsonl`）、页面修订（`page-revisions.jsonl`）、闭环进度（`config.loop`） | `<工作区>/.continue-learning/`：`config.json` + `*.jsonl` + `pages/` + `learning/` | 一库一世界，不串味 |
 
 无工作区的会话也能读外观（全局）；但学习数据必须先有工作区：拿不到时 UI 只显示引导，不建目录、不落数据。
 
@@ -367,12 +367,12 @@ Page = 一篇可通读的主题页；是知识组织单元，不是课程、不�
 ├── plan.json              # 学习计划：单元/关卡/activeNode（cl_plan 写）
 ├── ideas.jsonl            # 想法（假设/灵感，append-only）
 ├── scope.jsonl            # 会话 → 项目绑定（M3 起；侧栏按会话展示用；每条带工作区 dir，跨工作区不沿用）
+├── sessions.jsonl         # 会话轮次快照（断点恢复用；session_state 事件按 session id 回放取最后一条）
 ├── workspaces.jsonl       # 项目 → 知识库目录 + 源码目录（M3 起；知识库产物与代码地图）
 ├── projects.json          # 项目注册表（M3）
 ├── learning_notes.md      # 教练笔记（人可读，agent 可读）
 ├── backups/               # 导入前自动备份
-├── runtime/               # 旁路数据：tool-trace.jsonl（工具调用 trace，面板只读）
-└── sessions/              # 会话摘要（可选，M3）
+└── runtime/               # 旁路数据：tool-trace.jsonl（工具调用 trace，面板只读）
 ```
 
 - `cards.jsonl` 是**真相**：重放得到当前卡集；内存缓存只做加速，启动时回放。
@@ -387,6 +387,7 @@ Page = 一篇可通读的主题页；是知识组织单元，不是课程、不�
 - 幂等：带 `id` 的事件重复追加时按 `id` 去重。
 - 不可变：日志行不修改；更正走新事件（`card_updated` 记录完整新状态）。
 - 审计：删除写 tombstone；不提供"清空"接口。
+- `sessions.jsonl` 同样是追加式事件流：每行 `{v, type:"session_state", at, data:{session}}`，`data.session` 是完整会话快照（served 卡引用、已见/已复习集合、重出次数等）；启动回放时按 `session.id` 后写覆盖先写；`readOnly` 下不写；快照写失败不阻断学习（内存态继续，记 `W_SYNC` 警告）。
 
 ### 5.4 写入流程
 
@@ -404,7 +405,7 @@ Page = 一篇可通读的主题页；是知识组织单元，不是课程、不�
 
 ### 5.5 迁移与版本
 
-- `config.json` 顶层 `schemaVersion: 1`（与 `src/core/config.mjs` 一致；`scope.jsonl` 为新增文件，旧版本忽略，无需重写迁移）；卡与日志行内有 `v` 字段。
+- `config.json` 顶层 `schemaVersion: 1`（与 `src/core/config.mjs` 一致；`scope.jsonl`、`sessions.jsonl` 为新增文件，旧版本忽略，无需重写迁移）；卡与日志行内有 `v` 字段。
 - 页面与卡片共用 `schemaVersion`；页面字段或事件语义变化同样升版本并写迁移。
 - 迁移脚本放 `migrations/`，按版本顺序执行，先备份到 `backups/`。
 - 不向前兼容的破坏性变更必须写迁移脚本，否则拒绝启动（fail-closed）。
@@ -674,6 +675,10 @@ v1 实现前 8 个；M2 加设置/改期/列表/检索/导出/导入/拟合/来�
 21. 有学习目标（`config.goals`）时，取卡优先落在目标 scope 内，今日页显示倒计时；目标不改变到期口径。
 22. 来源是 skill/preset 时，用「引用→批判→应用」三步提问，不背原文；判据来自那段来源。
 23. 提醒：用户没提学习时可调一次 cl_reminder；每天至多一条，命中才说。
+24. 断点恢复：cl_today 会返回 unfinishedSessions（未完成轮次：sessionId / 当前出题卡 / 进度）；用户回来说「继续/接着学」时用原 sessionId 续轮，不必重开；没有未完成轮次才按新的一轮开始。
+25. 错题 suggestions 只是建议：先问用户卡在概念、步骤、边界还是表达；建议拆小问题、补判据或换问法，用户确认后才用 cl_add_cards 改卡；不自动改卡。
+26. 发布/合并前摘要：用户明确要发布或合并页面时，先从 cl_page_get 取两页（或修订历史）给一段变更摘要（改了什么 / 影响什么），用户确认后再执行 cl_page_review(publish) / cl_page_merge。
+27. 交接卡：用户要交接或换会话时，按模板给一页卡片：项目与工作区、目标/当前单元、sessionId 与当前出题卡、用户已答要点（不抄对话原文）、判分口径、下一步；数据以 cl_today / cl_loop_check / cl_errors 的实际返回为准。
 ```
 
 ### 8.3 非应试改造
@@ -869,7 +874,7 @@ M3 收敛时为"今日 + 复习 + 收尾 + 设置"四屏 + 知识页审阅最小
 | 调度事实 | `~/.continue-learning/` | 插件 | cards/reviews/config |
 | 教练笔记 | `learning_notes.md` | 插件 | agent 读 |
 | 知识文档 | 用户项目工作区（git） | 用户/agent | 插件不写、不扫、不索引 |
-| 会话 digest | 可选 `sessions/`（M3） | 插件 | 默认不落盘 |
+| 会话 digest | 状态目录 `sessions.jsonl` | 插件 | 只存轮次运行态（断点恢复），同步在 `scope.jsonl` 记绑定；不存对话原文 |
 | 知识页 | 状态目录 `pages.jsonl`（canonical） | 插件存储；正文由 agent/用户写 | 起草/发布只在对话里经 `cl_page_*`；每次草稿/发布/合并后自动投影为 Obsidian 兼容 md（见下），投影只写不回读；另可显式 `cl_page_export` 到指定目录 |
 | 知识库产物（代码仓） | `<知识库目录>/`（`cl_learning_home` 绑定，默认分层） | 插件导出/用户 | 与源码仓分离；插件不扫仓库 |
 | 代码地图 | 只读输出（不落盘） | agent | `cl_code_map` 只对显式路径/绑定的 source 做结构梳理 |
@@ -885,7 +890,7 @@ M3 收敛时为"今日 + 复习 + 收尾 + 设置"四屏 + 知识页审阅最小
 
 ### 12.1 导出包与导入
 
-- 导出包结构：`manifest.json`（`schemaVersion`、`exportVersion`、`createdAt`、各文件计数、`docVersions`）+ `cards.jsonl` / `reviews.jsonl` / `pages.jsonl` / `config.json`；页面正文导出为发布时 revision 的 Markdown 快照。
+- 导出包结构：`manifest.json`（`schemaVersion`、`exportVersion`、`createdAt`、各文件计数、`docVersions`）+ `cards.jsonl` / `reviews.jsonl` / `pages.jsonl` / `config.json`；页面正文导出为发布时 revision 的 Markdown 快照。活动轮次快照 `sessions.jsonl` 属于运行态，不进导出包（不跨工作区复制进行中的轮次）。
 - 导入：先预览（新增 / 更新 / 冲突计数）再确认；同 id 取 `updatedAt` 较新者；同 project 同 slug 冲突自动 `slug-2` 并提示用户确认；导入结果必须能重放出与原库一致的状态。
 - 导出与导入都走文件路径，不把整包塞进对话；`readOnly` 下导入拒绝。
 

@@ -16,6 +16,7 @@ export const PAGES_FILE = "pages.jsonl";
 export const REMINDERS_FILE = "reminders.jsonl";
 export const SCOPE_FILE = "scope.jsonl";
 export const WORKSPACES_FILE = "workspaces.jsonl";
+export const SESSIONS_FILE = "sessions.jsonl";
 export const BACKUPS_DIR = "backups";
 export const SCHEMA_VERSION = 2;
 
@@ -50,6 +51,8 @@ export class Store {
     this.scopes = new Map();
     /** @type {Map<string, string>} 项目名 → 工作区目录（知识库产物默认位置） */
     this.workspaces = new Map(); // project → { dir, source }
+    /** @type {Map<string, object>} 会话 id → 最近一次落盘快照（断点恢复，DESIGN §5.2/§5.3） */
+    this.sessions = new Map();
     this.initialized = false;
   }
 
@@ -65,6 +68,7 @@ export class Store {
     this.#replayPages();
     this.#replayScopes();
     this.#replayWorkspaces();
+    this.#replaySessions();
     this.#loadCandidates();
     this.initialized = true;
     return this;
@@ -92,6 +96,10 @@ export class Store {
 
   get scopePath() {
     return path.join(this.dir, SCOPE_FILE);
+  }
+
+  get sessionsPath() {
+    return path.join(this.dir, SESSIONS_FILE);
   }
 
   /** 提醒投递日志（M4，只追加不重写）。 @returns {object[]} */
@@ -298,6 +306,33 @@ export class Store {
     }
   }
 
+  #replaySessions() {
+    for (const event of this.#readJsonl(this.sessionsPath)) {
+      if (event?.type !== "session_state") continue;
+      const session = event.data?.session;
+      if (session && typeof session.id === "string" && session.id !== "") this.sessions.set(session.id, clone(session));
+    }
+  }
+
+  /** 会话快照（断点恢复用，只读列表）。 @returns {object[]} */
+  sessionSnapshots() {
+    return [...this.sessions.values()].map((session) => clone(session));
+  }
+
+  /** 追加一次会话快照（同一 id 以最后一行为准；重启时按行重放）。 */
+  appendSession(snapshot) {
+    if (!snapshot || typeof snapshot.id !== "string" || snapshot.id === "") {
+      fail(ERROR_CODES.VALIDATE, "session snapshot 缺少 id");
+    }
+    this.#appendLine(this.sessionsPath, {
+      v: SCHEMA_VERSION,
+      type: "session_state",
+      at: localIso(this.now()),
+      data: { session: clone(snapshot) },
+    });
+    this.sessions.set(snapshot.id, clone(snapshot));
+  }
+
   #replayPages() {
     for (const event of this.#readJsonl(this.pagePath)) {
       const type = event?.type;
@@ -456,7 +491,7 @@ export class Store {
     const target = path.join(this.dir, BACKUPS_DIR, `${stamp}-${label}`);
     try {
       fs.mkdirSync(target, { recursive: true, mode: 0o700 });
-      for (const file of [CARDS_FILE, REVIEWS_FILE, "config.json", CANDIDATES_FILE, NOTES_FILE, PAGES_FILE, SCOPE_FILE]) {
+      for (const file of [CARDS_FILE, REVIEWS_FILE, "config.json", CANDIDATES_FILE, NOTES_FILE, PAGES_FILE, SCOPE_FILE, WORKSPACES_FILE, SESSIONS_FILE]) {
         const source = path.join(this.dir, file);
         if (fs.existsSync(source)) fs.copyFileSync(source, path.join(target, file));
       }

@@ -1,5 +1,6 @@
 // 会话状态机：start → next → record → finish；跳过/重出；会话级去重。
-// M0 会话只存内存，进程重启后旧 sessionId 返回 E_NOT_FOUND（见 M0-SPEC §7）。
+// 断点恢复（2026-12-15）：每次状态变化追加快照到 `<state>/sessions.jsonl`，启动时重放并重建 served 卡引用。
+// 旧版本不认识 sessions.jsonl 会直接忽略，无需重写迁移（DESIGN §5.3/§5.5）。
 
 import {
   ERROR_CODES,
@@ -52,6 +53,83 @@ export class Sessions {
     this.scheduler = scheduler;
     /** @type {Map<string, object>} */
     this.sessions = new Map();
+    this.#restore();
+  }
+
+  #snapshot(session) {
+    return {
+      id: session.id,
+      mode: session.mode,
+      limit: session.limit,
+      project: session.project,
+      method: session.method ?? null,
+      tags: session.tags ?? null,
+      startedAt: session.startedAt,
+      state: session.state,
+      finishedAt: session.finishedAt ?? null,
+      seen: [...session.seen],
+      reviewed: [...session.reviewed],
+      servedId: session.served?.id ?? null,
+      retryCount: session.retryCount ?? 0,
+      covered: [...session.covered],
+      ratings: [...session.ratings],
+    };
+  }
+
+  #save(session) {
+    if (this.store.config?.readOnly) return;
+    try {
+      this.store.appendSession(this.#snapshot(session));
+    } catch {
+      // 快照落盘失败不影响当轮内存状态；重启恢复以最后一次成功落盘为准。
+    }
+  }
+
+  #restore() {
+    const snapshots = typeof this.store.sessionSnapshots === "function" ? this.store.sessionSnapshots() : [];
+    for (const snap of snapshots) {
+      if (!snap || typeof snap.id !== "string" || snap.id === "") continue;
+      const servedId = typeof snap.servedId === "string" && snap.servedId !== "" ? snap.servedId : null;
+      const served = servedId ? this.store.getCard(servedId) ?? null : null;
+      this.sessions.set(snap.id, {
+        id: snap.id,
+        mode: snap.mode,
+        limit: snap.limit,
+        project: snap.project ?? null,
+        method: snap.method ?? undefined,
+        tags: Array.isArray(snap.tags) && snap.tags.length ? snap.tags : null,
+        startedAt: snap.startedAt,
+        state: snap.state === "active" ? "active" : snap.state === "abandoned" ? "abandoned" : "completed",
+        seen: new Set(Array.isArray(snap.seen) ? snap.seen : []),
+        reviewed: new Set(Array.isArray(snap.reviewed) ? snap.reviewed : []),
+        served,
+        retryCount: Number.isInteger(snap.retryCount) ? snap.retryCount : 0,
+        covered: Array.isArray(snap.covered) ? snap.covered : [],
+        ratings: Array.isArray(snap.ratings) ? snap.ratings : [],
+        finishedAt: snap.finishedAt ?? null,
+      });
+    }
+  }
+
+  /** 未完成轮次（只读列表，断点恢复用）：cl_today 用它提示「上次那轮还没收尾」。 */
+  unfinished(project = undefined) {
+    const list = [];
+    for (const session of this.sessions.values()) {
+      if (session.state !== "active") continue;
+      if (project !== undefined && session.project !== project) continue;
+      list.push({
+        sessionId: session.id,
+        project: session.project,
+        mode: session.mode,
+        limit: session.limit,
+        reviewed: session.reviewed.size,
+        remaining: Math.max(0, session.limit - session.reviewed.size),
+        startedAt: session.startedAt,
+        currentCardId: session.served?.id ?? null,
+        currentCardFront: session.served ? String(session.served.front ?? "").slice(0, 60) : null,
+      });
+    }
+    return list.sort((a, b) => String(b.startedAt ?? "").localeCompare(String(a.startedAt ?? "")));
   }
 
   create({ mode = "standard", limit, project, method, tags = null } = {}) {
@@ -78,6 +156,7 @@ export class Sessions {
       finishedAt: null,
     };
     this.sessions.set(session.id, session);
+    this.#save(session);
     return {
       sessionId: session.id,
       mode: session.mode,
@@ -89,7 +168,7 @@ export class Sessions {
 
   get(sessionId) {
     const session = this.sessions.get(sessionId);
-    if (!session) fail(ERROR_CODES.NOT_FOUND, "会话不存在（可能已重启或已结束）");
+    if (!session) fail(ERROR_CODES.NOT_FOUND, "会话不存在（可能已结束或不在这个工作区；想看未完成轮次先调 cl_today）");
     return session;
   }
 
@@ -104,14 +183,17 @@ export class Sessions {
       session.seen.add(session.served.id);
       session.served = null;
       session.retryCount = 0;
+      this.#save(session);
     }
     if (retry && session.served) {
       if (session.retryCount >= MAX_RETRY) {
         session.seen.add(session.served.id);
         session.served = null;
         session.retryCount = 0;
+        this.#save(session);
       } else {
         session.retryCount += 1;
+        this.#save(session);
         return { done: false, card: cardView(session.served), remaining: session.limit - session.reviewed.size };
       }
     }
@@ -129,6 +211,7 @@ export class Sessions {
     });
     const card = queue.items[0];
     if (!card) {
+      this.#save(session);
       return {
         done: true,
         reason: queue.capped ? "今日配额已用完" : "当前没有可取的卡",
@@ -137,6 +220,7 @@ export class Sessions {
     }
     session.served = card;
     session.retryCount = 0;
+    this.#save(session);
     return {
       done: false,
       card: { ...cardView(card), ...shortReviewFlag(card, this.now()) },
@@ -229,6 +313,7 @@ export class Sessions {
     session.covered.push(truncate(card.front, 80));
     session.ratings.push(value);
     session.retryCount = 0;
+    this.#save(session);
 
     return {
       nextDue: schedule.card.due,
@@ -257,6 +342,8 @@ export class Sessions {
         // 进度记录失败不影响收尾本身。
       }
     }
+
+    this.#save(session);
 
     const reviews = [...session.reviewed]
       .map((id) => this.store.cardReviews(id).at(-1))

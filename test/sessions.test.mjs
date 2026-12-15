@@ -161,3 +161,51 @@ test("BUG-95 连续重出达上限按跳过处理，本轮继续（不误报本�
   const done = sessions.finish({ sessionId: s.sessionId });
   assert.equal(done.reviewed, 1);
 });
+
+test("会话断点恢复：落盘后重启可续轮（served 卡引用重建）", async () => {
+  const { dir, store } = await tempStore();
+  store.appendCardEvent(
+    cardFixture({ id: "c1", due: new Date(NOW.getTime() - 1000).toISOString(), front: "Q1" }),
+    "card_created",
+  );
+  store.appendCardEvent(
+    cardFixture({ id: "c2", due: new Date(NOW.getTime() - 2000).toISOString(), front: "Q2" }),
+    "card_created",
+  );
+  const firstSessions = new Sessions({ store, now: () => NOW });
+  const created = firstSessions.create({ mode: "standard", project: "p1" });
+  const first = firstSessions.next({ sessionId: created.sessionId });
+  assert.equal(first.done, false);
+
+  const { openStore } = await import("../src/core/store.mjs");
+  const store2 = await openStore(dir, { fsync: false });
+  const restored = new Sessions({ store: store2, now: () => NOW });
+  const restoredSession = restored.get(created.sessionId);
+  assert.equal(restoredSession.state, "active");
+  assert.equal(restoredSession.served.id, first.card.cardId, "重启后当前出题卡应重建");
+  assert.equal(restored.unfinished("p1").length, 1);
+  assert.equal(restored.unfinished("p1")[0].currentCardId, first.card.cardId);
+  assert.equal(restored.unfinished("other").length, 0);
+
+  // 续轮：不传 cardId 记录评分仍认当前题；再取下一张、收尾都照常。
+  const rated = restored.review({ sessionId: created.sessionId, rating: 3, answerSummary: "重启后续轮" });
+  assert.equal(rated.reps, 2);
+  assert.equal(store2.reviews.length, 1);
+  const second = restored.next({ sessionId: created.sessionId });
+  assert.equal(second.done, false);
+  const finished = restored.finish({ sessionId: created.sessionId });
+  assert.equal(finished.reviewed, 1);
+  const { readFileSync } = await import("node:fs");
+  const lines = readFileSync(`${dir}/sessions.jsonl`, "utf8").trim().split("\n");
+  assert.ok(lines.length >= 4, "创建/出题/评分/收尾都应追加快照");
+  assert.ok(lines.every((line) => JSON.parse(line).type === "session_state"));
+});
+
+test("只读模式不写 sessions.jsonl", async () => {
+  const { dir, store, sessions } = await setup();
+  store.config.readOnly = true;
+  const s = sessions.create({ mode: "standard", project: "p1" });
+  sessions.next({ sessionId: s.sessionId });
+  const { existsSync } = await import("node:fs");
+  assert.equal(existsSync(`${dir}/sessions.jsonl`), false);
+});

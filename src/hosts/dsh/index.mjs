@@ -20,7 +20,7 @@ import { buildToday } from "../../core/today.mjs";
 import { buildStageReview, stageSentence } from "../../core/stage.mjs";
 import { loopProgress, loopSentence } from "../../core/sop.mjs";
 import { patchConfig } from "../../core/config.mjs";
-import { planView, updatePlan, nodeTagFilter } from "../../core/plan.mjs";
+import { planView, planViewOf, updatePlan, nodeTagFilter } from "../../core/plan.mjs";
 import { buildDiagnosis, readDiagnosis } from "../../core/diagnose.mjs";
 import { addIdea, listIdeas, updateIdea } from "../../core/ideas.mjs";
 import { Sessions } from "../../core/sessions.mjs";
@@ -45,6 +45,7 @@ const PROMPT_TEXT = `学习协议（continue-learning）：
 - 开场：先 cl_today（带 project）看今日安排（该复习的卡 / 新卡 / 预算 / 分钟 / 连续天数），再按它的建议开始；没有目标且用户说「想学 X」时，先调 cl_goal（不带参数）拿到 ask.fields 与 ask.instruction，再**结合当前项目/工作区与用户诉求自己拟题**用 ask_user_question 逐条问（覆盖必填字段 title/outcome/weeklyMinutes，可选 target/when；题目和选项必须贴合当前主题，不要用固定占位或照搬示例，每题允许自填；不增减无关问题）；拿到答案后把 title/outcome/weeklyMinutes/target/when 传给 cl_goal 落库；「现在到哪一步」单独用 cl_diagnose 问。
 - 开课：路径还空且用户要学新主题时，先 cl_diagnose 问「现在到哪一步」（从零 / 有点基础 / 直接验证），再按它给的建议路径用 cl_plan 落成单元；用户不想建计划就直接开一轮。
 - 开始：cl_today 后按建议出卡。有该复习的卡时问「今天过几张：3 / 8 / 1 张深聊」；空库时**先建卡再开轮**：从这次对话里先收 5–8 个可问的问题（用户确认后 cl_add_cards），再 cl_start_session；不要在 0 卡时先开轮、只能口头讲。
+- 断点恢复：cl_today 会返回 unfinishedSessions（上次还没收尾的轮次：sessionId / 当前题 / 进度）；用户说「继续 / 接着上次」或有未完成轮次时，先用它接着那轮（用原 sessionId 继续 cl_next_card / cl_record_review），不要另开一轮；会话已落盘，重启或重开工作区后可续。
 - 判分姿态：先复述用户的意思（「你说的 X 是…吗」）再给差距；定义不清就追问定义；不确定就说不确定，不编造「你应该记得」。
 - 可靠性口径（分级而非二元）：web/skill/preset 这类外部来源，有 evidence（url + quote）且可打开算「已核验」，只有链接没引文算「未验证」；note/loose/node 等本地来源算「本地」（可核对、不算外部证据），来源是 self 算「自评」；判分先对照 evidence.quote，再对照 criteria。
 - 判分口径（有效性硬约束）：先复述用户答案的要点，再**逐条对照卡片的 criteria** 说「覆盖了哪几条 / 缺哪几条」，不要引入来源之外的知识；卡片没有 criteria 时，以 back 与 source 摘要为对照基准，并顺口建议补判据；来源标注为 self（自评）时必须说明「这条是自评来源，可能不准确」，不得当成外部事实。
@@ -76,17 +77,19 @@ const PROMPT_TEXT = `学习协议（continue-learning）：
 - 模式：light 只出该复习的卡（≤3）；standard 该复习的卡 + 新卡（≤8）；deep 1 张、不混新卡、可展开讲解。
 - 串讲：用户说「过一遍」时，先取 3–5 张关联卡串成一条线讲清关系，再让用户复述并逐张判分；串讲不算额外卡次。
 - 页面（M3 起）：只在用户明确要求整理时用 cl_page_* 起草；草稿先给用户看，发布/合并必须经用户确认。
+- 发布/合并前摘要：调 cl_page_review 发布或 cl_page_merge 合并前，先给用户一段变更摘要（改了哪些要点、涉及的链接/卡片/来源、影响页面），用户确认后再执行；草稿/对比视图仍要先给用户看。
 - 页面图示：图示用工作区里的 SVG/PNG 图片表达（正文写 ![](相对路径.svg)，面板直接显示原图）；不要用 mermaid 代码块，面板不渲染 Mermaid。
 - 设置：面板「工作区设置」可直接改（数字/开关/提示模式），也可用 cl_settings_set；两边同一份 config.json；readOnly=true 需用户确认。
 - 周报/趋势：用户问「这周怎么样」用 cl_weekly；口径与 cl_coach_status 一致，不展示分数。
 - 每周维护：周报出现「待整理」时先跑 cl_page_health 列清单（孤儿页/断链/久未更新/孤儿卡），问用户整理哪一类，不擅自批量改页；整理稿先给用户看。
 - 增量阅读：用户边读边说「记一段 / 摘录一下 / 加进笔记」时，用 cl_reading_add 追加到草稿并带来源；发布前先给用户看。
-- 错题视图：用户问「总在哪些地方卡住」用 cl_errors；按错因/标签说，不展示分数。
+- 错题视图：用户问「总在哪些地方卡住」用 cl_errors；按错因/标签说，不展示分数。返回 suggestions（同一张卡反复卡住）时，先向用户说明卡在哪几层、提议拆小问题 / 补判据 / 换问法，用户确认后才用 cl_add_cards 改卡，不要自动改。
 - 合并与导出：相似页先用 cl_merge_candidates 给候选，cl_page_merge 必须用户确认；cl_page_export 统一导出 OKF 知识包到设置里的知识库目录（省略 dir 时合并、已存在的跳过），不回写。
 - 图谱与导入：cl_graph 只读派生 Mermaid；cl_import_obsidian 只产候选，确认后用 cl_add_cards 写入。
 - 提醒：会话开始用户没提学习时，可调一次 cl_reminder；每天至多一条，命中（有该复习的卡或新卡）才说，不重复、不施压。
 - 来源：source.kind=skill/preset（或页面）时，用「引用→批判→应用」三步提问，不背原文；判据来自那段来源，不是插件。
-- 联网补充：从网上查到的内容写进卡片或页面时，source.kind 用 web，ref 填链接、title 填页面标题，正文里也要标出出处；插件自身不联网，检索是你在会话里做的，来源不能写成 self。`;
+- 联网补充：从网上查到的内容写进卡片或页面时，source.kind 用 web，ref 填链接、title 填页面标题，正文里也要标出出处；插件自身不联网，检索是你在会话里做的，来源不能写成 self。
+- 交接卡：要把学习任务交给子 Agent / 子会话 / 另一模型时，在对话里给一张交接卡：项目与工作区、当前目标/单元、sessionId 与当前出题卡、用户已答过的关键要点（只写要点，不抄对话原文）、判分口径（criteria 与来源等级）、下一步；数据以 cl_today / cl_loop_check / cl_errors 为准，不凭记忆编进度。`;
 
 const SETTINGS_KEYS = Object.keys(SETTINGS_SPEC);
 
@@ -190,6 +193,13 @@ function renderQueue(args, value) {
     : "";
   const freshQuota = fresh.quotaLeft ?? value.newQuota ?? 0;
   const streak = value.streak?.days ? `\n连续 ${value.streak.days} 天` : "";
+  const unfinished = Array.isArray(value.unfinishedSessions) ? value.unfinishedSessions.filter((item) => item && item.sessionId) : [];
+  const pending = unfinished.length
+    ? `\n\n未完成轮次：\n${unfinished
+        .slice(0, 3)
+        .map((item) => `- sessionId ${item.sessionId}（${item.mode}，已过 ${item.reviewed ?? 0}/${item.limit ?? "?"}）${item.currentCardFront ? ` 当前题：${item.currentCardFront}` : ""}`)
+        .join("\n")}\n用户要接着上次就用这个 sessionId 继续，不要另开一轮。`
+    : "";
   const ask = Array.isArray(value.ask?.questions) && value.ask.questions.length
     ? `\n\n请按顺序原样提问（可带选项，允许自填）：\n${value.ask.questions
         .map((item, index) => `${index + 1}. ${item.question}${Array.isArray(item.options) && item.options.length ? `\n   选项：${item.options.join(" / ")}` : ""}`)
@@ -200,7 +210,7 @@ function renderQueue(args, value) {
           .join("\n")}\n），选项须贴合当前主题并允许自填。${value.ask.instruction ? `\n${value.ask.instruction}` : ""}`
       : "";
   return text(
-    `## 今天\n该复习 **${due.total ?? 0}** 张${due.overdue ? `（其中逾 ${due.overdue}）` : ""} · 还可学 **${freshQuota}** 张新卡\n今天已完成 ${value.todayDone ?? value.reviewedToday ?? 0} 张${streak}${goal}${ask}`,
+    `## 今天\n该复习 **${due.total ?? 0}** 张${due.overdue ? `（其中逾 ${due.overdue}）` : ""} · 还可学 **${freshQuota}** 张新卡\n今天已完成 ${value.todayDone ?? value.reviewedToday ?? 0} 张${streak}${goal}${pending}${ask}`,
   );
 }
 
@@ -739,17 +749,21 @@ function registerTools(sctx, service) {
     register({
       name: "cl_today",
       description:
-        "今日安排：该复习的卡/新卡额度/每日预算/一句理由/预计分钟/连续天数/未来 7 天负载/目标倒计时。会话开场先调用；用户问「今天学什么」也调用。",
+        "今日安排：该复习的卡/新卡额度/每日预算/一句理由/预计分钟/连续天数/未来 7 天负载/目标倒计时/未完成轮次（unfinishedSessions，断点恢复用）。会话开场先调用；用户问「今天学什么」也调用。",
       parameters: {
         project: { type: "string", description: "项目名；省略时按会话/工作区解析。" },
       },
       output: { schema: { type: "object", additionalProperties: true }, render: renderQueue },
       async execute(args, exec) {
         try {
-          const { store } = await service.ready(exec);
+          const { store, sessions } = await service.ready(exec);
           const project = resolveProjectFor(store, exec, args.project);
           bindContext(store, exec, project);
-          return { ok: true, ...buildToday(store, { project, now: new Date() }) };
+          return {
+            ok: true,
+            ...buildToday(store, { project, now: new Date() }),
+            unfinishedSessions: sessions.unfinished(project),
+          };
         } catch (error) {
           throw toolError(error);
         }
@@ -956,11 +970,15 @@ function registerTools(sctx, service) {
         try {
           const { store } = await service.ready(exec);
           const project = resolveProjectFor(store, exec, args.project);
+          let view;
           if (args.nodeId || args.nodes || args.goal !== undefined) {
             assertWritable(store.config);
-            updatePlan(store, { nodeId: args.nodeId, status: args.status, nodes: args.nodes, goal: args.goal });
+            const updated = updatePlan(store, { nodeId: args.nodeId, status: args.status, nodes: args.nodes, goal: args.goal });
+            view = planViewOf(updated);
+          } else {
+            view = planView(store);
           }
-          return { ok: true, ...planView(store), project };
+          return { ok: true, ...view, project };
         } catch (error) {
           throw toolError(error);
         }
@@ -991,7 +1009,7 @@ function registerTools(sctx, service) {
 
     register({
       name: "cl_errors",
-      description: "错题视图（M4，只读）：窗口内评分 ≤2 的复习，按错因/标签分组，附最近卡面摘要；用来决定下一步练什么，不展示分数。",
+      description: "错题视图（M4，只读）：窗口内评分 ≤2 的复习，按错因/标签分组，附最近卡面摘要与反复卡住的改进建议（suggestions）；用来决定下一步练什么，不展示分数。",
       parameters: {
         windowDays: { type: "number", description: "统计窗口天数，默认 30" },
         limit: { type: "number", description: "最近条目上限 1–50，默认 10" },
@@ -1006,6 +1024,12 @@ function registerTools(sctx, service) {
             lines.push(`- ${item.front}${err}${item.answerSummary ? `：${item.answerSummary}` : ""}`);
           }
           if (!value.recent?.length) lines.push("- 最近没有卡住的记录。");
+          if (Array.isArray(value.suggestions) && value.suggestions.length) {
+            lines.push("", "## 反复卡住的卡（建议，需用户确认后再改卡）");
+            for (const item of value.suggestions) {
+              lines.push(`- ${item.front}（卡住 ${item.count} 次）：${item.hint}`);
+            }
+          }
           return [{ type: "text", text: lines.join("\n") }];
         },
       },

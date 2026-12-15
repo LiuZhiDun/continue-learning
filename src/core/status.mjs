@@ -190,7 +190,21 @@ export function errorView(store, opts = {}) {
       };
     });
 
-  return { windowDays, project, total: logs.length, byType, byTag, byCard: [...byCardMap.values()], recent };
+  // 反思路径（2026-12-15）：同一张卡在窗口内反复卡住（低分 ≥2 次）时给出改进建议；
+  // 只读输出，不自动改卡——是否拆小问题/补判据/换问法由用户确认后再 cl_add_cards。
+  const suggestions = [...byCardMap.values()]
+    .filter((item) => item.count >= 2)
+    .sort((a, b) => b.count - a.count || String(b.lastAt ?? "").localeCompare(String(a.lastAt ?? "")))
+    .slice(0, 5)
+    .map((item) => ({
+      cardId: item.cardId,
+      front: cards.get(item.cardId)?.front ?? "",
+      count: item.count,
+      lastAt: item.lastAt,
+      hint: `这张卡在最近 ${windowDays} 天里卡住 ${item.count} 次：先问用户卡在概念、步骤、边界还是表达，提出拆小问题 / 补判据 / 换问法的建议，用户确认后再用 cl_add_cards 改卡；不要自动改。`,
+    }));
+
+  return { windowDays, project, total: logs.length, byType, byTag, byCard: [...byCardMap.values()], recent, suggestions };
 }
 
 /**

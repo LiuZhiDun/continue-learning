@@ -39,7 +39,17 @@ export function readPlan(store) {
 function writePlan(store, plan) {
   const file = planPath(store);
   const next = { ...plan, schemaVersion: SCHEMA_VERSION, updatedAt: localIso(new Date()) };
-  fs.writeFileSync(file, `${JSON.stringify(next, null, 2)}\n`, { mode: 0o600 });
+  // 原子写：写临时文件 → fsync → rename（与 config.saveConfig 同口径；PERF：覆盖写约 200ms+，临时文件+rename 约 20ms）。
+  const tmp = `${file}.tmp-${process.pid}`;
+  let fd;
+  try {
+    fd = fs.openSync(tmp, "w", 0o600);
+    fs.writeFileSync(fd, `${JSON.stringify(next, null, 2)}\n`);
+    fs.fsyncSync(fd);
+  } finally {
+    if (fd !== undefined) fs.closeSync(fd);
+  }
+  fs.renameSync(tmp, file);
   return next;
 }
 
@@ -110,8 +120,7 @@ export function updatePlan(store, input = {}) {
 }
 
 /** 视图：节点完成度、当前节点、下一节点。 */
-export function planView(store) {
-  const plan = readPlan(store);
+export function planViewOf(plan) {
   const done = plan.nodes.filter((node) => node.status === "done").length;
   const active = plan.nodes.find((node) => node.status === "active") ?? null;
   return {
@@ -119,6 +128,10 @@ export function planView(store) {
     progress: { done, total: plan.nodes.length, percent: plan.nodes.length === 0 ? 0 : Math.round((done / plan.nodes.length) * 100) },
     activeNode: active,
   };
+}
+
+export function planView(store) {
+  return planViewOf(readPlan(store));
 }
 
 /** 按节点 id 取标签过滤（节点 tags + 节点 id），供会话出卡用。 */

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readPlan, updatePlan, planView, nodeTagFilter } from "../src/core/plan.mjs";
+import { readPlan, updatePlan, planView, planViewOf, nodeTagFilter } from "../src/core/plan.mjs";
 import { addCards } from "../src/core/cards.mjs";
 import { buildQueue } from "../src/core/queue.mjs";
 import { tempStore } from "./helpers.mjs";
@@ -47,4 +47,19 @@ test("plan：坏文件 fail-closed", async () => {
   const path = await import("node:path");
   fs.writeFileSync(path.join(store.dir, "plan.json"), "{not json");
   assert.throws(() => readPlan(store), /无法解析/);
+});
+
+test("plan：原子写（无 .tmp 残留）与写后不二次读盘", async () => {
+  const fs = await import("node:fs");
+  const { store } = await tempStore();
+  const returned = updatePlan(store, { nodes: [{ id: "u1", title: "基础", kind: "concept" }] });
+  assert.equal(returned.nodes.length, 1);
+  assert.ok(returned.updatedAt);
+  const files = fs.readdirSync(store.dir);
+  assert.ok(files.includes("plan.json"));
+  assert.equal(files.some((name) => name.startsWith("plan.json.tmp")), false, "原子写后不应残留临时文件");
+  assert.deepEqual(planViewOf(returned), planView(store));
+  // 连续更新不损坏文件
+  updatePlan(store, { nodeId: "u1", status: "active" });
+  assert.equal(readPlan(store).nodes[0].status, "active");
 });
