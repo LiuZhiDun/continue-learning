@@ -356,6 +356,7 @@ test("面板回归：今天屏与启动屏把今日进展做成显著区块（�
   assert.ok(src.includes('createdToday ?? 0') && src.includes('reviewedToday ?? 0') && src.includes('notesToday ?? 0'), "进展区块要读 todayPlan 的新学 / 复习 / 验收数字");
   assert.ok(src.includes('className: "cl-help", title: helpText'), "进展三格每项要带 ? 说明（helpText）");
   assert.ok(src.includes('编码固化 · 建卡') && src.includes('间隔提取 · 复习') && src.includes('笔记落账 · 记录'), "? 说明要写清对应学习方法阶段");
+  assert.ok(src.includes('t("新学 {0} · 复习 {1} · 笔记 {2}"') && !src.includes("验收 {2}"), "进展区块右上角摘要文案也要用「笔记」而不是旧称");
 });
 
 test("回归：待复习屏柱图不重叠、导航徽标与阶段计数口径一致", () => {
