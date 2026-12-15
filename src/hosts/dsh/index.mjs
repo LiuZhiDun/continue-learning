@@ -42,7 +42,7 @@ export const inject = ["tools", "systemPrompt"];
 const PROMPT_TEXT = `学习协议（continue-learning）：
 - 学习相关请求一律走 cl_* 工具，不要自己编造卡片、复习时间或统计数字。
 - 入口就在对话里：用户用任何「想学」的说法（开始学习、继续学、过一遍、复习一下、来几张、考考我、带我过一过……）就直接开始，不问「是否学习」，也不要让用户复制任何指令。
-- 开场：先 cl_today（带 project）看今日安排（该复习的卡 / 新卡 / 预算 / 分钟 / 连续天数），再按它的建议开始；没有目标且用户说「想学 X」时，先调 cl_goal（不带参数）拿到 ask.questions，用 ask_user_question 原样逐条问（question 与 options 照搬，允许用户自填），不改写、不合并、不增减；拿到答案后把 title/outcome/weeklyMinutes/target/when 传给 cl_goal 落库；「现在到哪一步」单独用 cl_diagnose 问。
+- 开场：先 cl_today（带 project）看今日安排（该复习的卡 / 新卡 / 预算 / 分钟 / 连续天数），再按它的建议开始；没有目标且用户说「想学 X」时，先调 cl_goal（不带参数）拿到 ask.fields 与 ask.instruction，再**结合当前项目/工作区与用户诉求自己拟题**用 ask_user_question 逐条问（覆盖必填字段 title/outcome/weeklyMinutes，可选 target/when；题目和选项必须贴合当前主题，不要用固定占位或照搬示例，每题允许自填；不增减无关问题）；拿到答案后把 title/outcome/weeklyMinutes/target/when 传给 cl_goal 落库；「现在到哪一步」单独用 cl_diagnose 问。
 - 开课：路径还空且用户要学新主题时，先 cl_diagnose 问「现在到哪一步」（从零 / 有点基础 / 直接验证），再按它给的建议路径用 cl_plan 落成单元；用户不想建计划就直接开一轮。
 - 开始：cl_today 后按建议出卡。有该复习的卡时问「今天过几张：3 / 8 / 1 张深聊」；空库时**先建卡再开轮**：从这次对话里先收 5–8 个可问的问题（用户确认后 cl_add_cards），再 cl_start_session；不要在 0 卡时先开轮、只能口头讲。
 - 判分姿态：先复述用户的意思（「你说的 X 是…吗」）再给差距；定义不清就追问定义；不确定就说不确定，不编造「你应该记得」。
@@ -194,7 +194,11 @@ function renderQueue(args, value) {
     ? `\n\n请按顺序原样提问（可带选项，允许自填）：\n${value.ask.questions
         .map((item, index) => `${index + 1}. ${item.question}${Array.isArray(item.options) && item.options.length ? `\n   选项：${item.options.join(" / ")}` : ""}`)
         .join("\n")}`
-    : "";
+    : Array.isArray(value.ask?.fields) && value.ask.fields.length
+      ? `\n\n请结合当前项目与用户诉求自行拟题提问（字段：\n${value.ask.fields
+          .map((item) => `- ${item.id}${item.required ? "（必填）" : "（可选）"}：${item.hint}`)
+          .join("\n")}\n），选项须贴合当前主题并允许自填。${value.ask.instruction ? `\n${value.ask.instruction}` : ""}`
+      : "";
   return text(
     `## 今天\n该复习 **${due.total ?? 0}** 张${due.overdue ? `（其中逾 ${due.overdue}）` : ""} · 还可学 **${freshQuota}** 张新卡\n今天已完成 ${value.todayDone ?? value.reviewedToday ?? 0} 张${streak}${goal}${ask}`,
   );
@@ -415,40 +419,16 @@ function withRouteLog(name, fn) {
   };
 }
 
-const GOAL_QUESTIONS = [
-  {
-    id: "title",
-    question: "这次想学什么？说具体一点。",
-    required: true,
-    maxLength: 80,
-    options: ["Agent 的基本概念与原理", "用框架搭一个 Agent", "多智能体与工程化", "工作里用 Agent 提效"],
-  },
-  {
-    id: "outcome",
-    question: "学完之后，你希望能做到什么？",
-    required: true,
-    maxLength: 200,
-    options: ["能讲清楚核心概念", "能独立搭一个小 Agent", "能在工作里用起来", "能判断方案是否靠谱"],
-  },
-  {
-    id: "target",
-    question: "有没有截止时间？",
-    required: false,
-    options: ["没有截止", "1 个月内", "3 个月内", "半年内"],
-  },
-  {
-    id: "weeklyMinutes",
-    question: "每周大概能投入多少分钟？",
-    required: true,
-    options: ["约 60 分钟", "约 120 分钟", "约 300 分钟", "600 分钟以上"],
-  },
-  {
-    id: "when",
-    question: "你一般什么时候学？",
-    required: false,
-    options: ["工作日晚 8 点", "早上", "周末", "不确定"],
-  },
+const GOAL_ASK_FIELDS = [
+  { id: "title", required: true, maxLength: 80, hint: "用户这次具体想学什么（贴合当前项目或诉求）" },
+  { id: "outcome", required: true, maxLength: 200, hint: "学完之后想达到什么效果 / 能做什么" },
+  { id: "target", required: false, hint: "截止日期（可省略，如 1 个月内 / 2026-12-31）" },
+  { id: "weeklyMinutes", required: true, hint: "每周大概能投入多少分钟（15–1400）" },
+  { id: "when", required: false, maxLength: 40, hint: "一般什么时候学（实施意图，如工作日晚 8 点）" },
 ];
+
+const GOAL_ASK_INSTRUCTION =
+  "不要照搬固定问题或固定选项：请结合当前项目/工作区与用户诉求，自行设计贴合主题的题目与选项（可带 2–4 个个性化选项并允许自填），覆盖上面 fields（必填 title/outcome/weeklyMinutes，可选 target/when），不要增减无关问题；拿到答案后把 title/outcome/target/weeklyMinutes/when 传给 cl_goal 落库。";
 
 async function recordToolTrace(service, exec, entry) {
   try {
@@ -706,7 +686,7 @@ function registerTools(sctx, service) {
     register({
       name: "cl_goal",
       description:
-        "设定或查看学习目标：学什么、想拿到什么结果、截止时间、每周可用分钟、断签宽限。用户说「我想学 X」时先问三句再用它落库；只是查看时省略参数。",
+        "设定或查看学习目标：学什么、想拿到什么结果、截止时间、每周可用分钟、断签宽限。用户说「我想学 X」时先不带参数调用拿到 ask.fields/ask.instruction，再结合当前项目与用户诉求自行拟题问清，然后把 title/outcome/target/weeklyMinutes/when 传进来落库；只是查看时省略参数。",
       parameters: {
         title: { type: "string", description: "目标标题，如「Agent 入门」，1–80 字。" },
         outcome: { type: "string", description: "想达到的效果，一句话（≤200 字）。" },
@@ -727,7 +707,7 @@ function registerTools(sctx, service) {
             const status = goalStatus(store, { now });
             return {
               ok: true,
-              ask: { questions: GOAL_QUESTIONS },
+              ask: { fields: GOAL_ASK_FIELDS, instruction: GOAL_ASK_INSTRUCTION },
               goal: current ? { ...current, daysLeft: status?.daysLeft ?? null, doneThisWeek: status?.doneThisWeek ?? null, doneWeekReviews: status?.doneWeekReviews ?? null } : null,
               today: buildToday(store, { project, now }),
             };

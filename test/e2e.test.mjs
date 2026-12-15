@@ -79,3 +79,11 @@ test("工具说明引导：单元内学习用 cl_start_session(nodeId)，cl_add_
   assert.ok(host.includes("cl_start_session({nodeId})"), "需要指引用 cl_start_session({nodeId}) 限定单元出卡");
   assert.ok(host.includes("已有学习路径时在单元内学习请用 cl_start_session({nodeId}) 限定出卡范围"), "host 提示词需要同步这条引导");
 });
+
+test("cl_goal 启动提问改为按项目/诉求智能拟题（不再写死 Agent 选项）", () => {
+  const host = readFileSync(new URL("../src/hosts/dsh/index.mjs", import.meta.url), "utf8");
+  assert.ok(!host.includes("const GOAL_QUESTIONS"), "不应再保留写死的固定问题/选项常量");
+  assert.ok(!host.includes("Agent 的基本概念与原理"), "不应再写死 Agent 主题选项");
+  assert.ok(host.includes("GOAL_ASK_FIELDS"), "应返回字段约束供宿主结合项目与诉求拟题");
+  assert.ok(host.includes("结合当前项目/工作区与用户诉求，自行设计贴合主题的题目与选项"), "应引导按项目/诉求智能出题");
+});
