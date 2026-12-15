@@ -1823,8 +1823,9 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
       const nowMs = new Date(data.now ?? Date.now()).getTime();
       const reviewState = (item) => {
         if (item.state === "new") return { label: t("新卡"), tone: "muted", cls: "" };
-        if (item.state === "learning") return { label: t("学习中"), tone: "accent", cls: "" };
         const dueMs = new Date(item.due ?? 0).getTime();
+        if (item.state !== "scheduled" && Number.isFinite(dueMs) && dueMs <= nowMs) return { label: t("待复习"), tone: "warm", cls: "is-pending" };
+        if (item.state === "learning") return { label: t("学习中"), tone: "accent", cls: "" };
         if (item.state === "scheduled" || (Number.isFinite(dueMs) && dueMs > nowMs)) return { label: t("已复习"), tone: "good", cls: "is-reviewed" };
         return { label: t("待复习"), tone: "warm", cls: "is-pending" };
       };
