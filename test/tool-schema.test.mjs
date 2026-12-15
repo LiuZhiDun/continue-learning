@@ -472,3 +472,20 @@ test("BUG-97 回归：cl_page_upsert 的 sources 要声明 kind/ref/title/hash �
   }
   assert.ok(!/sources: \{ type: "array", items: \{ type: "object", additionalProperties: false \},/.test(block), "不能再用无 properties 的空对象 schema");
 });
+
+test("BUG-117 cl_start_session 支持只出新卡的 new 模式，协议写明新卡请求", () => {
+  assert.ok(source.includes('mode: { type: "string", enum: ["light", "standard", "deep", "new"]'), "schema enum 缺 new");
+  assert.ok(source.includes("new=只出新卡"), "工具描述缺 new 模式说明");
+  assert.match(source, /用户要新卡[^\n]*mode:"new"/, "协议缺新卡请求的处理方式");
+  const client = fs.readFileSync(new URL("../client.js", import.meta.url), "utf8");
+  assert.ok(client.includes("按模式出卡（轻 3 / 标准 8 / 深聊 1 / 新卡 1）"), "能力屏缺新卡模式口径");
+});
+
+test("学习闭环与 agentic-ai 方法论写入协议，并与先学后测流程一致", () => {
+  assert.ok(source.includes("学习闭环（先学后测，九步）"), "协议缺少九步学习闭环");
+  assert.ok(source.includes("方法论（agentic-ai 可落地部分）"), "协议缺少 agentic-ai 方法论");
+  assert.ok(source.includes("走先学流程"), "协议遇到不懂/0 卡要先走先学流程");
+  assert.ok(source.includes("先做示范与 1–2 个理解确认问题") && source.includes("听懂后再出题"), "收卡前要先示范和理解确认");
+  assert.ok(source.includes("new 只出新卡"), "模式说明补充 new 只出新卡");
+  assert.ok(source.includes("示范并确认理解后再进入「先学」流程"), "开课文案体现先学后测闭环");
+});

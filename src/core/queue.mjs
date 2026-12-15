@@ -105,6 +105,10 @@ export function buildQueue(store, opts) {
     due = dueAll.slice(0, 1);
     fresh = [];
     if (due.length === 0) fresh = newAll.slice(0, 1);
+  } else if (mode === "new") {
+    // 新卡模式：只出新卡，不混入到期旧卡（BUG-117）。
+    due = [];
+    fresh = newAll.slice(0, newQuota);
   }
 
   const picked = interleave([...due, ...fresh]).slice(0, Math.max(0, Math.min(limit, remainingCap)));

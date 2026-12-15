@@ -212,11 +212,14 @@ export class Sessions {
     const card = queue.items[0];
     if (!card) {
       this.#save(session);
-      return {
-        done: true,
-        reason: queue.capped ? "今日配额已用完" : "当前没有可取的卡",
-        remaining: 0,
-      };
+      let reason = "当前没有可取的卡";
+      if (queue.capped) reason = "今日配额已用完";
+      else if (session.mode === "new") {
+        reason = queue.new.quotaLeft === 0
+          ? "今天的新卡额度已用完（可在设置里调大「每天新卡」或明天再来）"
+          : "当前没有可学的新卡";
+      }
+      return { done: true, reason, remaining: 0 };
     }
     session.served = card;
     session.retryCount = 0;

@@ -209,3 +209,27 @@ test("只读模式不写 sessions.jsonl", async () => {
   const { existsSync } = await import("node:fs");
   assert.equal(existsSync(`${dir}/sessions.jsonl`), false);
 });
+
+test("BUG-117 新卡模式：有到期旧卡时也只出新卡；空新卡/额度用完说明原因", async () => {
+  const { store, sessions } = await setup(); // c1/c2 都是到期旧卡
+  const empty = sessions.create({ mode: "new", project: "p1" });
+  assert.equal(empty.limit, 1, "新卡模式默认 1 张");
+  const none = sessions.next({ sessionId: empty.sessionId });
+  assert.equal(none.done, true);
+  assert.match(none.reason, /当前没有可学的新卡/);
+
+  store.appendCardEvent(
+    cardFixture({ id: "n1", project: "p1", state: "new", reps: 0, front: "新题", due: NOW.toISOString() }),
+    "card_created",
+  );
+  const s = sessions.create({ mode: "new", project: "p1", limit: 1 });
+  const first = sessions.next({ sessionId: s.sessionId });
+  assert.equal(first.done, false);
+  assert.equal(first.card.cardId, "n1", "新卡模式不能被到期旧卡挤掉");
+
+  store.config.newPerDay = 0;
+  const blocked = sessions.create({ mode: "new", project: "p1" });
+  const reason = sessions.next({ sessionId: blocked.sessionId });
+  assert.equal(reason.done, true);
+  assert.match(reason.reason, /新卡额度已用完/);
+});

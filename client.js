@@ -81,8 +81,6 @@ const EN = {
   "该复习的卡": "To review",
   "排期在今天或更早": "Scheduled today or earlier",
   "该复习 = 排期时间到了的卡（含逾期）；新卡在下面单独列，不算该复习。": "Due means its scheduled review time has arrived (overdue included). New cards are listed separately and are not due.",
-  "{0} 张该复习": "{0} to review",
-  "今天没有该复习的卡": "Nothing to review today",
   "刷新": "Refresh",
   "只读": "Read-only",
   "可建": "Can create",
@@ -210,7 +208,6 @@ const EN = {
   "全局设置：外观 / 语言 / 调试，均不随工作区变化；自动模式跟随 DSH 深浅。": "Global settings: appearance / language / debug, shared across workspaces; auto mode follows DSH light-dark.",
   "工作区设置：只对当前工作区生效，换工作区不共享。": "Workspace settings: apply only to this workspace and are not shared.",
   "语言": "Language",
-  "界面语言": "Interface language",
   "语言是全局设置，切换后整个插件界面立即生效。": "Language is global; switching applies to the whole plugin instantly.",
   "主题与背景": "Theme & background",
   "外观是全局设置（不随工作区变化）：只作用于持续学习自己的界面；自动模式跟随 DSH 深浅。": "Appearance is global (not workspace-scoped): it only affects Continue Learning's own UI; Auto follows DSH light/dark.",
@@ -246,8 +243,6 @@ const EN = {
   "PNG / JPG · 建议 ≥1600px 宽": "PNG / JPG · 1600px wide or more recommended",
   "有背景图时整张图作底，可调遮罩浓度与铺满/完整。": "With a background image the whole image is the base; adjust the dim and fill/fit.",
   "背景图为空": "The image is empty",
-  "已复制，粘贴到对话里即可": "Copied — paste it into the chat",
-  "复制失败，请手动输入": "Copy failed — type it manually",
   "这个工作区还没有开始": "This workspace has not started yet",
   "插件运行日志": "Plugin runtime log",
   "开启插件运行日志（排障用）": "Enable plugin runtime log (troubleshooting)",
@@ -455,7 +450,7 @@ const EN = {
   "按排期": "By schedule",
   "按排期 · {0}": "By schedule · {0}",
   "按标签": "By tag",
-  "按模式出卡（轻 3 / 标准 8 / 深聊 1）": "Cards by mode (Light 3 / Standard 8 / Deep 1)",
+  "按模式出卡（轻 3 / 标准 8 / 深聊 1 / 新卡 1）": "Cards by mode (Light 3 / Standard 8 / Deep 1 / New 1)",
   "按阶段": "By stage",
   "按项目": "By project",
   "换主题、换节奏时用": "When changing topic or pace",
@@ -601,6 +596,60 @@ const EN = {
   "（错 {0}）": "({0} errors)",
   "{0} · {1} 次": "{0} · {1} reviews",
   "这个工作区还没有启用「持续学习」。点输入框下方的「学习」按钮启用，或直接说一句「开始学习」——第一次真正用到时才会在工作区创建 .continue-learning/。": "Continue Learning is not enabled in this workspace yet. Turn it on with the “学习” (Learning) toggle below the input box, or just say “start learning” — the .continue-learning/ folder is created the first time you actually use it.",
+
+  "学习闭环": "Learning loop",
+  "先学后测，九步走完一整轮；新内容先听懂，旧卡先回忆。": "Learn first, then quiz — nine steps make a full cycle; understand new material first, recall old cards first.",
+  "定目标": "Set goal",
+  "想学什么、学完能做什么、周期与学习时段": "What to learn, what you can do afterward, timeframe and study time",
+  "测起点": "Check starting point",
+  "从零 / 有点基础 / 直接验证": "From zero / some basics / verify directly",
+  "排路径": "Plan the path",
+  "拆成可完成的单元和验收标准": "Break into finishable units with acceptance criteria",
+  "先学": "Learn first",
+  "导读：背景→是什么/为什么→核心概念→例子→易错点→来源": "Guide: background → what/why → core concepts → example → pitfalls → sources",
+  "示范": "Demonstrate",
+  "用例子或新旧对照走一遍，展示思路与判据": "Walk through an example or old-vs-new comparison, showing the reasoning and criteria",
+  "理解确认": "Check understanding",
+  "1–2 个轻问题或让用户复述；懂了再出题，没懂就补讲": "1–2 light questions or let the learner restate; quiz once understood, re-explain if not",
+  "出题反馈": "Quiz & feedback",
+  "闭卷回忆→作答→复述意思→逐条对照判据→判分理由": "Closed-book recall → answer → restate meaning → check each criterion → explain the rating",
+  "间隔复习": "Spaced review",
+  "按 FSRS 该复习时回忆；答错或遗忘先补讲再确认": "Recall when due by FSRS; after a miss, re-explain and confirm first",
+  "反思沉淀": "Reflect & sediment",
+  "收尾串讲 + seed、笔记/知识页、趋势下一步": "Wrap-up thread + seed, notes/pages, next step from trends",
+  "新内容走 ④–⑦，旧卡复习走 ⑦–⑧；答错或忘了先补讲再确认。": "New material follows ④–⑦; old-card review follows ⑦–⑧; re-explain and confirm after a miss.",
+  "下一步": "Next step",
+  "设定目标": "Set goal",
+  "帮我设定学习目标": "Help me set a learning goal",
+  "开始诊断": "Start diagnosis",
+  "帮我做一次起点诊断": "Help me check my starting point",
+  "排学习路径": "Plan a path",
+  "帮我排一条学习路径": "Help me plan a learning path",
+  "先学这一单元": "Learn this unit first",
+  "先学一张新内容": "Learn one new item first",
+  "先学一张新内容，讲懂再出题": "Learn one new item first; explain it well before quizzing",
+  "开始复习": "Start reviewing",
+  "开始学习，先复习 {0} 张": "Start learning; review {0} cards first",
+  "复习 {0} 张旧卡": "Review {0} old cards",
+  "收尾沉淀": "Wrap up & reflect",
+  "这一轮走完了": "This cycle is complete",
+  "今天怎么学": "How today's session works",
+  "两条路：旧卡先回忆，新内容先学再测": "Two paths: recall old cards first; learn new material before quizzing",
+  "旧卡复习": "Old-card review",
+  "先回忆再看判据": "Recall first, then check criteria",
+  "闭卷回想 → 作答 → 对照判据 → 判分理由；答错或忘了，再补讲并确认。": "Closed-book recall → answer → check criteria → explain the rating; after a miss, re-explain and confirm.",
+  "今天没有该复习的旧卡，先学新内容也行。": "No old cards due today; learning something new is fine.",
+  "新内容": "New material",
+  "先学再测": "Learn first, then quiz",
+  "导读 → 示范 → 理解确认 → 再建卡出题；没听懂就先补讲，不急着出题。": "Guide → demonstrate → check understanding → make cards and quiz; re-explain first if it didn't land.",
+  "先学一张新内容（可学 {0} 张）": "Learn a new item first ({0} available)",
+  "新卡额度用完了；想学新内容可以直接说「先学一个新主题」，我会先讲解，确认懂了再按需收卡。": "The new-card quota is used up; to learn something new, just say “learn a new topic first” — I'll explain and only make cards once it's understood.",
+  "旧卡复习 · {0}": "Old-card review · {0}",
+  "新内容 · {0}": "New material · {0}",
+  "先学再测：先讲懂，再出题": "Learn first: explain, then quiz",
+  "闭卷回想 → 作答 → 对照判据": "Closed-book recall → answer → check criteria",
+  "今天，先学再测": "Today: learn first, then quiz",
+  "先学 → 示范 → 理解确认 → 出题反馈；答错或忘了先补讲再确认。": "Learn → demonstrate → check understanding → quiz & feedback; after a miss, re-explain and confirm first.",
 };
 const ERROR_TEXT = {
   E_VALIDATE: { zh: "参数不合法", en: "Invalid value" },
@@ -1252,6 +1301,25 @@ window.__ModuleLoader__.load({
       .cl-progress-grid b { display: block; font-size: 23px; font-weight: 600; line-height: 1.1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; color: var(--cl-muted); }
       .cl-progress-grid > div.is-on b { color: var(--cl-accent); }
       .cl-progress-grid span { display: block; margin-top: 3px; font-size: 11px; color: var(--cl-muted); }
+      .cl-flow { margin-top: 14px; padding: 12px 14px; border: 1px solid var(--cl-border); border-radius: 10px; background: color-mix(in srgb, var(--cl-accent) 5%, var(--cl-surface)); }
+      .cl-flow .cl-kicker { margin-bottom: 8px; }
+      .cl-flow-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+      .cl-flow-step { min-width: 0; padding: 8px 9px; border: 1px solid var(--cl-border); border-radius: 8px; background: var(--cl-surface); }
+      .cl-flow-step.is-done { opacity: .72; }
+      .cl-flow-step.is-now { border-color: var(--cl-accent); background: color-mix(in srgb, var(--cl-accent) 10%, var(--cl-surface)); }
+      .cl-flow-head { display: flex; align-items: center; gap: 6px; min-width: 0; }
+      .cl-flow-num { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; flex: none; border-radius: 999px; border: 1px solid var(--cl-line); font-size: 10.5px; font-variant-numeric: tabular-nums; color: var(--cl-muted); }
+      .cl-flow-step.is-done .cl-flow-num { color: var(--cl-good); border-color: var(--cl-good); }
+      .cl-flow-step.is-now .cl-flow-num { color: var(--cl-accent); border-color: var(--cl-accent); }
+      .cl-flow-name { font-size: 11.5px; font-weight: 600; color: var(--cl-ink); overflow-wrap: anywhere; }
+      .cl-flow-hint { margin-top: 4px; font-size: 10.5px; line-height: 1.45; color: var(--cl-muted); overflow-wrap: anywhere; }
+      .cl-flow-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; }
+      .cl-flow-action { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+      .cl-today-flow .cl-kicker { margin-bottom: 8px; }
+      .cl-flow-branches { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px; }
+      .cl-flow-branch { min-width: 0; padding: 10px 11px; border: 1px solid var(--cl-border); border-radius: 8px; background: var(--cl-surface); display: flex; flex-direction: column; gap: 6px; }
+      .cl-flow-branch-head { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; font-size: 12px; }
+      .cl-flow-branch .cl-flow-hint { margin-top: 0; }
       .cl-sub { margin-top: 6px; font-size: 12.5px; line-height: 1.55; color: var(--cl-muted); max-width: 42em; }
       .cl-rowflat { display: flex; align-items: baseline; gap: 10px; padding: 11px 0; border-top: 1px solid var(--cl-border); }
       .cl-rowflat:first-child { border-top: 0; }
@@ -1558,6 +1626,104 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
           cell(notes, t("笔记落账"), t("笔记落账 · 记录：今天用 cl_note 记下的笔记条数（含模块验收、阅读与调研记录），不进入复习排期；笔记会默认追加到知识库页草稿《学习笔记》。"))));
     }
 
+    const FLOW_STEPS = [
+      { id: "goal", label: "定目标", hint: "想学什么、学完能做什么、周期与学习时段" },
+      { id: "diagnose", label: "测起点", hint: "从零 / 有点基础 / 直接验证" },
+      { id: "plan", label: "排路径", hint: "拆成可完成的单元和验收标准" },
+      { id: "learn", label: "先学", hint: "导读：背景→是什么/为什么→核心概念→例子→易错点→来源" },
+      { id: "demo", label: "示范", hint: "用例子或新旧对照走一遍，展示思路与判据" },
+      { id: "check", label: "理解确认", hint: "1–2 个轻问题或让用户复述；懂了再出题，没懂就补讲" },
+      { id: "quiz", label: "出题反馈", hint: "闭卷回忆→作答→复述意思→逐条对照判据→判分理由" },
+      { id: "review", label: "间隔复习", hint: "按 FSRS 该复习时回忆；答错或遗忘先补讲再确认" },
+      { id: "reflect", label: "反思沉淀", hint: "收尾串讲 + seed、笔记/知识页、趋势下一步" },
+    ];
+
+    function LearningFlow({ data, onFill }) {
+      const goal = data.goal;
+      const plan = data.plan;
+      const planNodes = plan?.nodes ?? [];
+      const activeNode = plan?.activeNode ?? planNodes.find((node) => node.status !== "done") ?? null;
+      const dueTotal = data.queue?.due?.total ?? 0;
+      const newLearnable = data.queue?.newLearnable ?? 0;
+      const reviews = data.today?.reviews ?? 0;
+      const created = data.todayPlan?.createdToday ?? 0;
+      const notes = data.todayPlan?.notesToday ?? 0;
+      const pagesCount = data.graphStats?.pages ?? (data.pages ?? []).length;
+      const learnDone = (plan?.progress?.done ?? 0) > 0 || created > 0 || reviews > 0;
+      const reflectDone = notes > 0 || pagesCount > 0;
+      const done = {
+        goal: Boolean(goal?.title),
+        diagnose: Boolean(data.diagnosis?.phase),
+        plan: planNodes.length > 0,
+        learn: learnDone,
+        demo: learnDone,
+        check: learnDone,
+        quiz: reviews > 0,
+        review: reviews > 0,
+        reflect: reflectDone,
+      };
+      let current = null;
+      let action = null;
+      if (!done.goal) {
+        current = "goal";
+        action = h(Btn, { size: "sm", variant: "primary", onClick: () => onFill(t("帮我设定学习目标")) }, t("设定目标"));
+      } else if (!done.diagnose) {
+        current = "diagnose";
+        action = h(Btn, { size: "sm", variant: "primary", onClick: () => onFill(t("帮我做一次起点诊断")) }, t("开始诊断"));
+      } else if (!done.plan) {
+        current = "plan";
+        action = h(Btn, { size: "sm", variant: "primary", onClick: () => onFill(t("帮我排一条学习路径")) }, t("排学习路径"));
+      } else if (dueTotal > 0) {
+        current = "review";
+        action = h(Btn, { size: "sm", variant: "primary", onClick: () => onFill(t("开始学习，先复习 {0} 张", [dueTotal])) }, t("复习 {0} 张旧卡", [dueTotal]));
+      } else if (activeNode) {
+        current = "learn";
+        action = h(Btn, { size: "sm", variant: "primary", onClick: () => onFill(t("开始学习，先学「{0}」这一单元", [activeNode.title])) }, t("先学这一单元"));
+      } else if (newLearnable > 0) {
+        current = "learn";
+        action = h(Btn, { size: "sm", variant: "primary", onClick: () => onFill(t("先学一张新内容，讲懂再出题")) }, t("先学一张新内容"));
+      } else if (!reflectDone) {
+        current = "reflect";
+        action = h(Btn, { size: "sm", variant: "primary", onClick: () => onFill(t("今天先到这里，帮我收个尾")) }, t("收尾沉淀"));
+      }
+      return h("div", { className: "cl-flow" },
+        h("div", { className: "cl-kicker" },
+          h("span", null, t("学习闭环")),
+          h("span", null, t("先学后测，九步走完一整轮；新内容先听懂，旧卡先回忆。"))),
+        h("div", { className: "cl-flow-grid" }, FLOW_STEPS.map((step, index) => {
+          const isDone = Boolean(done[step.id]);
+          const isNow = current === step.id;
+          return h("div", { key: step.id, className: "cl-flow-step" + (isDone ? " is-done" : "") + (isNow ? " is-now" : "") },
+            h("div", { className: "cl-flow-head" },
+              h("span", { className: "cl-flow-num", "aria-hidden": "true" }, isDone ? "✓" : String(index + 1)),
+              h("span", { className: "cl-flow-name" }, t(step.label))),
+            h("div", { className: "cl-flow-hint" }, t(step.hint)));
+        })),
+        h("div", { className: "cl-flow-foot" },
+          h("span", { className: "cl-faint" }, t("新内容走 ④–⑦，旧卡复习走 ⑦–⑧；答错或忘了先补讲再确认。")),
+          current && action
+            ? h("div", { className: "cl-flow-action" }, h("span", { className: "cl-faint" }, t("下一步")), action)
+            : h(Chip, { tone: "good" }, t("这一轮走完了"))));
+    }
+
+    function TodayFlowGuide({ data, onFill }) {
+      const dueTotal = data.queue?.due?.total ?? 0;
+      const newLearnable = data.queue?.newLearnable ?? 0;
+      return h("div", { className: "cl-flow-branches" },
+        h("div", { className: "cl-flow-branch" },
+          h("div", { className: "cl-flow-branch-head" }, h(Chip, { tone: "warm" }, t("旧卡复习")), h("b", null, t("先回忆再看判据"))),
+          h("div", { className: "cl-flow-hint" }, t("闭卷回想 → 作答 → 对照判据 → 判分理由；答错或忘了，再补讲并确认。")),
+          dueTotal > 0
+            ? h(Btn, { size: "sm", variant: "ghost", onClick: () => onFill(t("开始学习，先复习 {0} 张", [dueTotal])) }, t("复习 {0} 张旧卡", [dueTotal]))
+            : h("span", { className: "cl-faint" }, t("今天没有该复习的旧卡，先学新内容也行。"))),
+        h("div", { className: "cl-flow-branch" },
+          h("div", { className: "cl-flow-branch-head" }, h(Chip, { tone: "good" }, t("新内容")), h("b", null, t("先学再测"))),
+          h("div", { className: "cl-flow-hint" }, t("导读 → 示范 → 理解确认 → 再建卡出题；没听懂就先补讲，不急着出题。")),
+          newLearnable > 0
+            ? h(Btn, { size: "sm", variant: "ghost", onClick: () => onFill(t("先学一张新内容，讲懂再出题")) }, t("先学一张新内容（可学 {0} 张）", [newLearnable]))
+            : h("span", { className: "cl-faint" }, t("新卡额度用完了；想学新内容可以直接说「先学一个新主题」，我会先讲解，确认懂了再按需收卡。"))));
+    }
+
     function CardDetail({ item }) {
       const criteria = Array.isArray(item.criteria) ? item.criteria : [];
       const hit = Array.isArray(item.criteriaHit) ? item.criteriaHit : null;
@@ -1625,6 +1791,8 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
       const publishedPages = allPages.filter((page) => page.draft !== true);
       const draftCount = data.drafts ?? allPages.filter((page) => page.draft === true).length;
       const cards = data.queue?.cards ?? [];
+      const dueCards = cards.filter((item) => item.state !== "new");
+      const newCards = cards.filter((item) => item.state === "new");
       const done = data.today?.cards ?? [];
       const dateText = new Date().toLocaleDateString(loc(), { year: "numeric", month: "long", day: "numeric", weekday: "short" });
       const dueText = due.total > 0
@@ -1654,19 +1822,33 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
             h("div", null, h("b", null, plan?.planned > 0 ? t("{0} 分钟", [plan.minutes]) : "—"), h("span", null, plan?.planned > 0 ? t("今日建议 {0} 张", [plan.planned]) : t("今日建议")))),
           ),
         h(TodayProgress, { plan }),
+        h("div", { className: "cl-sect cl-today-flow" },
+          h("div", { className: "cl-kicker" }, h("span", null, t("今天怎么学")), h("span", null, t("两条路：旧卡先回忆，新内容先学再测"))),
+          h(TodayFlowGuide, { data, onFill })),
         (data.weekly?.days ?? []).length > 0
           ? h("div", { className: "cl-sect" },
               h("div", { className: "cl-kicker" }, h("span", null, t("近 7 天")), h("span", null, t("复习 {0} 次 · 新卡 {1}", [data.weekly?.totals?.reviews ?? 0, data.weekly?.totals?.newCards ?? 0]))),
               h(Spark, { days: data.weekly?.days ?? [] }))
           : null,
-        cards.length > 0
+        dueCards.length > 0
           ? h("div", { className: "cl-sect" },
-              h("div", { className: "cl-kicker" }, h("span", null, t("今天先过这些 · {0}", [cards.length])), h("span", null, t("先自己答，再对照判据"))),
-              h("div", null, cards.map((item, index) => h(ExpandableFlatRow, {
+              h("div", { className: "cl-kicker" }, h("span", null, t("旧卡复习 · {0}", [dueCards.length])), h("span", null, t("先自己答，再对照判据"))),
+              h("div", null, dueCards.map((item, index) => h(ExpandableFlatRow, {
                 key: item.cardId ?? index,
                 item,
                 index,
                 extra: item.reviewedToday ? h(Chip, { tone: "good" }, t("已过")) : h(Chip, { tone: "warm" }, t("待复习")),
+                stateClass: item.reviewedToday ? "is-done" : "is-pending",
+              }))))
+          : null,
+        newCards.length > 0
+          ? h("div", { className: "cl-sect" },
+              h("div", { className: "cl-kicker" }, h("span", null, t("新内容 · {0}", [newCards.length])), h("span", null, t("先学再测：先讲懂，再出题"))),
+              h("div", null, newCards.map((item, index) => h(ExpandableFlatRow, {
+                key: item.cardId ?? index,
+                item,
+                index,
+                extra: item.reviewedToday ? h(Chip, { tone: "good" }, t("已过")) : h(Chip, { tone: "warm" }, t("先学再测")),
                 stateClass: item.reviewedToday ? "is-done" : "is-pending",
               }))))
           : null,
@@ -1708,7 +1890,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
     // 「能力」屏：分「你会用到 / 你可能会用到」两档，每项一句「什么时候用」。
     const CAP_ITEMS = [
       ["core", "今日安排", "每天开场先看该复习和额度", "看一下今天的安排"],
-      ["core", "开一轮", "按模式出卡（轻 3 / 标准 8 / 深聊 1）", "开始学习，今天过 5 张"],
+      ["core", "开一轮", "按模式出卡（轻 3 / 标准 8 / 深聊 1 / 新卡 1）", "开始学习，今天过 5 张"],
       ["core", "记判定", "我按你的回答判，你也可以直接定档", "这次按「有点卡」记"],
       ["core", "收尾", "一天结束，留下次的第一件事", "今天先到这里，帮我收个尾"],
       ["core", "沉淀成页", "把一段理解变成知识页草稿", "把刚才这段沉淀成知识页"],
@@ -1755,8 +1937,8 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
             (data.sessions ?? []).some((session) => session.sessionId === data.scope?.sessionId)
               ? h("span", null, t("本会话进行中 · 已过 {0} 张", [(data.sessions ?? []).find((session) => session.sessionId === data.scope?.sessionId)?.reviewed ?? 0]))
               : null),
-          title: t("今天，从一张卡开始"),
-          sub: t("启动前看一眼：目标、路径、今天从哪开始。"),
+          title: t("今天，先学再测"),
+          sub: t("先学 → 示范 → 理解确认 → 出题反馈；答错或忘了先补讲再确认。"),
           actions: [
             h(Btn, { key: "go", variant: "primary", onClick: onChat ?? (() => onCopy(t("开始学习"), "chat")) }, t("开始学习")),
             h(Btn, { key: "goal", variant: "ghost", onClick: () => onFill(t("帮我调整学习目标")) }, t("调整目标")),
@@ -1769,6 +1951,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
           ],
         }),
         h(TodayProgress, { plan: data.todayPlan }),
+        h(LearningFlow, { data, onFill }),
         goal
           ? h(
               Card,
@@ -1862,7 +2045,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
                     }),
                     h("span", { style: { flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, node.title),
                     node.status !== "done"
-                      ? h(Btn, { size: "sm", onClick: () => onFill(t("开始学习，先学「{0}」这一单元", [node.title])) }, t("开始"))
+                      ? h(Btn, { size: "sm", onClick: () => onFill(t("开始学习，先学「{0}」这一单元", [node.title])) }, t("先学"))
                       : null)),
               ),
               data.plan.nodes.length > 4

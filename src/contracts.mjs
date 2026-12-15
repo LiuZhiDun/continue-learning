@@ -35,7 +35,7 @@ export function isClError(value) {
 
 export const STATES = Object.freeze(["new", "learning", "review", "relearning"]);
 export const REVIEW_KINDS = Object.freeze(["learn", "relearn", "review"]);
-export const MODES = Object.freeze(["light", "standard", "deep"]);
+export const MODES = Object.freeze(["light", "standard", "deep", "new"]);
 export const FORMS = Object.freeze(["recall", "cloze", "choice", "code"]);
 export const SOURCE_KINDS = Object.freeze([
   "note",
@@ -52,7 +52,7 @@ export const SOURCE_KINDS = Object.freeze([
 export const ERROR_TYPES = Object.freeze(["concept", "step", "boundary", "expression"]);
 export const ANSWER_KINDS = Object.freeze(["text", "number", "choice", "cloze"]);
 
-export const MODE_LIMITS = Object.freeze({ light: 3, standard: 8, deep: 1 });
+export const MODE_LIMITS = Object.freeze({ light: 3, standard: 8, deep: 1, new: 1 });
 export const DAY_START_HOUR = 4;
 export const DAILY_CAP = 20;
 export const NEW_PER_DAY = 5;

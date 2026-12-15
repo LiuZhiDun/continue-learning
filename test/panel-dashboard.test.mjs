@@ -431,3 +431,17 @@ test("回归：已复习与待复习用颜色区分（今天屏与待复习屏�
   assert.ok(src.includes('[t("待复习"), (st.review ?? []).length, "var(--cl-warm)"]') && src.includes('[t("已排期"), (st.scheduled ?? []).length, "var(--cl-accent)"]'), "构成堆叠条：待复习用暖色、已排期（已复习）用主色绿，与列表 chip 语义一致");
   assert.ok(src.includes(".cl-bars i.is-pending { background: linear-gradient(180deg, var(--cl-warm)") && src.includes('index === 0 ? "is-pending" : undefined'), "未来 7 天柱状图：今天（待复习）用暖色柱，后续已排期用主色绿柱，0 值用弱化灰柱");
 });
+
+test("先学后测闭环：启动屏展示学习闭环，今天屏区分旧卡复习与新内容", () => {
+  const client = fs.readFileSync(path.join(here, "..", "client.js"), "utf8");
+  assert.ok(client.includes("function LearningFlow({ data, onFill })"), "缺少九步学习闭环组件 LearningFlow");
+  assert.ok(client.includes("function TodayFlowGuide({ data, onFill })"), "今天屏缺少两条路引导组件 TodayFlowGuide");
+  assert.ok(client.includes('t("学习闭环")') && client.includes('t("先学 → 示范 → 理解确认 → 出题反馈；答错或忘了先补讲再确认。")'), "启动屏要有学习闭环与先学后测说明");
+  assert.ok(client.includes('const dueCards = cards.filter((item) => item.state !== "new");'), "今天屏要分出旧卡复习");
+  assert.ok(client.includes('const newCards = cards.filter((item) => item.state === "new");'), "今天屏要分出新内容");
+  assert.ok(client.includes('t("旧卡复习 · {0}", [dueCards.length])') && client.includes('t("新内容 · {0}", [newCards.length])'), "今天屏旧卡/新内容分组标题");
+  assert.ok(client.includes("h(TodayFlowGuide, { data, onFill })") && client.includes("h(LearningFlow, { data, onFill })"), "启动/今天屏要挂载新引导组件");
+  assert.ok(client.includes('t("先学再测")') && client.includes('"先学再测": "Learn first, then quiz"'), "新内容行用先学再测标记且 EN 同步");
+  assert.ok(client.includes('"学习闭环": "Learning loop"') && client.includes('"先学再测": "Learn first, then quiz"'), "新增文案要有英文翻译");
+  assert.ok(!/到期/.test(client), "用户可见文案统一用「该复习」，不能出现旧词「到期」");
+});

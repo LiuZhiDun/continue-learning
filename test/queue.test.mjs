@@ -115,3 +115,25 @@ test("新卡可学 = min(额度, 库存)：额度没用完但库空时不虚报"
   assert.equal(st.new.available, 2);
   assert.equal(st.new.learnable, 2);
 });
+
+test("BUG-117 新卡模式只出新卡：不混入到期旧卡，受额度与 limit 约束", async () => {
+  const { store } = await tempStore();
+  await seed(store); // p1 有 1 张到期旧卡 due
+  for (const [id, at] of [
+    ["n1", new Date(NOW.getTime() - 3000).toISOString()],
+    ["n2", new Date(NOW.getTime() - 2000).toISOString()],
+    ["n3", new Date(NOW.getTime() - 1000).toISOString()],
+  ]) {
+    store.appendCardEvent(cardFixture({ id, project: "p1", state: "new", reps: 0, due: NOW.toISOString(), createdAt: at }), "card_created");
+  }
+  const queue = buildQueue(store, { now: NOW, project: "p1", mode: "new", limit: 2 });
+  assert.equal(queue.due.total, 1, "到期旧卡仍计入统计，但不能进新卡模式队列");
+  assert.deepEqual(queue.items.map((card) => card.id), ["n1", "n2"]);
+  assert.equal(queue.limit, 2);
+
+  store.config.newPerDay = 1;
+  store.appendReview({ v: 1, id: "r-n1", cardId: "n1", sessionId: "s-new", project: "p1", reviewedAt: NOW.toISOString(), rating: 3, reviewKind: "learn", durationMs: 1000 });
+  const blocked = buildQueue(store, { now: NOW, project: "p1", mode: "new", limit: 2 });
+  assert.equal(blocked.new.quotaLeft, 0, "今日新卡额度已用完");
+  assert.deepEqual(blocked.items, []);
+});
