@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readPlan, updatePlan, planView, planViewOf, nodeTagFilter } from "../src/core/plan.mjs";
+import { readPlan, updatePlan, planView, planViewOf, nodeTagFilter, reorderPlan } from "../src/core/plan.mjs";
 import { addCards } from "../src/core/cards.mjs";
 import { buildQueue } from "../src/core/queue.mjs";
 import { tempStore } from "./helpers.mjs";
@@ -62,4 +62,44 @@ test("plan：原子写（无 .tmp 残留）与写后不二次读盘", async () =
   // 连续更新不损坏文件
   updatePlan(store, { nodeId: "u1", status: "active" });
   assert.equal(readPlan(store).nodes[0].status, "active");
+});
+
+test("plan：节点自然排序与拖动排序持久化（树形路径）", async () => {
+  const { store } = await tempStore();
+  updatePlan(store, {
+    nodes: [
+      { id: "n2", title: "阶段二", kind: "concept" },
+      { id: "n1.6", title: "分支六", kind: "practice" },
+      { id: "n1.1", title: "分支一", kind: "concept" },
+      { id: "n1", title: "阶段一", kind: "concept" },
+    ],
+  });
+  assert.deepEqual(planView(store).nodes.map((node) => node.id), ["n1", "n1.1", "n1.6", "n2"], "默认按 id 自然排序");
+  const reordered = reorderPlan(store, ["n2", "n1", "n1.6", "n1.1"]);
+  assert.deepEqual(reordered.nodes.map((node) => node.id), ["n2", "n1", "n1.6", "n1.1"], "保存后按自定义 order 显示");
+  assert.deepEqual(readPlan(store).nodes.map((node) => node.order), [0, 1, 2, 3], "order 写入 plan.json");
+  assert.throws(() => reorderPlan(store, ["n2"]), /ids 必须/, "不能缺节点");
+  assert.throws(() => reorderPlan(store, ["n2", "n2", "n1.6", "n1.1"]), /ids 必须/, "不能重复");
+  assert.throws(() => reorderPlan(store, ["n2", "n1", "n1.6", "nope"]), /ids 必须/, "不能有未知节点");
+  const added = updatePlan(store, { nodes: [{ id: "n3", title: "阶段三", kind: "project" }] });
+  assert.equal(added.nodes[added.nodes.length - 1].id, "n3", "已有自定义顺序时新增节点排到末尾");
+  assert.ok(Number.isFinite(readPlan(store).nodes.find((node) => node.id === "n3").order));
+});
+
+test("plan：schemaVersion 2 迁移旧文件前先备份", async () => {
+  const fs = await import("node:fs");
+  const path = await import("node:path");
+  const { store } = await tempStore();
+  const file = path.join(store.dir, "plan.json");
+  fs.writeFileSync(file, JSON.stringify({
+    schemaVersion: 1,
+    updatedAt: "2026-12-15T00:00:00+08:00",
+    nodes: [{ id: "n1", title: "旧计划", kind: "concept", status: "todo", dependsOn: [], tags: [] }],
+  }));
+  updatePlan(store, { nodeId: "n1", status: "done" });
+  const files = fs.readdirSync(store.dir);
+  assert.ok(files.includes("plan.json.v1.bak"), "覆盖前应生成旧格式备份");
+  const saved = JSON.parse(fs.readFileSync(file, "utf8"));
+  assert.equal(saved.schemaVersion, 2);
+  assert.equal(saved.nodes[0].status, "done");
 });

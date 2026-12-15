@@ -21,7 +21,7 @@ import { queueSummary } from "../../core/tool-view.mjs";
 import { buildStageReview, stageSentence } from "../../core/stage.mjs";
 import { loopProgress, loopSentence } from "../../core/sop.mjs";
 import { patchConfig } from "../../core/config.mjs";
-import { planView, planViewOf, updatePlan, nodeTagFilter, planChangeRisk, proposePlanChange } from "../../core/plan.mjs";
+import { planView, planViewOf, updatePlan, reorderPlan, nodeTagFilter, planChangeRisk, proposePlanChange } from "../../core/plan.mjs";
 import { buildDiagnosis } from "../../core/diagnose.mjs";
 import { addIdea, listIdeas, updateIdea } from "../../core/ideas.mjs";
 import { Sessions } from "../../core/sessions.mjs";
@@ -2931,6 +2931,18 @@ function registerUiRoute(sctx, service) {
     }
   };
 
+  const planOrderHandler = async (request) => {
+    try {
+      const body = await request.json().catch(() => ({}));
+      const entry = await resolveBodyEntry(body, true);
+      if (!entry) return json({ ok: false, error: { code: ERROR_CODES.VALIDATE, message: MISSING_WORKSPACE_HINT } });
+      const plan = reorderPlan(entry.store, body?.ids);
+      return json({ ok: true, value: { plan } });
+    } catch (error) {
+      return json({ ok: false, error: { code: error?.code ?? "E_INTERNAL", message: error?.message ?? "学习路径顺序保存失败" } });
+    }
+  };
+
   const backgroundHandler = async () => {
     try {
       const store = globalUiStore;
@@ -3041,6 +3053,15 @@ function registerUiRoute(sctx, service) {
         }),
         "continue-learning: idea status route",
       );
+      const planOrderRoute = scope.effect(
+        () => connection.fetch.register({
+          path: "/api/continue-learning/plan-order",
+          methods: ["POST"],
+          requestBody: "buffered",
+          fetch: withRouteLog("plan-order", planOrderHandler),
+        }),
+        "continue-learning: plan-order route",
+      );
       const settingsRoute = scope.effect(
         () => connection.fetch.register({
           path: "/api/continue-learning/settings-set",
@@ -3087,6 +3108,7 @@ function registerUiRoute(sctx, service) {
         settingsRoute?.();
         toggleRoute?.();
         ideaStatusRoute?.();
+        planOrderRoute?.();
         pageDetailRoute?.();
         pageExportRoute?.();
         assetRoute?.();

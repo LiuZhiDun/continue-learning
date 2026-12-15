@@ -56,7 +56,30 @@ let LANG = detectLang();
 const TOOL_COUNT = 42;
 
 const EN = {
-  "{0} 个工具、九屏都走对话；点一项会把对应说法放进输入框，回车就行。没在列表里的，多半是我临时讲的，不算功能。": "{0} tools; all nine screens run through chat. Click an item to put its phrasing into the input box and press Enter. Anything not listed is probably my ad-hoc teaching, not a feature.",
+  "{0} 个单元": "{0} units",
+  "列一下我的学习路径": "List my learning path",
+  "全部单元": "All units",
+  "完成度": "Completion",
+  "路径": "Path",
+  "学习路径图": "Learning path map",
+  "从全局看清阶段、分支与下一步": "See the whole route: stages, branches and the next step",
+  "查看路径图": "View path map",
+  "拖动节点可调整同一分支内的顺序；完成度会随复习自动更新。": "Drag nodes to reorder within a branch; progress updates as you review.",
+  "拖动节点可调整同一分支内的顺序": "Drag nodes to reorder within a branch",
+  "只能在同一个分支内调整顺序": "Nodes can only be reordered within the same branch",
+  "恢复默认顺序": "Restore default order",
+  "顺序已保存": "Order saved",
+  "顺序保存失败": "Could not save order",
+  "上移": "Move up",
+  "下移": "Move down",
+  "已完成": "Done",
+  "实践": "Practice",
+  "依赖：{0}": "Depends on {0}",
+  "路径图": "Path map",
+  "重新排路径": "Re-plan path",
+  "还没有学习路径": "No learning path yet",
+  "回到对话说「帮我排一条学习路径」，agent 会用 cl_plan 建好。": "Say “plan a learning path for me” in chat; the agent will build it with cl_plan.",
+  "{0} 个工具、十屏都走对话；点一项会把对应说法放进输入框，回车就行。没在列表里的，多半是我临时讲的，不算功能。": "{0} tools; all ten screens run through chat. Click an item to put its phrasing into the input box and press Enter. Anything not listed is probably my ad-hoc teaching, not a feature.",
   " · {0} 草稿": " · {0} draft",
   "{0} · 已过 {1}/{2} 张": "{0} · {1}/{2} done",
   "{0} 张": "{0} cards",
@@ -1091,6 +1114,29 @@ window.__ModuleLoader__.load({
       .cl-plan-list.cl-open { max-height: 192px; overflow-y: auto; padding-right: 4px; }
       .cl-plan-list.cl-open::-webkit-scrollbar { width: 6px; }
       .cl-plan-list.cl-open::-webkit-scrollbar-thumb { background: var(--cl-line); border-radius: 999px; }
+      .cl-path-tree { display: grid; gap: 10px; margin-top: 10px; }
+      .cl-path-branch { display: grid; gap: 8px; min-width: 0; }
+      .cl-path-children { display: grid; gap: 8px; margin-left: 20px; padding-left: 14px; border-left: 1px dashed var(--cl-border); }
+      .cl-path-node { display: flex; align-items: flex-start; gap: 8px; padding: 10px 11px; border: 1px solid var(--cl-border); border-radius: 8px; background: var(--cl-surface); cursor: grab; transition: border-color .15s, opacity .15s; }
+      .cl-path-node:active { cursor: grabbing; }
+      .cl-path-node.is-active { border-color: var(--cl-accent); box-shadow: inset 2px 0 0 var(--cl-accent); }
+      .cl-path-node.is-done { opacity: .72; }
+      .cl-path-node.is-over { outline: 2px dashed var(--cl-accent); outline-offset: 2px; }
+      .cl-path-node.is-dragging { opacity: .45; }
+      .cl-path-grip { flex: none; color: var(--cl-faint); font-size: 12px; line-height: 1.4; user-select: none; }
+      .cl-path-node-main { flex: 1; min-width: 0; display: grid; gap: 5px; }
+      .cl-path-node-top { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+      .cl-path-title { font-size: 13px; font-weight: 600; line-height: 1.45; overflow-wrap: anywhere; }
+      .cl-path-dot { width: 8px; height: 8px; border-radius: 999px; flex: none; background: var(--cl-faint); }
+      .cl-path-node.is-active .cl-path-dot { background: var(--cl-accent-2); box-shadow: 0 0 0 3px var(--cl-accent-dim); }
+      .cl-path-node.is-done .cl-path-dot { background: var(--cl-accent); }
+      .cl-path-summary { font-size: 11.5px; color: var(--cl-muted); line-height: 1.55; }
+      .cl-path-meta { display: flex; gap: 5px; flex-wrap: wrap; }
+      .cl-path-actions { display: flex; align-items: center; gap: 4px; flex: none; flex-wrap: wrap; justify-content: flex-end; }
+      .cl-path-move { width: 22px; height: 22px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--cl-border); border-radius: 6px; background: transparent; color: var(--cl-muted); font: inherit; font-size: 11px; cursor: pointer; }
+      .cl-path-move:hover:not(:disabled) { color: var(--cl-fg); border-color: var(--cl-accent); }
+      .cl-path-move:disabled { opacity: .4; cursor: default; }
+      .cl-path-move:focus-visible, .cl-path-node:focus-visible { outline: 2px solid var(--cl-accent); outline-offset: 2px; }
       .cl-list { list-style: none; margin: 0; padding: 0; }
       .cl-list > li { padding: 9px 0; border-top: 1px solid var(--cl-border); }
       .cl-list > li:first-child { border-top: 0; }
@@ -1368,6 +1414,7 @@ window.__ModuleLoader__.load({
       const paths = {
         sun: ["M12 4v2M12 18v2M4 12h2M18 12h2M6.3 6.3l1.4 1.4M16.3 16.3l1.4 1.4M17.7 6.3l-1.4 1.4M7.7 16.3l-1.4 1.4", "M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z"],
         layers: ["M12 3 3 8l9 5 9-5-9-5z", "M3 12l9 5 9-5", "M3 16l9 5 9-5"],
+        tree: ["M9 3h6v4H9z", "M3 17h6v4H3z", "M15 17h6v4h-6z", "M12 7v5", "M6 15v-2h12v2", "M12 12v3"],
         book: ["M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5V5.5z", "M4 20.5A2.5 2.5 0 0 1 6.5 18H20"],
         alert: ["M12 3 2 21h20L12 3z", "M12 10v5", "M12 17.6v.4"],
         chart: ["M4 19V5", "M4 19h16", "M8 15v-4M12 15V8M16 15v-6"],
@@ -1950,6 +1997,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
     // 每屏底部的「还能做什么」：只说这里能立刻做的事，点一下放进输入框。
     const SCREEN_HINTS = {
       today: [["换模式", "今天轻一点，只出 3 张"], ["看目标", "看一下我的目标和进度"]],
+      path: [["重新排路径", "帮我重新排一下学习路径"], ["阶段回顾", "这阵子学得怎么样"]],
       review: [["跳过这张", "跳过这张，下一张"], ["重出一张", "这张重出一次"], ["改期", "把这 2 张卡推到明天"]],
       pages: [["知识健康", "检查一下知识库健康"], ["图谱", "出一张知识图谱"], ["导出", "把页面导出成 Markdown"]],
       ideas: [["标已证实", "把这条想法标成已证实"], ["标已证伪", "把这条想法标成已证伪"]],
@@ -2085,11 +2133,12 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
                       ? h(Btn, { size: "sm", onClick: () => onFill(t("开始学习，先学「{0}」这一单元", [node.title])) }, t("先学"))
                       : null)),
               ),
-              data.plan.nodes.length > 4
-                ? h("div", { style: { marginTop: 8 } },
-                    h(Btn, { size: "sm", variant: "ghost", onClick: () => setPathOpen((v) => !v) },
-                      pathOpen ? t("收起单元列表") : t("展开其余 {0} 个单元", [data.plan.nodes.length - 4])))
-                : null,
+              h("div", { style: { marginTop: 8, display: "flex", gap: 8, flexWrap: "wrap" } },
+                data.plan.nodes.length > 4
+                  ? h(Btn, { size: "sm", variant: "ghost", onClick: () => setPathOpen((v) => !v) },
+                      pathOpen ? t("收起单元列表") : t("展开其余 {0} 个单元", [data.plan.nodes.length - 4]))
+                  : null,
+                h(Btn, { size: "sm", variant: "ghost", icon: "tree", onClick: () => go?.("path") }, t("查看路径图"))),
               h("div", { className: "cl-faint", style: { marginTop: 8, fontSize: 11.5 } },
                 t("路径由 cl_plan 维护；单元完成度会随复习自动更新。")),
             )
@@ -2120,7 +2169,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
           { quiet: true },
           h("div", { className: "cl-wb-nav" }, Kicker({ children: t("能力一览") })),
           h("div", { className: "cl-faint", style: { fontSize: 11.5, margin: "2px 0 6px" } },
-            t("{0} 个工具、九屏都走对话；点一项会把对应说法放进输入框，回车就行。没在列表里的，多半是我临时讲的，不算功能。", [TOOL_COUNT])),
+            t("{0} 个工具、十屏都走对话；点一项会把对应说法放进输入框，回车就行。没在列表里的，多半是我临时讲的，不算功能。", [TOOL_COUNT])),
           [["core", "你会用到", "每天都会碰到的几件事"], ["extra", "你可能会用到", "换主题、整理知识、维护数据时用"]].map(([tier, title, desc]) => h(
             "details",
             { key: tier, style: { marginTop: 6 } },
@@ -2133,6 +2182,262 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
                 h("span", { className: "cl-faint", style: { fontSize: 11, flex: 1, minWidth: 140 } }, t(item[2])),
                 item[3] ? h("button", { className: "cl-link", onClick: () => onCopy(item[3], "cap") }, t("放进输入框")) : null))),
           )),
+        ),
+      );
+    }
+
+    function planTreeOf(nodes) {
+      const list = Array.isArray(nodes) ? nodes : [];
+      const byId = new Map(list.map((node) => [node.id, node]));
+      const childrenOf = new Map(list.map((node) => [node.id, []]));
+      const parentOf = new Map();
+      const roots = [];
+      for (const node of list) {
+        const match = /^(.+)\.\d+[a-z]?$/i.exec(String(node.id ?? ""));
+        let parent = match && byId.has(match[1]) ? match[1] : null;
+        if (!parent) {
+          for (const dep of Array.isArray(node.dependsOn) ? node.dependsOn : []) {
+            if (byId.has(dep) && dep !== node.id) { parent = dep; break; }
+          }
+        }
+        if (parent) {
+          parentOf.set(node.id, parent);
+          childrenOf.get(parent).push(node);
+        } else {
+          roots.push(node);
+        }
+      }
+      const visited = new Set();
+      const walk = (node) => {
+        if (visited.has(node.id)) return;
+        visited.add(node.id);
+        for (const child of childrenOf.get(node.id) ?? []) walk(child);
+      };
+      for (const root of roots) walk(root);
+      for (const node of list) {
+        if (!visited.has(node.id)) {
+          roots.push(node);
+          parentOf.delete(node.id);
+          walk(node);
+        }
+      }
+      return { roots, childrenOf, parentOf };
+    }
+
+    function flattenPlanTree(tree) {
+      const out = [];
+      const seen = new Set();
+      const walk = (node) => {
+        if (!node || seen.has(node.id)) return;
+        seen.add(node.id);
+        out.push(node.id);
+        for (const child of tree.childrenOf.get(node.id) ?? []) walk(child);
+      };
+      for (const root of tree.roots) walk(root);
+      for (const list of tree.childrenOf.values()) for (const node of list) if (!seen.has(node.id)) walk(node);
+      return out;
+    }
+
+    function naturalCompareId(a, b) {
+      const key = (id) => String(id ?? "").toLowerCase().replace(/(\d+)/g, (digits) => digits.padStart(12, "0"));
+      const left = key(a);
+      const right = key(b);
+      return left < right ? -1 : left > right ? 1 : 0;
+    }
+
+    function ScreenPath({ data, onCopy, onFill, onReload, onToast }) {
+      const plan = data.plan;
+      const nodes = plan?.nodes ?? [];
+      const [dragging, setDragging] = useState(null);
+      const [over, setOver] = useState(null);
+      const [saving, setSaving] = useState(false);
+
+      if (!plan || nodes.length === 0) {
+        return h(
+          "div",
+          null,
+          h(Card, null,
+            Kicker({ children: t("学习路径") }),
+            h("div", { className: "cl-h2", style: { marginTop: 4 } }, t("还没有学习路径")),
+            h("div", { className: "cl-muted", style: { marginTop: 6, fontSize: 12.5, lineHeight: 1.7 } },
+              t("回到对话说「帮我排一条学习路径」，agent 会用 cl_plan 建好。")),
+            h("div", { className: "cl-actions" },
+              h(Btn, { variant: "primary", icon: "spark", onClick: () => onFill(t("帮我重新排一下学习路径")) }, t("重新排路径")),
+              h(Btn, { variant: "ghost", onClick: () => onCopy(t("列一下我的学习路径"), "path") }, t("复制一句起步话"))),
+          ),
+        );
+      }
+
+      const tree = planTreeOf(nodes);
+      const byId = new Map(nodes.map((node) => [node.id, node]));
+      const kindLabels = { concept: "概念", practice: "实践", project: "项目", review: "复习" };
+
+      const cloneTree = (nextRoots, nextChildren) => ({
+        roots: nextRoots,
+        childrenOf: nextChildren,
+        parentOf: tree.parentOf,
+      });
+
+      const saveOrder = async (ids) => {
+        if (saving) return;
+        setSaving(true);
+        try {
+          const session = readSession();
+          const res = await fetch("/api/continue-learning/plan-order", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ cwd: session.cwd, sessionId: session.sessionId, ids }),
+          });
+          const payload = await res.json().catch(() => null);
+          if (!res.ok || payload?.ok !== true) throw new Error(payload?.error?.message ?? t("顺序保存失败"));
+          onToast?.(t("顺序已保存"));
+          onReload?.();
+        } catch (error) {
+          onToast?.(String(error?.message ?? error));
+        } finally {
+          setSaving(false);
+        }
+      };
+
+      const moveWithin = (id, direction) => {
+        const parent = tree.parentOf.get(id) ?? null;
+        const siblings = parent ? (tree.childrenOf.get(parent) ?? []) : tree.roots;
+        const index = siblings.findIndex((node) => node.id === id);
+        const target = index + direction;
+        if (index < 0 || target < 0 || target >= siblings.length) return;
+        const next = [...siblings];
+        [next[index], next[target]] = [next[target], next[index]];
+        const nextChildren = new Map(Array.from(tree.childrenOf.entries(), ([key, value]) => [key, [...value]]));
+        if (parent) nextChildren.set(parent, next);
+        const nextRoots = parent ? tree.roots : next;
+        saveOrder(flattenPlanTree(cloneTree(nextRoots, nextChildren)));
+      };
+
+      const dropOn = (dragId, targetId) => {
+        if (!dragId || dragId === targetId || saving) return;
+        const dragParent = tree.parentOf.get(dragId) ?? null;
+        const targetParent = tree.parentOf.get(targetId) ?? null;
+        if (dragParent !== targetParent) {
+          onToast?.(t("只能在同一个分支内调整顺序"));
+          return;
+        }
+        const siblings = targetParent ? (tree.childrenOf.get(targetParent) ?? []) : tree.roots;
+        const ids = siblings.map((node) => node.id);
+        const from = ids.indexOf(dragId);
+        const to = ids.indexOf(targetId);
+        if (from < 0 || to < 0) return;
+        ids.splice(from, 1);
+        ids.splice(to, 0, dragId);
+        const map = new Map(siblings.map((node) => [node.id, node]));
+        const next = ids.map((id) => map.get(id)).filter(Boolean);
+        const nextChildren = new Map(Array.from(tree.childrenOf.entries(), ([key, value]) => [key, [...value]]));
+        if (targetParent) nextChildren.set(targetParent, next);
+        const nextRoots = targetParent ? tree.roots : next;
+        saveOrder(flattenPlanTree(cloneTree(nextRoots, nextChildren)));
+      };
+
+      const resetOrder = () => {
+        const ids = [...nodes].sort((a, b) => naturalCompareId(a.id, b.id)).map((node) => node.id);
+        saveOrder(ids);
+      };
+
+      const renderNode = (node, depth) => {
+        const children = tree.childrenOf.get(node.id) ?? [];
+        const isDone = node.status === "done";
+        const isActive = node.status === "active";
+        const kindLabel = t(kindLabels[node.kind] ?? "概念");
+        const deps = (Array.isArray(node.dependsOn) ? node.dependsOn : [])
+          .map((id) => byId.get(id))
+          .filter((dep) => dep && dep.id !== node.id && !String(node.id ?? "").startsWith(String(dep.id ?? "") + "."));
+        const tags = Array.isArray(node.tags) ? node.tags : [];
+        const dragFromEvent = (event) => {
+          try { return event.dataTransfer?.getData("text/plain") ?? ""; } catch { return ""; }
+        };
+        return h(
+          "div",
+          { key: node.id, className: "cl-path-branch" },
+          h(
+            "article",
+            {
+              className: "cl-path-node" + (isActive ? " is-active" : "") + (isDone ? " is-done" : "") + (over === node.id ? " is-over" : "") + (dragging === node.id ? " is-dragging" : ""),
+              draggable: true,
+              tabIndex: 0,
+              onDragStart: (event) => {
+                setDragging(node.id);
+                try {
+                  event.dataTransfer.effectAllowed = "move";
+                  event.dataTransfer.setData("text/plain", node.id);
+                } catch {}
+              },
+              onDragEnd: () => { setDragging(null); setOver(null); },
+              onDragOver: (event) => { event.preventDefault(); if (over !== node.id) setOver(node.id); },
+              onDragLeave: () => { if (over === node.id) setOver(null); },
+              onDrop: (event) => {
+                event.preventDefault();
+                const dragId = dragging ?? dragFromEvent(event);
+                setDragging(null);
+                setOver(null);
+                if (dragId) dropOn(dragId, node.id);
+              },
+              onKeyDown: (event) => {
+                if (event.key === "ArrowUp" && event.altKey) { event.preventDefault(); moveWithin(node.id, -1); }
+                if (event.key === "ArrowDown" && event.altKey) { event.preventDefault(); moveWithin(node.id, 1); }
+              },
+            },
+            h("span", { className: "cl-path-grip", title: t("拖动节点可调整同一分支内的顺序"), "aria-hidden": true }, "⋮⋮"),
+            h("div", { className: "cl-path-node-main" },
+              h("div", { className: "cl-path-node-top" },
+                h("span", { className: "cl-path-dot", "aria-hidden": true }),
+                h("span", { className: "cl-path-title" }, node.title),
+                h(Chip, { tone: "muted" }, kindLabel),
+                isDone ? h(Chip, { tone: "good" }, t("已完成")) : null),
+              node.summary ? h("div", { className: "cl-path-summary" }, node.summary) : null,
+              tags.length || deps.length
+                ? h("div", { className: "cl-path-meta" },
+                    tags.map((tag) => h(Chip, { key: "tag-" + node.id + "-" + tag, tone: "muted" }, "#" + tag)),
+                    deps.map((dep) => h(Chip, { key: "dep-" + node.id + "-" + dep.id, tone: "muted" }, t("依赖：{0}", [dep.id]))))
+                : null),
+            h("div", { className: "cl-path-actions" },
+              !isDone
+                ? h(Btn, { size: "sm", variant: isActive ? "primary" : "ghost", onClick: () => onFill(t("开始学习，先学「{0}」这一单元", [node.title])) }, t("先学"))
+                : null,
+              h("button", { type: "button", className: "cl-path-move", title: t("上移"), "aria-label": t("上移"), disabled: saving, onClick: () => moveWithin(node.id, -1) }, "↑"),
+              h("button", { type: "button", className: "cl-path-move", title: t("下移"), "aria-label": t("下移"), disabled: saving, onClick: () => moveWithin(node.id, 1) }, "↓")),
+          ),
+          children.length ? h("div", { className: "cl-path-children" }, children.map((child) => renderNode(child, depth + 1))) : null,
+        );
+      };
+
+      const progress = plan.progress ?? { done: 0, total: nodes.length, percent: 0 };
+      const active = plan.activeNode ?? null;
+      return h(
+        "div",
+        null,
+        h(Hero, {
+          kicker: t("学习路径") + " · " + t("{0} 个单元", [nodes.length]),
+          title: active ? active.title : t("从全局看清阶段、分支与下一步"),
+          sub: t("拖动节点可调整同一分支内的顺序；完成度会随复习自动更新。"),
+          actions: [
+            h(Btn, { key: "start", variant: "primary", onClick: () => onFill(t("开始学习")) }, t("开始学习")),
+            h(Btn, { key: "replan", variant: "ghost", onClick: () => onFill(t("帮我重新排一下学习路径")) }, t("重新排路径")),
+          ],
+          stats: [
+            [t("已完成"), progress.done],
+            [t("全部单元"), progress.total],
+            [t("完成度"), progress.percent + "%"],
+          ],
+        }),
+        h(
+          Card,
+          { quiet: true },
+          h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 10, flexWrap: "wrap" } },
+            h("div", null,
+              Kicker({ children: t("路径图") }),
+              h("div", { className: "cl-faint", style: { fontSize: 11.5, marginTop: 3 } }, t("拖动节点可调整同一分支内的顺序"))),
+            h(Btn, { size: "sm", variant: "ghost", icon: "refresh", disabled: saving, onClick: resetOrder }, t("恢复默认顺序"))),
+          h("div", { className: "cl-path-tree" }, tree.roots.map((root) => renderNode(root, 0))),
+          h("div", { className: "cl-faint", style: { marginTop: 10, fontSize: 11.5 } },
+            t("路径由 cl_plan 维护；单元完成度会随复习自动更新。")),
         ),
       );
     }
@@ -2470,6 +2775,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
 
     const WB_NAV = [
       ["start", "启动", "arrow"],
+      ["path", "路径", "tree"],
       ["today", "今天", "sun"],
       ["review", "待复习", "layers"],
       ["pages", "知识库", "book"],
@@ -3619,6 +3925,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
         ideas: (data?.ideas ?? []).filter((row) => (row.status ?? "open") === "open").length,
       };
       const subs = {
+        path: t("从全局看清阶段、分支与下一步"),
         today: t("今天该复习多少、目标到哪了"),
         review: t("在对话里一张张过"),
         pages: t("已发布的理解与来源"),
@@ -3727,6 +4034,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
                       null,
                       screen === "start" ? h(ScreenStart, { data, onCopy, onFill: goChat, onChat: () => goChat(t("开始学习")), go: setScreen })
                           : (screen === "today" ? h(ScreenToday, { data, onCopy, onFill: goChat, onChat: () => goChat(t("开始学习")) }) : null),
+                        screen === "path" ? h(ScreenPath, { data, onCopy, onFill: goChat, onReload: () => load(""), onToast: (msg) => { setToast(msg); setTimeout(() => setToast(""), 2500); } }) : null,
                         h(ScreenHint, { screen, onCopy: (text) => onCopy(text, "hint") }),
                       screen === "review" ? h(ScreenReview, { data, onCopy, onFill: goChat }) : null,
                       screen === "pages" ? h(ScreenPages, { data, onCopy, onReload: () => load(""), onToast: (msg) => { setToast(msg); setTimeout(() => setToast(""), 3000); } }) : null,

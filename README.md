@@ -51,7 +51,7 @@ flowchart LR
 
 ## 界面
 
-v0.5.1 工作台九屏（设计稿渲染，与实现同源 CSS；真机截图见 `docs/screenshots/`）：
+v0.5.1 工作台十屏（设计稿渲染，与实现同源 CSS；真机截图见 `docs/screenshots/`）：
 
 ![启动](docs/screenshots/v5-start.jpg)
 

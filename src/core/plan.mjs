@@ -7,7 +7,7 @@ import { ClError, ERROR_CODES } from "../contracts.mjs";
 import { localIso } from "./time.mjs";
 
 const PLAN_FILE = "plan.json";
-const SCHEMA_VERSION = 1;
+const SCHEMA_VERSION = 2;
 const KINDS = Object.freeze(["concept", "practice", "project", "review"]);
 const STATUSES = Object.freeze(["todo", "active", "done", "archived"]);
 /** 一次 upsert 超过 3 个节点视为高风险，需先提案预览再 confirm。 */
@@ -41,6 +41,26 @@ export function readPlan(store) {
 function writePlan(store, plan) {
   const file = planPath(store);
   const next = { ...plan, schemaVersion: SCHEMA_VERSION, updatedAt: localIso(new Date()) };
+  // 数据格式迁移（v1 → v2：节点新增可选 order）：覆盖前先备份旧文件；备份失败则 fail-closed，不覆盖原文件。
+  if (fs.existsSync(file)) {
+    let previousVersion = null;
+    try {
+      const raw = JSON.parse(fs.readFileSync(file, "utf8"));
+      previousVersion = raw?.schemaVersion ?? 1;
+    } catch {
+      previousVersion = null;
+    }
+    if (previousVersion !== null && previousVersion !== SCHEMA_VERSION) {
+      const backup = `${file}.v${previousVersion}.bak`;
+      if (!fs.existsSync(backup)) {
+        try {
+          fs.copyFileSync(file, backup);
+        } catch (error) {
+          throw new ClError(ERROR_CODES.STATE, `plan.json 迁移备份失败（${error.message}）。为避免数据丢失，本次不写入。`);
+        }
+      }
+    }
+  }
   // 原子写：写临时文件 → fsync → rename（与 config.saveConfig 同口径；PERF：覆盖写约 200ms+，临时文件+rename 约 20ms）。
   const tmp = `${file}.tmp-${process.pid}`;
   let fd;
@@ -80,6 +100,7 @@ function validateNode(input, index) {
     if (!Number.isInteger(cards) || cards < 0) throw invalid("cards 必须是非负整数");
     node.cards = cards;
   }
+  if (input.order != null && Number.isFinite(Number(input.order))) node.order = Number(input.order);
   return node;
 }
 
@@ -108,6 +129,12 @@ export function updatePlan(store, input = {}) {
       delete byId.get(id).order;
     }
     plan.nodes = [...byId.values()];
+    // 已存在用户自定义顺序时，新节点默认排到末尾。
+    if (plan.nodes.some((node) => Number.isFinite(node.order))) {
+      let max = 0;
+      for (const node of plan.nodes) if (Number.isFinite(node.order) && node.order > max) max = node.order;
+      for (const node of plan.nodes) if (!Number.isFinite(node.order)) node.order = (max += 1);
+    }
   }
 
   if (input.nodeId) {
@@ -156,13 +183,56 @@ export function proposePlanChange(store, input = {}) {
   };
 }
 
-/** 视图：节点完成度、当前节点、下一节点。 */
+function naturalKey(id) {
+  return String(id ?? "").toLowerCase().replace(/(\d+)/g, (digits) => digits.padStart(12, "0"));
+}
+
+function naturalCompare(a, b) {
+  const left = naturalKey(a);
+  const right = naturalKey(b);
+  return left < right ? -1 : left > right ? 1 : 0;
+}
+
+/**
+ * 路径显示顺序：用户拖动保存过 order 时按 order 升序，否则按节点 id 自然排序
+ * （n1 → n1.1 → n1.1b → n1.2 → n2；避免存储顺序把 n1.6 排到 n1.1 前）。
+ */
+export function orderPlanNodes(nodes) {
+  const list = Array.isArray(nodes) ? [...nodes] : [];
+  const hasOrder = list.some((node) => Number.isFinite(Number(node?.order)));
+  return list.sort((a, b) => {
+    if (hasOrder) {
+      const ao = Number.isFinite(Number(a?.order)) ? Number(a.order) : Number.POSITIVE_INFINITY;
+      const bo = Number.isFinite(Number(b?.order)) ? Number(b.order) : Number.POSITIVE_INFINITY;
+      if (ao !== bo) return ao - bo;
+    }
+    return naturalCompare(a?.id, b?.id);
+  });
+}
+
+/** 保存用户在路径图里拖动后的节点顺序（必须包含当前全部节点，且不重复）。 */
+export function reorderPlan(store, ids) {
+  const plan = readPlan(store);
+  const order = Array.isArray(ids) ? ids.map(String) : null;
+  const existingIds = plan.nodes.map((node) => node.id);
+  if (!order || order.length !== existingIds.length || new Set(order).size !== order.length || !order.every((id) => existingIds.includes(id))) {
+    throw new ClError(ERROR_CODES.VALIDATE, "ids 必须恰好包含当前全部计划节点，且不能重复");
+  }
+  const byId = new Map(plan.nodes.map((node) => [node.id, node]));
+  plan.nodes = order.map((id, index) => ({ ...byId.get(id), order: index }));
+  const written = writePlan(store, plan);
+  return planViewOf(written);
+}
+
+/** 视图：节点完成度、当前节点、下一节点；nodes 按用户/自然顺序排列。 */
 export function planViewOf(plan) {
-  const done = plan.nodes.filter((node) => node.status === "done").length;
-  const active = plan.nodes.find((node) => node.status === "active") ?? null;
+  const nodes = orderPlanNodes(plan.nodes);
+  const done = nodes.filter((node) => node.status === "done").length;
+  const active = nodes.find((node) => node.status === "active") ?? null;
   return {
     ...plan,
-    progress: { done, total: plan.nodes.length, percent: plan.nodes.length === 0 ? 0 : Math.round((done / plan.nodes.length) * 100) },
+    nodes,
+    progress: { done, total: nodes.length, percent: nodes.length === 0 ? 0 : Math.round((done / nodes.length) * 100) },
     activeNode: active,
   };
 }

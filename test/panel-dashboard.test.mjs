@@ -171,7 +171,7 @@ test("能力一览的工具数写死也必须与注册数一致（避免 40/42 �
   const registered = new Set([...host.matchAll(/name: "(cl_[a-z_]+)"/g)].map((m) => m[1]));
   assert.equal(Number(toolCount), registered.size, "面板写的工具数与实际注册数不一致");
   assert.ok(!/"40 个工具/.test(src), "client.js 里不应再出现写死的「40 个工具」");
-  assert.match(src, /t\("\{0\} 个工具、九屏都走对话/, "能力一览的文案应改成带占位符的版本");
+  assert.match(src, /t\("\{0\} 个工具、十屏都走对话/, "能力一览的文案应改成带占位符的版本");
 });
 
 test("BUG-92 回归：学习路径每个未完成单元都要有「开始」按钮", () => {
@@ -459,4 +459,21 @@ test("学习闭环与今天引导可点击预填，旧卡行不再误标已过",
   const dueBlock = client.slice(client.indexOf('t("旧卡复习 · {0}"'), client.indexOf('t("新内容 · {0}"'));
   assert.ok(dueBlock.includes('extra: h(Chip, { tone: "warm" }, t("待复习")),') && !dueBlock.includes("reviewedToday"), "今天屏旧卡复习列表按待复习标记，不再用已过造成与待复习数量矛盾");
   assert.ok(client.includes('const learnedToday = todayCards.some((item) => item.reviewKind === "learn" || item.reviewKind === "relearn")') && client.includes('learn: learnedToday') && !client.includes('created) > 0 || created > 0') && !client.includes('|| created > 0 || reviews > 0'), "学习闭环的学习/示范/确认步要按今日真实学习记录判定，不把仅建卡当成学完");
+});
+
+test("学习路径图：独立路径屏、树形嵌套、拖动/按钮排序持久化与 Start 入口", () => {
+  const client = fs.readFileSync(path.join(here, "..", "client.js"), "utf8");
+  const host = fs.readFileSync(path.join(here, "..", "src", "hosts", "dsh", "index.mjs"), "utf8");
+  assert.ok(client.includes('["path", "路径", "tree"]'), "导航要有「路径」屏（树形图标）");
+  assert.ok(client.includes("function ScreenPath("), "缺少独立路径屏组件 ScreenPath");
+  assert.ok(client.includes("function planTreeOf(") && client.includes("function flattenPlanTree("), "需要把节点按父子关系构树并可展开回顺序");
+  assert.ok(client.includes('className: "cl-path-tree"') && client.includes('className: "cl-path-children"'), "路径图要有树形层级样式");
+  assert.ok(client.includes("draggable: true") && client.includes("onDragStart:") && client.includes("onDrop:"), "节点要支持拖动排序");
+  assert.ok(client.includes("onClick: () => moveWithin(node.id, -1)") && client.includes("onClick: () => moveWithin(node.id, 1)"), "提供上移/下移按钮便于键盘与触屏");
+  assert.ok(client.includes('"/api/continue-learning/plan-order"') && client.includes('t("顺序已保存")'), "拖动后要保存顺序并提示");
+  assert.ok(client.includes('t("只能在同一个分支内调整顺序")'), "跨分支拖动要有明确提示");
+  assert.ok(client.includes('t("查看路径图")') && client.includes('go?.("path")'), "启动屏路径卡要有查看路径图入口");
+  assert.ok(client.includes('"查看路径图": "View path map"') && client.includes('"拖动节点可调整同一分支内的顺序": "Drag nodes to reorder within a branch"'), "路径屏新增文案要有英文翻译");
+  assert.ok(client.includes('screen === "path" ? h(ScreenPath'), "主路由要挂载路径屏");
+  assert.ok(host.includes('path: "/api/continue-learning/plan-order"') && host.includes("planOrderRoute?.()"), "宿主要有 plan-order 路由并在卸载时清理");
 });
