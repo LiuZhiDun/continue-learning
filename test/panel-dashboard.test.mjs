@@ -347,13 +347,11 @@ test("面板回归：插件版本只在「全局设置」显示，工作区屏�
   assert.ok(host.includes("const PLUGIN_VERSION ="), "宿主需要统一的插件版本读取");
 });
 
-test("面板回归：今天屏与启动屏露出今日进展（新收卡 / 验收落账）", () => {
-  assert.ok(
-    src.includes('t("今日进展：新收 {0} 张卡 · 验收落账 {1} 条", [plan?.createdToday ?? 0, plan?.notesToday ?? 0])'),
-    "今天屏要展示今日进展（读 todayPlan.createdToday / notesToday）",
-  );
-  assert.ok(
-    src.includes('t("今日进展：新收 {0} 张卡 · 验收落账 {1} 条", [data.todayPlan?.createdToday ?? 0, data.todayPlan?.notesToday ?? 0])'),
-    "启动屏在有新收卡或验收落账时要展示今日进展",
-  );
+test("面板回归：今天屏与启动屏把今日进展做成显著区块（新学卡 / 今天已复习 / 验收落账）", () => {
+  assert.ok(src.includes('function TodayProgress({ plan })'), "缺少今日进展组件 TodayProgress");
+  assert.ok(src.includes('h(TodayProgress, { plan })'), "今天屏要渲染显著今日进展区块");
+  assert.ok(src.includes('h(TodayProgress, { plan: data.todayPlan })'), "启动屏要渲染同样的今日进展区块");
+  assert.ok(src.includes('t("新学卡")') && src.includes('t("今天已复习")') && src.includes('t("验收落账")'), "进展区块要分别露出新学卡、今天已复习、验收落账");
+  assert.ok(src.includes('.cl-progress-grid b {') && src.includes('font-size: 23px'), "进展区块要用与复习同等视觉权重的大数字");
+  assert.ok(src.includes('createdToday ?? 0') && src.includes('reviewedToday ?? 0') && src.includes('notesToday ?? 0'), "进展区块要读 todayPlan 的新学 / 复习 / 验收数字");
 });

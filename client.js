@@ -297,6 +297,11 @@ const EN = {
   "今天已经过了 · {0}": "Reviewed today · {0}",
   "今天已过": "Reviewed today",
   "今日进展：新收 {0} 张卡 · 验收落账 {1} 条": "Today's progress: {0} new cards · {1} acceptance notes",
+  "今日进展": "Today's progress",
+  "新学 {0} · 复习 {1} · 验收 {2}": "Learned {0} · Reviewed {1} · Notes {2}",
+  "新学卡": "New cards",
+  "今天已复习": "Reviewed today",
+  "验收落账": "Acceptance notes",
   "今天想学点新的也行，新卡额度在下面。": "Feel like something new? New-card allowance is below.",
   "今天该过": "Due today",
   "今天轻一点，只出 3 张": "Lighter today — just 3 cards",
@@ -1207,6 +1212,13 @@ window.__ModuleLoader__.load({
       .cl-statflat > div:first-child { border-left: 0; padding-left: 0; }
       .cl-statflat b { display: block; font-size: 21px; font-weight: 600; letter-spacing: -.02em; line-height: 1.1; font-variant-numeric: tabular-nums; }
       .cl-statflat span { display: block; font-size: 10.5px; color: var(--cl-muted); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .cl-progress { margin-top: 14px; padding: 12px 14px; border: 1px solid var(--cl-border); border-radius: 10px; background: color-mix(in srgb, var(--cl-accent) 5%, var(--cl-surface)); }
+      .cl-progress .cl-kicker { margin-bottom: 8px; }
+      .cl-progress-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+      .cl-progress-grid > div { min-width: 0; }
+      .cl-progress-grid b { display: block; font-size: 23px; font-weight: 600; line-height: 1.1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; color: var(--cl-muted); }
+      .cl-progress-grid > div.is-on b { color: var(--cl-accent); }
+      .cl-progress-grid span { display: block; margin-top: 3px; font-size: 11px; color: var(--cl-muted); }
       .cl-sub { margin-top: 6px; font-size: 12.5px; line-height: 1.55; color: var(--cl-muted); max-width: 42em; }
       .cl-rowflat { display: flex; align-items: baseline; gap: 10px; padding: 11px 0; border-top: 1px solid var(--cl-border); }
       .cl-rowflat:first-child { border-top: 0; }
@@ -1472,6 +1484,22 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
           : null);
     }
 
+    function TodayProgress({ plan }) {
+      const newCards = plan?.createdToday ?? 0;
+      const reviewed = plan?.reviewedToday ?? 0;
+      const notes = plan?.notesToday ?? 0;
+      if (newCards === 0 && reviewed === 0 && notes === 0) return null;
+      const cell = (value, label) => h("div", { className: value > 0 ? "is-on" : "" }, h("b", null, String(value)), h("span", null, label));
+      return h("div", { className: "cl-progress" },
+        h("div", { className: "cl-kicker" },
+          h("span", null, t("今日进展")),
+          h("span", null, t("新学 {0} · 复习 {1} · 验收 {2}", [newCards, reviewed, notes]))),
+        h("div", { className: "cl-progress-grid" },
+          cell(newCards, t("新学卡")),
+          cell(reviewed, t("今天已复习")),
+          cell(notes, t("验收落账"))));
+    }
+
     function ScreenToday({ data, onCopy, onFill, onChat, go }) {
       const due = data.queue?.due ?? { total: 0, overdue: 0 };
       const goal = data.goal;
@@ -1508,8 +1536,8 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
             h("div", null, h("b", null, String(data.today?.reviews ?? 0)), h("span", null, t("今天已过"))),
             h("div", null, h("b", null, t("{0} 天", [plan?.streak?.current ?? 0])), h("span", null, t("连续"))),
             h("div", null, h("b", null, plan?.planned > 0 ? t("{0} 分钟", [plan.minutes]) : "—"), h("span", null, plan?.planned > 0 ? t("今日建议 {0} 张", [plan.planned]) : t("今日建议")))),
-          h("div", { className: "cl-faint", style: { marginTop: 8, fontSize: 11.5 } },
-            t("今日进展：新收 {0} 张卡 · 验收落账 {1} 条", [plan?.createdToday ?? 0, plan?.notesToday ?? 0]))),
+          ),
+        h(TodayProgress, { plan }),
         (data.weekly?.days ?? []).length > 0
           ? h("div", { className: "cl-sect" },
               h("div", { className: "cl-kicker" }, h("span", null, t("近 7 天")), h("span", null, t("复习 {0} 次 · 新卡 {1}", [data.weekly?.totals?.reviews ?? 0, data.weekly?.totals?.newCards ?? 0]))),
@@ -1612,10 +1640,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
             [t("本周复习"), data.goal?.doneWeekReviews ?? 0],
           ],
         }),
-        (data.todayPlan?.createdToday ?? 0) + (data.todayPlan?.notesToday ?? 0) > 0
-          ? h("div", { className: "cl-faint", style: { marginTop: 8, fontSize: 11.5 } },
-              t("今日进展：新收 {0} 张卡 · 验收落账 {1} 条", [data.todayPlan?.createdToday ?? 0, data.todayPlan?.notesToday ?? 0]))
-          : null,
+        h(TodayProgress, { plan: data.todayPlan }),
         goal
           ? h(
               Card,
