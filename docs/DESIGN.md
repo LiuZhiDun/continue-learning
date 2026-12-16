@@ -130,7 +130,7 @@
 1. **注册**：`client.js` 注入 `conversation.input.overlay`；`apply()` 预先取 `sessions`、`workspaces` 两个服务。
 2. **props**：槽位只给 `sessionId` 与 `inputActions`（官方标准属性）；`inputActions` 由 `rememberComposerActions` 保存，供「预填提示词」使用。
 3. **身份解析**（最脆弱的一环）：`sessions.current` → `byId[id].cwd` → `header.cwd` → 工作区登记反查（按 `sessionIds` 找 workspace 的 `path`）。失败写 `session-cwd-missing`，成功写 `session-workspace-lookup`。
-4. **拉状态**：`POST /api/continue-learning/state` → `resolveContext()` → `resolveWorkspaceTarget()`（单一判定入口），返回 `enabled` / `project` / `learningDefault`。状态接口对同一「工作区 / 项目 / 来源 / 会话 / 目录」组合使用 5 秒短 TTL + 状态文件指纹缓存（`cards/reviews/config/pages/plan/sessions/global.json/background.*` 等的 mtimeNs + size；任一文件变化立即失效），`scope.jsonl` 也按文件签名缓存解析结果；缓存命中时直接返回、不再执行队列/今日/页面等重派生（BUG-115）。
+4. **拉状态**：`POST /api/continue-learning/state` → `resolveContext()` → `resolveWorkspaceTarget()`（单一判定入口），返回 `enabled` / `project` / `learningDefault`（实际产物目录 `store.artifactsDir`）。状态接口对同一「工作区 / 项目 / 来源 / 会话 / 目录」组合使用 5 秒短 TTL + 状态文件指纹缓存（`cards/reviews/config/pages/plan/sessions/global.json/background.*` 等的 mtimeNs + size；任一文件变化立即失效），`scope.jsonl` 也按文件签名缓存解析结果；缓存命中时直接返回、不再执行队列/今日/页面等重派生（BUG-115）。
 5. **渲染**：`data-on=enabled`；座位样式独立注入 `<head>`，面板关闭时不回退成宿主默认胶囊。
 6. **点击**：`POST /api/continue-learning/toggle` → `toggleHandler` 写全局 `global.json` 的 `workspaces[dir].enabled`，并落 `toggle-args` 日志；**工作区还没解析出来时（刚重启、会话未绑定）不报错**，先写 `global.json` 的 `sessionToggles[sessionId]` 并回 `{pending:true}`，等下一次状态请求解析出目录后落地到 `workspaces[dir].enabled` 再清掉会话开关（日志 `toggle-materialized`）。
 7. **回刷**：toggle 成功后立即重拉 state；另有 15s 轮询兜底。
@@ -545,11 +545,11 @@ S' = S + (S'f - S)·(I/S) 或 S + (S'r - S)·(I/S)
 | `cl_errors` | M4 | 错题视图：窗口内评分 ≤2 的复习按错因/标签分组（只读） | `windowDays?` `limit?` `project?` |
 | `cl_reminder` | M4 | 每日提醒：至多一次/天、可静音、空库不打扰（投递写 `reminders.jsonl`） | `project?` |
 | `cl_merge_candidates` | M4 | 同项目标题相似的合并候选（只读） | `project?` `limit?` |
-| `cl_page_export` | M4 | 页面导出为 OKF 知识包（只读快照；省略 dir 写知识库目录，显式 dir 须为空） | `dir?` `project?` |
+| `cl_page_export` | M4 | 页面增量导出为 OKF 知识包（manifest 记录哈希；未变跳过、手改冲突默认不覆盖并备份、merge 回收旧投影；省略 dir 默认 merge 到知识库目录，显式 dir 非空需 merge:true） | `dir?` `project?` `merge?` `force?` `prune?` `by?` |
 | `cl_learning_home` | M3 | 绑定知识库目录 + 源码仓，搭分层脚手架（只建缺失） | `project?` `dir` `source?` `scaffold?` |
 | `cl_code_map` | M3 | 代码地图：目录树/语言/入口/顶层符号（只读；可按语言过滤、符号带行号） | `path?` `project?` `depth?` `symbols?` `lang?` |
-| `cl_graph` | M5 | 页面链接派生 Mermaid 图谱（只读） | `project?` |
-| `cl_page_health` | M5 | 知识健康（只读）：孤儿页/断链/久未更新/孤儿卡/草稿 | `project?` `staleDays?` `limit?` |
+| `cl_graph` | M5 | 页面链接派生 Mermaid 图谱（只读；page/project/tag 分组；dir 写 graph.md 并透传 by） | `project?` `by?` `dir?` `title?` |
+| `cl_page_health` | M5 | 知识健康（只读）：孤儿页/断链/久未更新/孤儿卡/草稿 + 磁盘投影（缺失/过期/残留/根脚手架） | `project?` `staleDays?` `limit?` |
 | `cl_reading_add` | M5 | 增量阅读：摘录追加到页面草稿（新建或修订） | `excerpt` `id?`/`slug?` `source?` `project?` |
 | `cl_import_obsidian` | M5 | 解析 Obsidian `问题::答案`/`#flashcard` 为候选卡（只读） | `dir` `limit?` |
 | `cl_reschedule` | M2 | 改期 | `cardIds[]` `due?` `skipLearning?` |
@@ -895,7 +895,7 @@ M3 收敛时为"今日 + 复习 + 收尾 + 设置"四屏 + 知识页审阅最小
 | 教练笔记 | `learning_notes.md` | 插件 | agent 读 |
 | 知识文档 | 用户项目工作区（git） | 用户/agent | 插件不写、不扫、不索引 |
 | 会话 digest | 状态目录 `sessions.jsonl` | 插件 | 只存轮次运行态（断点恢复），同步在 `scope.jsonl` 记绑定；不存对话原文 |
-| 知识页 | 状态目录 `pages.jsonl`（canonical） | 插件存储；正文由 agent/用户写 | 起草/发布只在对话里经 `cl_page_*`；每次草稿/发布/合并后自动投影为 Obsidian 兼容 md（见下），投影只写不回读；另可显式 `cl_page_export` 到指定目录 |
+| 知识页 | 状态目录 `pages.jsonl`（canonical） | 插件存储；正文由 agent/用户写 | 起草/发布只在对话里经 `cl_page_*`；每次草稿/发布/合并后自动投影为 Obsidian 兼容 md（见下），投影只写不回读，增量导出带 manifest/冲突备份/旧投影回收；另可显式 `cl_page_export` 到指定目录 |
 | 知识库产物（代码仓） | `<知识库目录>/`（`cl_learning_home` 绑定，默认分层） | 插件导出/用户 | 与源码仓分离；插件不扫仓库 |
 | 代码地图 | 只读输出（不落盘） | agent | `cl_code_map` 只对显式路径/绑定的 source 做结构梳理 |
 | 导出包 | 用户指定路径 | 插件 | 只含状态，不含对话原文 |
@@ -905,10 +905,17 @@ M3 收敛时为"今日 + 复习 + 收尾 + 设置"四屏 + 知识页审阅最小
 - 联网补充：插件自身不联网；若 agent 在会话里检索网络再把内容写进卡片/页面，`source.kind` 必须用 `web`（ref=链接、title=页面标题），正文里也要标出处，不允许写成 `self` 糊过去。
 - 来源失效检测（M2 起）：`source.hash` 存在且文件内容变化时提示"重建/确认"，不自动改卡；kind=page 时以页面 revision 为 hash 口径，revision 变化提示"页面已更新"。
 - 笔记格式：Markdown + frontmatter + `[[wikilink]]`/`#tag`，可被任意 Markdown 工具读；插件不做双向同步、不把调度写回笔记。
-- 页面投影（2026-12-11，用户确认「自动投影」）：`draftPage`/`reviewPage(publish)`/`mergePages` 成功后把页面写成 `<知识库目录>/10-knowledge/<slug>.md`（`kind=index|moc` → `00-index/`；标签 `problem` → `30-problems/`；`kind=project` 或项目页 → `20-projects/`），文件 = frontmatter（`id/title/slug/kind/project/status/revision/created/updated/tags/source: continue-learning`）+ 正文；文件名即 slug，`[[slug]]` 在 Obsidian 里可直接跳转；投影**每次整体覆盖**，不读回外部编辑（state 仍是真相源）；写入失败只记 `W_SYNC` 警告，不阻断工具。知识库目录可整体用 Obsidian 打开（含 `00-index/10-knowledge/20-projects/30-problems/90-reviews` 分层，见 §? 知识库产物）。
+- 页面投影（2026-12-11，用户确认「自动投影」）：`draftPage`/`reviewPage(publish)`/`mergePages` 成功后把页面写成 `<知识库目录>/10-knowledge/<slug>.md`（`kind=index|moc` → `00-index/`；标签 `problem` → `30-problems/`；`kind=project` 或项目页 → `20-projects/`），文件 = frontmatter（`id/title/slug/kind/project/status/revision/created/updated/tags/source: continue-learning`）+ 正文；文件名即 slug，`[[slug]]` 在 Obsidian 里可直接跳转；单页投影与知识包导出共用 `renderObsidianPage` 渲染与同一份 manifest（`.continue-learning-export.json`，记录 `files{path:{pageId,slug,kind,status,baseRevision,hash}}`）：未变化文件跳过、目标文件被手改或未登记时默认不覆盖并给出冲突提示与 `.trash-export/<时间>/` 备份（`force:true` 才覆盖）、merge 模式把已删除/改名/取消发布的旧投影移入 `.trash-export/<时间>/`（`prune:false` 保留）；工具 `cl_page_export` 不回写页面状态，写入失败只记 `W_SYNC` 警告，不阻断工具；外部手改不自动回读（state 仍是真相源）。知识库目录可整体用 Obsidian 打开（含 `00-index/10-knowledge/20-projects/30-problems/90-reviews` 分层，见 §? 知识库产物）。
 - 知识页与用户自己的知识文档是两件事：知识页在插件状态目录、由插件管理；工作区里的文档仍归用户/agent，插件不读不写。
 - 页面身份与视图：页面以 `id` 为唯一键，同 id 的草稿与已发布视为同一页的两个视图（`hasDraft`），不同 id 即使 slug 相同也不串页；`cl_page_get({id})` 草稿优先、`cl_page_get({slug})` 已发布优先；知识库列表行、待审标记、修订历史与面板导出都按 id 取页；`cl_page_export` 默认在已发布修订上导出，显式 `view: "draft"` 才导出草稿快照。
 - 笔记默认入知识库：`cl_note` 除写 `learning_notes.md` 外，默认把正文追加到当前项目的知识库页草稿《学习笔记》（稳定 id、按 `## YYYY-MM-DD HH:MM` 分段；只读拒绝；仍走 `cl_page_review` 发布）。
+
+### 12.0 知识库投影与增量导出
+
+- 渲染统一：单页同步 `syncPageFile` 与知识包导出 `exportPages` 都调用 `renderObsidianPage`（frontmatter + 正文 + `# Citations` + 本地图片复制/重写），按桶目录落盘（`00-index` / `10-knowledge` / `20-projects` / `30-problems` / `90-reviews`）。单页导出默认按 manifest 判断，手改冲突返回 `E_VALIDATE` 并提示用 `force:true` 覆盖（先备份到 `.trash-export/`）。
+- manifest 与增量：导出目录根 `.continue-learning-export.json` 记录 `schemaVersion` / `project` / `exportedAt` / `files`（每文件 `pageId`、`slug`、`kind`、`status`、`baseRevision`、`hash`）。内容哈希与 manifest 一致则跳过（`skipped`）；哈希不一致（用户手改）或未登记文件默认保留并备份为冲突（`conflicts`），`force:true` 才覆盖（`files`）；merge 模式回收已不存在于已发布集合的旧投影到 `.trash-export/<时间>/`（`removed`，`prune:false` 可保留）。
+- 根文件：`index.md` 按页面清单/哈希增量更新（不重复追加链接），`log.md` 只追加导出事件，`graph.md` 按 `by` 生成 `type: mindmap` 图谱；`cards/` 导出关联卡。显式非空 `dir` 在非 merge 模式仍抛 `E_VALIDATE`。
+- 磁盘投影健康：`pageHealth` / 面板健康页比较知识库目录与已发布页面集合及 manifest，报告 `projectionMissing`（应有文件缺失）、`projectionOutdated`（未登记或哈希不一致）、`projectionStale`（无对应页面的残留 md/旧投影）与 `projectionRootMissing`（根 `index.md`/`log.md`/`graph.md`/`cards/` 缺失）。
 
 ### 12.1 导出包与导入
 
@@ -1054,7 +1061,7 @@ M3 收敛时为"今日 + 复习 + 收尾 + 设置"四屏 + 知识页审阅最小
 | 10 | 教学法/掌握度/错题本/置信度 | 教学法是菜单（§6.7）；掌握度、错题、置信度都做派生视图，不新增表 | 范围与 P3 |
 | 11 | 学习目标与计划 | `config.goals` 只经 `cl_settings_set` 写；影响排序与今日页，不改到期口径 | M1 ✅ |
 | 12 | 统计与预测 | 只读派生，M3 UI；不做拟合预测模型 | 范围 |
-| 13 | 概念图/知识图谱 | 由页面链接与卡片归属派生，M5 只读导出 | 范围 |
+| 13 | 概念图/知识图谱 | 由页面链接与卡片归属派生，M5 只读导出；面板交互 SVG 可点击节点/双链/反链跳转，tag 分组按多标签归入各组且无空组，解析实线与未解析虚线 | 范围 |
 
 以上 1–9 为背景决议；功能边界（四键、项目上下文、改/删、跳过、模式、逾期、导出、首次使用）见 §18。
 

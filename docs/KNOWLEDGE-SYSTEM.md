@@ -41,9 +41,9 @@
 
 1. **raw**：来源原文/摘录进 `00-raw/`（`cl_reading_add` 或手动）；
 2. **compile**：agent 把 raw 编译成一页一概念的知识页（`cl_page_upsert` 起草 → 用户确认 → 发布）；学完一个模块/一轮验收并累计 ≥3 张相关卡后，agent 主动先查重再起草草稿（`cl_capture(kind=page)` / `cl_page_upsert`）并告知用户（草稿落盘后面板「知识库 → 页面」会自动刷新并默认打开最新草稿/待审草稿，直接请用户去那里查看即可，无需让用户刷新整页、来回切页签或手动切换），不等用户先提「整理」；无实质新内容、已有同主题草稿或用户说不用时不硬写，发布/合并仍须用户确认；知识页要图文并茂：至少一张自解释图示（优先手写 SVG，存到工作区如 `.continue-learning/learning/assets/<slug>-<图名>.svg`，正文相对路径引用 `![](路径.svg)`，也可 PNG；必要时可加动图 GIF，静态能讲清就不硬加，不用 mermaid）+ 每个小点尽可能配小图示与统一 Python 伪代码 + 对比表/具体例子或类比 + 记忆钩子；
-3. **index/log**：每次发布/导出自动维护 `index.md` 与 `log.md`（幂等，不重复追加）；
-4. **maintain**：`cl_page_health` 查断链/孤儿/久未更新；`cl_merge_candidates` 合并重复页；
-5. **export**：`cl_page_export`（`format:"okf"`）产出可被 Obsidian / OKF 工具直接读取的 bundle。
+3. **index/log**：每次发布/导出自动维护 `index.md` 与 `log.md`（`index.md` 按清单/哈希增量更新不重复，`log.md` 只追加）；导出同时维护 manifest（`.continue-learning-export.json`、冲突备份/`.trash-export/` 回收与 `graph.md`）；
+4. **maintain**：`cl_page_health` 查断链/孤儿/久未更新，并检查磁盘投影（缺失/过期/残留/根脚手架）；`cl_merge_candidates` 合并重复页；`cl_page_upsert` 返回质量提示（每小点图示与 Python 伪代码等轻量告警）但默认不阻断；
+5. **export**：`cl_page_export` 产出可被 Obsidian / OKF 工具直接读取的 bundle：默认 merge 增量（未变跳过、手改冲突默认不覆盖并备份、`force:true` 覆盖、`prune:false` 保留旧文件），旧投影移入 `.trash-export/`；不再有 `format` 参数。
 
 ## 4. 三处一致（UI / 目录 / Obsidian）
 
@@ -58,9 +58,17 @@
 ## 5. 导出
 
 ```bash
-cl_page_export({ dir: "<空目录>", format: "okf" })   # bundle：index.md / log.md / cards/
-cl_graph({ dir: "<目录>" })                          # OKF mindmap（graph.md）
+cl_page_export({ dir: "<空目录>" })                  # 首次全量 bundle：index.md / log.md / graph.md / cards/ + manifest
+cl_page_export({})                                   # 默认 merge 增量导出到知识库目录
+cl_page_export({ dir: "<目录>", merge: true })       # 增量合并（冲突默认不覆盖，备份到 .trash-export/）
+cl_page_export({ dir: "<目录>", merge: true, force: true, prune: true, by: "tag" })
+cl_graph({ by: "tag" })                              # page / project / tag 分组
+cl_graph({ dir: "<目录>", by: "tag" })               # OKF mindmap（graph.md）并尊重 by
 ```
+
+- 增量契约：manifest `.continue-learning-export.json` 记录每文件 `pageId/slug/kind/status/baseRevision/hash`；哈希一致跳过，手改/未登记默认保留 + 冲突提示 + 备份，`force:true` 才覆盖；删除/改名/取消发布的旧投影移入 `.trash-export/<时间>/`（`prune:false` 保留）。
+- 单页投影与导出包共用同一渲染与 manifest；面板导出默认按已发布修订，显式草稿视图才导出草稿；导出不回写页面状态。
+- 健康检查投影项：缺失（应有未写）、过期/被改（未登记或哈希不一致）、残留（无对应页面的旧 md）、根脚手架缺失（index.md/log.md/graph.md/cards/）。
 
 ## 6. 不做清单（见 `docs/FEATURES.md` 附录 K）
 
@@ -68,12 +76,12 @@ cl_graph({ dir: "<目录>" })                          # OKF mindmap（graph.md�
 
 ## 图谱粒度与面板入口
 
-- `cl_graph by=page`（默认）是页面级 `flowchart LR`；`by=project` 按项目分组、`by=tag` 按标签分组，输出 `subgraph` 分区（没打标签的归「未打标签」）。
-- 面板「知识页」→「知识图谱」卡：页数 / 链接数 / 孤页 / 未解析 + 四个按钮（页面级 / 按项目 / 按标签 / 导出 OKF）。
+- `cl_graph by=page`（默认）是页面级 `flowchart LR`；`by=project` 按项目分组、`by=tag` 按标签分组，输出 `subgraph` 分区（多标签页分别进入各标签组、不生成空组；没打标签的页面存在时才归「未打标签」）；已解析链接用实线、未解析链接用虚线；`cl_graph({dir})` 写 `graph.md` 时同样按 `by`。
+- 面板「知识页」→「图谱」页签：页数 / 链接数 / 孤页 / 未解析、被引用最多 + 可点击交互 SVG 图谱（节点点击打开页面，虚线表示未解析）与页面级 / 按项目 / 按标签指令按钮；正文 `[[slug]]` 与「被引用」反链也可点击跳转。
 - 面板「启动」→「知识库」卡：页数、链接数、孤页，一键跳「知识页」。
 - 左导航带数量徽标（该复习 = `todayPlan.due.total` / 队列 = `queue.due.total` / 知识页 = 已发布页数 / 想法 open），数字来自同一个状态接口，不额外请求。
 
 ## 笔记默认进入知识库
 
 - `cl_note` 在 `learning_notes.md` 保留原文的同时，默认把正文追加到当前项目的知识库页草稿《学习笔记》（`appendNoteToKnowledge`）：同一项目复用同一 id，按 `## YYYY-MM-DD HH:MM` 分段；只读模式拒绝，草稿需 `cl_page_review` 发布。
-- 知识库列表、健康与图谱只把已发布页计入页数/断链/孤页统计；草稿仅在列表中以「待审」显示并可点开预览。
+- 知识库列表、健康与图谱只把已发布页计入页数/断链/孤页统计；草稿仅在列表中以「待审」显示并可点开预览；健康页同时展示磁盘投影缺失/过期/残留/根脚手架指标与明细。

@@ -1,0 +1,177 @@
+// 九项修复回归：manifest 增量导出/冲突/prune、projectionHealth、pageQuality、graphMermaidBy(tag)、面板链接与目录显示。
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { tempStore } from "./helpers.mjs";
+
+const freshDir = (label) => path.join(fs.mkdtempSync(path.join(os.tmpdir(), `cl-${label}-`)), "out");
+
+test("exportPages merge：未变跳过、变更更新、log 只追加变更页、manifest 记录哈希", async () => {
+  const { store } = await tempStore();
+  const { draftPage, reviewPage, exportPages } = await import("../src/core/pages.mjs");
+  const a = draftPage(store, { slug: "page-a", title: "页 A", body: "第一版", project: "p1" });
+  reviewPage(store, { id: a.id, action: "publish", confirm: true });
+  const b = draftPage(store, { slug: "page-b", title: "页 B", body: "保持", project: "p1" });
+  reviewPage(store, { id: b.id, action: "publish", confirm: true });
+  const dir = freshDir("manifest");
+  const first = exportPages(store, { dir, project: "p1" });
+  assert.equal(first.pages, 2);
+  assert.equal(fs.existsSync(path.join(dir, ".continue-learning-export.json")), true);
+  const manifest1 = JSON.parse(fs.readFileSync(path.join(dir, ".continue-learning-export.json"), "utf8"));
+  assert.equal(Object.keys(manifest1.files).length, 2);
+  assert.ok(manifest1.files["10-knowledge/page-a.md"].hash);
+  const log1 = fs.readFileSync(path.join(dir, "log.md"), "utf8");
+
+  // 修改 A 并发布、新增 C
+  draftPage(store, { id: a.id, title: "页 A", body: "第二版内容", project: "p1" });
+  reviewPage(store, { id: a.id, action: "publish", confirm: true });
+  const c = draftPage(store, { slug: "page-c", title: "页 C", body: "新页", project: "p1" });
+  reviewPage(store, { id: c.id, action: "publish", confirm: true });
+
+  const second = exportPages(store, { dir, project: "p1", merge: true });
+  assert.deepEqual(second.files.sort(), ["page-a", "page-c"]);
+  assert.deepEqual(second.skipped, ["page-b"]);
+  assert.match(fs.readFileSync(path.join(dir, "10-knowledge", "page-a.md"), "utf8"), /第二版内容/);
+  const log2 = fs.readFileSync(path.join(dir, "log.md"), "utf8");
+  assert.ok(log2.startsWith(log1), "log.md 只追加不覆盖");
+  assert.match(log2, /export · \[\[page-a\]\]/);
+  assert.match(log2, /export · \[\[page-c\]\]/);
+  assert.equal((log2.match(/export · \[\[page-b\]\]/g) ?? []).length, 1, "跳过的页不重复写 log");
+  const index = fs.readFileSync(path.join(dir, "index.md"), "utf8");
+  assert.equal((index.match(/\[\[page-a\]\]/g) ?? []).length, 1, "index 不重复");
+
+  const third = exportPages(store, { dir, project: "p1", merge: true });
+  assert.equal(third.pages, 0, "无变化时不再写页");
+  assert.deepEqual(third.skipped.sort(), ["page-a", "page-b", "page-c"]);
+});
+
+test("exportPages 冲突保护：手改文件默认不覆盖并备份，force 才覆盖", async () => {
+  const { store } = await tempStore();
+  const { draftPage, reviewPage, exportPages } = await import("../src/core/pages.mjs");
+  const p = draftPage(store, { slug: "hand", title: "手改页", body: "原始正文", project: "p1" });
+  reviewPage(store, { id: p.id, action: "publish", confirm: true });
+  const dir = freshDir("conflict");
+  exportPages(store, { dir, project: "p1" });
+  const file = path.join(dir, "10-knowledge", "hand.md");
+  fs.writeFileSync(file, "用户手改内容\n");
+  draftPage(store, { id: p.id, title: "手改页", body: "新正文", project: "p1" });
+  reviewPage(store, { id: p.id, action: "publish", confirm: true });
+
+  const conflict = exportPages(store, { dir, project: "p1", merge: true });
+  assert.equal(conflict.conflicts.length, 1);
+  assert.equal(conflict.conflicts[0].slug, "hand");
+  assert.match(fs.readFileSync(file, "utf8"), /用户手改内容/, "冲突时保留用户手改文件");
+  const backup = path.join(dir, conflict.conflicts[0].backup);
+  assert.equal(fs.existsSync(backup), true, "手改文件备份到 .trash-export");
+
+  const forced = exportPages(store, { dir, project: "p1", merge: true, force: true });
+  assert.deepEqual(forced.files, ["hand"]);
+  assert.match(fs.readFileSync(file, "utf8"), /新正文/);
+  assert.equal(forced.conflicts.length, 0);
+});
+
+test("exportPages prune：已删除/取消发布页的旧投影移入 .trash-export", async () => {
+  const { store } = await tempStore();
+  const { draftPage, reviewPage, exportPages } = await import("../src/core/pages.mjs");
+  const keep = draftPage(store, { slug: "keep", title: "保留", body: "x", project: "p1" });
+  reviewPage(store, { id: keep.id, action: "publish", confirm: true });
+  const gone = draftPage(store, { slug: "gone", title: "删除", body: "y", project: "p1" });
+  reviewPage(store, { id: gone.id, action: "publish", confirm: true });
+  const dir = freshDir("prune");
+  exportPages(store, { dir, project: "p1" });
+  const goneFile = path.join(dir, "10-knowledge", "gone.md");
+  assert.equal(fs.existsSync(goneFile), true);
+  reviewPage(store, { id: gone.id, action: "delete", confirm: true });
+
+  const result = exportPages(store, { dir, project: "p1", merge: true });
+  assert.equal(fs.existsSync(goneFile), false, "已删除页的投影应被回收");
+  assert.equal(result.removed.some((item) => item.slug === "gone"), true);
+  const trashed = path.join(dir, result.removed[0].to);
+  assert.equal(fs.existsSync(trashed), true, "旧投影进入 .trash-export");
+  assert.equal(fs.existsSync(path.join(dir, "10-knowledge", "keep.md")), true);
+
+  const keepOld = draftPage(store, { slug: "no-prune", title: "保留旧", body: "z", project: "p1" });
+  reviewPage(store, { id: keepOld.id, action: "publish", confirm: true });
+  exportPages(store, { dir, project: "p1", merge: true });
+  reviewPage(store, { id: keepOld.id, action: "delete", confirm: true });
+  const kept = exportPages(store, { dir, project: "p1", merge: true, prune: false });
+  assert.equal(kept.removed.length, 0);
+  assert.equal(fs.existsSync(path.join(dir, "10-knowledge", "no-prune.md")), true, "prune:false 保留旧投影");
+});
+
+test("pageHealth：磁盘投影缺失/过期/残留/根脚手架检查", async () => {
+  const { store } = await tempStore();
+  const { draftPage, reviewPage, exportPages, pageHealth } = await import("../src/core/pages.mjs");
+  const a = draftPage(store, { slug: "disk-a", title: "磁盘 A", body: "正文", project: "p1" });
+  reviewPage(store, { id: a.id, action: "publish", confirm: true });
+  const b = draftPage(store, { slug: "disk-b", title: "磁盘 B", body: "正文", project: "p1" });
+  reviewPage(store, { id: b.id, action: "publish", confirm: true });
+  const dir = freshDir("projhealth");
+  exportPages(store, { dir, project: "p1" });
+  store.artifactsDir = dir;
+  let health = pageHealth(store, { project: "p1" });
+  assert.equal(health.totals.projectionMissing, 0);
+  assert.equal(health.totals.projectionOutdated, 0);
+  assert.equal(health.totals.projectionStale, 0);
+  assert.deepEqual(health.projection.rootMissing, []);
+
+  fs.unlinkSync(path.join(dir, "10-knowledge", "disk-a.md"));
+  fs.writeFileSync(path.join(dir, "10-knowledge", "disk-b.md"), "hand edit");
+  fs.writeFileSync(path.join(dir, "10-knowledge", "stray-old.md"), "---\nproject: \"p1\"\n---\nold");
+  health = pageHealth(store, { project: "p1" });
+  assert.equal(health.totals.projectionMissing, 1);
+  assert.equal(health.projection.missing[0].slug, "disk-a");
+  assert.equal(health.totals.projectionOutdated, 1);
+  assert.equal(health.projection.outdated[0].slug, "disk-b");
+  assert.equal(health.totals.projectionStale, 1);
+  assert.equal(health.projection.stale[0].path, "10-knowledge/stray-old.md");
+});
+
+test("pageQuality：缺图/缺 Python 给轻量提示，不阻断", async () => {
+  const { pageQuality } = await import("../src/core/pages.mjs");
+  const bare = pageQuality({ body: "## 小节一\n文字\n## 小节二\n文字" });
+  assert.equal(bare.images, 0);
+  assert.equal(bare.pythonBlocks, 0);
+  assert.ok(bare.warnings.some((w) => w.includes("图示")));
+  assert.ok(bare.warnings.some((w) => w.includes("Python")));
+  const rich = pageQuality({ body: "## 一\n![](a.svg)\n```python\nprint(1)\n```\n## 二\n![](b.svg)\n```python\nprint(2)\n```" });
+  assert.equal(rich.images, 2);
+  assert.equal(rich.pythonBlocks, 2);
+  assert.equal(rich.warnings.length, 0);
+});
+
+test("graphMermaidBy(tag)：多标签进各自分组、无空组、解析实线/未解析虚线；graphMindmap 透传 by", async () => {
+  const { store } = await tempStore();
+  const { draftPage, reviewPage, graphMermaidBy, graphMindmap } = await import("../src/core/pages.mjs");
+  const a = draftPage(store, { slug: "ga", title: "A", project: "p1", tags: ["x", "y"], body: "见 [[gb]] 与 [[missing]]" });
+  reviewPage(store, { id: a.id, action: "publish", confirm: true });
+  const b = draftPage(store, { slug: "gb", title: "B", project: "p1", tags: ["y"], body: "B" });
+  reviewPage(store, { id: b.id, action: "publish", confirm: true });
+  const graph = graphMermaidBy(store, { project: "p1", by: "tag" });
+  assert.match(graph.mermaid, /subgraph g_x\[/);
+  assert.match(graph.mermaid, /subgraph g_y\[/);
+  assert.equal((graph.mermaid.match(/subgraph /g) ?? []).length, 2, "不产生空标签组");
+  assert.equal((graph.mermaid.match(/n_ga\["A"\]/g) ?? []).length, 2, "多标签页进入两个标签组");
+  assert.match(graph.mermaid, /n_ga --> n_gb/, "已解析链接用实线");
+  assert.match(graph.mermaid, /n_ga -\.-> n_missing/, "未解析链接用虚线");
+  const mind = graphMindmap(store, { project: "p1", title: "标签图", by: "tag" });
+  assert.match(mind, /type: mindmap/);
+  assert.match(mind, /subgraph g_x\[/);
+});
+
+test("host/client 回归：learningDefault 用实际产物目录、导出/健康协议与面板互链交互已接入", () => {
+  const host = fs.readFileSync(path.join(process.cwd(), "src/hosts/dsh/index.mjs"), "utf8");
+  const client = fs.readFileSync(path.join(process.cwd(), "client.js"), "utf8");
+  assert.ok(host.includes("learningDefault: store.artifactsDir ?? null"), "面板显示实际知识库目录");
+  assert.ok(!host.includes("learningDefault: workspaceDir ?? workspaceDirCandidate"), "不再显示工作区占位目录");
+  assert.ok(host.includes("quality,"), "页面写入返回质量提示");
+  assert.ok(host.includes("panelHint"), "页面操作返回面板提示");
+  assert.ok(host.includes("pageGraphMindmap(store, { project: args.project, title: args.title ?? \"知识图谱\", by })"), "cl_graph(dir) 透传 by");
+  assert.ok(client.includes("linkifyWikiLinks"), "正文 wikilink 可解析");
+  assert.ok(client.includes("#cl-page-"), "wikilink 点击跳转");
+  assert.ok(client.includes("jumpPage"), "面板支持页面跳转");
+  assert.ok(client.includes("投影缺失"), "健康页展示磁盘投影");
+  assert.ok(client.includes('h("svg"'), "图谱页为交互 SVG");
+});

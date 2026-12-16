@@ -409,6 +409,19 @@ const EN = {
   "太熟了": "Second nature",
   "孤儿卡": "Cards without a page",
   "孤儿页": "Orphan pages",
+  "跑一下知识健康检查（cl_page_health），列出孤儿页、断链、久未更新页、没挂页的卡、待审草稿和磁盘投影（缺失/过期/已删残留/根脚手架），先问我整理哪一类；清理前先给我看清单和确认。": "Run the knowledge health check (cl_page_health): list orphan pages, broken links, stale pages, cards without a page, drafts and disk projections (missing/outdated/stale/root scaffolding). Ask which category to tidy first, and show me the list before cleanup.",
+  "页面「{0}」还不存在（可能未发布或未解析）。": "Page \"{0}\" does not exist yet (not published or unresolved).",
+  "还没有已发布页面，暂无图谱。": "No published pages yet; no graph to show.",
+  "知识图谱：点击节点打开页面": "Knowledge graph: click a node to open the page",
+  "被引用 {0} 次": "{0} backlinks",
+  "点击节点或正文里的 [[双链]]、下方反链可跳转；虚线是尚未创建的链接。": "Click a node, a [[wikilink]] in the body, or a backlink below to open a page; dashed edges point to pages not created yet.",
+  "投影缺失": "Missing projection",
+  "投影缺失：": "Missing projections: ",
+  "投影过期/被改：": "Outdated/hand-edited projections: ",
+  "投影残留：": "Stale projections: ",
+  "投影过期": "Outdated projection",
+  "投影残留": "Stale projection",
+  "根脚手架缺失：": "Missing root scaffolding: ",
   "孤页：": "Orphans: ",
   "学习中": "Learning",
   "学习主旨": "Learning goal",
@@ -3307,13 +3320,36 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
       };
     }
 
-    const MdBody = React.memo(function MdBody({ text, cwd, title, className, style }) {
-      const value = React.useMemo(() => stripDuplicateTitle(text, title), [text, title]);
+    function linkifyWikiLinks(markdown) {
+      const parts = String(markdown ?? "").split(/(```[\s\S]*?```|`[^`\n]*`)/g);
+      return parts.map((part, index) => {
+        if (index % 2 === 1) return part;
+        return part.replace(/\[\[([^\]|#]+)(?:#[^\]|]*)?(?:\|([^\]]+))?\]\]/g, (whole, rawSlug, label) => {
+          const slug = String(rawSlug ?? "").trim();
+          if (!slug) return whole;
+          const text = label ? String(label).trim() : slug;
+          return `[${text}](#cl-page-${encodeURIComponent(slug)})`;
+        });
+      }).join("");
+    }
+
+    const MdBody = React.memo(function MdBody({ text, cwd, title, className, style, onOpenPage }) {
+      const value = React.useMemo(() => linkifyWikiLinks(stripDuplicateTitle(text, title)), [text, title]);
       const labels = React.useMemo(mdLabels, []);
       const pathImages = React.useMemo(() => ({ resolve: (s) => assetUrl(cwd, s) }), [cwd]);
       const MarkdownText = MarkdownPrimitives && MarkdownPrimitives.MarkdownText;
+      const onClick = (event) => {
+        if (!onOpenPage) return;
+        const target = event.target;
+        const anchor = target && target.closest ? target.closest("a") : null;
+        const href = anchor ? String(anchor.getAttribute("href") ?? "") : "";
+        const matched = /^#cl-page-(.+)$/.exec(href);
+        if (!matched) return;
+        event.preventDefault();
+        onOpenPage(decodeURIComponent(matched[1]));
+      };
       if (!MarkdownText) return h("pre", { className: "cl-md", style }, value);
-      return h("div", { className: className ?? "cl-md", style },
+      return h("div", { className: className ?? "cl-md", style, onClick },
         h(MarkdownText, { text: value, labels, pathImages, variant: "body" }));
     });
 
@@ -3340,7 +3376,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
       const [detail, setDetail] = useState({});
       const [pageView, setPageView] = useState({});
       const [picked, setPicked] = useState({});
-      const healthPrompt = t("跑一下知识健康检查（cl_page_health），列出孤儿页、断链、久未更新页、没挂页的卡和待审草稿，先问我整理哪一类。");
+      const healthPrompt = t("跑一下知识健康检查（cl_page_health），列出孤儿页、断链、久未更新页、没挂页的卡、待审草稿和磁盘投影（缺失/过期/已删残留/根脚手架），先问我整理哪一类；清理前先给我看清单和确认。");
       const pageDefaultView = (page) => ((page?.draft === true || page?.hasDraft === true) ? "draft" : "published");
       const pagesSig = pages.map((page) => [
         page.slug,
@@ -3394,6 +3430,20 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
         const info = detail[slug];
         if (info && info.view === view && info.sig === pagesSigRef.current) return;
         await loadDetail(slug, view);
+      };
+      const jumpPage = async (slug, view) => {
+        const targetSlug = String(slug ?? "").trim();
+        const page = pages.find((item) => item.slug === targetSlug);
+        if (!page) {
+          if (onToast) onToast(t("页面「{0}」还不存在（可能未发布或未解析）。", [targetSlug]));
+          return;
+        }
+        setTab("pages");
+        setExpanded(targetSlug);
+        const nextView = view ?? pageView[targetSlug] ?? pageDefaultView(page);
+        const info = detail[targetSlug];
+        if (info && info.view === nextView && info.sig === pagesSigRef.current) return;
+        await loadDetail(targetSlug, nextView);
       };
       const [busy, setBusy] = useState({});
       const [note, setNote] = useState({});
@@ -3452,7 +3502,8 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
       const [tab, setTab] = useState("pages");
       const graphStats = data.graphStats ?? null;
       const healthCount = healthTotals
-        ? (healthTotals.orphanPages ?? 0) + (healthTotals.brokenLinks ?? 0) + (healthTotals.stalePages ?? 0) + (healthTotals.orphanCards ?? 0) + (healthTotals.drafts ?? 0)
+        ? (healthTotals.orphanPages ?? 0) + (healthTotals.brokenLinks ?? 0) + (healthTotals.stalePages ?? 0) + (healthTotals.orphanCards ?? 0) + (healthTotals.drafts ?? 0) +
+          (healthTotals.projectionMissing ?? 0) + (healthTotals.projectionStale ?? 0) + (healthTotals.projectionOutdated ?? 0)
         : 0;
       const tabs = [["pages", t("页面")], ["graph", t("图谱")], ["health", t("健康")]];
       return h("div", null,
@@ -3533,7 +3584,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
                                 ? h("div", { className: "cl-faint", style: { fontSize: 11.5, marginTop: 8 } },
                                     t("正文没加载出来，点「重试」再试一次。"), " ",
                                     h(Btn, { size: "sm", variant: "ghost", onClick: () => loadDetail(page.slug, info.view ?? "published") }, t("重试")))
-                                : h(MdBody, { text: bodyNow, cwd: session.cwd, title: page.title, style: { marginTop: 8 } }),
+                                : h(MdBody, { text: bodyNow, cwd: session.cwd, title: page.title, style: { marginTop: 8 }, onOpenPage: (slug) => jumpPage(slug) }),
                           (info?.page?.sources ?? []).length
                             ? h("div", { style: { marginTop: 8 } },
                                 h("div", { className: "cl-faint", style: { fontSize: 11 } }, t("来源")),
@@ -3558,7 +3609,11 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
                                 h("ul", { className: "cl-list", style: { marginTop: 4 } },
                                   (info.page.backlinks ?? []).map((item, index) =>
                                     h("li", { key: index, className: "cl-faint", style: { fontSize: 11.5 } },
-                                      `${item.title ?? item.slug}${item.slug ? ` · ${item.slug}` : ""}`))))
+                                      h("button", {
+                                        type: "button",
+                                        className: "cl-link",
+                                        onClick: () => jumpPage(item.slug),
+                                      }, `${item.title ?? item.slug}${item.slug ? ` · ${item.slug}` : ""}`)))))
                             : null,
                           h(Kicker, null, t("修订历史")),
                           rows.length === 0
@@ -3591,23 +3646,103 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
                     : null);
               }))) : null,
         tab === "graph"
-          ? (graphStats ? h(Card, null,         (data.graphStats ?? null) && h("div", null,
+          ? (graphStats ? h(Card, null,
           h(Kicker, null, t("知识图谱")),
           h("div", { className: "cl-faint", style: { fontSize: 12, marginTop: 4 } },
             t("{0} 页 · {1} 条链接 · {2} 个孤页 · {3} 条未解析", [
-              data.graphStats.pages ?? 0,
-              data.graphStats.links ?? 0,
-              data.graphStats.isolated ?? 0,
-              data.graphStats.unresolved ?? 0,
+              graphStats.pages ?? 0,
+              graphStats.links ?? 0,
+              graphStats.isolated ?? 0,
+              graphStats.unresolved ?? 0,
             ])),
-          (data.graphStats.hubs ?? []).length
+          (graphStats.hubs ?? []).length
             ? h("div", { className: "cl-faint", style: { fontSize: 11.5, marginTop: 4 } },
-                t("被引用最多：") + data.graphStats.hubs.map((hub) => `${hub.slug} × ${hub.backlinks}`).join(" · "))
+                t("被引用最多：") + graphStats.hubs.map((hub) => `${hub.slug} × ${hub.backlinks}`).join(" · "))
             : null,
+          (() => {
+            const nodes = graphStats.nodes ?? [];
+            const edges = graphStats.edges ?? [];
+            if (!nodes.length) return h("div", { className: "cl-empty" }, t("还没有已发布页面，暂无图谱。"));
+            const cols = Math.min(4, Math.max(2, Math.ceil(Math.sqrt(nodes.length))));
+            const cellW = 190;
+            const cellH = 92;
+            const nodeW = 156;
+            const nodeH = 44;
+            const width = 20 + cols * cellW;
+            const rows = Math.ceil(nodes.length / cols);
+            const height = 20 + rows * cellH;
+            const pos = new Map();
+            nodes.forEach((node, index) => {
+              const col = index % cols;
+              const row = Math.floor(index / cols);
+              pos.set(node.slug, { x: 20 + col * cellW, y: 20 + row * cellH });
+            });
+            const maxLinks = Math.max(1, ...nodes.map((node) => node.backlinks ?? 0));
+            return h("div", { style: { marginTop: 10, overflowX: "auto" } },
+              h("svg", {
+                role: "img",
+                "aria-label": t("知识图谱：点击节点打开页面"),
+                viewBox: `0 0 ${width} ${height}`,
+                style: { width: "100%", minWidth: Math.min(width, 560), height: "auto", display: "block" },
+              },
+                h("defs", null,
+                  h("marker", { id: "cl-arrow", viewBox: "0 0 10 10", refX: "8", refY: "5", markerWidth: "6", markerHeight: "6", orient: "auto-start-reverse" },
+                    h("path", { d: "M 0 0 L 10 5 L 0 10 z", fill: "var(--cl-line)" }))),
+                edges.filter((edge) => pos.has(edge.from) && pos.has(edge.to)).map((edge, index) => {
+                  const a = pos.get(edge.from);
+                  const b = pos.get(edge.to);
+                  const x1 = a.x + nodeW / 2;
+                  const y1 = a.y + nodeH / 2;
+                  const x2 = b.x + nodeW / 2;
+                  const y2 = b.y + nodeH / 2;
+                  return h("line", {
+                    key: `e-${edge.from}-${edge.to}-${index}`,
+                    x1, y1, x2, y2,
+                    stroke: edge.resolved ? "var(--cl-line)" : "var(--cl-warm)",
+                    strokeWidth: 1.2,
+                    strokeDasharray: edge.resolved ? undefined : "4 4",
+                    markerEnd: "url(#cl-arrow)",
+                  });
+                }),
+                nodes.map((node) => {
+                  const at = pos.get(node.slug);
+                  const strength = (node.backlinks ?? 0) / maxLinks;
+                  const isHub = (node.backlinks ?? 0) > 0;
+                  return h("g", {
+                    key: `n-${node.slug}`,
+                    transform: `translate(${at.x}, ${at.y})`,
+                    style: { cursor: "pointer" },
+                    onClick: () => jumpPage(node.slug),
+                  },
+                    h("title", null, `${node.title ?? node.slug} · ${node.slug}${node.backlinks ? ` · ${t("被引用 {0} 次", [node.backlinks])}` : ""}`),
+                    h("rect", {
+                      width: nodeW, height: nodeH, rx: 10, ry: 10,
+                      fill: isHub ? "color-mix(in srgb, var(--cl-accent) " + Math.round(18 + strength * 30) + "%, transparent)" : "var(--cl-inset, rgba(127,127,127,0.12))",
+                      stroke: isHub ? "var(--cl-accent)" : "var(--cl-line)",
+                      strokeWidth: 1.2,
+                    }),
+                    h("text", {
+                      x: 10, y: 19,
+                      fill: "var(--cl-fg)",
+                      fontSize: 11,
+                      fontWeight: 600,
+                      style: { pointerEvents: "none" },
+                    }, String(node.title ?? node.slug).slice(0, 14)),
+                    h("text", {
+                      x: 10, y: 34,
+                      fill: "var(--cl-muted, var(--cl-fg))",
+                      fontSize: 9.5,
+                      style: { pointerEvents: "none", opacity: 0.78 },
+                    }, String(node.slug).slice(0, 20)),
+                  );
+                })),
+              h("div", { className: "cl-faint", style: { fontSize: 11, marginTop: 6 } },
+                t("点击节点或正文里的 [[双链]]、下方反链可跳转；虚线是尚未创建的链接。")));
+          })(),
           h("div", { className: "cl-row", style: { marginTop: 8, gap: 6, flexWrap: "wrap" } },
             h("button", { className: "cl-btn ghost", onClick: () => fillComposerPrompt(t("出一张知识图谱（cl_graph by=page）并说明有哪些孤页和未解析链接。"), onToast) }, t("页面级")),
             h("button", { className: "cl-btn ghost", onClick: () => fillComposerPrompt(t("出一张按项目分组的知识图谱（cl_graph by=project）。"), onToast) }, t("按项目")),
-            h("button", { className: "cl-btn ghost", onClick: () => fillComposerPrompt(t("出一张按标签分组的知识图谱（cl_graph by=tag）。"), onToast) }, t("按标签"))))) : h(Card, { quiet: true }, h("div", { className: "cl-empty" }, t("还没有知识图谱数据。"))))
+            h("button", { className: "cl-btn ghost", onClick: () => fillComposerPrompt(t("出一张按标签分组的知识图谱（cl_graph by=tag）。"), onToast) }, t("按标签")))) : h(Card, { quiet: true }, h("div", { className: "cl-empty" }, t("还没有知识图谱数据。"))))
           : null,
         tab === "health"
           ? h("div", null,
@@ -3620,7 +3755,26 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
                 [t("久未更新"), healthTotals.stalePages ?? 0],
                 [t("孤儿卡"), healthTotals.orphanCards ?? 0],
                 [t("草稿"), healthTotals.drafts ?? 0],
+                [t("投影缺失"), healthTotals.projectionMissing ?? 0],
+                [t("投影过期"), healthTotals.projectionOutdated ?? 0],
+                [t("投影残留"), healthTotals.projectionStale ?? 0],
               ] }),
+              (data.health?.projection?.rootMissing ?? []).length
+                ? h("div", { className: "cl-faint", style: { fontSize: 11.5, marginTop: 4 } },
+                    t("根脚手架缺失：") + data.health.projection.rootMissing.join(" · "))
+                : null,
+              (data.health?.projection?.missing ?? []).length
+                ? h("div", { className: "cl-faint", style: { fontSize: 11.5, marginTop: 4 } },
+                    t("投影缺失：") + data.health.projection.missing.map((row) => row.path ?? row.slug).join(" · "))
+                : null,
+              (data.health?.projection?.outdated ?? []).length
+                ? h("div", { className: "cl-faint", style: { fontSize: 11.5, marginTop: 4 } },
+                    t("投影过期/被改：") + data.health.projection.outdated.map((row) => row.path ?? row.slug).join(" · "))
+                : null,
+              (data.health?.projection?.stale ?? []).length
+                ? h("div", { className: "cl-faint", style: { fontSize: 11.5, marginTop: 4 } },
+                    t("投影残留：") + data.health.projection.stale.map((row) => row.path ?? row.slug).join(" · "))
+                : null,
               (healthTotals.orphanPages ?? 0) > 0 && (data.health?.orphanPages ?? []).length
                 ? h("div", { className: "cl-faint", style: { fontSize: 11.5, marginTop: 4 } },
                     t("孤页：") + data.health.orphanPages.map((row) => row.title ?? row.slug).join(" · "))

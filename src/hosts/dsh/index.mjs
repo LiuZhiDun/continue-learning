@@ -28,7 +28,7 @@ import { Sessions } from "../../core/sessions.mjs";
 import { coachStatus, errorView, goalStatus, reminderCheck } from "../../core/status.mjs";
 import { scaffoldLearningDir } from "../../core/knowledge-layout.mjs";
 import { graphMindmap as pageGraphMindmap, graphMermaidBy, TEMPLATES as pageTemplates } from "../../core/pages.mjs";
-import { addReading, appendNoteToKnowledge, backlinks as pageBacklinks, cardsChangedSince, draftPage, exportPages, findPageByContent, getPage, listPages, mergeCandidates, mergePages, pageExportPath, pageHealth, pageLinkIndex, pageRevisions, pageRevisionsMap, resolveLinks, reviewPage, slugify, syncPageFile } from "../../core/pages.mjs";
+import { addReading, appendNoteToKnowledge, backlinks as pageBacklinks, cardsChangedSince, draftPage, exportPages, findPageByContent, getPage, listPages, mergeCandidates, mergePages, pageExportPath, pageHealth, pageLinkIndex, pageQuality, pageRevisions, pageRevisionsMap, resolveLinks, reviewPage, slugify, syncPageFile } from "../../core/pages.mjs";
 import { parseObsidianFlashcards } from "../../core/obsidian.mjs";
 import { buildContextBrief } from "../../core/context-brief.mjs";
 import { searchDocs, collectDocuments } from "../../core/retrieval.mjs";
@@ -74,7 +74,7 @@ const PROMPT_TEXT = `学习协议（continue-learning）：
 - 知识库目录：工作区有 <工作区>/.continue-learning/ 时用工作区（产物在其 learning/ 子目录）；工作区没有时用全局 ~/.continue-learning/（首次真正用时自动创建），此时项目固定为「未配置项目」（default），不按目录名派生，保证工作区之间隔离。产物位置由 config.project.artifacts 决定：state（默认，状态目录下的 learning/）、workspace（<工作区>/learning/）、root（<工作区>/ 本身）；也可用 project.artifactsDir 指定绝对路径，或用 cl_learning_home 绑定独立目录。cl_learning_home 可把项目绑定到独立知识库目录（可同时指定 source 源码仓）；产物按 00-index / 10-knowledge / 20-projects / 30-problems / 90-reviews 分层，插件只建缺失文件、不覆盖。
 - 代码仓学习意图：用户表达"想学/理解/梳理某个代码仓"时，产物直接落 <工作区>/.continue-learning/learning/（随工作区隔离）；除非用户明确要独立知识库目录，才用 cl_learning_home 绑定，不要自行另建目录或假设用户已选。
 - 代码地图：项目理解先用 cl_code_map（只读：目录树/语言/入口/顶层符号），再 cl_page_upsert 起草 overview 页；path 省略时用绑定的 source。
-- 导出：cl_page_export 省略 dir 时导出到知识库目录并按桶分文件（已存在的文件跳过）。
+- 导出：cl_page_export 省略 dir 时增量导出到知识库目录并按桶分文件；manifest（.continue-learning-export.json）记录哈希，未变化的文件跳过，用户手改的文件默认不覆盖并给出冲突提示与备份（用户确认后才传 force:true），已删除/改名的旧投影在 merge 模式下移入 .trash-export/；显式 dir 仅在 merge:true 时允许非空目录。
 - 检索与快照：开场可用 cl_context_brief 拿 ≤300 字今日快照（该复习 / 目标 / 上次 / 常卡），不必反复读状态；用户问「之前学的 / 哪张卡的原话 / 找一下旧知识」用 cl_recall（本地 BM25 + 向量混合检索，返回卡片 id 与页面 slug，不联网），拿到候选后按覆盖度挑 3–5 条。
 - 学完一节 / 口头验收后立刻沉淀：先做示范与 1–2 个理解确认问题（或让用户复述），听懂后再出题；判分结束就主动给出「收成 N 张卡」的题面 + 判据（来源标好）并问一句要不要建；不要等用户问「最近有哪些卡」才补。口头出的题只要没走 cl_next_card，就还不算进卡库；每过完一条或一轮，立刻把这轮新题收成卡（用户确认后 cl_add_cards），并确认 cl_today 的今日进展里能看到新学卡数；不能只聊天不建卡，也不能用 cl_note 代替建卡。学完一个模块或一轮验收、累计 3 张以上相关卡后，按「页面与主动沉淀」一条主动查重并起草系统性知识页草稿。
 - 列卡前先回看刚验收的要点：用户问「看看有哪些卡 / 今天学什么」前，若对话里刚口头过完但未入库，先提示「刚聊的 X 条还没进卡库，要不要先收进去」，再列现有卡。
@@ -84,17 +84,17 @@ const PROMPT_TEXT = `学习协议（continue-learning）：
 - 目标：config.goals 存在时队列会返回 goal 进度；可展示倒计时，但目标不改变该复习的口径。
 - 模式：light 只出该复习的卡（≤3）；standard 该复习的卡 + 新卡（≤8）；deep 1 张、不混新卡、可展开讲解；new 只出新卡（state=new，受每日新卡额度限制），用于「先学新内容 / 再来一张新的」。
 - 串讲：用户说「过一遍」时，先取 3–5 张关联卡串成一条线讲清关系，再让用户复述并逐张判分；串讲不算额外卡次。
-- 页面（M3 起）与主动沉淀：学完一个模块或一轮验收、累计 3 张以上相关卡后，在收卡之后主动判断是否适合沉淀成系统性知识页，不等用户先提「整理」；固定流程：先查重（cl_page_list / cl_recall），已有相关页则修订或补 [[链接]]，没有则用 cl_capture({kind:"page"}) 或 cl_page_upsert 起草草稿（要点 + 来源 + [[链接]] + 关联卡 + 按「页面图文并茂」配图）并告知用户「已整理成草稿《…》」，草稿自动落盘；面板「知识库 → 页面」会自动刷新并按最新草稿/待审状态默认打开草稿，直接请用户去那里看即可，不要教用户刷新整页、来回切页签或手动切到「草稿（新）」；发布/合并仍必须经用户确认（cl_page_review / cl_page_merge），草稿先给用户看。一页一个概念/主题；无实质新内容、已有同主题草稿或用户说不用时不硬写，不批量重写旧页。
+- 页面（M3 起）与主动沉淀：学完一个模块或一轮验收、累计 3 张以上相关卡后，在收卡之后主动判断是否适合沉淀成系统性知识页，不等用户先提「整理」；固定流程：先查重（cl_page_list / cl_recall），已有相关页则修订或补 [[链接]]，没有则用 cl_capture({kind:"page"}) 或 cl_page_upsert 起草草稿（要点 + 来源 + [[链接]] + 关联卡 + 按「页面图文并茂」配图）并告知用户「已整理成草稿《…》」，草稿自动落盘；面板「知识库 → 页面」会自动刷新并按最新草稿/待审状态默认打开草稿，直接请用户去那里看即可，不要教用户刷新整页、来回切页签或手动切到「草稿（新）」；发布/合并仍必须经用户确认（cl_page_review / cl_page_merge），草稿先给用户看。一页一个概念/主题；无实质新内容、已有同主题草稿或用户说不用时不硬写，不批量重写旧页。页面之间用自然 [[slug]] 链接互相引用形成图谱，不要新建「概念图/MOC」式独立文章；图谱在面板「知识库 → 图谱」可点击节点与边跳转。
 - 发布/合并前摘要：调 cl_page_review 发布或 cl_page_merge 合并前，先给用户一段变更摘要（改了哪些要点、涉及的链接/卡片/来源、影响页面），用户确认后再执行；草稿/对比视图仍要先给用户看。
 - 页面图示：图示用工作区里的 SVG/PNG 图片表达（正文写 ![](相对路径.svg)，面板直接显示原图）；不要用 mermaid 代码块，面板不渲染 Mermaid。
 - 页面图文并茂（沉淀硬要求）：知识页要形象生动、有助于理解和记忆，拒绝纯文字堆砌——① 每页至少一张自解释图示（优先手写 SVG，存到工作区如 .continue-learning/learning/assets/<slug>-<图名>.svg，正文用相对工作区路径 ![](路径.svg) 引用；也可用 PNG；必要时可加动图（如 GIF，用于流程/状态变化/前后对比，静态图讲得清就不硬加，注意控制体积））；图内直接用中文标注关键结构/流程/对比，线条简洁、留白清楚、亮暗主题都能看清、不依赖外链；② 每个小点尽可能配一张小图示（局部流程/结构/对比简图即可，优先 SVG）和一小段伪代码（**统一用 Python 代码块**写清输入、步骤与判定，不混用其他语言；纯定义/清单类小点可用表格或分步示意替代）；③ 再配一个整体对比表或分步示意，讲清「是什么 / 为什么 / 怎么用」；④ 用一个具体例子或生活化类比落地，再补「常见误区」和「记忆钩子」（一句口诀 / 锚点 / 画面）；⑤ 图为理解服务，宁可一张清晰的图也不要堆装饰；实在画不出图时用表格 + 例子替代；⑥ 写入正文前确认图片文件真实存在，不留失效图片或空占位，不用 mermaid 代码块。
 - 设置：面板「工作区设置」可直接改（数字/开关/提示模式），也可用 cl_settings_set；两边同一份 config.json；readOnly=true 需用户确认。
 - 周报/趋势：用户问「这周怎么样」用 cl_weekly；口径与 cl_coach_status 一致，不展示分数。
-- 每周维护：周报出现「待整理」时先跑 cl_page_health 列清单（孤儿页/断链/久未更新/孤儿卡），问用户整理哪一类，不擅自批量改页；整理稿先给用户看。
+- 每周维护：周报出现「待整理」时先跑 cl_page_health 列清单（孤儿页/断链/久未更新/孤儿卡/磁盘投影缺失·过期·残留），问用户整理哪一类，不擅自批量改页；整理稿先给用户看。面板/工具返回页面质量提示（缺图示、缺 Python 等）时如实转述，不阻断写入。
 - 增量阅读：用户边读边说「记一段 / 摘录一下 / 加进笔记」时，用 cl_reading_add 追加到草稿并带来源；发布前先给用户看。
 - 错题视图：用户问「总在哪些地方卡住」用 cl_errors；按错因/标签说，不展示分数。返回 suggestions（同一张卡反复卡住）时，先向用户说明卡在哪几层、提议拆小问题 / 补判据 / 换问法，用户确认后才用 cl_add_cards 改卡，不要自动改。结论先看 byTypeShare / byTagShare 占比与 trend（近 7 天 vs 前 7 天），再按 nextStep 给下一步；按「两段式」回答：先说观察（占比/趋势/反复卡点），再给一句可执行建议。
-- 合并与导出：相似页先用 cl_merge_candidates 给候选，cl_page_merge 必须用户确认；cl_page_export 统一导出 OKF 知识包到设置里的知识库目录（省略 dir 时合并、已存在的跳过），不回写。
-- 图谱与导入：cl_graph 只读派生 Mermaid；cl_import_obsidian 只产候选，确认后用 cl_add_cards 写入。
+- 合并与导出：相似页先用 cl_merge_candidates 给候选，cl_page_merge 必须用户确认；cl_page_export 增量导出 OKF 知识包到设置里的知识库目录（默认 merge：变更页更新、冲突页不覆盖并提示、旧投影移入 .trash-export/、根 index/log/graph 增量维护；force:true 才覆盖手改文件；prune:false 保留旧文件），不回写状态。
+- 图谱与导入：cl_graph 只读派生 Mermaid（by 支持 page/project/tag；dir 写 graph.md 时也按 by）；cl_import_obsidian 只产候选，确认后用 cl_add_cards 写入。
 - 提醒：会话开始用户没提学习时，可调一次 cl_reminder；每天至多一条，命中（有该复习的卡或新卡）才说，不重复、不施压。
 - 来源：source.kind=skill/preset（或页面）时，用「引用→批判→应用」三步提问，不背原文；判据来自那段来源，不是插件。
 - 联网补充：从网上查到的内容写进卡片或页面时，source.kind 用 web，ref 填链接、title 填页面标题，正文里也要标出出处；插件自身不联网，检索是你在会话里做的，来源不能写成 self。
@@ -372,6 +372,14 @@ function toolError(error) {
     return new Error(hint && !error.message.includes("怎么办") ? `${error.message}（${hint}）` : error.message);
   }
   return error;
+}
+
+function formatExportHint(result) {
+  const parts = [`写出 ${result.pages} 页`];
+  if (result.skipped?.length) parts.push(`跳过 ${result.skipped.length} 页`);
+  if (result.conflicts?.length) parts.push(`冲突 ${result.conflicts.length} 处（已备份，未覆盖）`);
+  if (result.removed?.length) parts.push(`回收旧投影 ${result.removed.length} 个`);
+  return `导出完成：${parts.join("，")}；面板「知识库 → 页面/健康」会自动刷新。`;
 }
 
 /** @param {object|undefined} config */
@@ -1614,7 +1622,16 @@ function registerTools(sctx, service) {
             cardIds: args.cardIds,
             sources: args.sources,
           });
-          return { id: page.id, slug: page.slug, status: "draft", revision: page.revision, title: page.title };
+          const quality = pageQuality(page);
+          return {
+            id: page.id,
+            slug: page.slug,
+            status: "draft",
+            revision: page.revision,
+            title: page.title,
+            quality,
+            panelHint: quality.warnings.length ? `页面草稿已保存；质量提示：${quality.warnings.join("；")}。面板「知识库 → 页面」会自动刷新并默认打开最新草稿。` : "页面草稿已保存；面板「知识库 → 页面」会自动刷新并默认打开最新草稿。",
+          };
         } catch (error) {
           throw toolError(error);
         }
@@ -1688,7 +1705,8 @@ function registerTools(sctx, service) {
       async execute(args, exec) {
         try {
           const { store } = await service.ready(exec);
-          return reviewPage(store, { id: args.id, action: args.action, confirm: args.confirm === true });
+          const result = reviewPage(store, { id: args.id, action: args.action, confirm: args.confirm === true });
+          return { ...result, panelHint: "页面状态已更新；面板「知识库 → 页面」会自动刷新。" };
         } catch (error) {
           throw toolError(error);
         }
@@ -1708,7 +1726,8 @@ function registerTools(sctx, service) {
       async execute(args, exec) {
         try {
           const { store } = await service.ready(exec);
-          return mergePages(store, { fromId: args.fromId, intoId: args.intoId, confirm: args.confirm === true });
+          const result = mergePages(store, { fromId: args.fromId, intoId: args.intoId, confirm: args.confirm === true });
+          return { ...result, panelHint: "页面已合并并发布；面板「知识库 → 页面」会自动刷新。" };
         } catch (error) {
           throw toolError(error);
         }
@@ -1775,7 +1794,7 @@ function registerTools(sctx, service) {
 
     register({
       name: "cl_page_health",
-      description: "知识健康检查（M5，只读）：孤儿页、断链、久未更新的页、没挂页的卡、待审草稿；用于整理知识库。",
+      description: "知识健康检查（M5，只读）：孤儿页、断链、久未更新的页、没挂页的卡、待审草稿；并检查磁盘投影（缺失/过期 manifest/已删残留/根脚手架缺失，见 projection 字段）；用于整理知识库。",
       parameters: {
         project: { type: "string", description: "项目名；空字符串=通用区；省略=全部" },
         staleDays: { type: "number", description: "多少天未更新算久未更新，默认 30" },
@@ -1831,10 +1850,14 @@ function registerTools(sctx, service) {
 
     register({
       name: "cl_page_export",
-      description: "页面导出（M4）：把已发布页面导出为 OKF v0.3 知识包（按桶分文件 + 根 index.md/log.md + cards/），只读快照、不回写。省略 dir 时写入设置里的知识库目录。",
+      description: "页面增量导出（M4）：把页面导出为 OKF 知识包（按桶分文件 + 根 index.md/log.md/graph.md + cards/ + manifest）。省略 dir 时增量合并到知识库目录（未变跳过、手改冲突默认不覆盖并备份到 .trash-export/、已删/改名旧投影回收）；force 覆盖手改文件，prune:false 保留旧投影。显式 dir 默认要求空目录，merge:true 才增量合并。不回写页面状态。",
       parameters: {
         dir: { type: "string", description: "目标目录（空或不存在；省略=设置里的知识库目录）" },
         project: { type: "string", description: "项目名；省略=全部" },
+        merge: { type: "boolean", description: "允许导出到非空目录并增量合并（省略 dir 时默认 true）" },
+        force: { type: "boolean", description: "覆盖与 manifest 不一致/手改的文件（默认 false，先备份并报冲突）" },
+        prune: { type: "boolean", description: "merge 模式回收已删/取消发布的旧投影（默认 true，移入 .trash-export/）" },
+        by: { type: "string", enum: ["page", "project", "tag"], description: "graph.md 分组粒度（默认 page）" },
       },
       output: { schema: { type: "object", additionalProperties: true }, render: renderJson },
       async execute(args, exec) {
@@ -1842,14 +1865,24 @@ function registerTools(sctx, service) {
           const { store } = await service.ready(exec);
           assertHostPathArg("dir", args.dir);
           const explicitDir = typeof args.dir === "string" && args.dir.trim() !== "" ? args.dir : null;
-          if (explicitDir) return exportPages(store, { dir: explicitDir, project: args.project });
+          if (explicitDir) {
+            const result = exportPages(store, {
+              dir: explicitDir,
+              project: args.project,
+              merge: args.merge === true,
+              force: args.force === true,
+              prune: args.prune !== false,
+              by: args.by ?? "page",
+            });
+            return { ...result, panelHint: formatExportHint(result) };
+          }
           const project = resolveProjectFor(store, exec, args.project);
           const entry = project ? store.workspaceEntry(project) : null;
           // 设置里显式指定的知识库目录优先（project.artifactsDir）；没有才退回工作区目录。
           const dir = store.artifactsDir ?? entry?.dir ?? defaultArtifactsDir(store.dir, store.config);
           if (dir) {
-            const result = exportPages(store, { dir, project, merge: true });
-            return { ...result, learningDir: dir, source: entry?.source ?? null };
+            const result = exportPages(store, { dir, project, merge: true, force: args.force === true, prune: args.prune !== false, by: args.by ?? "page" });
+            return { ...result, learningDir: dir, source: entry?.source ?? null, panelHint: formatExportHint(result) };
           }
           throw new ClError("E_VALIDATE", "还没有知识库目录：先用 cl_learning_home 绑定，或显式传 dir");
         } catch (error) {
@@ -1882,7 +1915,7 @@ function registerTools(sctx, service) {
           fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
           const created = args.scaffold === false ? [] : scaffoldLearningDir(dir);
           store.bindWorkspace({ project, dir, source });
-          return { project, dir, source, created };
+          return { project, dir, source, created, panelHint: "知识库目录已绑定；面板设置里的知识库目录会显示实际路径。" };
         } catch (error) {
           throw toolError(error);
         }
@@ -1931,13 +1964,14 @@ function registerTools(sctx, service) {
       async execute(args, exec) {
         try {
           const { store } = await service.ready(exec);
-          const graph = graphMermaidBy(store, { project: args.project, by: args.by ?? "page" });
+          const by = args.by ?? "page";
+          const graph = graphMermaidBy(store, { project: args.project, by });
           if (args.dir) {
             assertHostPathArg("dir", args.dir);
             const dir = String(args.dir);
             fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
             const file = path.join(dir, "graph.md");
-            fs.writeFileSync(file, pageGraphMindmap(store, { project: args.project, title: args.title ?? "知识图谱" }), { mode: 0o600 });
+            fs.writeFileSync(file, pageGraphMindmap(store, { project: args.project, title: args.title ?? "知识图谱", by }), { mode: 0o600 });
             return { ...graph, file };
           }
           return graph;
@@ -2341,7 +2375,6 @@ function registerUiRoute(sctx, service) {
       let store;
       let sessions;
       let workspaceView = null;
-      let workspaceDir = null;
       let workspaceDirCandidate = null;
       try {
         // 面板刚打开时可能既没有 cwd 也没有 sessionId：用刚活跃的已启用工作区兜底。
@@ -2352,7 +2385,6 @@ function registerUiRoute(sctx, service) {
           appendRuntimeLog({ ts: new Date().toISOString(), level: "info", scope: "route", event: "state-pending", detail: JSON.stringify({ sessionId: body?.sessionId ?? null, pending: pending ?? null }) });
           return json({ ok: true, value: { ...uninitializedView(pending === true, cwdHint), pendingToggle: pending ?? null } });
         }
-        workspaceDir = context.dir;
         if (typeof body?.sessionId === "string") {
           const pending = getSessionToggle(body.sessionId);
           if (typeof pending === "boolean") {
@@ -2637,6 +2669,7 @@ function registerUiRoute(sctx, service) {
             orphanPages: health.orphanPages.slice(0, 3),
             brokenLinks: health.brokenLinks.slice(0, 3),
             stalePages: (health.stalePages ?? []).slice(0, 3),
+            projection: health.projection ?? null,
           },
           graphStats: (() => {
             const scoped = [...store.publishedPages.values()].filter(
@@ -2647,20 +2680,33 @@ function registerUiRoute(sctx, service) {
             let links = 0;
             const backlinks = new Map(scoped.map((page) => [page.slug, 0]));
             let unresolved = 0;
+            const edges = [];
             for (const page of scoped) {
               for (const link of resolveLinks(store, page, linkIndex)) {
                 if (link.slug === page.slug) continue;
                 if (link.pageId || slugs.has(link.slug)) {
                   links += 1;
                   backlinks.set(link.slug, (backlinks.get(link.slug) ?? 0) + 1);
-                } else unresolved += 1;
+                  edges.push({ from: page.slug, to: link.slug, resolved: true });
+                } else {
+                  unresolved += 1;
+                  edges.push({ from: page.slug, to: link.slug, resolved: false });
+                }
               }
             }
             // BUG-101：孤页与 pageHealth 的「孤儿页」同口径（无反向链接且未挂卡），避免同屏两个数打架。
             const isolated = scoped.filter((page) => (backlinks.get(page.slug) ?? 0) === 0 && !(page.cardIds ?? []).length).length;
             const hubs = [...backlinks.entries()].filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]).slice(0, 3)
               .map(([slug, n]) => ({ slug, backlinks: n }));
-            return { pages: scoped.length, links, isolated, unresolved, hubs };
+            const nodes = scoped.map((page) => ({
+              slug: page.slug,
+              title: page.title ?? page.slug,
+              project: page.project ?? null,
+              kind: page.kind ?? "concept",
+              tags: (page.tags ?? []).slice(0, 4),
+              backlinks: backlinks.get(page.slug) ?? 0,
+            }));
+            return { pages: scoped.length, links, isolated, unresolved, hubs, nodes, edges };
           })(),
           errors,
           toolTrace: summarizeToolTrace(readToolTrace(store.dir)),
@@ -2695,7 +2741,7 @@ function registerUiRoute(sctx, service) {
             pages: { syncFiles: store.config.pages?.syncFiles !== false },
             projectDefault: store.config.project?.default ?? null,
             artifactsDir: store.config.project?.artifactsDir ?? null,
-            learningDefault: workspaceDir ?? workspaceDirCandidate ?? cwdHint ?? store.artifactsDir ?? null,
+            learningDefault: store.artifactsDir ?? null,
           },
       };
       rememberState(cacheKey, stateSignature, value);
@@ -2880,8 +2926,11 @@ function registerUiRoute(sctx, service) {
       // 面板导出按当前视图落文件：默认已发布；view=draft 且确有草稿时导出草稿投影（仅草稿页始终导出草稿）。
       const page = body?.view === "draft" && draftView ? draftView : (publishedView ?? found);
       // 面板导出与全文导出统一：都写设置里的知识库目录，按桶落文件（OKF 结构），不再另开 pages/ 目录。
-      const file = syncPageFile(entry.store, page, { force: true });
+      const file = syncPageFile(entry.store, page, { force: body?.force === true });
       if (!file) {
+        if (entry.store.artifactsDir) {
+          throw new ClError(ERROR_CODES.VALIDATE, "页面投影未写入：目标文件与 manifest 不一致（疑似被手动修改）。请检查导出目录，或确认后用 force:true 覆盖（会先备份到 .trash-export/）");
+        }
         throw new ClError(ERROR_CODES.VALIDATE, "还没有知识库目录：先用 cl_learning_home 绑定，或检查只读模式");
       }
       const filename = path.basename(file);

@@ -4,7 +4,7 @@
 
 import crypto from "node:crypto";
 import fs from "node:fs";
-import { appendIndexEntry, appendLogEntry, bucketForPage, TEMPLATES } from "./knowledge-layout.mjs";
+import { appendIndexEntry, appendLogEntry, bucketForPage, BUCKETS, TEMPLATES } from "./knowledge-layout.mjs";
 import path from "node:path";
 import { ERROR_CODES, ClError, fail, isClError } from "../contracts.mjs";
 import { localIso } from "./time.mjs";
@@ -12,6 +12,8 @@ import { localIso } from "./time.mjs";
 export const PAGE_KINDS = Object.freeze(["concept", "moc", "index"]);
 export const PAGE_STATUSES = Object.freeze(["draft", "published", "rejected", "deleted"]);
 export const MAX_BODY = 20000;
+export const EXPORT_MANIFEST = ".continue-learning-export.json";
+const EXPORT_TRASH = ".trash-export";
 
 const WIKILINK = /\[\[([^\]|#]{1,80})\]\]/g;
 
@@ -409,6 +411,111 @@ export function localizePageImages(markdown, { root, targetDir } = {}) {
   });
 }
 
+const fileHash = (text) => crypto.createHash("sha256").update(text).digest("hex");
+
+/** 页面投影/知识包导出共用的 manifest 路径（与知识库根同目录）。 */
+export function manifestPath(dir) {
+  return path.join(dir, EXPORT_MANIFEST);
+}
+
+/** 读取增量导出 manifest；损坏或缺失时按空 manifest 处理（不覆盖外部文件）。 */
+export function readExportManifest(dir) {
+  try {
+    const parsed = JSON.parse(fs.readFileSync(manifestPath(dir), "utf8"));
+    if (parsed && parsed.schemaVersion === 1 && parsed.files && typeof parsed.files === "object") {
+      return {
+        schemaVersion: 1,
+        files: parsed.files,
+        indexSig: typeof parsed.indexSig === "string" ? parsed.indexSig : null,
+      };
+    }
+  } catch {
+    // 缺失或损坏：返回空 manifest。
+  }
+  return { schemaVersion: 1, files: {}, indexSig: null };
+}
+
+function atomicWrite(file, content) {
+  fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
+  const tmp = `${file}.${process.pid}.${Date.now()}.tmp`;
+  fs.writeFileSync(tmp, content, { mode: 0o600 });
+  fs.renameSync(tmp, file);
+}
+
+function saveExportManifest(dir, manifest, at = new Date().toISOString()) {
+  const data = {
+    schemaVersion: 1,
+    updatedAt: at,
+    ...(manifest.indexSig ? { indexSig: manifest.indexSig } : {}),
+    files: manifest.files,
+  };
+  atomicWrite(manifestPath(dir), `${JSON.stringify(data, null, 2)}\n`);
+}
+
+function manifestEntry(page, hash) {
+  return {
+    pageId: page.id,
+    slug: page.slug,
+    title: page.title ?? "",
+    kind: page.kind ?? "concept",
+    status: page.status ?? "draft",
+    project: page.project ?? null,
+    baseRevision: Number(page.revision ?? 0),
+    hash,
+  };
+}
+
+/** 统一页面渲染：投影、单页导出与知识包导出共用（frontmatter + 正文 + 关联卡 + 本地图落地）。 */
+export function renderObsidianPage(store, page, { targetDir = null } = {}) {
+  const related = (page.cardIds ?? [])
+    .map((id) => store.getCard(id))
+    .filter(Boolean)
+    .map((card) => `- ${card.front}`);
+  const raw = `${obsidianMarkdown(page)}${related.length ? `\n## 关联卡\n\n${related.join("\n")}\n` : ""}`;
+  return targetDir ? localizePageImages(raw, { root: pageRoot(store, page), targetDir }) : raw;
+}
+
+function backupToTrash(target, rel, stamp, file) {
+  if (!fs.existsSync(file)) return null;
+  const dest = path.join(target, EXPORT_TRASH, stamp, ...rel.split("/"));
+  fs.mkdirSync(path.dirname(dest), { recursive: true, mode: 0o700 });
+  fs.copyFileSync(file, dest);
+  return dest;
+}
+
+/**
+ * 写入单个受管页面文件：与 manifest 对比哈希。
+ * 磁盘哈希与 manifest 一致 → 可覆盖；不一致（用户手改）或无 manifest 的既有文件 → 默认保留原文件并备份，force 才覆盖。
+ */
+function writeManagedPage({ target, rel, content, page, manifest, force = false, stamp }) {
+  const file = path.join(target, ...rel.split("/"));
+  const newHash = fileHash(content);
+  if (fs.existsSync(file)) {
+    const diskHash = fileHash(fs.readFileSync(file, "utf8"));
+    if (diskHash === newHash) {
+      manifest.files[rel] = manifestEntry(page, newHash);
+      return { status: "skipped", reason: "unchanged", file, hash: newHash };
+    }
+    const prev = manifest.files[rel] ?? null;
+    const known = prev && prev.hash === diskHash && prev.pageId === page.id;
+    if (!known) {
+      if (!force) {
+        const backup = backupToTrash(target, rel, stamp, file);
+        return {
+          status: "conflict",
+          reason: prev ? "external-modified" : "unmanaged-existing",
+          file,
+          backup,
+        };
+      }
+      backupToTrash(target, rel, stamp, file);
+    }
+  }
+  atomicWrite(file, content);
+  manifest.files[rel] = manifestEntry(page, newHash);
+  return { status: "written", file, hash: newHash };
+}
+
 /**
  * 把页面写成知识库目录里的 Obsidian 兼容 md（DESIGN §12「页面投影」）。
  * 只写不回读：pages.jsonl 仍是真相源；外部编辑不会回流。
@@ -429,15 +536,28 @@ export function syncPageFile(store, page, { force = false } = {}) {
   const base = store.artifactsDir || null;
   if (!base) return null;
   try {
-    const dir = path.join(base, syncBucket(page));
+    const bucket = syncBucket(page);
+    const dir = path.join(base, bucket);
     fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
-    const file = path.join(dir, `${page.slug}.md`);
-    const tmp = `${file}.tmp`;
-    fs.writeFileSync(tmp, localizePageImages(obsidianMarkdown(page), { root: pageRoot(store, page), targetDir: dir }), { mode: 0o600 });
-    fs.renameSync(tmp, file);
-    appendIndexEntry(base, syncBucket(page), page);
-    appendLogEntry(base, { action: "page", slug: page.slug, revision: page.revision ?? 0, at: page.updatedAt ?? new Date().toISOString() });
-    return file;
+    const rel = `${bucket}/${page.slug}.md`;
+    const content = renderObsidianPage(store, page, { targetDir: dir });
+    const manifest = readExportManifest(base);
+    const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+    const result = writeManagedPage({ target: base, rel, content, page, manifest, force, stamp });
+    if (result.status === "conflict") {
+      saveExportManifest(base, manifest);
+      store.warnings.push({
+        code: "W_SYNC",
+        message: `页面投影未覆盖已达文件 ${rel}：磁盘内容与导出记录不一致（可能被手动修改），已保留原文件；请确认后强制导出或手工处理`,
+      });
+      return null;
+    }
+    saveExportManifest(base, manifest);
+    if (result.status === "written") {
+      appendIndexEntry(base, bucket, page);
+      appendLogEntry(base, { action: "page", slug: page.slug, revision: page.revision ?? 0, at: page.updatedAt ?? new Date().toISOString() });
+    }
+    return result.file;
   } catch (error) {
     store.warnings.push({ code: "W_SYNC", message: `页面投影写入知识库目录失败：${error.message}` });
     return null;
@@ -466,7 +586,7 @@ export function writePageExport(store, page, dirPath) {
   fs.mkdirSync(dirPath, { recursive: true, mode: 0o700 });
   const base = String(page.slug || page.id.slice(0, 8)).replace(/[^a-z0-9-_.]/gi, "-");
   const file = path.join(dirPath, `${base}.md`);
-  const content = localizePageImages(pageMarkdown(page), { root: pageRoot(store, page), targetDir: dirPath });
+  const content = renderObsidianPage(store, page, { targetDir: dirPath });
   fs.writeFileSync(file, content, { mode: 0o600 });
   return file;
 }
@@ -619,6 +739,7 @@ export function pageHealth(store, opts = {}) {
     .map((card) => ({ id: card.id, front: String(card.front ?? "").slice(0, 60), project: card.project, state: card.state }));
   const drafts = [...store.draftPages.values()].filter(inScope).length;
   const brokenList = [...broken.values()];
+  const projection = projectionHealth(store, { project, pages, limit });
   return {
     totals: {
       pages: pages.length,
@@ -627,13 +748,129 @@ export function pageHealth(store, opts = {}) {
       stalePages: stale.length,
       orphanCards: orphanCards.length,
       drafts,
+      projectionMissing: projection.counts.missing,
+      projectionStale: projection.counts.stale,
+      projectionOutdated: projection.counts.outdated,
+      projectionRootMissing: projection.rootMissing.length,
     },
     orphanPages: orphans.slice(0, limit),
     brokenLinks: brokenList.slice(0, limit),
     stalePages: stale.slice(0, limit),
     orphanCards: orphanCards.slice(0, limit),
-    truncated: [orphans, brokenList, stale, orphanCards].some((list) => list.length > limit),
+    projection: {
+      missing: projection.missing,
+      stale: projection.stale,
+      outdated: projection.outdated,
+      rootMissing: projection.rootMissing,
+    },
+    truncated:
+      [orphans, brokenList, stale, orphanCards].some((list) => list.length > limit) || projection.truncated,
   };
+}
+
+function listProjectionMarkdown(dir) {
+  const out = [];
+  if (!fs.existsSync(dir)) return out;
+  const walk = (abs, rel) => {
+    for (const entry of fs.readdirSync(abs, { withFileTypes: true })) {
+      if (entry.name.startsWith(".")) continue;
+      const childAbs = path.join(abs, entry.name);
+      const childRel = `${rel}/${entry.name}`;
+      if (entry.isDirectory()) walk(childAbs, childRel);
+      else if (entry.isFile() && entry.name.endsWith(".md")) out.push({ rel: childRel, abs: childAbs });
+    }
+  };
+  for (const bucket of Object.values(BUCKETS)) {
+    const abs = path.join(dir, bucket);
+    if (fs.existsSync(abs)) walk(abs, bucket);
+  }
+  return out;
+}
+
+/** 磁盘投影健康：缺失文件、旧版本/被改文件、已删/取消发布页残留、根脚手架缺失。 */
+function projectionHealth(store, { project, pages, limit }) {
+  const base = store.artifactsDir || null;
+  if (!base || !fs.existsSync(base)) {
+    return {
+      missing: [],
+      stale: [],
+      outdated: [],
+      rootMissing: [],
+      counts: { missing: 0, stale: 0, outdated: 0 },
+      truncated: false,
+    };
+  }
+  const manifest = readExportManifest(base);
+  const expected = new Map(pages.map((page) => [`${syncBucket(page)}/${page.slug}.md`, page]));
+  // 已草稿/已发布的全部页面都算合法投影（避免把未发布草稿当残留），但判定只对当前范围页面对齐。
+  const activeRels = new Set(
+    [...store.publishedPages.values(), ...store.draftPages.values()].map((page) => `${syncBucket(page)}/${page.slug}.md`),
+  );
+  const missing = [];
+  const outdated = [];
+  const stale = [];
+  for (const [rel, page] of expected) {
+    const abs = path.join(base, ...rel.split("/"));
+    if (!fs.existsSync(abs)) {
+      missing.push({ slug: page.slug, title: page.title, path: rel, revision: page.revision ?? 0 });
+      continue;
+    }
+    const hash = fileHash(fs.readFileSync(abs, "utf8"));
+    const entry = manifest.files[rel];
+    if (!entry || entry.pageId !== page.id || entry.hash !== hash) {
+      outdated.push({
+        slug: page.slug,
+        title: page.title,
+        path: rel,
+        revision: page.revision ?? 0,
+        reason: !entry ? "unmanifested" : entry.hash !== hash ? "file-modified" : "page-changed",
+      });
+    }
+  }
+  const rootMissing = [];
+  for (const file of ["index.md", "log.md", "graph.md"]) {
+    if (!fs.existsSync(path.join(base, file))) rootMissing.push(file);
+  }
+  if (!fs.existsSync(path.join(base, "cards"))) rootMissing.push("cards/");
+  for (const file of listProjectionMarkdown(base)) {
+    const name = path.basename(file.rel);
+    if (name === "index.md" || name === "_template.md") continue;
+    if (activeRels.has(file.rel) || expected.has(file.rel)) continue;
+    if (project !== undefined) {
+      const entry = manifest.files[file.rel];
+      if (entry && (entry.project ?? null) !== (project ?? null)) continue;
+      if (!entry) {
+        const head = fs.readFileSync(file.abs, "utf8").slice(0, 2000);
+        const match = head.match(/^project:\s*"([^"]*)"/m) ?? head.match(/^project:\s*([^\n]+)/m);
+        const value = match ? match[1].trim() : null;
+        if (value && value !== project) continue;
+      }
+    }
+    stale.push({ path: file.rel, slug: name.replace(/\.md$/, ""), inManifest: Boolean(manifest.files[file.rel]) });
+  }
+  return {
+    missing: missing.slice(0, limit),
+    stale: stale.slice(0, limit),
+    outdated: outdated.slice(0, limit),
+    rootMissing,
+    counts: { missing: missing.length, stale: stale.length, outdated: outdated.length },
+    truncated: missing.length > limit || stale.length > limit || outdated.length > limit,
+  };
+}
+
+/** 页面图文质量轻量检查（只提示，不阻断写入）。 */
+export function pageQuality(page) {
+  const body = String(page?.body ?? "");
+  const images =
+    (body.match(/!\[[^\]]*\]\([^)]+\)/g) ?? []).length + (body.match(/<svg\b/gi) ?? []).length;
+  const pythonBlocks = (body.match(/```python\b/gi) ?? []).length;
+  const headings = (body.match(/^#{2,3}\s+.+/gm) ?? []).length;
+  const warnings = [];
+  if (!images) warnings.push("缺少自解释图示：建议至少配一张 SVG/PNG 图（工作区图片 ![](assets/x.svg) 或内嵌 SVG）");
+  if (!pythonBlocks) warnings.push("缺少 Python 伪代码块：每个小点尽量配 ```python 示例");
+  if (headings >= 2 && images === 1) warnings.push("要点较多但只有 1 张图：建议每个小点配小图示");
+  if (headings >= 2 && pythonBlocks === 1) warnings.push("要点较多但只有 1 段 Python：建议每个小点配 Python 伪代码");
+  return { images, pythonBlocks, headings, warnings };
 }
 
 /**
@@ -726,7 +963,10 @@ export function addReading(store, input = {}) {
 }
 
 /** 页面导出到目录（只读快照）：统一 OKF 知识包结构，按桶分文件并生成根 index.md / log.md / cards/。 */
-export function exportPages(store, { dir, project, split = true, merge = false } = {}) {
+export function exportPages(
+  store,
+  { dir, project, split = true, merge = false, force = false, prune = true, by = "page" } = {},
+) {
   if (!dir) fail(ERROR_CODES.VALIDATE, "dir 必填（导出到哪个目录）");
   const target = path.resolve(dir);
   if (!merge && fs.existsSync(target) && fs.readdirSync(target).length > 0) {
@@ -736,51 +976,103 @@ export function exportPages(store, { dir, project, split = true, merge = false }
     (page) => project === undefined || (page.project ?? null) === (project ?? null),
   );
   fs.mkdirSync(target, { recursive: true, mode: 0o700 });
+  const manifest = readExportManifest(target);
+  const stamp = new Date().toISOString().replace(/[:.]/g, "-");
   const written = [];
   const skipped = [];
+  const conflicts = [];
+  const removed = [];
+  const expected = new Set();
   for (const page of pages) {
-    const related = (page.cardIds ?? [])
-      .map((id) => store.getCard(id))
-      .filter(Boolean)
-      .map((card) => `- ${card.front}`);
-    // 统一知识包结构：页面按桶分文件（目录即结构），与单页投影/导出同一套口径。
+    // 统一知识包结构：页面按桶分文件（目录即结构），与单页投影/导出同一套口径与渲染。
     const bucket = split ? syncBucket(page) : null;
     const dirPath = bucket ? path.join(target, bucket) : target;
     fs.mkdirSync(dirPath, { recursive: true, mode: 0o700 });
-    const file = path.join(dirPath, `${page.slug}.md`);
-    if (fs.existsSync(file)) {
+    const rel = bucket ? `${bucket}/${page.slug}.md` : `${page.slug}.md`;
+    expected.add(rel);
+    const content = renderObsidianPage(store, page, { targetDir: dirPath });
+    const result = writeManagedPage({ target, rel, content, page, manifest, force, stamp });
+    if (result.status === "skipped") {
       skipped.push(page.slug);
       continue;
     }
-    // 页面文件统一走 obsidianMarkdown（type/aliases/[[链接]]/# Citations），保证投影与导出同构。
-    const body = `${obsidianMarkdown(page)}\n${related.length ? `\n## 关联卡\n\n${related.join("\n")}\n` : ""}`;
-    fs.writeFileSync(file, localizePageImages(body, { root: pageRoot(store, page), targetDir: dirPath }), { mode: 0o600 });
-    if (merge) appendIndexEntry(target, syncBucket(page), page);
-    written.push({ slug: page.slug, file, revision: page.revision ?? 0 });
+    if (result.status === "conflict") {
+      skipped.push(page.slug);
+      conflicts.push({
+        slug: page.slug,
+        path: rel,
+        reason: result.reason,
+        backup: result.backup ? path.relative(target, result.backup).split(path.sep).join("/") : null,
+      });
+      continue;
+    }
+    if (merge && bucket) appendIndexEntry(target, bucket, page);
+    written.push({ slug: page.slug, file: result.file, revision: page.revision ?? 0 });
+  }
+  if (merge && prune !== false) {
+    for (const [rel, entry] of Object.entries({ ...manifest.files })) {
+      if (expected.has(rel)) continue;
+      if (project !== undefined && (entry.project ?? null) !== (project ?? null)) continue;
+      const abs = path.join(target, ...rel.split("/"));
+      if (fs.existsSync(abs)) {
+        const trash = path.join(target, EXPORT_TRASH, stamp, ...rel.split("/"));
+        fs.mkdirSync(path.dirname(trash), { recursive: true, mode: 0o700 });
+        try {
+          fs.renameSync(abs, trash);
+        } catch {
+          fs.copyFileSync(abs, trash);
+          fs.unlinkSync(abs);
+        }
+        removed.push({
+          slug: entry.slug ?? null,
+          path: rel,
+          to: path.relative(target, trash).split(path.sep).join("/"),
+        });
+      }
+      delete manifest.files[rel];
+    }
   }
   {
-    const stamp = new Date().toISOString();
-    const index = [
-      "---",
-      'okf_version: "0.3"',
-      `title: ${JSON.stringify(project ?? "continue-learning")}`,
-      'source: continue-learning',
-      `generated: ${stamp}`,
-      "---",
-      "",
-      "# 知识库索引",
-      "",
-      ...pages.map((page) => `- [[${page.slug}]]${page.title ? ` — ${page.title}` : ""}`),
-      "",
-    ].join("\n");
-    fs.writeFileSync(path.join(target, "index.md"), index, { mode: 0o600 });
-    const log = [
-      "# Log",
-      "",
-      ...written.map((item) => `- ${stamp} · export · [[${item.slug}]] · r${item.revision ?? 0}`),
-      "",
-    ].join("\n");
-    fs.writeFileSync(path.join(target, "log.md"), log, { mode: 0o600 });
+    const indexSig = JSON.stringify([
+      project === undefined ? null : project,
+      pages.map((page) => [page.slug, page.title ?? "", page.kind ?? "concept"]),
+    ]);
+    const indexFile = path.join(target, "index.md");
+    if (!fs.existsSync(indexFile) || manifest.indexSig !== indexSig) {
+      const nowIso = new Date().toISOString();
+      const index = [
+        "---",
+        'okf_version: "0.3"',
+        `title: ${JSON.stringify(project ?? "continue-learning")}`,
+        "source: continue-learning",
+        `generated: ${nowIso}`,
+        "---",
+        "",
+        "# 知识库索引",
+        "",
+        ...pages.map((page) => `- [[${page.slug}]]${page.title ? ` — ${page.title}` : ""}`),
+        "",
+      ].join("\n");
+      fs.writeFileSync(indexFile, index, { mode: 0o600 });
+      manifest.indexSig = indexSig;
+    }
+    if (written.length) {
+      const logFile = path.join(target, "log.md");
+      let prefix = "";
+      if (!fs.existsSync(logFile)) prefix = "# Log\n\n";
+      else {
+        const existingLog = fs.readFileSync(logFile, "utf8");
+        if (existingLog && !existingLog.endsWith("\n")) prefix = "\n";
+      }
+      const nowIso = new Date().toISOString();
+      const lines = written.map((item) => `- ${nowIso} · export · [[${item.slug}]] · r${item.revision ?? 0}`).join("\n");
+      fs.appendFileSync(logFile, `${prefix}${lines}\n`, { mode: 0o600 });
+    }
+    const graphFile = path.join(target, "graph.md");
+    const graphText = graphMindmap(store, { project, by });
+    if (!fs.existsSync(graphFile) || fs.readFileSync(graphFile, "utf8") !== graphText) {
+      fs.writeFileSync(graphFile, graphText, { mode: 0o600 });
+    }
     // BUG-1：卡片证据导出成 OKF 可读的信任字段（sources / verified）。
     const cardDir = path.join(target, "cards");
     fs.mkdirSync(cardDir, { recursive: true, mode: 0o700 });
@@ -789,14 +1081,18 @@ export function exportPages(store, { dir, project, split = true, merge = false }
       fs.writeFileSync(path.join(cardDir, cardExportFileName(card)), cardExportMarkdown(card), { mode: 0o600 });
     }
   }
+  saveExportManifest(target, manifest);
   return {
     dir: target,
     pages: written.length,
     files: written.map((item) => item.slug),
     skipped,
+    conflicts,
+    removed,
+    graph: "graph.md",
+    manifest: EXPORT_MANIFEST,
   };
 }
-
 
 /** 卡片导出文件名：`<id前8位>-<标题短名>.md`（中文保留；非法字符转 -；唯一键仍是 frontmatter 的 x-cl-card）。 */
 export function cardExportFileName(card) {
@@ -840,8 +1136,8 @@ function cardExportMarkdown(card) {
 }
 
 /** OKF mindmap 视图：把 cl_graph 的 Mermaid 结果包成 `type: mindmap`（C2）。 */
-export function graphMindmap(store, { project, title = "知识图谱" } = {}) {
-  const { mermaid } = graphMermaid(store, { project });
+export function graphMindmap(store, { project, title = "知识图谱", by = "page" } = {}) {
+  const { mermaid } = graphMermaidBy(store, { project, by });
   return ["---", "type: mindmap", `title: ${JSON.stringify(title)}`, "x-cl-graph: mermaid-flowchart", "---", "", "```mermaid", mermaid, "```", ""].join("\n");
 }
 
@@ -873,7 +1169,6 @@ export function graphMermaidBy(store, { project, by = "page" } = {}) {
     (page) => project === undefined || (page.project ?? null) === (project ?? null),
   );
   const lines = ["flowchart LR"];
-  const seen = new Set();
   const groups = new Map();
   for (const page of pages) {
     if (by === "project") {
@@ -881,7 +1176,7 @@ export function graphMermaidBy(store, { project, by = "page" } = {}) {
       if (!groups.has(key)) groups.set(key, []);
       groups.get(key).push(page);
     } else {
-      const tags = (page.tags ?? []).filter((tag) => typeof tag === "string" && tag.length > 0);
+      const tags = [...new Set((page.tags ?? []).map((tag) => (typeof tag === "string" ? tag.trim() : "")).filter(Boolean))];
       if (tags.length === 0) {
         if (!groups.has("未打标签")) groups.set("未打标签", []);
         groups.get("未打标签").push(page);
@@ -895,17 +1190,21 @@ export function graphMermaidBy(store, { project, by = "page" } = {}) {
   for (const [group, items] of groups) {
     const gid = `g_${group.replace(/[^a-zA-Z0-9_\u4e00-\u9fa5]/g, "_")}`;
     lines.push(`  subgraph ${gid}["${String(group).replace(/"/g, "'")}"]`);
+    const localSeen = new Set();
     for (const page of items) {
-      if (seen.has(page.slug)) continue;
-      seen.add(page.slug);
+      if (localSeen.has(page.slug)) continue;
+      localSeen.add(page.slug);
       lines.push(`    ${nodeId(page.slug)}["${String(page.title ?? page.slug).replace(/"/g, "'")}"]`);
     }
     lines.push("  end");
   }
+  const bySlug = new Map(pages.map((page) => [page.slug, page]));
+  const linkIndex = pageLinkIndex(store);
   for (const page of pages) {
-    for (const link of resolveLinks(store, page)) {
+    for (const link of resolveLinks(store, page, linkIndex)) {
       if (link.slug === page.slug) continue;
-      lines.push(`  ${nodeId(page.slug)} -.-> ${nodeId(link.slug)}["${link.slug}（未解析）"]`);
+      if (link.pageId || bySlug.has(link.slug)) lines.push(`  ${nodeId(page.slug)} --> ${nodeId(link.slug)}`);
+      else lines.push(`  ${nodeId(page.slug)} -.-> ${nodeId(link.slug)}["${link.slug}（未解析）"]`);
     }
   }
   return { project: project ?? null, nodes: pages.length, groups: groups.size, by, mermaid: lines.join("\n") };
