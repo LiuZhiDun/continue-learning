@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { openStore } from "../src/core/store.mjs";
-import { setConfigValue } from "../src/core/config.mjs";
+import { setConfigValue, loadConfig, defaultArtifactsDir, MARKER } from "../src/core/config.mjs";
 import { goalStatus } from "../src/core/status.mjs";
 import { cardFixture, tempStore } from "./helpers.mjs";
 
@@ -32,6 +32,7 @@ test("非法设置被拒绝", async () => {
   assert.throws(() => setConfigValue(store, { key: "goals", value: { title: "" } }), /1–80/);
   assert.throws(() => setConfigValue(store, { key: "goals", value: { title: "x", target: "12/31" } }), /YYYY-MM-DD/);
   assert.throws(() => setConfigValue(store, { key: "nope", value: 1 }), /未知配置键/);
+  assert.throws(() => setConfigValue(store, { key: "project.artifacts", value: "state" }), /未知配置键/);
 });
 
 test("readOnly 敏感项需要 confirm，且只读时只能关掉自己", async () => {
@@ -136,4 +137,45 @@ test("旧键 pages.exportDir 迁移到 project.artifactsDir（BUG-80）", async 
   assert.equal(config.project.artifactsDir, "/tmp/legacy-export");
   assert.equal("exportDir" in config.pages, false, "旧键应被删除");
   assert.ok(warnings.some((w) => w.includes("pages.exportDir")), "迁移要留提示");
+});
+
+test("知识库目录设置即时刷新统一 artifactsDir，清除后回到工作区默认", async () => {
+  const fs = await import("node:fs");
+  const os = await import("node:os");
+  const pathMod = await import("node:path");
+  const root = fs.mkdtempSync(pathMod.join(os.tmpdir(), "cl-artifacts-"));
+  const stateDir = pathMod.join(root, MARKER);
+  fs.mkdirSync(stateDir, { recursive: true });
+  const store = await openStore(stateDir, { fsync: false });
+  assert.equal(store.artifactsDir, pathMod.join(root, "learning"));
+  const target = pathMod.join(root, "custom-learning");
+  setConfigValue(store, { key: "project.artifactsDir", value: target });
+  assert.equal(store.artifactsDir, target);
+  setConfigValue(store, { key: "project.artifactsDir", value: "" });
+  assert.equal(store.artifactsDir, pathMod.join(root, "learning"));
+});
+
+test("旧 project.artifacts 键迁移/移除并统一到 project.artifactsDir", async () => {
+  const fs = await import("node:fs");
+  const os = await import("node:os");
+  const pathMod = await import("node:path");
+  const root = fs.mkdtempSync(pathMod.join(os.tmpdir(), "cl-legacy-artifacts-"));
+  const stateDir = pathMod.join(root, MARKER);
+  fs.mkdirSync(stateDir, { recursive: true });
+  const configFile = pathMod.join(stateDir, "config.json");
+  fs.writeFileSync(configFile, JSON.stringify({
+    schemaVersion: 1,
+    project: { artifacts: "root", artifactsDir: null },
+  }), "utf8");
+  const rootRes = loadConfig(stateDir);
+  assert.equal(rootRes.config.project.artifactsDir, root);
+  assert.equal("artifacts" in rootRes.config.project, false);
+  assert.ok(rootRes.warnings.some((w) => w.includes("project.artifacts=root")));
+  assert.equal(defaultArtifactsDir(stateDir, rootRes.config), root);
+  fs.writeFileSync(configFile, JSON.stringify({ schemaVersion: 1, project: { artifacts: "state" } }), "utf8");
+  const stateRes = loadConfig(stateDir);
+  assert.equal("artifacts" in stateRes.config.project, false);
+  assert.equal(stateRes.config.project.artifactsDir, null);
+  assert.ok(stateRes.warnings.some((w) => w.includes("project.artifacts=state")));
+  assert.equal(defaultArtifactsDir(stateDir, stateRes.config), pathMod.join(root, "learning"));
 });

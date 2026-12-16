@@ -71,8 +71,8 @@ const PROMPT_TEXT = `学习协议（continue-learning）：
   - 只在用户表达学习意图或明确问功能时主动介入；无关对话里不推销功能。
 - 项目：project 优先显式传入；省略时按「本会话已绑定项目 → 工作区目录名（如 hot100）→ 配置默认」解析。cl_start_session / cl_add_cards / cl_review_queue 会自动记住会话与工作区的绑定；一个会话默认只学一个项目。
 - 会话与项目：一个会话默认只学一个 project；建议用工作区目录名（如 demo-project），同一工作区多主题用「工作区/主题」。省略 project 时自动取工作区目录名，侧栏跟随本会话最近一次绑定的项目。
-- 知识库目录：工作区有 <工作区>/.continue-learning/ 时用工作区（产物在其 learning/ 子目录）；工作区没有时用全局 ~/.continue-learning/（首次真正用时自动创建），此时项目固定为「未配置项目」（default），不按目录名派生，保证工作区之间隔离。产物位置由 config.project.artifacts 决定：state（默认，状态目录下的 learning/）、workspace（<工作区>/learning/）、root（<工作区>/ 本身）；也可用 project.artifactsDir 指定绝对路径，或用 cl_learning_home 绑定独立目录。cl_learning_home 可把项目绑定到独立知识库目录（可同时指定 source 源码仓）；产物按 00-index / 10-knowledge / 20-projects / 30-problems / 90-reviews 分层，插件只建缺失文件、不覆盖。
-- 代码仓学习意图：用户表达"想学/理解/梳理某个代码仓"时，产物直接落 <工作区>/.continue-learning/learning/（随工作区隔离）；除非用户明确要独立知识库目录，才用 cl_learning_home 绑定，不要自行另建目录或假设用户已选。
+- 知识库目录：产物目录统一由 project.artifactsDir 用户设置与工作区推导，优先级：用户设置（project.artifactsDir 或 cl_learning_home 绑定）> <工作区>/learning/ > <工作区>/（工作区根已有知识库结构 00-index / 10-knowledge / 20-projects / 30-problems / 90-reviews 或 .continue-learning-export.json 时）；不再写入 <状态目录>/learning/ 隐藏目录。工作区有 <工作区>/.continue-learning/ 时按工作区推导；工作区没有时用全局 ~/.continue-learning/（首次真正用时自动创建），此时项目固定为「未配置项目」（default），不按目录名派生，保证工作区之间隔离。也可以用 project.artifactsDir 或 cl_learning_home 指定独立目录（可同时指定 source 源码仓）；产物按 00-index / 10-knowledge / 20-projects / 30-problems / 90-reviews 分层，插件只建缺失文件、不覆盖。
+- 代码仓学习意图：用户表达"想学/理解/梳理某个代码仓"时，产物直接落统一知识库目录（默认 <工作区>/learning/，随工作区隔离；工作区根已是知识库时落 <工作区>/）；除非用户明确要独立知识库目录，才用 cl_learning_home 指定，不要自行另建目录或假设用户已选。
 - 代码地图：项目理解先用 cl_code_map（只读：目录树/语言/入口/顶层符号），再 cl_page_upsert 起草 overview 页；path 省略时用绑定的 source。
 - 导出：cl_page_export 省略 dir 时增量导出到知识库目录并按桶分文件；manifest（.continue-learning-export.json）记录哈希，未变化的文件跳过，用户手改的文件默认不覆盖并给出冲突提示与备份（用户确认后才传 force:true），已删除/改名的旧投影在 merge 模式下移入 .trash-export/；显式 dir 仅在 merge:true 时允许非空目录。
 - 检索与快照：开场可用 cl_context_brief 拿 ≤300 字今日快照（该复习 / 目标 / 上次 / 常卡），不必反复读状态；用户问「之前学的 / 哪张卡的原话 / 找一下旧知识」用 cl_recall（本地 BM25 + 向量混合检索，返回卡片 id 与页面 slug，不联网），拿到候选后按覆盖度挑 3–5 条。
@@ -87,7 +87,7 @@ const PROMPT_TEXT = `学习协议（continue-learning）：
 - 页面（M3 起）与主动沉淀：学完一个模块或一轮验收、累计 3 张以上相关卡后，在收卡之后主动判断是否适合沉淀成系统性知识页，不等用户先提「整理」；固定流程：先查重（cl_page_list / cl_recall），已有相关页则修订或补 [[链接]]，没有则用 cl_capture({kind:"page"}) 或 cl_page_upsert 起草草稿（要点 + 来源 + [[链接]] + 关联卡 + 按「页面图文并茂」配图）并告知用户「已整理成草稿《…》」，草稿自动落盘；面板「知识库 → 页面」会自动刷新并按最新草稿/待审状态默认打开草稿，直接请用户去那里看即可，不要教用户刷新整页、来回切页签或手动切到「草稿（新）」；发布/合并仍必须经用户确认（cl_page_review / cl_page_merge），草稿先给用户看。一页一个概念/主题；无实质新内容、已有同主题草稿或用户说不用时不硬写，不批量重写旧页。页面之间用自然 [[slug]] 链接互相引用形成图谱，不要新建「概念图/MOC」式独立文章；图谱在面板「知识库 → 图谱」可点击节点与边跳转。
 - 发布/合并前摘要：调 cl_page_review 发布或 cl_page_merge 合并前，先给用户一段变更摘要（改了哪些要点、涉及的链接/卡片/来源、影响页面），用户确认后再执行；草稿/对比视图仍要先给用户看。
 - 页面图示：图示用工作区里的 SVG/PNG 图片表达（正文写 ![](相对路径.svg)，面板直接显示原图）；不要用 mermaid 代码块，面板不渲染 Mermaid。
-- 页面图文并茂（沉淀硬要求）：知识页要形象生动、有助于理解和记忆，拒绝纯文字堆砌——① 每页至少一张自解释图示（优先手写 SVG，存到工作区如 .continue-learning/learning/assets/<slug>-<图名>.svg，正文用相对工作区路径 ![](路径.svg) 引用；也可用 PNG；必要时可加动图（如 GIF，用于流程/状态变化/前后对比，静态图讲得清就不硬加，注意控制体积））；图内直接用中文标注关键结构/流程/对比，线条简洁、留白清楚、亮暗主题都能看清、不依赖外链；② 每个小点尽可能配一张小图示（局部流程/结构/对比简图即可，优先 SVG）和一小段伪代码（**统一用 Python 代码块**写清输入、步骤与判定，不混用其他语言；纯定义/清单类小点可用表格或分步示意替代）；③ 再配一个整体对比表或分步示意，讲清「是什么 / 为什么 / 怎么用」；④ 用一个具体例子或生活化类比落地，再补「常见误区」和「记忆钩子」（一句口诀 / 锚点 / 画面）；⑤ 图为理解服务，宁可一张清晰的图也不要堆装饰；实在画不出图时用表格 + 例子替代；⑥ 写入正文前确认图片文件真实存在，不留失效图片或空占位，不用 mermaid 代码块。
+- 页面图文并茂（沉淀硬要求）：知识页要形象生动、有助于理解和记忆，拒绝纯文字堆砌——① 每页至少一张自解释图示（优先手写 SVG，存到知识库目录的 assets/ 如 learning/assets/<slug>-<图名>.svg，正文用相对工作区路径 ![](路径.svg) 引用；也可用 PNG；必要时可加动图（如 GIF，用于流程/状态变化/前后对比，静态图讲得清就不硬加，注意控制体积））；图内直接用中文标注关键结构/流程/对比，线条简洁、留白清楚、亮暗主题都能看清、不依赖外链；② 每个小点尽可能配一张小图示（局部流程/结构/对比简图即可，优先 SVG）和一小段伪代码（**统一用 Python 代码块**写清输入、步骤与判定，不混用其他语言；纯定义/清单类小点可用表格或分步示意替代）；③ 再配一个整体对比表或分步示意，讲清「是什么 / 为什么 / 怎么用」；④ 用一个具体例子或生活化类比落地，再补「常见误区」和「记忆钩子」（一句口诀 / 锚点 / 画面）；⑤ 图为理解服务，宁可一张清晰的图也不要堆装饰；实在画不出图时用表格 + 例子替代；⑥ 写入正文前确认图片文件真实存在，不留失效图片或空占位，不用 mermaid 代码块。
 - 设置：面板「工作区设置」可直接改（数字/开关/提示模式），也可用 cl_settings_set；两边同一份 config.json；readOnly=true 需用户确认。
 - 周报/趋势：用户问「这周怎么样」用 cl_weekly；口径与 cl_coach_status 一致，不展示分数。
 - 每周维护：周报出现「待整理」时先跑 cl_page_health 列清单（孤儿页/断链/久未更新/孤儿卡/磁盘投影缺失·过期·残留），问用户整理哪一类，不擅自批量改页；整理稿先给用户看。面板/工具返回页面质量提示（缺图示、缺 Python 等）时如实转述，不阻断写入。
@@ -1143,7 +1143,7 @@ function registerTools(sctx, service) {
       parameters: {
         kind: { type: "string", enum: ["page", "idea"], description: "沉淀成知识页，还是想法" },
         title: { type: "string", description: "标题（页/想法都必填，≤120 字）" },
-        body: { type: "string", description: "正文/Markdown 或想法描述；知识页正文要图文并茂，可内嵌工作区相对路径图片 ![图注](.continue-learning/learning/assets/xxx.svg)（SVG/PNG，必要时 GIF 动图）" },
+        body: { type: "string", description: "正文/Markdown 或想法描述；知识页正文要图文并茂，可内嵌工作区相对路径图片 ![图注](learning/assets/xxx.svg)（SVG/PNG，必要时 GIF 动图）" },
         tags: { type: "array", description: "标签（可选）", items: { type: "string" } },
         source: { type: "object", description: "来源 {kind,ref,title}（可选；无来源写 {kind:\"self\"}）", additionalProperties: true },
         project: { type: "string", description: "项目名；省略时按会话/工作区解析。" },
@@ -1584,7 +1584,7 @@ function registerTools(sctx, service) {
         slug: { type: "string", description: "可选，默认由标题生成；项目内唯一" },
         kind: { type: "string", enum: ["concept", "moc", "index"], description: "默认 concept" },
         project: { type: "string", description: "项目名；空字符串=通用区" },
-        body: { type: "string", description: "Markdown 正文（必填），允许 [[slug]]；可内嵌工作区 SVG/PNG/必要时 GIF 动图 ![图注](.continue-learning/learning/assets/xxx.svg)（面板直接显示）" },
+        body: { type: "string", description: "Markdown 正文（必填），允许 [[slug]]；可内嵌工作区 SVG/PNG/必要时 GIF 动图 ![图注](learning/assets/xxx.svg)（面板直接显示）" },
         template: { type: "string", enum: ["concept", "project", "problem", "review", "source"], description: "新建页面时套用结构化骨架（body 为空时生效）" },
         tags: { type: "array", items: { type: "string" }, description: "标签" },
         cardIds: { type: "array", items: { type: "string" }, description: "关联卡 id" },
@@ -1878,13 +1878,13 @@ function registerTools(sctx, service) {
           }
           const project = resolveProjectFor(store, exec, args.project);
           const entry = project ? store.workspaceEntry(project) : null;
-          // 设置里显式指定的知识库目录优先（project.artifactsDir）；没有才退回工作区目录。
-          const dir = store.artifactsDir ?? entry?.dir ?? defaultArtifactsDir(store.dir, store.config);
+          // 统一使用 store.artifactsDir（由 config.project.artifactsDir 与工作区规则解析）。
+          const dir = store.artifactsDir ?? null;
           if (dir) {
             const result = exportPages(store, { dir, project, merge: true, force: args.force === true, prune: args.prune !== false, by: args.by ?? "page" });
             return { ...result, learningDir: dir, source: entry?.source ?? null, panelHint: formatExportHint(result) };
           }
-          throw new ClError("E_VALIDATE", "还没有知识库目录：先用 cl_learning_home 绑定，或显式传 dir");
+          throw new ClError("E_VALIDATE", "还没有知识库目录：先在设置里填 project.artifactsDir，或用 cl_learning_home 指定目录，或显式传 dir");
         } catch (error) {
           throw toolError(error);
         }
@@ -1893,10 +1893,10 @@ function registerTools(sctx, service) {
 
     register({
       name: "cl_learning_home",
-      description: "知识库目录工作区（M3）：把项目绑定到一个专门的知识库目录（可与源码仓分离），并搭建分层结构（00-index / 10-knowledge / 20-projects / 30-problems / 90-reviews）。只建缺失文件，不覆盖已有内容。",
+      description: "知识库目录工作区（M3）：把项目绑定到一个专门的知识库目录（可与源码仓分离），并搭建分层结构（00-index / 10-knowledge / 20-projects / 30-problems / 90-reviews）。显式传 dir 时会同步设置 project.artifactsDir（用户设置优先于工作区默认目录）。只建缺失文件，不覆盖已有内容。",
       parameters: {
         project: { type: "string", description: "项目名；省略=按会话/工作区解析" },
-        dir: { type: "string", description: "知识库目录（可不存在，会自动创建）" },
+        dir: { type: "string", description: "知识库目录（可不存在，会自动创建；显式传入会设为 project.artifactsDir，省略则用当前统一解析的知识库目录）" },
         source: { type: "string", description: "可选：源码仓路径，供 cl_code_map 与来源引用使用" },
         scaffold: { type: "boolean", description: "是否搭建分层结构，默认 true" },
       },
@@ -1907,6 +1907,7 @@ function registerTools(sctx, service) {
           assertHostPathArg("dir", args.dir);
           assertHostPathArg("source", args.source);
           const explicitDir = typeof args.dir === "string" && args.dir.trim() !== "" ? path.resolve(args.dir.trim()) : null;
+          if (explicitDir) setConfigValue(store, { key: "project.artifactsDir", value: explicitDir });
           const dir = explicitDir ?? defaultArtifactsDir(store.dir, store.config);
           if (!dir) throw new ClError("E_VALIDATE", "dir 必填：知识库目录的绝对路径（或在工作区放 .continue-learning/ 标记后省略）");
           const project = resolveProjectFor(store, null, args.project) ?? "default";

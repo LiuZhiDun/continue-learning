@@ -2,6 +2,7 @@
 // config.json 损坏时回退默认值并记警告，不拒绝启动（DESIGN §7.4）。
 
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { ERROR_CODES, ClError, fail } from "../contracts.mjs";
 
@@ -13,7 +14,7 @@ export const DEFAULT_CONFIG = Object.freeze({
   requestRetention: 0.9,
   fsrsParams: null,
   readOnly: false,
-  project: { default: null, autoTag: "project/", subdir: ".learning", artifacts: "state", artifactsDir: null },
+  project: { default: null, autoTag: "project/", subdir: ".learning", artifactsDir: null },
   reminder: { enabled: true, time: "09:00", maxPerDay: 1 },
   pages: { enabled: true, syncFiles: true },
   goals: null,
@@ -129,10 +130,21 @@ export function ensureStateDir(cwd) {
   return dir;
 }
 
+const ROOT_KNOWLEDGE_MARKERS = Object.freeze([
+  "00-index",
+  "10-knowledge",
+  "20-projects",
+  "30-problems",
+  "90-reviews",
+  ".continue-learning-export.json",
+]);
+
 /**
- * 工作区本地化时的默认知识库产物目录：状态目录就是 <工作区>/.continue-learning 时，
- * 产物落在其下 learning/；否则返回 null（沿用绑定或 <工作区>/.learning）。
+ * 统一解析知识库产物目录（只有这一处推导 + project.artifactsDir 用户设置）：
+ * 优先级：用户设置 project.artifactsDir > <工作区>/learning/ > <工作区>/（根已建知识库结构）。
+ * 状态目录不是 <工作区>/.continue-learning（或工作区就是用户主目录）时返回 null。
  * @param {string} stateDir
+ * @param {object} [config]
  */
 export function defaultArtifactsDir(stateDir, config = {}) {
   const resolved = path.resolve(stateDir);
@@ -140,10 +152,15 @@ export function defaultArtifactsDir(stateDir, config = {}) {
   if (explicit && String(explicit).trim()) return path.resolve(expandHome(String(explicit).trim()));
   if (path.basename(resolved) !== MARKER) return null;
   const workspace = path.dirname(resolved);
-  const mode = config?.project?.artifacts ?? "state";
-  if (mode === "workspace") return path.join(workspace, ARTIFACTS_SUBDIR);
-  if (mode === "root") return workspace;
-  return path.join(resolved, ARTIFACTS_SUBDIR);
+  if (path.resolve(workspace) === path.resolve(os.homedir())) return null;
+  const learningDir = path.join(workspace, ARTIFACTS_SUBDIR);
+  try {
+    if (fs.statSync(learningDir).isDirectory()) return learningDir;
+  } catch {
+    // 还不存在：继续判断工作区根是否已是知识库结构
+  }
+  if (ROOT_KNOWLEDGE_MARKERS.some((name) => fs.existsSync(path.join(workspace, name)))) return workspace;
+  return learningDir;
 }
 
 /** @param {string} dir */
@@ -166,6 +183,25 @@ export function loadConfig(dir) {
     }
     if (Number(parsed.schemaVersion) !== 1) {
       warnings.push(`config.schemaVersion=${parsed.schemaVersion} 与当前实现不一致，按默认值继续`);
+    }
+  }
+  // project 配置规范化：产物目录统一由 project.artifactsDir + 工作区推导，移除旧 artifacts 模式键。
+  if (!isPlainObject(config.project)) config.project = { ...DEFAULT_CONFIG.project };
+  else config.project = { ...DEFAULT_CONFIG.project, ...config.project };
+  if (Object.prototype.hasOwnProperty.call(config.project, "artifacts")) {
+    const legacyMode = config.project.artifacts;
+    delete config.project.artifacts;
+    let migratedRoot = false;
+    if (legacyMode === "root" && !config.project.artifactsDir) {
+      const resolved = path.resolve(dir);
+      if (path.basename(resolved) === MARKER) {
+        config.project.artifactsDir = path.dirname(resolved);
+        migratedRoot = true;
+        warnings.push(`project.artifacts=root 已迁移为 project.artifactsDir（${config.project.artifactsDir}）`);
+      }
+    }
+    if (!migratedRoot) {
+      warnings.push(`project.artifacts=${legacyMode} 已移除，目录统一按 project.artifactsDir > <工作区>/learning/ > <工作区>/ 解析`);
     }
   }
   // 旧键迁移：pages.exportDir 与 project.artifactsDir 语义重叠，统一到后者（BUG-80）。
@@ -217,7 +253,6 @@ export const SETTINGS_SPEC = Object.freeze({
   requestRetention: { kind: "number", min: 0.7, max: 0.97 },
   "project.default": { kind: "project" },
   "project.subdir": { kind: "string", min: 1, max: 64 },
-  "project.artifacts": { kind: "enum", values: ["state", "workspace", "root"] },
   "project.artifactsDir": { kind: "path", min: 1, max: 400 },
   "pages.syncFiles": { kind: "boolean" },
   "reminder.enabled": { kind: "boolean" },
@@ -353,6 +388,7 @@ export function patchConfig(store, patch) {
   const next = { ...structuredClone(store.config), ...patch, schemaVersion: 1 };
   saveConfig(store.dir, next);
   store.config = next;
+  store.artifactsDir = defaultArtifactsDir(store.dir, next);
   return next;
 }
 
@@ -377,8 +413,6 @@ export function setConfigValue(store, { key, value, confirm = false }) {
     next.project = { ...next.project, default: parsed };
   } else if (key === "project.subdir") {
     next.project = { ...next.project, subdir: parsed };
-  } else if (key === "project.artifacts") {
-    next.project = { ...next.project, artifacts: parsed };
   } else if (key === "project.artifactsDir") {
     const raw = parsed === null || parsed === "" ? null : String(parsed).trim();
     // 知识库目录必须是绝对路径：相对路径会落到进程 cwd，和面板显示的位置对不上。
@@ -412,5 +446,6 @@ export function setConfigValue(store, { key, value, confirm = false }) {
   next.schemaVersion = 1;
   saveConfig(store.dir, next);
   store.config = next;
+  store.artifactsDir = defaultArtifactsDir(store.dir, next);
   return { ok: true, key, value: parsed };
 }

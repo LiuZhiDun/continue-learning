@@ -20,6 +20,8 @@
 
 ### Fixed
 
+- 知识库产物目录统一：移除 `<状态目录>/learning/` 隐藏目录模式，所有产物目录统一由 `store.artifactsDir`（用户设置 `project.artifactsDir`）提供，保存设置后即时刷新；解析优先级为「用户设置 → `<工作区>/learning/` → 工作区根（已有知识库结构）」、否则默认 `<工作区>/learning/`；旧 `project.artifacts` 模式键读取时迁移/移除并提示（`root` 迁移为工作区根）；面板设置说明与目录输入、学习协议、工具说明及 README/DESIGN/KNOWLEDGE-SYSTEM/ui-design 同步，新增目录优先级/配置迁移/即时刷新/协议回归测试。
+
 - 趋势页 28 天热力格支持悬停/聚焦即时显示日期与次数（标题与底部提示联动，附回归断言）。
 - 录屏验收 UI 修复（BUG-136）：趋势 28 天热力图改为限宽紧凑网格（不再在宽面板下被拉成巨块）且「近 7 天 / 最近 28 天」文案一致；收尾屏连续天数与阶段回顾统一读取 `todayPlan.streak`；设置页学习主旨读取真实目标标题、知识库目录改左对齐单行等宽输入不再裁切/挤压复制按钮；点上半屏按钮时的提示条回退底部居中不再遮住标题；健康页「错误与延迟」诊断默认隐藏，仅全局设置开启工具日志（`debugUiLog`）时显示。新增回归断言。
 - 导出投影适配 Obsidian：本地图片统一复制到知识库根 `assets/`（桶内页面引用 `../assets/<name>`，单页导出引用 `assets/<name>`），桶目录只留 markdown；卡片导出移到隐藏目录 `.cards/`，避免 Obsidian 图谱出现孤立卡片节点；merge+prune 自动把旧桶内图片复制与旧 `cards/` 移入 `.trash-export/`，健康检查投影残留覆盖旧图片，根脚手架检查改为 `.cards/`。同步 DESIGN / KNOWLEDGE-SYSTEM / ui-design 与测试。

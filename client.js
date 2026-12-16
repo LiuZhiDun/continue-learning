@@ -229,7 +229,7 @@ const EN = {
   "队列": "Queue",
   "页面只在对话里经 cl_page_* 起草/发布；工作台只读。": "Notes are drafted/published only via cl_page_* in the chat; the workbench is read-only.",
   "知识库目录": "Learning folder",
-  "卡片/页面产物写到哪里；留空用默认（状态目录下的 learning/）。可填绝对路径，或相对工作区的 my-learning。": "Where cards/pages are written; leave blank for the default (learning/ inside the state dir). Absolute path, or a relative my-learning folder.",
+  "卡片/页面产物写到哪里；留空按统一规则解析：工作区已有 learning/ 用 <工作区>/learning/，工作区根已是知识库用工作区根，否则默认 <工作区>/learning/。可填绝对路径，或相对工作区的 my-learning。": "Where cards/pages are written; leave blank to use the unified rule: <workspace>/learning/ when it exists, the workspace root when it already contains the knowledge layout, otherwise <workspace>/learning/. Absolute path, or a relative my-learning folder.",
   "轻度": "Light",
   "标准": "Standard",
   "深度": "Deep",
@@ -401,7 +401,7 @@ const EN = {
   "在本工作区启用": "Enable in this workspace",
   "在本工作区启用持续学习": "Enable Continue Learning in this workspace",
   "地图": "Map",
-  "填完整目录路径（绝对路径，如 E:\\projects\\demo-project\\my-learning 或 /home/me/learning）。留空 = 用下面显示的默认目录。": "Enter a full directory path (absolute, e.g. E:\\\\projects\\\\demo-project\\\\my-learning or /home/me/learning). Leave blank to use the default shown below.",
+  "填完整目录路径（绝对路径，如 E:\\projects\\demo-project\\my-learning 或 /home/me/learning）。留空 = 按统一规则解析（当前默认显示在下方）。": "Enter a full directory path (absolute, e.g. E:\\\\projects\\\\demo-project\\\\my-learning or /home/me/learning). Leave blank to use the unified rule (the current default is shown below).",
   "增量阅读": "Incremental reading",
   "复制收尾摘要": "Copy wrap-up summary",
   "复制路径": "Copy path",
@@ -483,7 +483,7 @@ const EN = {
   "把学习数据导出": "Export my learning data",
   "把容易忘的点做成可复习的卡": "Turn easily forgotten points into reviewable cards",
   "把每天新卡改成 8 张": "Set new cards per day to 8",
-  "把知识页《{0}》（slug：{1}，id：{2}）扩写成图文并茂、更好懂也更好记的一页：保留现有结构与观点，补充定义、关键机制、一个具体例子或生活化类比、适用边界与常见误区；每个小点尽可能配一张小图示（优先手写 SVG，存到工作区如 .continue-learning/learning/assets/<slug>-图示.svg，正文用相对工作区路径 ![](路径.svg) 引用；也可用 PNG；必要时可加 GIF 动图）和一小段伪代码（统一用 Python 代码块，写清输入、步骤与判定，不混用其他语言；纯定义/清单类小点可用表格或分步示意），再加一张对比表或分步示意和一句「记忆钩子」（口诀 / 画面 / 锚点）；图要准确清晰、不堆装饰，不用 mermaid。写回时用 cl_page_upsert 传 id={2}（只写草稿，等我确认再发布），完成前先说明改动分成哪几块。": "Expand the knowledge page “{0}” (slug: {1}, id: {2}) into an illustrated, clearer and more memorable page: keep the existing structure and points, add definitions, key mechanisms, a concrete example or everyday analogy, boundaries and common pitfalls; for each key point include a small diagram when possible (hand-written SVG preferred, saved under the workspace such as .continue-learning/learning/assets/<slug>-diagram.svg, referenced with a workspace-relative path ![](path.svg); PNG also works; an animated GIF may be added when helpful) and a short pseudocode snippet (always a Python code block with inputs, steps and checks; do not mix other languages; table or step-by-step sketch is fine for pure definitions/lists), plus a comparison table or step-by-step visual, and end with a memory hook (mnemonic / image / anchor); keep diagrams accurate and clean, no decorative clutter, no mermaid. When writing back, call cl_page_upsert with id={2} (draft only; wait for my confirmation before publishing) and first explain which parts you'll change.",
+  "把知识页《{0}》（slug：{1}，id：{2}）扩写成图文并茂、更好懂也更好记的一页：保留现有结构与观点，补充定义、关键机制、一个具体例子或生活化类比、适用边界与常见误区；每个小点尽可能配一张小图示（优先手写 SVG，存到知识库目录的 assets/ 如 learning/assets/<slug>-图示.svg，正文用相对工作区路径 ![](路径.svg) 引用；也可用 PNG；必要时可加 GIF 动图）和一小段伪代码（统一用 Python 代码块，写清输入、步骤与判定，不混用其他语言；纯定义/清单类小点可用表格或分步示意），再加一张对比表或分步示意和一句「记忆钩子」（口诀 / 画面 / 锚点）；图要准确清晰、不堆装饰，不用 mermaid。写回时用 cl_page_upsert 传 id={2}（只写草稿，等我确认再发布），完成前先说明改动分成哪几块。": "Expand the knowledge page “{0}” (slug: {1}, id: {2}) into an illustrated, clearer and more memorable page: keep the existing structure and points, add definitions, key mechanisms, a concrete example or everyday analogy, boundaries and common pitfalls; for each key point include a small diagram when possible (hand-written SVG preferred, saved under the knowledge directory such as learning/assets/<slug>-diagram.svg, referenced with a workspace-relative path ![](path.svg); PNG also works; an animated GIF may be added when helpful) and a short pseudocode snippet (always a Python code block with inputs, steps and checks; do not mix other languages; table or step-by-step sketch is fine for pure definitions/lists), plus a comparison table or step-by-step visual, and end with a memory hook (mnemonic / image / anchor); keep diagrams accurate and clean, no decorative clutter, no mermaid. When writing back, call cl_page_upsert with id={2} (draft only; wait for my confirmation before publishing) and first explain which parts you'll change.",
   "把知识页导出成知识包（cl_page_export），写进设置里的知识库目录，并告诉我导出到哪里。": "Export the knowledge pages as a knowledge pack (cl_page_export) into the learning folder set in Settings, and tell me where it was exported.",
   "把这 2 张卡推到明天": "Push these 2 cards to tomorrow",
   "把这 3 张卡推到明天": "Push these 3 cards to tomorrow",
@@ -3094,7 +3094,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
                 onClick: () => value !== guidance && save("guidance", value),
               }, label)))),
           h("div", { className: "cl-row" },
-            lbl(t("知识库目录"), t("填完整目录路径（绝对路径，如 E:\\projects\\demo-project\\my-learning 或 /home/me/learning）。留空 = 用下面显示的默认目录。")),
+            lbl(t("知识库目录"), t("填完整目录路径（绝对路径，如 E:\\projects\\demo-project\\my-learning 或 /home/me/learning）。留空 = 按统一规则解析（当前默认显示在下方）。")),
             h("div", { style: { display: "flex", gap: 6, alignItems: "center", flexWrap: "nowrap", flex: "1 1 420px", minWidth: 240 } },
               h("input", {
                 type: "text", defaultValue: String(config.artifactsDir ?? ""),
@@ -3473,7 +3473,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
       };
       const expandPage = (page) => {
         const prompt = t(
-          "把知识页《{0}》（slug：{1}，id：{2}）扩写成图文并茂、更好懂也更好记的一页：保留现有结构与观点，补充定义、关键机制、一个具体例子或生活化类比、适用边界与常见误区；每个小点尽可能配一张小图示（优先手写 SVG，存到工作区如 .continue-learning/learning/assets/<slug>-图示.svg，正文用相对工作区路径 ![](路径.svg) 引用；也可用 PNG；必要时可加 GIF 动图）和一小段伪代码（统一用 Python 代码块，写清输入、步骤与判定，不混用其他语言；纯定义/清单类小点可用表格或分步示意），再加一张对比表或分步示意和一句「记忆钩子」（口诀 / 画面 / 锚点）；图要准确清晰、不堆装饰，不用 mermaid。写回时用 cl_page_upsert 传 id={2}（只写草稿，等我确认再发布），完成前先说明改动分成哪几块。",
+          "把知识页《{0}》（slug：{1}，id：{2}）扩写成图文并茂、更好懂也更好记的一页：保留现有结构与观点，补充定义、关键机制、一个具体例子或生活化类比、适用边界与常见误区；每个小点尽可能配一张小图示（优先手写 SVG，存到知识库目录的 assets/ 如 learning/assets/<slug>-图示.svg，正文用相对工作区路径 ![](路径.svg) 引用；也可用 PNG；必要时可加 GIF 动图）和一小段伪代码（统一用 Python 代码块，写清输入、步骤与判定，不混用其他语言；纯定义/清单类小点可用表格或分步示意），再加一张对比表或分步示意和一句「记忆钩子」（口诀 / 画面 / 锚点）；图要准确清晰、不堆装饰，不用 mermaid。写回时用 cl_page_upsert 传 id={2}（只写草稿，等我确认再发布），完成前先说明改动分成哪几块。",
           [page.title, page.slug, page.id],
         );
         fillComposerPrompt(prompt, onToast);

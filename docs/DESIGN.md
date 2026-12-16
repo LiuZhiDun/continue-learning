@@ -333,7 +333,7 @@ Page = 一篇可通读的主题页；是知识组织单元，不是课程、不�
 ### 5.1 位置解析（三级）
 
 1. `CONTINUE_LEARNING_STATE_DIR`（或插件配置 `stateDir`）；
-2. 工作区内的目录标记 `.continue-learning/`——该目录**本身就是状态目录**：卡片、日志、页面、设置都在里面，知识库产物在其 `learning/` 子目录。
+2. 工作区内的目录标记 `.continue-learning/`——该目录**本身就是状态目录**：卡片、日志、页面、设置都在里面；知识库产物默认在工作区 `learning/`，不写入隐藏状态目录。
 
 没有工作区标记且没有显式配置时**不在加载/安装时创建目录**：第一次真正调用学习工具（`cl_*`）才在该工作区根初始化 `.continue-learning/`，只建一次、不覆盖；`cl_reminder` 这类被动提醒不初始化。停用插件再启用，目录仍在磁盘，直接续用。
 
@@ -342,7 +342,7 @@ Page = 一篇可通读的主题页；是知识组织单元，不是课程、不�
 | 归属 | 内容 | 位置 | 说明 |
 |---|---|---|---|
 | 全局（插件系统级） | 外观主题/深浅/自定义配色/遮罩/填充方式、界面语言、背景图、调试开关与运行日志（`log.jsonl`、`exports/`）、工作区启停登记（`workspaces`）、座位按钮的按会话补登（`sessionToggles`，解析出目录后清掉）、最近项目（仅展示兜底） | `~/.continue-learning/`：`global.json` + `background.bin`/`background.json` + `log.jsonl` + `exports/` | 不随工作区隔离；换工作区、换会话都不变；无任何工作区时也须可用；`cl_settings_set` 写 `ui.*` 时落到这里 |
-| 工作区 | 卡片、复习、页面、会话绑定与轮次快照（`sessions.jsonl`）、活动提示、目标、提醒开关、`project.*`、`readOnly`、FSRS 参数、学习计划/关卡（`plan.json`）、想法（`ideas.jsonl`）、页面修订（`page-revisions.jsonl`）、闭环进度（`config.loop`） | `<工作区>/.continue-learning/`：`config.json` + `*.jsonl` + `pages/` + `learning/` | 一库一世界，不串味 |
+| 工作区 | 卡片、复习、页面、会话绑定与轮次快照（`sessions.jsonl`）、活动提示、目标、提醒开关、`project.*`、`readOnly`、FSRS 参数、学习计划/关卡（`plan.json`）、想法（`ideas.jsonl`）、页面修订（`page-revisions.jsonl`）、闭环进度（`config.loop`） | `<工作区>/.continue-learning/`：`config.json` + `*.jsonl` + `pages/`（知识库产物默认在工作区 `learning/`，见 §12） | 一库一世界，不串味 |
 
 无工作区的会话也能读外观（全局）；但学习数据必须先有工作区：拿不到时 UI 只显示引导，不建目录、不落数据。
 
@@ -374,6 +374,8 @@ Page = 一篇可通读的主题页；是知识组织单元，不是课程、不�
 ├── backups/               # 导入前自动备份
 └── runtime/               # 旁路数据：tool-trace.jsonl（工具调用 trace，面板只读）
 ```
+
+知识库产物默认落在工作区 `learning/`（与 `.continue-learning/` 同级），由统一变量 `store.artifactsDir` 提供；解析优先级：用户显式设置 `project.artifactsDir`（或 `cl_learning_home`）→ `<工作区>/learning/` → 工作区根（根目录已有知识库结构时）；不再写入 `<状态目录>/learning/`。
 
 - `cards.jsonl` 是**真相**：重放得到当前卡集；内存缓存只做加速，启动时回放。
 - `pages.jsonl` 同理；页面索引（按 title/tags/body/cardId）在启动时由重放构建，随写增量更新。
@@ -627,13 +629,13 @@ v1 实现前 8 个；M2 加设置/改期/列表/检索/导出/导入/拟合/来�
   "requestRetention": 0.9,
   "fsrsParams": null,
   "readOnly": false,
-  "project": { "default": null, "autoTag": "project/" },
+  "project": { "default": null, "autoTag": "project/", "artifactsDir": null },
   "reminder": { "enabled": true, "time": "09:00", "maxPerDay": 1 },
   "pages": { "enabled": true, "syncFiles": true }
 }
 ```
 
-所有键有默认值；配置文件损坏时使用默认值并警告（不 fail-closed 到不可用）。`pages.enabled=false` 时页面工具返回 `E_STATE`。投影目录就是「知识库目录」（`project.artifactsDir`，面板「工作区设置 → 知识库目录」可改）；`pages.syncFiles=false` 时不投影（默认 true）。旧的 `pages.exportDir` 已废弃：读取配置时自动并入 `project.artifactsDir` 并删除该键。投影见 §12。
+所有键有默认值；配置文件损坏时使用默认值并警告（不 fail-closed 到不可用）。`pages.enabled=false` 时页面工具返回 `E_STATE`。投影与导出统一使用 `store.artifactsDir`：用户设置 `project.artifactsDir`（面板「工作区设置 → 知识库目录」或 `cl_learning_home`）优先；未设置时取 `<工作区>/learning/`；若工作区根已有知识库结构（`00-index`/`10-knowledge`/`20-projects`/`30-problems`/`90-reviews`/`.continue-learning-export.json`）则取工作区根；默认不写入 `<状态目录>/learning/`。设置保存后即时刷新该值。`pages.syncFiles=false` 时不投影（默认 true）。旧的 `pages.exportDir` 与 `project.artifacts` 已废弃：读取配置时自动迁移/移除并提示（`root` 迁移为 `project.artifactsDir=<工作区>`），不再作为目录模式生效。投影见 §12。
 
 ---
 
@@ -689,7 +691,7 @@ v1 实现前 8 个；M2 加设置/改期/列表/检索/导出/导入/拟合/来�
 32. 学习闭环（先学后测，九步）：①定目标 ②测起点 ③排路径 ④先学（导读：背景→是什么/为什么→核心概念→例子→易错点→来源）⑤示范（用例子或新旧对照走一遍，展示思路与判据）⑥理解确认（1–2 个轻问题或让用户复述；听懂再出题，没懂先补讲）⑦出题反馈（闭卷回忆→作答→复述意思→逐条判据对照→判分理由）⑧间隔复习（按 FSRS 该复习时回忆；答错或遗忘先补讲再确认）⑨反思沉淀（收尾串讲与 seed、笔记/知识页、趋势下一步）。新内容走 ④–⑦，旧卡复习直接走 ⑦–⑧；任何时候先学后测，不要没讲懂就考。
 33. 模式与「新卡」请求：new 只出新卡（state=new，受每日新卡额度限制）；用户要新卡（「再来一张新的」「新学一张」「学一个新的」）时用 cl_start_session({mode:"new", limit:1})，不要用 light/deep 或靠 skip 旧卡去找新卡；新卡额度用完或库内没有新卡时说明原因，不要脱离会话直接口头出题；0 卡或不懂时先走先学流程，或在用户确认后建卡。
 34. 方法论（agentic-ai 可落地部分）：任务分解（复杂问题先拆子任务再学）、显式规划（需要路径时用 cl_plan，别只在话里说计划）、基于工具结果的反思（用 cl_today/判分/错题的真实反馈调整下一步，不凭空说「掌握得不错」）、按需子代理并行（只把独立取证/整理交给 subagent）、不为多智能体而堆多智能体（先想清楚哪个环节需要角色分工）。
-35. 页面图文并茂（沉淀硬要求）：知识页要形象生动、有助于理解和记忆，拒绝纯文字堆砌——① 每页至少一张自解释图示（优先手写 SVG，存到工作区如 `.continue-learning/learning/assets/<slug>-<图名>.svg`，正文用相对工作区路径 `![](路径.svg)` 引用，也可用 PNG；必要时可加动图（如 GIF，用于流程/状态变化/前后对比，静态能讲清就不硬加，控制体积，面板直接显示）；图内中文标注、简洁清晰、亮暗主题可读、不依赖外链）；② 每个小点尽可能配一张小图示（局部流程/结构/对比简图）和一小段伪代码（统一用 Python 代码块，写清输入、步骤与判定，不混用其他语言；纯定义/清单可用表格或分步示意）；③ 配一个整体对比表或分步示意，讲清是什么/为什么/怎么用；④ 用一个具体例子或生活化类比落地，再补「常见误区」和「记忆钩子」（口诀/锚点/画面）；⑤ 图为理解服务，宁可一张清晰的图也不要堆装饰，画不出图时用表格+例子替代；⑥ 写入前确认图片文件存在，不留失效图片，不用 mermaid。
+35. 页面图文并茂（沉淀硬要求）：知识页要形象生动、有助于理解和记忆，拒绝纯文字堆砌——① 每页至少一张自解释图示（优先手写 SVG，存到知识库目录 `learning/assets/<slug>-<图名>.svg`（或用户设置的目录），正文用相对工作区路径 `![](路径.svg)` 引用，也可用 PNG；必要时可加动图（如 GIF，用于流程/状态变化/前后对比，静态能讲清就不硬加，控制体积，面板直接显示）；图内中文标注、简洁清晰、亮暗主题可读、不依赖外链）；② 每个小点尽可能配一张小图示（局部流程/结构/对比简图）和一小段伪代码（统一用 Python 代码块，写清输入、步骤与判定，不混用其他语言；纯定义/清单可用表格或分步示意）；③ 配一个整体对比表或分步示意，讲清是什么/为什么/怎么用；④ 用一个具体例子或生活化类比落地，再补「常见误区」和「记忆钩子」（口诀/锚点/画面）；⑤ 图为理解服务，宁可一张清晰的图也不要堆装饰，画不出图时用表格+例子替代；⑥ 写入前确认图片文件存在，不留失效图片，不用 mermaid。
 36. 短复习：同一张卡 30 分钟内再次出现（返回 shortReview: true）时，说明「这是刚才那张的短复习，换个角度复述一下」，只核对要点、不按新卡重新讲；判分按实际表现给 3 或 4；评分 ≤2 的卡补讲确认后保持短间隔、不重复记分，收尾标为「待短复习」，等它按短复习再出现时再判分。
 ```
 
@@ -874,7 +876,7 @@ M3 收敛时为"今日 + 复习 + 收尾 + 设置"四屏 + 知识页审阅最小
 - 运行日志：客户端与宿主诊断事件写入 `~/.continue-learning/log.jsonl`（JSONL，级别 debug/info/warn/error，512KB 轮转，保留 7 天），不含对话与卡片内容；设置页可导出到 `~/.continue-learning/exports/`。
 - 全局配置：`~/.continue-learning/global.json` 只保存插件系统级配置（外观、语言、背景、调试开关与「最近使用的项目名」展示兜底），实现集中在 `src/core/global.mjs`；旧版 `shared.json` / `ui-state.json` 在首次读取时自动迁移。学习数据、卡片、复习记录一律不写这个目录。
 - 启停：每个工作区有一个用户开关（输入框左侧「学习」）；启用登记在全局 `workspaces`，关闭只写登记、不删数据。未启用时侧栏只给“一键启用”，不做“初始化”提示；首次真正启用或调用工具时才惰性创建 `.continue-learning/`。
-- 知识库目录：工作区有 `.continue-learning/` 标记时，产物位置由 `config.project.artifacts` 决定——`state`（默认，`<工作区>/.continue-learning/learning/`）、`workspace`（`<工作区>/learning/`）、`root`（`<工作区>/` 本身）；也可用 `config.project.artifactsDir` 指定绝对路径，或用 `cl_learning_home` 把项目绑定到独立知识库目录（可另指 `source` 源码仓，两者分离）。
+- 知识库目录：所有产物目录统一从 `store.artifactsDir` 读取，优先级为：① 用户显式设置的 `config.project.artifactsDir`（可用 `cl_learning_home` 绑定独立知识库目录，并保存为该设置；可另指 `source` 源码仓，两者分离）→ ② `<工作区>/learning/` → ③ 工作区根（根目录已有知识库结构时）；否则默认 `<工作区>/learning/`。不再使用 `<工作区>/.continue-learning/learning/` 隐藏目录，旧 `config.project.artifacts` 模式键读取时迁移/移除并提示。设置面板显示实际生效目录，修改后即时刷新。
 - 知识库目录分层：`00-index.md`（总索引）/ `10-knowledge/`（概念）/ `20-projects/`（项目理解）/ `30-problems/`（题目解法）/ `90-reviews/`（复盘）；脚手架只建缺失文件、不覆盖。
 - 今日页提供"最近项目"下拉（M1）；切换只影响新会话，不中途改本轮 project。
 - 项目名出现在 tags（`project/<name>`）与 `project` 字段，二者必须一致；不一致时以字段为准并警告。
@@ -896,7 +898,7 @@ M3 收敛时为"今日 + 复习 + 收尾 + 设置"四屏 + 知识页审阅最小
 | 知识文档 | 用户项目工作区（git） | 用户/agent | 插件不写、不扫、不索引 |
 | 会话 digest | 状态目录 `sessions.jsonl` | 插件 | 只存轮次运行态（断点恢复），同步在 `scope.jsonl` 记绑定；不存对话原文 |
 | 知识页 | 状态目录 `pages.jsonl`（canonical） | 插件存储；正文由 agent/用户写 | 起草/发布只在对话里经 `cl_page_*`；每次草稿/发布/合并后自动投影为 Obsidian 兼容 md（见下），投影只写不回读，增量导出带 manifest/冲突备份/旧投影回收；另可显式 `cl_page_export` 到指定目录 |
-| 知识库产物（代码仓） | `<知识库目录>/`（`cl_learning_home` 绑定，默认分层） | 插件导出/用户 | 与源码仓分离；插件不扫仓库 |
+| 知识库产物（代码仓） | `<工作区>/learning/`（默认；用户设置 `project.artifactsDir` 或 `cl_learning_home` 可覆盖） | 插件导出/用户 | 统一变量 `store.artifactsDir`，不写入隐藏状态目录；插件不扫仓库 |
 | 代码地图 | 只读输出（不落盘） | agent | `cl_code_map` 只对显式路径/绑定的 source 做结构梳理 |
 | 导出包 | 用户指定路径 | 插件 | 只含状态，不含对话原文 |
 | 无项目场景 | `~/continue-learning-notes/` | 插件 | 无项目时的知识文档落点 |
