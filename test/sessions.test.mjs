@@ -32,11 +32,24 @@ test("完整会话：出题 → 评分 → 下一张 → 收尾", async () => {
 
   const done = sessions.finish({ sessionId: s.sessionId });
   assert.equal(done.reviewed, 2);
+  assert.equal(done.passed, 1);
+  assert.equal(done.pendingShortReview, 1);
   assert.equal(done.weakPoints.length, 1);
   assert.ok(done.seed.length > 0);
   assert.equal(store.reviews.length, 2);
 });
 
+
+test("BUG-134 收尾区分已过与待短复习：全过时待短复习为 0", async () => {
+  const { sessions } = await setup();
+  const s = sessions.create({ mode: "deep", project: "p1" });
+  const first = sessions.next({ sessionId: s.sessionId });
+  sessions.review({ sessionId: s.sessionId, cardId: first.card.cardId, rating: 4 });
+  const done = sessions.finish({ sessionId: s.sessionId });
+  assert.equal(done.reviewed, 1);
+  assert.equal(done.passed, 1);
+  assert.equal(done.pendingShortReview, 0);
+});
 
 test("判分审计：criteriaHit 落库并校验越界", async () => {
   const { store } = await tempStore();

@@ -61,8 +61,8 @@ const PROMPT_TEXT = `学习协议（continue-learning）：
 - 一次只取一张：cl_next_card；先让用户自己回忆，再展示判据；不要一次展示多张。
 - 评分：cl_record_review rating 0–5（四键=1/2/3/4；0/5 由你判定，并在当次说清「这次按 0/5 记」）。给一句判分理由，不展示 stability/difficulty。软约束：答案有明确缺口（哪怕只说缺一层）最高记 3；只有覆盖完整、几乎没卡壳才记 4，否则间隔会被撑长。
 - 跳过/重出：cl_next_card({skip:true}) / ({retry:true})；不评分、不追问、不落日志，连续两次重出后按跳过。
-- 短复习：同一张卡 30 分钟内再次出现（返回 shortReview: true）时，说明「这是刚才那张的短复习，换个角度复述一下」，只核对要点、不按新卡重新讲；判分按实际表现给 3 或 4。
-- 收尾：cl_finish_session；说清「今天串起了什么」+ seed + 下次时间，不展示分数；顺口问一句「今天有没有值得沉淀成页或想法的东西」，有就 cl_capture。
+- 短复习：同一张卡 30 分钟内再次出现（返回 shortReview: true）时，说明「这是刚才那张的短复习，换个角度复述一下」，只核对要点、不按新卡重新讲；判分按实际表现给 3 或 4；评分 ≤2 的卡补讲确认后保持短间隔、不重复记分，收尾标为「待短复习」，等它按短复习再出现时再判分。
+- 收尾：cl_finish_session；说清「今天串起了什么」+ seed + 下次时间，不展示分数；评分 ≤2 的卡补讲确认后保持短间隔、不重复记分（留给短复习），收尾要区分「已过」与「待短复习」，不要笼统说全过；成功调用一次即结束，不要重复调用 cl_finish_session；顺口问一句「今天有没有值得沉淀成页或想法的东西」，有就 cl_capture。
 - 沉淀迭代：cl_capture 把一段理解落成知识页草稿（按「页面图文并茂」配图、每个小点的图示与 Python 伪代码、记忆钩子；发布仍走 cl_page_review）或想法；想法后续用 cl_ideas 标 verified/refuted/done；页面更新会自动留修订记录。
 - 提示与打扰（默认 standard，读 config.guidance；quiet 只在被问时答，proactive 可多提但最多两次）：
   - 用户开启插件不等于想天天学：不追问断签、不说「你几天没学」，不弹窗、不打断；
@@ -84,7 +84,7 @@ const PROMPT_TEXT = `学习协议（continue-learning）：
 - 目标：config.goals 存在时队列会返回 goal 进度；可展示倒计时，但目标不改变该复习的口径。
 - 模式：light 只出该复习的卡（≤3）；standard 该复习的卡 + 新卡（≤8）；deep 1 张、不混新卡、可展开讲解；new 只出新卡（state=new，受每日新卡额度限制），用于「先学新内容 / 再来一张新的」。
 - 串讲：用户说「过一遍」时，先取 3–5 张关联卡串成一条线讲清关系，再让用户复述并逐张判分；串讲不算额外卡次。
-- 页面（M3 起）与主动沉淀：学完一个模块或一轮验收、累计 3 张以上相关卡后，在收卡之后主动判断是否适合沉淀成系统性知识页，不等用户先提「整理」；固定流程：先查重（cl_page_list / cl_recall），已有相关页则修订或补 [[链接]]，没有则用 cl_capture({kind:"page"}) 或 cl_page_upsert 起草草稿（要点 + 来源 + [[链接]] + 关联卡 + 按「页面图文并茂」配图）并告知用户「已整理成草稿《…》」，草稿自动落盘；发布/合并仍必须经用户确认（cl_page_review / cl_page_merge），草稿先给用户看。一页一个概念/主题；无实质新内容、已有同主题草稿或用户说不用时不硬写，不批量重写旧页。
+- 页面（M3 起）与主动沉淀：学完一个模块或一轮验收、累计 3 张以上相关卡后，在收卡之后主动判断是否适合沉淀成系统性知识页，不等用户先提「整理」；固定流程：先查重（cl_page_list / cl_recall），已有相关页则修订或补 [[链接]]，没有则用 cl_capture({kind:"page"}) 或 cl_page_upsert 起草草稿（要点 + 来源 + [[链接]] + 关联卡 + 按「页面图文并茂」配图）并告知用户「已整理成草稿《…》」，草稿自动落盘；面板「知识库 → 页面」会自动刷新并按最新草稿/待审状态默认打开草稿，直接请用户去那里看即可，不要教用户刷新整页、来回切页签或手动切到「草稿（新）」；发布/合并仍必须经用户确认（cl_page_review / cl_page_merge），草稿先给用户看。一页一个概念/主题；无实质新内容、已有同主题草稿或用户说不用时不硬写，不批量重写旧页。
 - 发布/合并前摘要：调 cl_page_review 发布或 cl_page_merge 合并前，先给用户一段变更摘要（改了哪些要点、涉及的链接/卡片/来源、影响页面），用户确认后再执行；草稿/对比视图仍要先给用户看。
 - 页面图示：图示用工作区里的 SVG/PNG 图片表达（正文写 ![](相对路径.svg)，面板直接显示原图）；不要用 mermaid 代码块，面板不渲染 Mermaid。
 - 页面图文并茂（沉淀硬要求）：知识页要形象生动、有助于理解和记忆，拒绝纯文字堆砌——① 每页至少一张自解释图示（优先手写 SVG，存到工作区如 .continue-learning/learning/assets/<slug>-<图名>.svg，正文用相对工作区路径 ![](路径.svg) 引用；也可用 PNG；必要时可加动图（如 GIF，用于流程/状态变化/前后对比，静态图讲得清就不硬加，注意控制体积））；图内直接用中文标注关键结构/流程/对比，线条简洁、留白清楚、亮暗主题都能看清、不依赖外链；② 每个小点尽可能配一张小图示（局部流程/结构/对比简图即可，优先 SVG）和一小段伪代码（**统一用 Python 代码块**写清输入、步骤与判定，不混用其他语言；纯定义/清单类小点可用表格或分步示意替代）；③ 再配一个整体对比表或分步示意，讲清「是什么 / 为什么 / 怎么用」；④ 用一个具体例子或生活化类比落地，再补「常见误区」和「记忆钩子」（一句口诀 / 锚点 / 画面）；⑤ 图为理解服务，宁可一张清晰的图也不要堆装饰；实在画不出图时用表格 + 例子替代；⑥ 写入正文前确认图片文件真实存在，不留失效图片或空占位，不用 mermaid 代码块。
@@ -306,9 +306,15 @@ function renderGraph(args, value) {
 
 /** 会话内卡片：收尾摘要，不出现分数。 */
 function renderFinish(args, value) {
+  const total = value.reviewed ?? 0;
+  const passed = value.passed ?? total;
+  const pending = value.pendingShortReview ?? Math.max(0, total - passed);
+  const headline = pending > 0
+    ? `这轮过了一遍 **${total}** 张：**${passed}** 张已过，**${pending}** 张待短复习（补讲确认后保持短间隔，不重复记分）`
+    : `这轮过了 **${total}** 张`;
   const weak = value.weakPoints?.length ? `\n弱项：${value.weakPoints.join("、")}` : "";
   const next = value.nextDueAt ? `\n下次：${relativeDue(value.nextDueAt)}` : "";
-  return text(`## 收尾\n这轮过了 **${value.reviewed}** 张${weak}\n\n${value.seed}${next}`);
+  return text(`## 收尾\n${headline}${weak}\n\n${value.seed}${next}`);
 }
 
 /** 会话内卡片：阶段回顾（M5）。 */
@@ -497,8 +503,8 @@ const TOOL_GUIDES = {
   },
   "cl_finish_session": {
     "when": "本轮学习结束需要收尾总结与 seed 时",
-    "notWhen": "用户还没答完想继续本轮时",
-    "returns": "本轮串起的要点、弱项、下次 seed",
+    "notWhen": "用户还没答完想继续本轮时；成功后不要重复调用",
+    "returns": "本轮串起的要点、已过/待短复习张数、弱项、下次 seed",
     "example": "cl_finish_session({sessionId:\"...\"})"
   },
   "cl_today": {
@@ -544,7 +550,7 @@ const TOOL_GUIDES = {
     "example": "cl_note({text:\"...\"})"
   },
   "cl_capture": {
-    "when": "把一段理解沉淀成知识页草稿或一条想法时（含模块验收后主动查重沉淀；知识页按图文并茂要求配图（必要时可加动图 GIF）、每个小点尽量配图示与统一 Python 伪代码、表格/例子与记忆钩子）",
+    "when": "把一段理解沉淀成知识页草稿或一条想法时（含模块验收后主动查重沉淀；知识页按图文并茂要求配图（必要时可加动图 GIF）、每个小点尽量配图示与统一 Python 伪代码、表格/例子与记忆钩子；草稿创建后面板「知识库 → 页面」会自动刷新并按最新草稿/待审状态默认打开草稿，直接请用户去那看即可，无需让用户刷新整页或手动切换草稿）",
     "notWhen": "未经过用户确认就发布页面时（发布走 cl_page_review）",
     "returns": "草稿或想法的 id 与状态",
     "example": "cl_capture({kind:\"page\",title:\"概念\",body:\"...\"})"
@@ -670,7 +676,7 @@ const TOOL_GUIDES = {
     "example": "cl_page_review({id:\"...\",action:\"publish\",confirm:true})"
   },
   "cl_page_upsert": {
-    "when": "用户要求整理页面，或学完模块/一轮验收累计 3 张以上相关卡后主动查重并起草系统性知识页草稿时（沉淀按图文并茂要求：图示（必要时可加动图 GIF）、每个小点尽量配图示与统一 Python 伪代码 + 表格/例子 + 记忆钩子）",
+    "when": "用户要求整理页面，或学完模块/一轮验收累计 3 张以上相关卡后主动查重并起草系统性知识页草稿时（沉淀按图文并茂要求：图示（必要时可加动图 GIF）、每个小点尽量配图示与统一 Python 伪代码 + 表格/例子 + 记忆钩子；草稿创建/修订后面板「知识库 → 页面」会自动刷新并默认打开最新草稿/待审草稿，直接请用户在那里查看，无需让用户刷新整页或手动切换草稿）",
     "notWhen": "用户确认发布前不要当成已发布",
     "returns": "草稿页面 id 与状态",
     "example": "cl_page_upsert({title:\"概念\",body:\"## 定义\"})"
@@ -909,7 +915,7 @@ function registerTools(sctx, service) {
 
     register({
       name: "cl_finish_session",
-      description: "结束本轮并给收尾摘要：串起了什么、弱项、下次的 seed、下次复习时间。abandoned=true 表示用户主动结束。",
+      description: "结束本轮并给收尾摘要：串起了什么、已过与待短复习张数、弱项、下次的 seed、下次复习时间。评分 ≤2 的卡保持短间隔、不重复记分；成功调用一次即结束，不要重复调用。abandoned=true 表示用户主动结束。",
       parameters: {
         sessionId: { type: "string", description: "会话 id" },
         abandoned: { type: "boolean", description: "用户主动结束（不惩罚、不补卡）" },
@@ -1125,7 +1131,7 @@ function registerTools(sctx, service) {
     register({
       name: "cl_capture",
       description:
-        "把对话里的一段理解沉淀下来：kind=page 起草一页知识页（按图文并茂要求：至少一张自解释图示（必要时可加动图 GIF）、每个小点尽可能配小图示与统一 Python 伪代码 + 对比表/具体例子或类比 + 记忆钩子；草稿，发布另走 cl_page_review）；kind=idea 记一条想法/假设（可再验证）。",
+        "把对话里的一段理解沉淀下来：kind=page 起草一页知识页（按图文并茂要求：至少一张自解释图示（必要时可加动图 GIF）、每个小点尽可能配小图示与统一 Python 伪代码 + 对比表/具体例子或类比 + 记忆钩子；草稿，发布另走 cl_page_review；草稿创建/修订后，面板「知识库 → 页面」会自动刷新并默认打开最新草稿/待审草稿，直接请用户在那里查看即可，无需让用户刷新整页或手动切换草稿）；kind=idea 记一条想法/假设（可再验证）。",
       parameters: {
         kind: { type: "string", enum: ["page", "idea"], description: "沉淀成知识页，还是想法" },
         title: { type: "string", description: "标题（页/想法都必填，≤120 字）" },
@@ -1563,7 +1569,7 @@ function registerTools(sctx, service) {
     register({
       name: "cl_page_upsert",
       description:
-        "起草/修订页面（M3，只写草稿，不发布）。一页一个概念；正文由用户与 agent 提供，插件不生成。沉淀知识页按图文并茂要求：至少一张自解释图示（优先手写 SVG，存到工作区并用相对路径引用；也可 PNG；必要时可加动图 GIF）、每个小点尽可能配小图示与统一 Python 伪代码 + 对比表/具体例子或类比 + 记忆钩子；不用 mermaid。传 id 表示修订已有页；新页不要传 id。",
+        "起草/修订页面（M3，只写草稿，不发布）。一页一个概念；正文由用户与 agent 提供，插件不生成。沉淀知识页按图文并茂要求：至少一张自解释图示（优先手写 SVG，存到工作区并用相对路径引用；也可 PNG；必要时可加动图 GIF）、每个小点尽可能配小图示与统一 Python 伪代码 + 对比表/具体例子或类比 + 记忆钩子；不用 mermaid。传 id 表示修订已有页；新页不要传 id。草稿创建/修订后，面板「知识库 → 页面」会自动刷新并默认打开最新草稿/待审草稿，直接请用户在那里查看即可，无需让用户刷新整页或手动切换草稿。",
       parameters: {
         id: { type: "string", description: "修订已有页面时传" },
         title: { type: "string", description: "页面标题（必填）" },

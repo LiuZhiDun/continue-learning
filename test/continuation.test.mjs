@@ -6,6 +6,7 @@ test("协议与宿主：断点恢复 / 交接卡 / 反思建议 / 发布合并�
   const source = fs.readFileSync(new URL("../src/hosts/dsh/index.mjs", import.meta.url), "utf8");
   const prompt = source.split("const PROMPT_TEXT = `")[1]?.split("`;")[0] ?? "";
   const hostDoc = fs.readFileSync(new URL("../docs/DESIGN.md", import.meta.url), "utf8");
+  const knowledgeDoc = fs.readFileSync(new URL("../docs/KNOWLEDGE-SYSTEM.md", import.meta.url), "utf8");
   assert.match(prompt, /断点恢复：cl_today 会返回 unfinishedSessions/, "协议要说明未完成轮次续接");
   assert.match(prompt, /交接卡：.*sessionId 与当前出题卡.*判分口径.*下一步/s, "协议要给出交接卡字段");
   assert.match(prompt, /suggestions.*用户确认后才用 cl_add_cards 改卡/s, "协议要说明反复卡住只建议、不自动改卡");
@@ -40,6 +41,18 @@ test("协议与宿主：断点恢复 / 交接卡 / 反思建议 / 发布合并�
   assert.match(source, /webp\|gif\|svg/, "图片路由要继续支持 GIF 动图");
   assert.match(source, /ext === "\.gif" \? "image\/gif"/, "GIF 动图要返回 image/gif");
   assert.match(prompt, /写入正文前确认图片文件真实存在/, "协议要要求写页前确认图片存在");
+  assert.match(prompt, /短复习：.*评分 ≤2 的卡补讲确认后保持短间隔、不重复记分，收尾标为「待短复习」/s, "协议要说明低分卡保持短间隔、收尾标待短复习");
+  assert.match(prompt, /收尾：cl_finish_session；.*区分「已过」与「待短复习」.*不要重复调用 cl_finish_session/s, "协议要区分已过与待短复习并只收尾一次");
+  assert.match(prompt, /面板「知识库 → 页面」会自动刷新并按最新草稿\/待审状态默认打开草稿.*不要教用户刷新整页/s, "协议要告知面板自动刷新并默认打开草稿，不再教用户刷新/切页签/切草稿");
+  assert.match(hostDoc, /8\. 收尾时.*区分「已过」与「待短复习」.*不要重复调用/s, "DESIGN 协议要同步收尾口径");
+  assert.match(hostDoc, /passed.*pendingShortReview/s, "DESIGN 收尾返回结构要补 passed/pendingShortReview");
+  assert.match(hostDoc, /知识库 → 页面.*自动刷新.*默认打开.*无需让用户刷新整页/s, "DESIGN 要同步草稿自动刷新指引");
+  assert.match(knowledgeDoc, /知识库 → 页面.*自动刷新.*默认打开.*无需让用户刷新整页/s, "KNOWLEDGE-SYSTEM 要同步草稿自动刷新指引");
+  assert.match(source, /这轮过了一遍.*已过.*待短复习/s, "收尾渲染要区分已过与待短复习");
+  assert.match(source, /结束本轮并给收尾摘要：.*已过与待短复习张数.*不要重复调用/s, "cl_finish_session 说明要写清收尾口径与只调一次");
+  assert.match(source, /cl_finish_session[\s\S]*?成功后不要重复调用/s, "cl_finish_session meta 要提示成功后不要重复调用");
+  assert.ok(source.includes("草稿创建/修订后，面板「知识库 → 页面」会自动刷新并默认打开最新草稿/待审草稿"), "工具说明要提示知识页草稿自动刷新并默认打开");
+  assert.ok(source.includes("直接请用户在那里查看即可，无需让用户刷新整页或手动切换草稿"), "工具说明要写明无需刷新整页或手动切草稿");
   assert.match(hostDoc, /页面图文并茂（沉淀硬要求）/, "DESIGN 要同步图文并茂协议");
   assert.match(source, /沉淀知识页按图文并茂要求：.*至少一张自解释图示.*对比表.*记忆钩子/s, "cl_page_upsert 说明要包含图文并茂要求");
   assert.doesNotMatch(prompt, /只在用户明确要求整理时/, "旧限制应移除");

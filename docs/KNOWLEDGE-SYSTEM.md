@@ -40,7 +40,7 @@
 > 知识页图文规范：一图看懂（自解释 SVG/PNG，中文标注、简洁清晰、亮暗可读）+ 每个小点尽量配小图示与统一 Python 伪代码（写清输入、步骤与判定，不混用其他语言；纯定义/清单可用表格或分步示意）+ 对比表或分步示意 + 具体例子/生活化类比 + 常见误区 + 记忆钩子；插图为理解服务，不堆装饰；导出/投影时本地图片会复制到知识库目录并改写为同目录相对路径。（[llm-wiki 模式](https://github.com/zosmaai/pi-llm-wiki)）
 
 1. **raw**：来源原文/摘录进 `00-raw/`（`cl_reading_add` 或手动）；
-2. **compile**：agent 把 raw 编译成一页一概念的知识页（`cl_page_upsert` 起草 → 用户确认 → 发布）；学完一个模块/一轮验收并累计 ≥3 张相关卡后，agent 主动先查重再起草草稿（`cl_capture(kind=page)` / `cl_page_upsert`）并告知用户，不等用户先提「整理」；无实质新内容、已有同主题草稿或用户说不用时不硬写，发布/合并仍须用户确认；知识页要图文并茂：至少一张自解释图示（优先手写 SVG，存到工作区如 `.continue-learning/learning/assets/<slug>-<图名>.svg`，正文相对路径引用 `![](路径.svg)`，也可 PNG；必要时可加动图 GIF，静态能讲清就不硬加，不用 mermaid）+ 每个小点尽可能配小图示与统一 Python 伪代码 + 对比表/具体例子或类比 + 记忆钩子；
+2. **compile**：agent 把 raw 编译成一页一概念的知识页（`cl_page_upsert` 起草 → 用户确认 → 发布）；学完一个模块/一轮验收并累计 ≥3 张相关卡后，agent 主动先查重再起草草稿（`cl_capture(kind=page)` / `cl_page_upsert`）并告知用户（草稿落盘后面板「知识库 → 页面」会自动刷新并默认打开最新草稿/待审草稿，直接请用户去那里查看即可，无需让用户刷新整页、来回切页签或手动切换），不等用户先提「整理」；无实质新内容、已有同主题草稿或用户说不用时不硬写，发布/合并仍须用户确认；知识页要图文并茂：至少一张自解释图示（优先手写 SVG，存到工作区如 `.continue-learning/learning/assets/<slug>-<图名>.svg`，正文相对路径引用 `![](路径.svg)`，也可 PNG；必要时可加动图 GIF，静态能讲清就不硬加，不用 mermaid）+ 每个小点尽可能配小图示与统一 Python 伪代码 + 对比表/具体例子或类比 + 记忆钩子；
 3. **index/log**：每次发布/导出自动维护 `index.md` 与 `log.md`（幂等，不重复追加）；
 4. **maintain**：`cl_page_health` 查断链/孤儿/久未更新；`cl_merge_candidates` 合并重复页；
 5. **export**：`cl_page_export`（`format:"okf"`）产出可被 Obsidian / OKF 工具直接读取的 bundle。

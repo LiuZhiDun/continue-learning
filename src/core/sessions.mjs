@@ -359,6 +359,8 @@ export class Sessions {
         return tag ?? truncate(card?.front ?? "", 16);
       });
     const weakPoints = [...new Set(weak)].slice(0, 3);
+    const passed = reviews.filter((log) => log.rating >= 3).length;
+    const pendingShortReview = reviews.filter((log) => log.rating <= 2).length;
 
     const lowest = reviews.slice().sort((a, b) => a.rating - b.rating)[0];
     const lowestCard = lowest ? this.store.getCard(lowest.cardId) : null;
@@ -378,6 +380,8 @@ export class Sessions {
       seed,
       nextDueAt: nextDue ? localIso(new Date(nextDue)) : null,
       reviewed: session.reviewed.size,
+      passed,
+      pendingShortReview,
       abandoned: session.state === "abandoned",
     };
   }
