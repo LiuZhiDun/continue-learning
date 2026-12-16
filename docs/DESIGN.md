@@ -375,7 +375,7 @@ Page = 一篇可通读的主题页；是知识组织单元，不是课程、不�
 └── runtime/               # 旁路数据：tool-trace.jsonl（工具调用 trace，面板只读）
 ```
 
-知识库产物默认落在工作区 `learning/`（与 `.continue-learning/` 同级），由统一变量 `store.artifactsDir` 提供；解析优先级：用户显式设置 `project.artifactsDir`（或 `cl_learning_home`）→ `<工作区>/learning/` → 工作区根（根目录已有知识库结构时）；不再写入 `<状态目录>/learning/`。
+知识库产物默认落在工作区 `learning/`（与 `.continue-learning/` 同级），由统一变量 `store.artifactsDir` 提供；解析优先级：用户显式设置 `project.artifactsDir`（或 `cl_learning_home`）→ `<工作区>/learning/` → 工作区根（根目录已有知识库结构时）；不再写入 `<状态目录>/learning/`。**源数据与导出分离**：页面正文引用的源配图统一存状态目录 `<状态目录>/assets/`（工作区为 `.continue-learning/assets/`），知识库目录只放导出产物（导出时把图片副本写入 `<知识库目录>/assets/`）。修改知识库目录设置或 `cl_learning_home` 绑定后，自动把已发布页导出到新目录，并清理旧目录的插件导出产物（manifest 未改页面、可识别根文件/卡片/源哈希匹配的图片副本、空目录）；用户手改或未识别文件保留并在返回值 `migration.cleanup.conflicts/kept` 中汇报；`.trash-export/` 备份保留。
 
 - `cards.jsonl` 是**真相**：重放得到当前卡集；内存缓存只做加速，启动时回放。
 - `pages.jsonl` 同理；页面索引（按 title/tags/body/cardId）在启动时由重放构建，随写增量更新。
@@ -691,7 +691,7 @@ v1 实现前 8 个；M2 加设置/改期/列表/检索/导出/导入/拟合/来�
 32. 学习闭环（先学后测，九步）：①定目标 ②测起点 ③排路径 ④先学（导读：背景→是什么/为什么→核心概念→例子→易错点→来源）⑤示范（用例子或新旧对照走一遍，展示思路与判据）⑥理解确认（1–2 个轻问题或让用户复述；听懂再出题，没懂先补讲）⑦出题反馈（闭卷回忆→作答→复述意思→逐条判据对照→判分理由）⑧间隔复习（按 FSRS 该复习时回忆；答错或遗忘先补讲再确认）⑨反思沉淀（收尾串讲与 seed、笔记/知识页、趋势下一步）。新内容走 ④–⑦，旧卡复习直接走 ⑦–⑧；任何时候先学后测，不要没讲懂就考。
 33. 模式与「新卡」请求：new 只出新卡（state=new，受每日新卡额度限制）；用户要新卡（「再来一张新的」「新学一张」「学一个新的」）时用 cl_start_session({mode:"new", limit:1})，不要用 light/deep 或靠 skip 旧卡去找新卡；新卡额度用完或库内没有新卡时说明原因，不要脱离会话直接口头出题；0 卡或不懂时先走先学流程，或在用户确认后建卡。
 34. 方法论（agentic-ai 可落地部分）：任务分解（复杂问题先拆子任务再学）、显式规划（需要路径时用 cl_plan，别只在话里说计划）、基于工具结果的反思（用 cl_today/判分/错题的真实反馈调整下一步，不凭空说「掌握得不错」）、按需子代理并行（只把独立取证/整理交给 subagent）、不为多智能体而堆多智能体（先想清楚哪个环节需要角色分工）。
-35. 页面图文并茂（沉淀硬要求）：知识页要形象生动、有助于理解和记忆，拒绝纯文字堆砌——① 每页至少一张自解释图示（优先手写 SVG，存到知识库目录 `learning/assets/<slug>-<图名>.svg`（或用户设置的目录），正文用相对工作区路径 `![](路径.svg)` 引用，也可用 PNG；必要时可加动图（如 GIF，用于流程/状态变化/前后对比，静态能讲清就不硬加，控制体积，面板直接显示）；图内中文标注、简洁清晰、亮暗主题可读、不依赖外链）；② 每个小点尽可能配一张小图示（局部流程/结构/对比简图）和一小段伪代码（统一用 Python 代码块，写清输入、步骤与判定，不混用其他语言；纯定义/清单可用表格或分步示意）；③ 配一个整体对比表或分步示意，讲清是什么/为什么/怎么用；④ 用一个具体例子或生活化类比落地，再补「常见误区」和「记忆钩子」（口诀/锚点/画面）；⑤ 图为理解服务，宁可一张清晰的图也不要堆装饰，画不出图时用表格+例子替代；⑥ 写入前确认图片文件存在，不留失效图片，不用 mermaid。
+35. 页面图文并茂（沉淀硬要求）：知识页要形象生动、有助于理解和记忆，拒绝纯文字堆砌——① 每页至少一张自解释图示（优先手写 SVG，存到状态目录 `assets/`，工作区即 `.continue-learning/assets/<slug>-<图名>.svg`，正文用相对工作区路径 `![](路径.svg)` 引用，也可用 PNG；必要时可加动图（如 GIF，用于流程/状态变化/前后对比，静态能讲清就不硬加，控制体积，面板直接显示）；图内中文标注、简洁清晰、亮暗主题可读、不依赖外链）；② 每个小点尽可能配一张小图示（局部流程/结构/对比简图）和一小段伪代码（统一用 Python 代码块，写清输入、步骤与判定，不混用其他语言；纯定义/清单可用表格或分步示意）；③ 配一个整体对比表或分步示意，讲清是什么/为什么/怎么用；④ 用一个具体例子或生活化类比落地，再补「常见误区」和「记忆钩子」（口诀/锚点/画面）；⑤ 图为理解服务，宁可一张清晰的图也不要堆装饰，画不出图时用表格+例子替代；⑥ 写入前确认图片文件存在，不留失效图片，不用 mermaid。
 36. 短复习：同一张卡 30 分钟内再次出现（返回 shortReview: true）时，说明「这是刚才那张的短复习，换个角度复述一下」，只核对要点、不按新卡重新讲；判分按实际表现给 3 或 4；评分 ≤2 的卡补讲确认后保持短间隔、不重复记分，收尾标为「待短复习」，等它按短复习再出现时再判分。
 ```
 
@@ -735,7 +735,7 @@ v1 实现前 8 个；M2 加设置/改期/列表/检索/导出/导入/拟合/来�
 4. **反哺**：卡片 `source` 可指向页面；页面 `cardIds` 反向索引；从页面起草候选卡用 `cl_add_cards`，不自动建卡。
 5. **漂移**：发布后关联卡被改，读取时标"关联卡已变化"，不自动改正文。
 6. **合并**：`cl_page_merge` 把来源页正文并入目标页并直接发布（必须用户确认，带 `mergedFrom`）；检测到同主题相似页时先提示，不静默覆盖；原页保留。
-7. **导出**：页面统一导出为 OKF 知识包（按桶分文件 + index.md/log.md + `.cards/` + `assets/`）；省略 dir 写设置里的知识库目录，显式 dir 须为空；插件不扫描、不自动同步外部编辑。**命名规则**：页面 `<桶>/<slug>.md`（slug 小写字母/数字/连字符，图片统一落根 `assets/`）；卡片 `.cards/<id前8位>-<标题短名>.md`（隐藏目录，避免 Obsidian 图谱出现孤立卡片节点）（标题短名取 front 前 24 字、保留中文，空白、反引号与 `\ / : * ? " < > |` 转 `-`（反引号直接去除）、合并连续 `-`、去首尾 `-`，无可用标题退为 `<id前8位>-card.md`；唯一键仍是 frontmatter `x-cl-card`）；根 `index.md` / `log.md` 固定小写。
+7. **导出**：页面统一导出为 OKF 知识包（按桶分文件 + index.md/log.md + `.cards/` + 导出用 `assets/` 副本；源配图在状态目录 `.continue-learning/assets/`）；省略 dir 写设置里的知识库目录，显式 dir 须为空；插件不扫描、不自动同步外部编辑。**命名规则**：页面 `<桶>/<slug>.md`（slug 小写字母/数字/连字符，图片统一落根 `assets/`）；卡片 `.cards/<id前8位>-<标题短名>.md`（隐藏目录，避免 Obsidian 图谱出现孤立卡片节点）（标题短名取 front 前 24 字、保留中文，空白、反引号与 `\ / : * ? " < > |` 转 `-`（反引号直接去除）、合并连续 `-`、去首尾 `-`，无可用标题退为 `<id前8位>-card.md`；唯一键仍是 frontmatter `x-cl-card`）；根 `index.md` / `log.md` 固定小写。
 
 ### 8.7 思维方法论（哲学姿态，M2 可评估）
 
@@ -876,7 +876,7 @@ M3 收敛时为"今日 + 复习 + 收尾 + 设置"四屏 + 知识页审阅最小
 - 运行日志：客户端与宿主诊断事件写入 `~/.continue-learning/log.jsonl`（JSONL，级别 debug/info/warn/error，512KB 轮转，保留 7 天），不含对话与卡片内容；设置页可导出到 `~/.continue-learning/exports/`。
 - 全局配置：`~/.continue-learning/global.json` 只保存插件系统级配置（外观、语言、背景、调试开关与「最近使用的项目名」展示兜底），实现集中在 `src/core/global.mjs`；旧版 `shared.json` / `ui-state.json` 在首次读取时自动迁移。学习数据、卡片、复习记录一律不写这个目录。
 - 启停：每个工作区有一个用户开关（输入框左侧「学习」）；启用登记在全局 `workspaces`，关闭只写登记、不删数据。未启用时侧栏只给“一键启用”，不做“初始化”提示；首次真正启用或调用工具时才惰性创建 `.continue-learning/`。
-- 知识库目录：所有产物目录统一从 `store.artifactsDir` 读取，优先级为：① 用户显式设置的 `config.project.artifactsDir`（可用 `cl_learning_home` 绑定独立知识库目录，并保存为该设置；可另指 `source` 源码仓，两者分离）→ ② `<工作区>/learning/` → ③ 工作区根（根目录已有知识库结构时）；否则默认 `<工作区>/learning/`。不再使用 `<工作区>/.continue-learning/learning/` 隐藏目录，旧 `config.project.artifacts` 模式键读取时迁移/移除并提示。设置面板显示实际生效目录，修改后即时刷新。
+- 知识库目录：所有产物目录统一从 `store.artifactsDir` 读取，优先级为：① 用户显式设置的 `config.project.artifactsDir`（可用 `cl_learning_home` 绑定独立知识库目录，并保存为该设置；可另指 `source` 源码仓，两者分离）→ ② `<工作区>/learning/` → ③ 工作区根（根目录已有知识库结构时）；否则默认 `<工作区>/learning/`。不再使用 `<工作区>/.continue-learning/learning/` 隐藏目录，旧 `config.project.artifacts` 模式键读取时迁移/移除并提示。设置面板显示实际生效目录，修改后即时刷新；切换目录时自动重新导出已发布页并清理旧目录插件产物（手改/未识别文件保留、`.trash-export/` 备份保留）。
 - 知识库目录分层：`00-index.md`（总索引）/ `10-knowledge/`（概念）/ `20-projects/`（项目理解）/ `30-problems/`（题目解法）/ `90-reviews/`（复盘）；脚手架只建缺失文件、不覆盖。
 - 今日页提供"最近项目"下拉（M1）；切换只影响新会话，不中途改本轮 project。
 - 项目名出现在 tags（`project/<name>`）与 `project` 字段，二者必须一致；不一致时以字段为准并警告。
@@ -907,7 +907,7 @@ M3 收敛时为"今日 + 复习 + 收尾 + 设置"四屏 + 知识页审阅最小
 - 联网补充：插件自身不联网；若 agent 在会话里检索网络再把内容写进卡片/页面，`source.kind` 必须用 `web`（ref=链接、title=页面标题），正文里也要标出处，不允许写成 `self` 糊过去。
 - 来源失效检测（M2 起）：`source.hash` 存在且文件内容变化时提示"重建/确认"，不自动改卡；kind=page 时以页面 revision 为 hash 口径，revision 变化提示"页面已更新"。
 - 笔记格式：Markdown + frontmatter + `[[wikilink]]`/`#tag`，可被任意 Markdown 工具读；插件不做双向同步、不把调度写回笔记。
-- 页面投影（2026-12-11，用户确认「自动投影」）：`draftPage`/`reviewPage(publish)`/`mergePages` 成功后把页面写成 `<知识库目录>/10-knowledge/<slug>.md`（`kind=index|moc` → `00-index/`；标签 `problem` → `30-problems/`；`kind=project` 或项目页 → `20-projects/`），文件 = frontmatter（`id/title/slug/kind/project/status/revision/created/updated/tags/source: continue-learning`）+ 正文；文件名即 slug，`[[slug]]` 在 Obsidian 里可直接跳转；单页投影与知识包导出共用 `renderObsidianPage` 渲染、同一份 manifest 与根 `assets/` 图片落点（桶内 md 引用 `../assets/<name>`，单页导出引用 `assets/<name>`）（`.continue-learning-export.json`，记录 `files{path:{pageId,slug,kind,status,baseRevision,hash}}`）：未变化文件跳过、目标文件被手改或未登记时默认不覆盖并给出冲突提示与 `.trash-export/<时间>/` 备份（`force:true` 才覆盖）、merge 模式把已删除/改名/取消发布的旧投影移入 `.trash-export/<时间>/`（`prune:false` 保留）；工具 `cl_page_export` 不回写页面状态，写入失败只记 `W_SYNC` 警告，不阻断工具；外部手改不自动回读（state 仍是真相源）。知识库目录可整体用 Obsidian 打开（含 `00-index/10-knowledge/20-projects/30-problems/90-reviews` 分层，见 §? 知识库产物）。
+- 页面投影（2026-12-11，用户确认「自动投影」）：`draftPage`/`reviewPage(publish)`/`mergePages` 成功后把页面写成 `<知识库目录>/10-knowledge/<slug>.md`（`kind=index|moc` → `00-index/`；标签 `problem` → `30-problems/`；`kind=project` 或项目页 → `20-projects/`），文件 = frontmatter（`id/title/slug/kind/project/status/revision/created/updated/tags/source: continue-learning`）+ 正文；文件名即 slug，`[[slug]]` 在 Obsidian 里可直接跳转；单页投影与知识包导出共用 `renderObsidianPage` 渲染、同一份 manifest 与根 `assets/` 图片落点（源图来自状态目录 `assets/` 或项目工作区，导出复制为 `<知识库目录>/assets/<name>`，桶内 md 引用 `../assets/<name>`，单页导出引用 `assets/<name>`；面板按项目绑定目录 → 工作区根 → 状态目录 → 知识库目录多候选解析）（`.continue-learning-export.json`，记录 `files{path:{pageId,slug,kind,status,baseRevision,hash}}`）：未变化文件跳过、目标文件被手改或未登记时默认不覆盖并给出冲突提示与 `.trash-export/<时间>/` 备份（`force:true` 才覆盖）、merge 模式把已删除/改名/取消发布的旧投影移入 `.trash-export/<时间>/`（`prune:false` 保留）；工具 `cl_page_export` 不回写页面状态，写入失败只记 `W_SYNC` 警告，不阻断工具；外部手改不自动回读（state 仍是真相源）。知识库目录可整体用 Obsidian 打开（含 `00-index/10-knowledge/20-projects/30-problems/90-reviews` 分层，见 §? 知识库产物）。
 - 知识页与用户自己的知识文档是两件事：知识页在插件状态目录、由插件管理；工作区里的文档仍归用户/agent，插件不读不写。
 - 页面身份与视图：页面以 `id` 为唯一键，同 id 的草稿与已发布视为同一页的两个视图（`hasDraft`），不同 id 即使 slug 相同也不串页；`cl_page_get({id})` 草稿优先、`cl_page_get({slug})` 已发布优先；知识库列表行、待审标记、修订历史与面板导出都按 id 取页；`cl_page_export` 默认在已发布修订上导出，显式 `slug` 单页导出或 `view: "draft"` 才导出该页/草稿快照。
 - 笔记默认入知识库：`cl_note` 除写 `learning_notes.md` 外，默认把正文追加到当前项目的知识库页草稿《学习笔记》（稳定 id、按 `## YYYY-MM-DD HH:MM` 分段；只读拒绝；仍走 `cl_page_review` 发布）。

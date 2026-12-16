@@ -14,6 +14,12 @@ export const PAGE_STATUSES = Object.freeze(["draft", "published", "rejected", "d
 export const MAX_BODY = 20000;
 export const EXPORT_MANIFEST = ".continue-learning-export.json";
 const EXPORT_TRASH = ".trash-export";
+/** 源配图目录：页面正文的图片统一存状态目录 assets/（工作区内即 .continue-learning/assets/），不进知识库导出目录。 */
+export const PAGE_ASSETS_DIR = "assets";
+
+export function pageAssetsSourceDir(store) {
+  return path.join(store.dir, PAGE_ASSETS_DIR);
+}
 
 const WIKILINK = /\[\[([^\]|#]{1,80})\]\]/g;
 
@@ -372,10 +378,36 @@ export function obsidianMarkdown(page) {
   return lines.join("\n");
 }
 
-/** 页面图片的解析基准：优先项目绑定工作区，回退知识库目录。 */
-function pageRoot(store, page) {
+/** 状态目录所在的工作区根（标准布局 <workspace>/.continue-learning）。 */
+function stateWorkspaceRoot(store) {
+  const dir = path.resolve(store.dir);
+  return path.basename(dir) === ".continue-learning" ? path.dirname(dir) : null;
+}
+
+/** 页面图片解析基准（多候选）：项目绑定目录 → 工作区根 → 状态目录 → 知识库目录。 */
+function pageRoots(store, page) {
+  const roots = [];
   const bound = page?.project ? store.workspaces?.get(page.project) : null;
-  return (bound && bound.dir) || store.artifactsDir || null;
+  if (bound && bound.dir) roots.push(bound.dir);
+  const ws = stateWorkspaceRoot(store);
+  if (ws) roots.push(ws);
+  roots.push(store.dir);
+  if (store.artifactsDir) roots.push(store.artifactsDir);
+  const seen = new Set();
+  const out = [];
+  for (const raw of roots) {
+    if (!raw) continue;
+    const resolved = path.resolve(raw);
+    if (seen.has(resolved)) continue;
+    seen.add(resolved);
+    out.push(resolved);
+  }
+  return out;
+}
+
+/** 页面图片的解析基准：优先项目绑定工作区，其次工作区根/状态目录/知识库目录。 */
+function pageRoot(store, page) {
+  return pageRoots(store, page)[0] ?? null;
 }
 
 const LOCAL_IMAGE = /!\[([^\]]*)\]\(\s*(<[^>\n]*>|[^)\s]+)(\s+"[^"\n]*")?\s*\)/g;
@@ -385,22 +417,35 @@ const LOCAL_IMAGE = /!\[([^\]]*)\]\(\s*(<[^>\n]*>|[^)\s]+)(\s+"[^"\n]*")?\s*\)/g
  * 复制到 targetDir 并按 linkPrefix 改写相对链接，远程/内联地址原样保留（BUG-86）。
  * 图片集中放根 assets/，桶目录只留 md，Obsidian 图谱/文件树里不再散落 SVG 副本。
  */
-export function localizePageImages(markdown, { root, targetDir, linkPrefix = "" } = {}) {
-  if (!root || !targetDir) return markdown;
+export function localizePageImages(markdown, { root, roots, targetDir, linkPrefix = "" } = {}) {
+  const baseRoots = (Array.isArray(roots) && roots.length ? roots : root ? [root] : [])
+    .filter(Boolean)
+    .map((item) => path.resolve(item));
+  if (!baseRoots.length || !targetDir) return markdown;
   const prefix = String(linkPrefix ?? "").replace(/\/+$/, "");
   let prepared = false;
   return String(markdown ?? "").replace(LOCAL_IMAGE, (whole, alt, rawDest, title) => {
     const dest = rawDest.startsWith("<") ? rawDest.slice(1, -1) : rawDest;
     if (/^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(dest)) return whole;
-    const absolute =
-      path.win32.isAbsolute(dest) || path.isAbsolute(dest) ? dest : path.resolve(root, dest);
+    const candidates =
+      path.win32.isAbsolute(dest) || path.isAbsolute(dest)
+        ? [dest]
+        : baseRoots.map((base) => path.resolve(base, dest));
+    let absolute = null;
     let stat = null;
-    try {
-      stat = fs.statSync(absolute);
-    } catch {
-      return whole;
+    for (const candidate of candidates) {
+      try {
+        const found = fs.statSync(candidate);
+        if (found.isFile()) {
+          absolute = candidate;
+          stat = found;
+          break;
+        }
+      } catch {
+        // 继续尝试下一个候选根
+      }
     }
-    if (!stat.isFile()) return whole;
+    if (!stat) return whole;
     const base = path.basename(absolute);
     const out = path.join(targetDir, base);
     try {
@@ -479,7 +524,9 @@ export function renderObsidianPage(store, page, { targetDir = null, linkPrefix =
     .filter(Boolean)
     .map((card) => `- ${card.front}`);
   const raw = `${obsidianMarkdown(page)}${related.length ? `\n## 关联卡\n\n${related.join("\n")}\n` : ""}`;
-  return targetDir ? localizePageImages(raw, { root: pageRoot(store, page), targetDir, linkPrefix }) : raw;
+  return targetDir
+    ? localizePageImages(raw, { roots: pageRoots(store, page), root: pageRoot(store, page), targetDir, linkPrefix })
+    : raw;
 }
 
 function backupToTrash(target, rel, stamp, file) {
@@ -596,6 +643,341 @@ export function writePageExport(store, page, dirPath) {
   const content = renderObsidianPage(store, page, { targetDir: path.join(dirPath, "assets"), linkPrefix: "assets" });
   fs.writeFileSync(file, content, { mode: 0o600 });
   return file;
+}
+
+const bufferHash = (buffer) => crypto.createHash("sha256").update(buffer).digest("hex");
+
+/** 计算源配图的目标文件名：重名且内容不同则加序号，避免覆盖已有配图。 */
+function uniqueAssetTarget(assetsDir, base, buffer, planned) {
+  const digest = bufferHash(buffer);
+  const key = `${digest}:${base}`;
+  if (planned.has(key)) return planned.get(key);
+  const ext = path.extname(base);
+  const stem = base.slice(0, base.length - ext.length) || "asset";
+  let candidate = base;
+  let counter = 2;
+  for (;;) {
+    const out = path.join(assetsDir, candidate);
+    const existing = fs.existsSync(out) ? fs.readFileSync(out) : null;
+    if (!existing || existing.equals(buffer)) break;
+    candidate = `${stem}-${counter}${ext}`;
+    counter += 1;
+  }
+  planned.set(key, candidate);
+  return candidate;
+}
+
+/** 源配图引用：统一为相对工作区根的状态目录路径（.continue-learning/assets/xxx.svg）。 */
+function stateAssetRef(store, file) {
+  const ws = stateWorkspaceRoot(store);
+  const rel = ws ? path.relative(ws, file) : path.join(PAGE_ASSETS_DIR, path.basename(file));
+  return rel.split(path.sep).join("/").replace(/ /g, "%20");
+}
+
+/**
+ * 迁移旧页面配图：把页面正文引用的本地图片复制到 <状态目录>/assets/，并将正文链接改写为
+ * 状态目录相对路径；只增补修订与页面事件，不丢失原正文（旧正文留在修订史）。
+ * 发布/草稿/驳回状态保持不变，并重新同步知识库投影。
+ */
+export function migratePageAssets(store, { dryRun = false } = {}) {
+  if (!dryRun && store.config?.readOnly) fail(ERROR_CODES.READ_ONLY, "当前是只读模式，未写入任何文件");
+  const assetsDir = pageAssetsSourceDir(store);
+  const warnings = [];
+  const copied = [];
+  const planned = new Map();
+  const processBody = (page) => {
+    const roots = pageRoots(store, page);
+    const body = String(page?.body ?? "");
+    const nextBody = body.replace(LOCAL_IMAGE, (whole, alt, rawDest, title) => {
+      const dest = rawDest.startsWith("<") ? rawDest.slice(1, -1) : rawDest;
+      if (/^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(dest)) return whole;
+      const candidates =
+        path.win32.isAbsolute(dest) || path.isAbsolute(dest)
+          ? [dest]
+          : roots.map((base) => path.resolve(base, dest));
+      let found = null;
+      for (const candidate of candidates) {
+        try {
+          if (fs.statSync(candidate).isFile()) {
+            found = candidate;
+            break;
+          }
+        } catch {
+          // 继续查找
+        }
+      }
+      if (!found) {
+        warnings.push({ slug: page.slug, pageId: page.id, link: dest, reason: "missing-file" });
+        return whole;
+      }
+      const resolvedAssets = path.resolve(assetsDir);
+      const relInside = path.relative(resolvedAssets, path.resolve(found));
+      let targetFile = path.resolve(found);
+      if (relInside.startsWith("..") || path.isAbsolute(relInside)) {
+        const buffer = fs.readFileSync(found);
+        const name = uniqueAssetTarget(assetsDir, path.basename(found), buffer, planned);
+        targetFile = path.join(assetsDir, name);
+        if (!dryRun) {
+          fs.mkdirSync(assetsDir, { recursive: true, mode: 0o700 });
+          if (path.resolve(targetFile) !== path.resolve(found)) {
+            if (!fs.existsSync(targetFile)) fs.copyFileSync(found, targetFile);
+          }
+        }
+        copied.push({ from: found, to: targetFile });
+      }
+      const href = stateAssetRef(store, targetFile);
+      return `![${alt}](${href}${title ?? ""})`;
+    });
+    return { body, nextBody };
+  };
+
+  const maps = [
+    { map: "published", type: "page_published", pages: store.publishedPages },
+    { map: "draft", type: "page_drafted", pages: store.draftPages },
+    { map: "rejected", type: "page_rejected", pages: store.rejectedPages },
+  ];
+  const changed = new Map(); // map -> Map(id, updatedPage)
+  const plans = [];
+  for (const { map, pages } of maps) {
+    const updates = new Map();
+    for (const page of pages.values()) {
+      const { body, nextBody } = processBody(page);
+      if (nextBody === body) continue;
+      const now = localIso(store.now());
+      const updated = {
+        ...page,
+        body: nextBody,
+        revision: Number(page.revision ?? 0) + 1,
+        updatedAt: now,
+      };
+      updates.set(page.id, updated);
+      plans.push({ id: page.id, slug: page.slug, map, fromRevision: page.revision ?? 0, toRevision: updated.revision });
+    }
+    changed.set(map, updates);
+  }
+  if (dryRun || changed.values().every((updates) => updates.size === 0)) {
+    return { dryRun, assetsDir, copied, updated: plans, warnings };
+  }
+
+  // 记录修订史（与 draftPage 同构，旧正文可追溯）。
+  const revisionsFile = path.join(store.dir, "page-revisions.jsonl");
+  for (const { map, pages } of maps) {
+    for (const [id, updated] of changed.get(map) ?? []) {
+      const previous = pages.get(id);
+      try {
+        fs.appendFileSync(
+          revisionsFile,
+          `${JSON.stringify({
+            type: "page_revised",
+            pageId: id,
+            revision: previous.revision,
+            title: previous.title,
+            body: previous.body,
+            status: previous.status,
+            at: updated.updatedAt,
+          })}\n`,
+          { mode: 0o600 },
+        );
+      } catch {
+        // 修订记录是旁路：写不进去不影响迁移本身。
+      }
+    }
+  }
+
+  const publishedUpdates = changed.get("published");
+  const draftUpdates = changed.get("draft");
+  const rejectedUpdates = changed.get("rejected");
+  const allIds = new Set([...publishedUpdates.keys(), ...draftUpdates.keys(), ...rejectedUpdates.keys()]);
+  for (const id of allIds) {
+    const pub = publishedUpdates.get(id);
+    const rej = rejectedUpdates.get(id);
+    const dra = draftUpdates.get(id);
+    if (pub) store.appendPageEvent("page_published", pub, { at: pub.updatedAt });
+    // published 事件会清掉同 id 的 rejected/draft；有则按最新内容补回，避免迁移吞掉草稿或驳回态。
+    if (rej) store.appendPageEvent("page_rejected", rej, { at: rej.updatedAt });
+    else if (pub && store.rejectedPages.get(id)) {
+      const keep = store.rejectedPages.get(id);
+      store.appendPageEvent("page_rejected", keep, { at: keep.updatedAt ?? pub.updatedAt });
+    }
+    if (dra) store.appendPageEvent("page_drafted", dra, { at: dra.updatedAt });
+    else if (store.draftPages.get(id) && (pub || rej)) {
+      const keep = store.draftPages.get(id);
+      store.appendPageEvent("page_drafted", keep, { at: keep.updatedAt ?? localIso(store.now()) });
+    }
+    const active = store.draftPages.get(id) ?? store.publishedPages.get(id) ?? store.rejectedPages.get(id) ?? null;
+    if (active) syncPageFile(store, active, { force: false });
+  }
+  return { dryRun: false, assetsDir, copied, updated: plans, warnings };
+}
+
+function listFilesRecursive(dir, relBase = "") {
+  const out = [];
+  if (!fs.existsSync(dir)) return out;
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const rel = relBase ? `${relBase}/${entry.name}` : entry.name;
+    const abs = path.join(dir, entry.name);
+    if (entry.isDirectory()) out.push(...listFilesRecursive(abs, rel));
+    else if (entry.isFile()) out.push({ rel, abs });
+  }
+  return out;
+}
+
+function pruneEmptyDirs(dir, keepRoot = true) {
+  if (!fs.existsSync(dir)) return;
+  const walk = (abs) => {
+    for (const entry of fs.readdirSync(abs, { withFileTypes: true })) {
+      if (!entry.isDirectory()) continue;
+      if (entry.name === EXPORT_TRASH) continue;
+      const child = path.join(abs, entry.name);
+      walk(child);
+      try {
+        if (fs.readdirSync(child).length === 0) fs.rmdirSync(child);
+      } catch {
+        // 删除空目录失败不打断清理
+      }
+    }
+  };
+  walk(dir);
+  if (!keepRoot) {
+    try {
+      if (fs.readdirSync(dir).length === 0) fs.rmdirSync(dir);
+    } catch {
+      // ignore
+    }
+  }
+}
+
+/**
+ * 清理旧知识库目录里的插件导出产物：只删除 manifest 哈希一致的受管页面与可识别的根文件/卡片/配图副本；
+ * 用户手改或未识别的文件保留并汇报冲突；`.trash-export` 备份保留；空目录收掉。
+ */
+export function cleanupArtifactsDir(oldDir, { sourceAssetsDir = null } = {}) {
+  const base = path.resolve(String(oldDir ?? ""));
+  const result = { dir: base, removed: [], conflicts: [], kept: [], backupKept: false };
+  if (!oldDir || !fs.existsSync(base)) return result;
+  const sourceHashes = new Set();
+  if (sourceAssetsDir && fs.existsSync(sourceAssetsDir)) {
+    for (const item of listFilesRecursive(sourceAssetsDir)) {
+      try {
+        sourceHashes.add(bufferHash(fs.readFileSync(item.abs)));
+      } catch {
+        // ignore unreadable asset
+      }
+    }
+  }
+  const conflictSet = new Set();
+  const removeRel = (abs, rel) => {
+    try {
+      if (fs.existsSync(abs)) {
+        fs.unlinkSync(abs);
+        result.removed.push(rel);
+      }
+    } catch (error) {
+      result.conflicts.push({ path: rel, reason: "remove-failed", message: error.message });
+      conflictSet.add(rel);
+    }
+  };
+  const manifest = readExportManifest(base);
+  for (const [rel, entry] of Object.entries(manifest.files ?? {})) {
+    const abs = path.join(base, ...rel.split("/"));
+    if (!fs.existsSync(abs)) continue;
+    let diskHash = null;
+    try {
+      diskHash = fileHash(fs.readFileSync(abs, "utf8"));
+    } catch {
+      diskHash = null;
+    }
+    if (entry && entry.hash === diskHash) removeRel(abs, rel);
+    else {
+      conflictSet.add(rel);
+      result.conflicts.push({ path: rel, reason: "modified" });
+    }
+  }
+  const rootFiles = [
+    ["index.md", (text) => text.includes("source: continue-learning")],
+    ["log.md", (text) => {
+      const lines = text.split("\n").map((line) => line.trimEnd()).filter(Boolean);
+      return lines.length > 0 && lines.every((line) => line === "# Log" || /^- \d{4}-\d{2}-\d{2}T[^\n]*· export · \[\[[^\]]+\]\]/.test(line));
+    }],
+    ["graph.md", (text) => text.includes("type: mindmap") && text.includes("x-cl-graph: mermaid-flowchart")],
+  ];
+  for (const [name, isGenerated] of rootFiles) {
+    const abs = path.join(base, name);
+    if (!fs.existsSync(abs)) continue;
+    try {
+      if (isGenerated(fs.readFileSync(abs, "utf8"))) removeRel(abs, name);
+    } catch {
+      // ignore
+    }
+  }
+  if (fs.existsSync(manifestPath(base))) removeRel(manifestPath(base), EXPORT_MANIFEST);
+  for (const cardDirName of [".cards", "cards"]) {
+    const cardDir = path.join(base, cardDirName);
+    for (const item of listFilesRecursive(cardDir)) {
+      const rel = `${cardDirName}/${item.rel}`;
+      if (conflictSet.has(rel)) continue;
+      try {
+        const text = fs.readFileSync(item.abs, "utf8");
+        if (/^x-cl-card:/m.test(text)) removeRel(item.abs, rel);
+      } catch {
+        // ignore
+      }
+    }
+  }
+  const assetsDir = path.join(base, PAGE_ASSETS_DIR);
+  for (const item of listFilesRecursive(assetsDir)) {
+    const rel = `${PAGE_ASSETS_DIR}/${item.rel}`;
+    if (conflictSet.has(rel)) continue;
+    try {
+      if (sourceHashes.size && sourceHashes.has(bufferHash(fs.readFileSync(item.abs)))) removeRel(item.abs, rel);
+    } catch {
+      // ignore
+    }
+  }
+  for (const bucket of Object.values(BUCKETS)) {
+    const bucketDir = path.join(base, bucket);
+    for (const item of listFilesRecursive(bucketDir)) {
+      const rel = `${bucket}/${item.rel}`;
+      if (conflictSet.has(rel)) continue;
+      if (!item.rel.endsWith(".md")) continue;
+      try {
+        const text = fs.readFileSync(item.abs, "utf8");
+        if (/^---\n[\s\S]*?\nsource: continue-learning\n---/.test(text)) removeRel(item.abs, rel);
+      } catch {
+        // ignore
+      }
+    }
+  }
+  pruneEmptyDirs(base, true);
+  const trashDir = path.join(base, EXPORT_TRASH);
+  result.backupKept = fs.existsSync(trashDir);
+  for (const item of listFilesRecursive(base)) {
+    if (item.rel === EXPORT_TRASH || item.rel.startsWith(`${EXPORT_TRASH}/`)) continue;
+    result.kept.push(item.rel);
+  }
+  return result;
+}
+
+/**
+ * 改知识库目录后的迁移收尾：把已发布页重新导出到新目录，然后清理旧目录插件产物。
+ * @returns {{from:string,to:string|null,exported:number|null,cleanup:object}|null}
+ */
+export function migrateArtifactsDir(store, previousDir) {
+  if (!previousDir) return null;
+  const previous = path.resolve(previousDir);
+  const next = store.artifactsDir ? path.resolve(store.artifactsDir) : null;
+  if (next && next === previous) return null;
+  let exported = null;
+  if (next && !store.config?.readOnly) {
+    try {
+      const summary = exportPages(store, { dir: next, merge: true, force: false, prune: true });
+      exported = summary.pages ?? 0;
+    } catch (error) {
+      store.warnings.push({ code: "W_SYNC", message: `新知识库目录导出失败：${error.message}` });
+    }
+  }
+  const cleanup = cleanupArtifactsDir(previous, { sourceAssetsDir: pageAssetsSourceDir(store) });
+  return { from: previous, to: next, exported, cleanup };
 }
 
 export function parseLinks(body) {
@@ -916,7 +1298,7 @@ export function pageQuality(page) {
   const pythonBlocks = (body.match(/```python\b/gi) ?? []).length;
   const headings = (body.match(/^#{2,3}\s+.+/gm) ?? []).length;
   const warnings = [];
-  if (!images) warnings.push("缺少自解释图示：建议至少配一张 SVG/PNG 图（工作区图片 ![](assets/x.svg) 或内嵌 SVG）");
+  if (!images) warnings.push("缺少自解释图示：建议至少配一张 SVG/PNG 图（工作区图片 ![](.continue-learning/assets/x.svg) 或内嵌 SVG）");
   if (!pythonBlocks) warnings.push("缺少 Python 伪代码块：每个小点尽量配 ```python 示例");
   if (headings >= 2 && images === 1) warnings.push("要点较多但只有 1 张图：建议每个小点配小图示");
   if (headings >= 2 && pythonBlocks === 1) warnings.push("要点较多但只有 1 段 Python：建议每个小点配 Python 伪代码");

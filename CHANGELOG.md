@@ -9,6 +9,8 @@
 
 ### Added
 
+- 源配图与知识库导出分离、切换目录自动迁移清理：页面源图统一存状态目录 `assets/`（工作区 `.continue-learning/assets/`），正文用相对工作区路径引用；知识库目录只保留导出产物及导出用 `assets/` 副本；图片解析按项目绑定目录 → 工作区根 → 状态目录 → 知识库目录多候选。新增 `migratePageAssets`（复制旧配图到状态目录、改写正文、保留发布/草稿状态与修订史）与 `cleanupArtifactsDir`（按 manifest 哈希删未改导出页、清理可识别根文件/卡片/源哈希匹配的图片副本与空目录，保留手改/未识别文件及 `.trash-export/` 备份）；修改 `project.artifactsDir` 或 `cl_learning_home` 绑定时自动把已发布页导出到新目录并清理旧目录插件产物，返回 `migration` 明细。同步学习协议、工具说明、面板扩写提示中英文、DESIGN / KNOWLEDGE-SYSTEM / README 与回归测试。
+
 - 单页导出与知识库导出兼容：`cl_page_export({ slug, view? })` 与面板页面详情「导出」统一走 `exportPage`，属于知识库导出的子集——与整包导出共享 `renderObsidianPage`、manifest（`.continue-learning-export.json`）、冲突保护/`.trash-export/` 备份、根 `index.md`/`log.md`/`graph.md`、`assets/` 与隐藏 `.cards/`，只写目标页且不回收其他投影，后续整包导出按 manifest 跳过未变页面且不重复记录日志；面板导出支持 `force` 冲突提示。同步学习协议、工具说明、DESIGN / KNOWLEDGE-SYSTEM / ui-design 与回归测试。
 - 知识图谱与页面互链交互：面板「知识库 → 图谱」改为可点击的交互 SVG（节点按被引用次数着色，点击打开页面；已解析实线、未解析虚线并带图例）；正文 `[[slug]]` 双链与页面详情「被引用」反链可点击跳转（未发布或未解析时给出提示）；`cl_graph` 的 `by=page/project/tag` 分组修复多标签页归组、空组与边虚实，`dir` 写 `graph.md` 时透传 `by`、`graphMindmap` 支持 `by`；同步回归测试与中英文文案。
 - 知识包增量导出与冲突保护：`exportPages` / `cl_page_export` 增加 manifest（`.continue-learning-export.json`，记录页面 id/slug/kind/status/baseRevision/hash）；未变文件跳过，手改或未登记文件默认不覆盖并给出冲突提示与 `.trash-export/` 备份，`force:true` 才覆盖；merge 模式回收已删除/改名/取消发布的旧投影（`prune:false` 可保留）；根 `index.md`/`log.md`/`graph.md` 增量维护、`log.md` 只追加；显式非空 `dir` 仅在 `merge:true` 时允许。单页投影同步复用同一渲染与 manifest，面板导出与全文导出内容一致；面板/CLI 新增 `merge`/`force`/`prune`/`by` 参数说明。
