@@ -89,3 +89,7 @@ cl_graph({ dir: "<目录>", by: "tag" })               # OKF mindmap（graph.md�
 
 - `cl_note` 在 `learning_notes.md` 保留原文的同时，默认把正文追加到当前项目的知识库页草稿《学习笔记》（`appendNoteToKnowledge`）：同一项目复用同一 id，按 `## YYYY-MM-DD HH:MM` 分段；只读模式拒绝，草稿需 `cl_page_review` 发布。
 - 知识库列表、健康与图谱只把已发布页计入页数/断链/孤页统计；草稿仅在列表中以「待审」显示并可点开预览；健康页同时展示磁盘投影缺失/过期/残留/根脚手架指标与明细。
+
+## 增量导出幂等
+
+重复导出且内容无变化时，不重写已存在的 `index.md`、`graph.md`、`.cards/`、页面文件与 `.continue-learning-export.json`（`updatedAt` 不变化）；根 `index.md` 的项目标题与签名按目录内页面集合推导，使迁移、单页导出与整包导出保持一致。切换知识库目录时，清理旧目录的 `log.md` 同时识别 `page` 与 `export` 日志行。

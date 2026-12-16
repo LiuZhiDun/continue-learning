@@ -897,7 +897,7 @@ export function cleanupArtifactsDir(oldDir, { sourceAssetsDir = null } = {}) {
     ["index.md", (text) => text.includes("source: continue-learning")],
     ["log.md", (text) => {
       const lines = text.split("\n").map((line) => line.trimEnd()).filter(Boolean);
-      return lines.length > 0 && lines.every((line) => line === "# Log" || /^- \d{4}-\d{2}-\d{2}T[^\n]*· export · \[\[[^\]]+\]\]/.test(line));
+      return lines.length > 0 && lines.every((line) => line === "# Log" || /^- \d{4}-\d{2}-\d{2}T[^\n]*· (?:export|page) · \[\[[^\]]+\]\].*$/.test(line));
     }],
     ["graph.md", (text) => text.includes("type: mindmap") && text.includes("x-cl-graph: mermaid-flowchart")],
   ];
@@ -1409,10 +1409,18 @@ function appendExportLog(target, written) {
   fs.appendFileSync(logFile, `${prefix}${lines}\n`, { mode: 0o600 });
 }
 
+/** 根 index 的项目范围按根目录页面集合推导：单项目目录下迁移、单页与整包口径一致。 */
+function indexScopeProject(project, pages) {
+  const projects = new Set(pages.map((page) => page.project ?? null));
+  if (pages.length > 0) return projects.size === 1 ? [...projects][0] : null;
+  return project === undefined ? null : (project ?? null);
+}
+
 /** 知识库根 index.md：按当前项目范围的全部已发布页生成（单页导出也维护同一口径）。 */
 function writeBundleIndex(target, manifest, project, pages) {
+  const scopeProject = indexScopeProject(project, pages);
   const indexSig = JSON.stringify([
-    project === undefined ? null : project,
+    scopeProject,
     pages.map((page) => [page.slug, page.title ?? "", page.kind ?? "concept"]),
   ]);
   const indexFile = path.join(target, "index.md");
@@ -1421,7 +1429,7 @@ function writeBundleIndex(target, manifest, project, pages) {
     const index = [
       "---",
       'okf_version: "0.3"',
-      `title: ${JSON.stringify(project ?? "continue-learning")}`,
+      `title: ${JSON.stringify(scopeProject ?? "continue-learning")}`,
       "source: continue-learning",
       `generated: ${nowIso}`,
       "---",
@@ -1451,7 +1459,10 @@ function writeBundleCards(store, { target, project }) {
   fs.mkdirSync(cardDir, { recursive: true, mode: 0o700 });
   for (const card of store.cards?.values?.() ?? []) {
     if (project !== undefined && (card.project ?? null) !== (project ?? null)) continue;
-    fs.writeFileSync(path.join(cardDir, cardExportFileName(card)), cardExportMarkdown(card), { mode: 0o600 });
+    const file = path.join(cardDir, cardExportFileName(card));
+    const content = cardExportMarkdown(card);
+    if (fs.existsSync(file) && fs.readFileSync(file, "utf8") === content) continue;
+    fs.writeFileSync(file, content, { mode: 0o600 });
   }
 }
 
@@ -1468,6 +1479,10 @@ function exportBundle(store, { dir, project, pages, rootPages, split = true, mer
   }
   fs.mkdirSync(target, { recursive: true, mode: 0o700 });
   const manifest = readExportManifest(target);
+  const manifestFile = manifestPath(target);
+  const hadManifest = fs.existsSync(manifestFile);
+  const manifestState = () => JSON.stringify({ indexSig: manifest.indexSig ?? null, files: manifest.files });
+  const beforeManifest = manifestState();
   const stamp = new Date().toISOString().replace(/[:.]/g, "-");
   const written = [];
   const skipped = [];
@@ -1542,7 +1557,7 @@ function exportBundle(store, { dir, project, pages, rootPages, split = true, mer
   appendExportLog(target, written);
   writeBundleGraph(store, { target, project, by });
   writeBundleCards(store, { target, project });
-  saveExportManifest(target, manifest);
+  if (!hadManifest || manifestState() !== beforeManifest) saveExportManifest(target, manifest);
   return {
     dir: target,
     pages: written.length,

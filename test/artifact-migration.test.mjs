@@ -68,6 +68,8 @@ test("目录清理：只删未改的导出产物，保留手改冲突、未知�
   fs.mkdirSync(path.join(stateDir, "assets"), { recursive: true });
   fs.writeFileSync(path.join(stateDir, "assets", "a.svg"), "<svg>A</svg>");
   exportPages(store, { dir: oldOut, force: true, prune: false });
+  // 单页同步/发布写过的 page 日志也算插件生成日志，清理旧目录时应一起删除。
+  fs.appendFileSync(path.join(oldOut, "log.md"), "- 2026-12-16T16:00:00+08:00 · page · [[page-a]] · r1\n");
   // 手改导出页 → 冲突保留
   fs.writeFileSync(path.join(oldOut, "10-knowledge", "page-b.md"), "用户手改内容");
   // 用户自己的文件 → 保留

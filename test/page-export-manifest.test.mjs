@@ -180,6 +180,64 @@ test("host/client 回归：learningDefault 用实际产物目录、导出/健康
   assert.ok(graphBlock.includes("页面关系") && graphBlock.includes("未解析链接"), "图谱页只展示关系数据");
 });
 
+test("增量导出幂等：无变化时不重写 index/graph/log/.cards/manifest，单页与整包口径一致", async () => {
+  const { store } = await tempStore();
+  const { draftPage, reviewPage, exportPage, exportPages } = await import("../src/core/pages.mjs");
+  const { addCards } = await import("../src/core/cards.mjs");
+  addCards(store, { project: "p1", cards: [{ front: "幂等卡", back: "A", source: { kind: "self" } }] });
+  const a = draftPage(store, { slug: "idem-a", title: "幂等 A", body: "正文 A", project: "p1" });
+  reviewPage(store, { id: a.id, action: "publish", confirm: true });
+  const b = draftPage(store, { slug: "idem-b", title: "幂等 B", body: "正文 B", project: "p1" });
+  reviewPage(store, { id: b.id, action: "publish", confirm: true });
+  const dir = freshDir("idempotent");
+  // 迁移场景：首次整包导出不传 project；之后 UI 单页/整包导出按页面项目范围维护根索引，应保持一致。
+  exportPages(store, { dir });
+  const index0 = fs.readFileSync(path.join(dir, "index.md"), "utf8");
+  assert.match(index0, /title: "p1"/);
+  assert.match(index0, /\[\[idem-a\]\]/);
+  assert.equal(fs.existsSync(path.join(dir, ".cards")), true);
+
+  const listFiles = (root) => {
+    const out = [];
+    const walk = (current) => {
+      for (const entry of fs.readdirSync(current, { withFileTypes: true })) {
+        const abs = path.join(current, entry.name);
+        if (entry.isDirectory()) walk(abs);
+        else out.push(abs);
+      }
+    };
+    walk(root);
+    return out.sort();
+  };
+  const snapshot = () => {
+    const map = new Map();
+    for (const file of listFiles(dir)) {
+      map.set(path.relative(dir, file), {
+        content: fs.readFileSync(file, "utf8"),
+        mtimeMs: fs.statSync(file).mtimeMs,
+      });
+    }
+    return map;
+  };
+  const old = new Date("2020-01-01T00:00:00Z");
+  for (const file of listFiles(dir)) fs.utimesSync(file, old, old);
+  const baseline = snapshot();
+
+  const single = exportPage(store, store.publishedPages.get(a.id), { dir });
+  assert.equal(single.status, "skipped");
+  const mergeP1 = exportPages(store, { dir, project: "p1", merge: true });
+  assert.equal(mergeP1.pages, 0);
+  const mergeAll = exportPages(store, { dir, merge: true });
+  assert.equal(mergeAll.pages, 0);
+
+  const after = snapshot();
+  assert.deepEqual([...after.keys()], [...baseline.keys()], "不产生多余文件");
+  for (const [rel, before] of baseline) {
+    assert.equal(after.get(rel).content, before.content, `${rel} 内容不变`);
+    assert.equal(after.get(rel).mtimeMs, before.mtimeMs, `${rel} 无变化时不重写`);
+  }
+});
+
 test("投影统一 assets 与隐藏 .cards：旧桶内图片/旧 cards 在 merge 时归档清理", async () => {
   const { store } = await tempStore();
   const { draftPage, reviewPage, exportPages } = await import("../src/core/pages.mjs");
