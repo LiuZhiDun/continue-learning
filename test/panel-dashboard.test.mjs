@@ -457,7 +457,8 @@ test("学习内容完整可见：卡片行可展开完整内容（题面/答案/
 test("回归：已复习与待复习用颜色区分（今天屏与待复习屏）", () => {
   const host = fs.readFileSync(path.join(here, "..", "src", "hosts", "dsh", "index.mjs"), "utf8");
   assert.ok(host.includes("reps: card.reps ?? 0"), "状态接口的阶段卡行要带 reps，供界面区分已复习");
-  assert.ok(src.includes("reviewState") && src.includes('label: t("已复习"), tone: "good", cls: "is-reviewed"'), "待复习屏要给已复习行用绿色（good）标记");
+  assert.ok(src.includes("reviewState") && src.includes('label: t("已排期"), tone: "accent", cls: "is-reviewed"'), "待复习屏要给未到期已排期行用主色标记，且不误标已复习");
+  assert.ok(!src.includes('label: t("已复习")'), "待复习屏行内标签不再误用已复习");
   assert.ok(src.includes('label: t("待复习"), tone: "warm", cls: "is-pending"'), "待复习屏要给待复习行用暖色（warm）标记");
   assert.ok(src.includes('if (item.state !== "scheduled" && Number.isFinite(dueMs) && dueMs <= nowMs) return { label: t("待复习")'), "到期未过的学习中卡也按待复习暖色标记（先判 due，再判状态）");
   assert.ok(src.includes(".cl-list > li.is-pending { box-shadow: inset 2px 0 0 var(--cl-warm)") && src.includes(".cl-list > li.is-reviewed { box-shadow: inset 2px 0 0 var(--cl-accent)"), "已复习/待复习行要有不同颜色侧条");
@@ -568,7 +569,7 @@ test("BUG-127 回归：其余页面按先学后测架构统一（今天双轨、
   const review = client.slice(reviewStart, reviewEnd);
   assert.ok(review.includes('function ScreenReview({ data, onCopy, onFill, go })'), "待复习屏接收 go 用于跳转今天");
   assert.ok(review.includes('(data.queue?.cards ?? []).filter((item) => item.state !== "new")') || review.includes('filter((item) => item.state !== "new")'), "待复习屏只列旧卡，不混入新卡");
-  assert.ok(review.includes('t("旧卡复习 · {0} 张", [oldCards.length])') && review.includes('t("开始复习旧卡")'), "待复习屏聚焦旧卡复习");
+  assert.ok(review.includes('kicker: t("旧卡复习")') && review.includes('t("开始复习旧卡")'), "待复习屏聚焦旧卡复习");
   assert.ok(review.includes('go("today")') && review.includes('t("去先学新内容")'), "没有旧卡时引导去今天先学新内容");
   const finishStart = client.indexOf("function ScreenFinish(");
   const finishEnd = client.indexOf("function ScreenSettings(", finishStart);
@@ -677,4 +678,45 @@ test("BUG-131 回归：同一屏不重复出现相同动作按钮", () => {
   const startStart = client.indexOf("function ScreenStart(");
   const startBlock = client.slice(startStart, client.indexOf("function planTreeOf(", startStart));
   assert.ok(startBlock.includes("cardCanAdjust ? null : h(Btn") && startBlock.includes('key: "goal"'), "启动页已有主旨调整按钮时 Hero 不再重复调整目标");
+});
+
+
+test("BUG-132 回归：今天页新卡额度未用完但库中无新卡时不误报额度用完", () => {
+  const client = fs.readFileSync(path.join(here, "..", "client.js"), "utf8");
+  const start = client.indexOf("function TodayFlowGuide(");
+  const end = client.indexOf("function CardDetail(", start);
+  const block = client.slice(start, end);
+  assert.ok(block.includes("const newQuotaLeft = data.queue?.newQuotaLeft ?? 0;") && block.includes("const newAvailable = data.queue?.newAvailable ?? 0;"), "今天页引导要读取新卡额度与库内可学数");
+  assert.ok(block.includes("newAvailable <= 0 && newQuotaLeft > 0") && block.includes("卡库里暂时没有可学的新卡"), "额度未用完但库中无新卡时用「卡库里暂时没有可学的新卡」");
+  assert.ok(block.includes('t("新卡额度用完了；想学新内容可以直接说「先学一个新主题」，我会先讲解，确认懂了再按需收卡。")'), "真正额度用完时仍用原额度文案");
+  assert.ok(client.includes('"卡库里暂时没有可学的新卡；想学新内容可以直接说「先学一个新主题」，我会先讲解，确认懂了再按需收卡。": "No new cards are available in the library right now'), "新文案要有英文翻译");
+});
+
+test("BUG-132 回归：待复习页按 dayStartHour 计算相对日期、未来 6 天不含今天、scheduled 不误标已复习", () => {
+  const client = fs.readFileSync(path.join(here, "..", "client.js"), "utf8");
+  const helperStart = client.indexOf("function dayBucketIndex(");
+  const helperEnd = client.indexOf("function formatDueTime(", helperStart);
+  const helpers = new Function("t", "loc", client.slice(helperStart, helperEnd) + "\nreturn { dayBucketIndex, dueDiffDays, relDueDay };")(
+    (s, args) => (args ? s.replace(/\{0\}/g, String(args[0])) : s),
+    () => "zh-CN",
+  );
+  const now = new Date(2026, 11, 16, 16, 0).getTime();
+  assert.equal(helpers.relDueDay(new Date(2026, 11, 15, 23, 33).toISOString(), now, 4), "逾期 1 天");
+  assert.equal(helpers.relDueDay(new Date(2026, 11, 16, 12, 10).toISOString(), now, 4), "今天");
+  assert.equal(helpers.relDueDay(new Date(2026, 11, 17, 9, 0).toISOString(), now, 4), "明天");
+  assert.equal(helpers.relDueDay(new Date(2026, 11, 19, 13, 48).toISOString(), now, 4), "3 天后");
+  assert.equal(helpers.dueDiffDays(new Date(2026, 11, 16, 2, 0).toISOString(), now, 4), -1, "凌晨 2 点（dayStartHour=4 前）算前一天");
+
+  const reviewStart = client.indexOf("function ScreenReview(");
+  const reviewEnd = client.indexOf("function ScreenFinish(");
+  const review = client.slice(reviewStart, reviewEnd);
+  assert.ok(review.includes("const list = data.future7 ?? [];") && review.includes("const futureTotal = list.slice(1).reduce("), "未来 6 天统计不含今天桶");
+  assert.ok(review.includes('[t("未来 6 天"), futureTotal]'), "顶部数字口径改为未来 6 天");
+  assert.ok(review.includes('h("span", null, t("今天起 7 天")), h("span", null, t("含逾期"))'), "柱图标题说明今天起 7 天含逾期");
+  assert.ok(review.includes("total > 0 && activeCounts.length > 1 ? h(StackBar"), "只有多类别时才显示构成堆叠条，避免单色色条重复");
+  assert.ok(review.includes('className: "cl-seg"') && review.includes('t("按时间")'), "排序切换用分段控件并按时间排序");
+  assert.ok(review.includes("const dueLabel = (item) => relDueDay(item.due, nowMs, dayStartHour)") && review.includes("title: formatDueTime(item.due)"), "行内相对日期按 dayStartHour 日历天并带精确时间提示");
+  assert.ok(review.includes("if (item.state === \"scheduled\" || (Number.isFinite(dueMs) && dueMs > nowMs)) return { label: t(\"已排期\"), tone: \"accent\", cls: \"is-reviewed\" };"), "未到期已排期不误标为已复习");
+  assert.ok(!review.includes("relDay(item.due)"), "待复习列表不再用会显示同一「今天」的旧相对日期 helper");
+  assert.ok(client.includes('"未来 6 天": "Next 6 days"') && client.includes('"今天起 7 天": "7 days from today"') && client.includes('"按时间": "By time"'), "新增待复习文案有英文翻译");
 });

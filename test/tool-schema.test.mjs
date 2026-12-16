@@ -424,7 +424,7 @@ test("面板可感知项：状态带版本与更新时间、待复习可切排�
   assert.ok(client.includes('t("插件版本")'), "全局设置缺少插件版本展示");
   const todayBlock = client.slice(client.indexOf("function ScreenToday"), client.indexOf("function ScreenStart"));
   assert.ok(!todayBlock.includes("meta?.version") && !todayBlock.includes("更新于"), "工作区相关页面不应显示插件版本/更新时间");
-  assert.ok(client.includes('t("按排期")') && client.includes('t("按阶段")'), "待复习缺少排序切换");
+  assert.ok(client.includes('t("按时间")') && client.includes('t("按阶段")'), "待复习缺少排序切换");
   assert.ok(client.includes("谁引用了我"), "知识页缺少反向链接展示");
   assert.ok(client.includes("复制收尾摘要"), "收尾屏缺少复制收尾摘要");
   assert.ok(host.includes("backlinks: pageBacklinks("), "页面详情接口缺少反向链接");

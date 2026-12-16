@@ -492,6 +492,8 @@ const EN = {
   "按标签": "By tag",
   "按模式出卡（轻 3 / 标准 8 / 深聊 1 / 新卡 1）": "Cards by mode (Light 3 / Standard 8 / Deep 1 / New 1)",
   "按阶段": "By stage",
+  "按时间": "By time",
+  "按时间 · {0}": "By time · {0}",
   "按项目": "By project",
   "换主题、换节奏时用": "When changing topic or pace",
   "换主题、整理知识、维护数据时用": "For switching topics, organizing notes and maintaining data",
@@ -520,6 +522,11 @@ const EN = {
   "有点基础": "Some basics",
   "未开启持续学习": "Continue Learning is not enabled",
   "未来 7 天": "Next 7 days",
+  "未来 6 天": "Next 6 days",
+  "今天起 7 天": "7 days from today",
+  "含逾期": "Incl. overdue",
+  "逾期 {0} 天": "{0} days overdue",
+  "{0} 天后": "In {0} days",
   "未绑定项目": "No project bound",
   "未设目标": "No goal yet",
   "未验证": "Unverified",
@@ -685,6 +692,7 @@ const EN = {
   "导读 → 示范 → 理解确认 → 再建卡出题；没听懂就先补讲，不急着出题。": "Guide → demonstrate → check understanding → make cards and quiz; re-explain first if it didn't land.",
   "先学一张新内容（可学 {0} 张）": "Learn a new item first ({0} available)",
   "新卡额度用完了；想学新内容可以直接说「先学一个新主题」，我会先讲解，确认懂了再按需收卡。": "The new-card quota is used up; to learn something new, just say “learn a new topic first” — I'll explain and only make cards once it's understood.",
+  "卡库里暂时没有可学的新卡；想学新内容可以直接说「先学一个新主题」，我会先讲解，确认懂了再按需收卡。": "No new cards are available in the library right now; to learn something new, just say “learn a new topic first” — I'll explain and only make cards once it's understood.",
   "旧卡复习 · {0}": "Old-card review · {0}",
   "新内容 · {0}": "New material · {0}",
   "先学再测：先讲懂，再出题": "Learn first: explain, then quiz",
@@ -1690,6 +1698,37 @@ window.__ModuleLoader__.load({
       return then.toLocaleDateString(loc(), { month: "numeric", day: "numeric" });
     }
 
+    // 按 dayStartHour 的日历天分桶：避免把逾期与未来排期都显示成「今天」。
+    function dayBucketIndex(ts, dayStartHour) {
+      const hour = Number.isFinite(Number(dayStartHour)) ? Math.min(23, Math.max(0, Number(dayStartHour))) : 0;
+      const d = new Date(ts);
+      if (d.getHours() < hour) d.setDate(d.getDate() - 1);
+      return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000);
+    }
+
+    function dueDiffDays(iso, nowMs, dayStartHour) {
+      const due = new Date(iso);
+      if (Number.isNaN(due.getTime())) return null;
+      return dayBucketIndex(due.getTime(), dayStartHour) - dayBucketIndex(nowMs, dayStartHour);
+    }
+
+    function relDueDay(iso, nowMs, dayStartHour) {
+      if (!iso) return "—";
+      const due = new Date(iso);
+      if (Number.isNaN(due.getTime())) return String(iso).slice(0, 10);
+      const diff = dueDiffDays(iso, nowMs, dayStartHour);
+      if (diff < 0) return t("逾期 {0} 天", [-diff]);
+      if (diff === 0) return t("今天");
+      if (diff === 1) return t("明天");
+      if (diff < 7) return t("{0} 天后", [diff]);
+      return due.toLocaleDateString(loc(), { month: "numeric", day: "numeric" });
+    }
+
+    function formatDueTime(iso) {
+      const d = new Date(iso);
+      return Number.isNaN(d.getTime()) ? undefined : d.toLocaleString(loc());
+    }
+
     function Kicker({ children }) {
       return h("div", { className: "cl-kicker" }, children);
     }
@@ -1923,6 +1962,8 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
     function TodayFlowGuide({ data, onFill }) {
       const dueTotal = data.queue?.due?.total ?? 0;
       const newLearnable = data.queue?.newLearnable ?? 0;
+      const newQuotaLeft = data.queue?.newQuotaLeft ?? 0;
+      const newAvailable = data.queue?.newAvailable ?? 0;
       const oldPrompt = t("开始学习，先复习 {0} 张", [dueTotal]);
       const newPrompt = t("先学一张新内容，讲懂再出题");
       return h("div", { className: "cl-flow-branches" },
@@ -1949,7 +1990,10 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
           h("div", { className: "cl-flow-hint" }, t("导读 → 示范 → 理解确认 → 再建卡出题；没听懂就先补讲，不急着出题。")),
           newLearnable > 0
             ? h("span", { className: "cl-btn sm ghost" }, t("先学一张新内容（可学 {0} 张）", [newLearnable]))
-            : h("span", { className: "cl-faint" }, t("新卡额度用完了；想学新内容可以直接说「先学一个新主题」，我会先讲解，确认懂了再按需收卡。"))));
+            : h("span", { className: "cl-faint" },
+                newAvailable <= 0 && newQuotaLeft > 0
+                  ? t("卡库里暂时没有可学的新卡；想学新内容可以直接说「先学一个新主题」，我会先讲解，确认懂了再按需收卡。")
+                  : t("新卡额度用完了；想学新内容可以直接说「先学一个新主题」，我会先讲解，确认懂了再按需收卡。"))));
     }
 
     function CardDetail({ item }) {
@@ -2758,21 +2802,23 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
       const oldCards = stages
         ? [...oldStages.learning, ...oldStages.review, ...oldStages.scheduled]
         : (data.queue?.cards ?? []).filter((item) => item.state !== "new");
+      const list = data.future7 ?? [];
+      const futureTotal = list.slice(1).reduce((sum, day) => sum + (day.count ?? 0), 0);
       const dueTotal = data.queue?.due?.total ?? 0;
       const overdue = data.queue?.due?.overdue ?? 0;
-      const futureTotal = data.future7?.reduce((sum, day) => sum + day.count, 0) ?? 0;
       const sessions = data.sessions ?? [];
       const [sortBy, setSortBy] = useState("stage");
       const nowMs = new Date(data.now ?? Date.now()).getTime();
+      const dayStartHour = Number(data.config?.dayStartHour ?? 4);
+      const dueLabel = (item) => relDueDay(item.due, nowMs, dayStartHour);
       const reviewState = (item) => {
         if (item.state === "new") return { label: t("新卡"), tone: "muted", cls: "" };
         const dueMs = new Date(item.due ?? 0).getTime();
         if (item.state !== "scheduled" && Number.isFinite(dueMs) && dueMs <= nowMs) return { label: t("待复习"), tone: "warm", cls: "is-pending" };
         if (item.state === "learning") return { label: t("学习中"), tone: "accent", cls: "" };
-        if (item.state === "scheduled" || (Number.isFinite(dueMs) && dueMs > nowMs)) return { label: t("已复习"), tone: "good", cls: "is-reviewed" };
+        if (item.state === "scheduled" || (Number.isFinite(dueMs) && dueMs > nowMs)) return { label: t("已排期"), tone: "accent", cls: "is-reviewed" };
         return { label: t("待复习"), tone: "warm", cls: "is-pending" };
       };
-      const list = data.future7 ?? [];
       const max = Math.max(1, ...list.map((day) => day.count));
       const label = (day, index) => index === 0 ? t("今天") : index === 1 ? t("明天") : (day.date ?? "").slice(5);
       const counts = [
@@ -2781,6 +2827,21 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
         [t("已排期"), oldStages.scheduled.length, "var(--cl-accent)"],
       ];
       const total = counts.reduce((sum, [, n]) => sum + n, 0);
+      const activeCounts = counts.filter(([, n]) => n > 0);
+      const renderReviewRow = (item, index) => {
+        const rs = reviewState(item);
+        return h(ExpandableListRow, { key: item.cardId, item, className: rs.cls || undefined },
+          h("div", { style: { display: "flex", gap: 8, alignItems: "baseline", flexWrap: "wrap" } },
+            h("span", { className: "cl-mono cl-faint", style: { fontSize: 11, flex: "none" } }, String(index).padStart(2, "0")),
+            h("span", { style: { fontSize: 12.5, flex: "1 1 240px", minWidth: 0 } }, item.front),
+            h(Chip, { tone: rs.tone }, rs.label),
+            h("span", { className: "cl-faint", style: { display: "inline-flex", gap: 6, alignItems: "center", flexWrap: "wrap", fontSize: 10.5 } },
+              TIER_LABEL[item.sourceTier ?? "self"] ? h("span", { title: item.quote || item.sourceTitle || undefined }, t(TIER_LABEL[item.sourceTier ?? "self"])) : null,
+              item.criteriaTotal > 0 ? h("span", { title: t("这次判分覆盖的判据条数") }, t("判据 {0} 条", [item.criteriaTotal])) : null,
+              item.tier === "fragile" ? h("span", null, t("易忘")) : null,
+              item.tier === "stable" ? h("span", null, t("稳了")) : null),
+            h("span", { className: "cl-faint", style: { fontSize: 10.5, marginLeft: "auto" }, title: formatDueTime(item.due) }, dueLabel(item))));
+      };
       const groups = [
         ["learning", "学习中", "今天刚接触，短间隔内还会再见到"],
         ["review", "待复习", "已到约定时间"],
@@ -2796,22 +2857,12 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
           h("ul", { className: "cl-list", style: { marginTop: 4 } },
             rows.map((item) => {
               seq += 1;
-              const rs = reviewState(item);
-              return h(ExpandableListRow, { key: item.cardId, item, className: rs.cls || undefined },
-                h("div", { style: { display: "flex", gap: 8, alignItems: "baseline" } },
-                  h("span", { className: "cl-mono cl-faint", style: { fontSize: 11, flex: "none" } }, String(seq).padStart(2, "0")),
-                  h("span", { style: { fontSize: 12.5 } }, item.front),
-                  h(Chip, { tone: rs.tone }, rs.label),
-                  TIER_LABEL[item.sourceTier ?? "self"] ? h(Chip, { tone: item.sourceTier && item.sourceTier !== "self" ? "good" : "muted", title: item.quote || item.sourceTitle || undefined }, t(TIER_LABEL[item.sourceTier ?? "self"])) : null,
-                  item.criteriaTotal > 0 ? h(Chip, { tone: "muted", title: t("这次判分覆盖的判据条数") }, t("判据 {0} 条", [item.criteriaTotal])) : null,
-                  item.tier === "fragile" ? h(Chip, { tone: "muted" }, t("易忘")) : null,
-                  item.tier === "stable" ? h(Chip, { tone: "good" }, t("稳了")) : null,
-                  h("span", { className: "cl-faint", style: { fontSize: 10.5, marginLeft: "auto" } }, relDay(item.due))));
+              return renderReviewRow(item, seq);
             })));
       }).filter(Boolean);
       return h("div", null,
         h(Hero, {
-          kicker: t("旧卡复习 · {0} 张", [oldCards.length]),
+          kicker: t("旧卡复习"),
           title: dueTotal > 0 ? t("待复习") : t("今天没有该复习的旧卡"),
           sub: t("只列学过的旧卡；新内容先学再测，不在这里。"),
           actions: [
@@ -2822,8 +2873,8 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
           ],
           stats: [
             [t("今天该过"), data.queue?.due?.total ?? 0],
-            [t("逾期"), data.queue?.due?.overdue ?? 0],
-            [t("未来 7 天"), futureTotal],
+            [t("逾期"), overdue],
+            [t("未来 6 天"), futureTotal],
           ],
         }),
         oldCards.length === 0
@@ -2831,35 +2882,25 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
               h("div", { className: "cl-muted", style: { fontSize: 12.5 } }, t("先学新内容并出题，学过的卡会按间隔回到这里。")))
           : h(Card,
               { quiet: true },
-              h("div", { role: "group", "aria-label": t("排序方式"), style: { display: "flex", gap: 6, marginBottom: 8 } },
-                h("button", { className: "cl-btn ghost", "aria-pressed": sortBy === "stage", onClick: () => setSortBy("stage"), style: sortBy === "stage" ? { color: "var(--cl-accent)" } : null }, t("按阶段")),
-                h("button", { className: "cl-btn ghost", "aria-pressed": sortBy === "due", onClick: () => setSortBy("due"), style: sortBy === "due" ? { color: "var(--cl-accent)" } : null }, t("按排期"))),
+              h("div", { className: "cl-seg", role: "group", "aria-label": t("排序方式"), style: { width: 180, marginBottom: 8 } },
+                h("button", { type: "button", "data-on": sortBy === "stage" ? "1" : "0", "aria-pressed": sortBy === "stage", onClick: () => setSortBy("stage") }, t("按阶段")),
+                h("button", { type: "button", "data-on": sortBy === "due" ? "1" : "0", "aria-pressed": sortBy === "due", onClick: () => setSortBy("due") }, t("按时间"))),
               list.length > 0 ? h("div", { className: "cl-sect" },
-                h("div", { className: "cl-kicker" }, h("span", null, t("未来 7 天")), h("span", null, t("按排期"))),
+                h("div", { className: "cl-kicker" }, h("span", null, t("今天起 7 天")), h("span", null, t("含逾期"))),
                 h("div", { className: "cl-bars", style: { marginTop: 8 } },
                   list.map((day, index) => h("div", { key: day.date },
                     h("i", { className: !day.count ? "is-empty" : (index === 0 ? "is-pending" : undefined), style: { height: Math.max(3, Math.round((day.count / max) * 40)) } }),
                     h("span", { className: "cl-faint", style: { fontSize: 9.5 } }, label(day, index)),
                     h("span", { className: "cl-faint cl-mono", style: { fontSize: 10 } }, String(day.count)))))) : null,
-              total > 0 ? h(StackBar, { items: counts, title: t("构成") }) : null,
+              total > 0 && activeCounts.length > 1 ? h(StackBar, { items: counts, title: t("构成") }) : null,
               sortBy === "due"
                 ? (() => {
                     const sorted = [...oldCards].sort((a, b) => String(a.due ?? "9999").localeCompare(String(b.due ?? "9999")));
                     if (!sorted.length) return h("div", { className: "cl-empty" }, t("还没有学过的旧卡。"));
                     return h("div", null,
-                      h("div", { className: "cl-kicker" }, t("按排期 · {0}", [sorted.length])),
+                      h("div", { className: "cl-kicker" }, t("按时间 · {0}", [sorted.length])),
                       h("ul", { className: "cl-list", style: { marginTop: 4 } },
-                        sorted.map((item, index) => {
-                          const rs = reviewState(item);
-                          return h(ExpandableListRow, { key: item.cardId, item, className: rs.cls || undefined },
-                            h("div", { style: { display: "flex", gap: 8, alignItems: "baseline" } },
-                              h("span", { className: "cl-mono cl-faint", style: { fontSize: 11, flex: "none" } }, String(index + 1).padStart(2, "0")),
-                              h("span", { style: { fontSize: 12.5 } }, item.front),
-                              h(Chip, { tone: rs.tone }, rs.label),
-                              TIER_LABEL[item.sourceTier ?? "self"] ? h(Chip, { tone: item.sourceTier && item.sourceTier !== "self" ? "good" : "muted", title: item.quote || item.sourceTitle || undefined }, t(TIER_LABEL[item.sourceTier ?? "self"])) : null,
-                              item.criteriaTotal > 0 ? h(Chip, { tone: "muted", title: t("这次判分覆盖的判据条数") }, t("判据 {0} 条", [item.criteriaTotal])) : null,
-                              h("span", { className: "cl-faint", style: { fontSize: 10.5, marginLeft: "auto" } }, relDay(item.due))));
-                        })));
+                        sorted.map((item, index) => renderReviewRow(item, index + 1))));
                   })()
                 : (blocks.length ? h("div", null, ...blocks) : h("div", { className: "cl-empty" }, t("还没有学过的旧卡。")))),
         sessions.length
