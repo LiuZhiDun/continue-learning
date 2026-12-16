@@ -1012,19 +1012,78 @@ export function addReading(store, input = {}) {
   };
 }
 
-/** 页面导出到目录（只读快照）：统一 OKF 知识包结构，按桶分文件并生成根 index.md / log.md / cards/。 */
-export function exportPages(
-  store,
-  { dir, project, split = true, merge = false, force = false, prune = true, by = "page" } = {},
-) {
+/** 把写出的页面追加进知识库根 log.md（只追加，不覆盖）。 */
+function appendExportLog(target, written) {
+  if (!written.length) return;
+  const logFile = path.join(target, "log.md");
+  let prefix = "";
+  if (!fs.existsSync(logFile)) prefix = "# Log\n\n";
+  else {
+    const existingLog = fs.readFileSync(logFile, "utf8");
+    if (existingLog && !existingLog.endsWith("\n")) prefix = "\n";
+  }
+  const nowIso = new Date().toISOString();
+  const lines = written.map((item) => `- ${nowIso} · export · [[${item.slug}]] · r${item.revision ?? 0}`).join("\n");
+  fs.appendFileSync(logFile, `${prefix}${lines}\n`, { mode: 0o600 });
+}
+
+/** 知识库根 index.md：按当前项目范围的全部已发布页生成（单页导出也维护同一口径）。 */
+function writeBundleIndex(target, manifest, project, pages) {
+  const indexSig = JSON.stringify([
+    project === undefined ? null : project,
+    pages.map((page) => [page.slug, page.title ?? "", page.kind ?? "concept"]),
+  ]);
+  const indexFile = path.join(target, "index.md");
+  if (!fs.existsSync(indexFile) || manifest.indexSig !== indexSig) {
+    const nowIso = new Date().toISOString();
+    const index = [
+      "---",
+      'okf_version: "0.3"',
+      `title: ${JSON.stringify(project ?? "continue-learning")}`,
+      "source: continue-learning",
+      `generated: ${nowIso}`,
+      "---",
+      "",
+      "# 知识库索引",
+      "",
+      ...pages.map((page) => `- [[${page.slug}]]${page.title ? ` — ${page.title}` : ""}`),
+      "",
+    ].join("\n");
+    fs.writeFileSync(indexFile, index, { mode: 0o600 });
+    manifest.indexSig = indexSig;
+  }
+}
+
+/** 知识库根 graph.md：按当前项目范围与分组粒度重算，内容不变不重写。 */
+function writeBundleGraph(store, { target, project, by }) {
+  const graphFile = path.join(target, "graph.md");
+  const graphText = graphMindmap(store, { project, by });
+  if (!fs.existsSync(graphFile) || fs.readFileSync(graphFile, "utf8") !== graphText) {
+    fs.writeFileSync(graphFile, graphText, { mode: 0o600 });
+  }
+}
+
+/** 知识库隐藏 .cards/：与整包导出同一套卡片证据格式；隐藏目录避免进 Obsidian 图谱。 */
+function writeBundleCards(store, { target, project }) {
+  const cardDir = path.join(target, ".cards");
+  fs.mkdirSync(cardDir, { recursive: true, mode: 0o700 });
+  for (const card of store.cards?.values?.() ?? []) {
+    if (project !== undefined && (card.project ?? null) !== (project ?? null)) continue;
+    fs.writeFileSync(path.join(cardDir, cardExportFileName(card)), cardExportMarkdown(card), { mode: 0o600 });
+  }
+}
+
+/**
+ * 知识库导出的统一执行器：整包导出与单页导出共用页面渲染、manifest 冲突管理、
+ * 根 index/log/graph 与 .cards 维护，保证单页导出是知识库导出的一个子集。
+ * `pages` 是本次写入的页面；`rootPages` 是用于根 index 的当前范围全部已发布页。
+ */
+function exportBundle(store, { dir, project, pages, rootPages, split = true, merge = false, force = false, prune = true, by = "page" }) {
   if (!dir) fail(ERROR_CODES.VALIDATE, "dir 必填（导出到哪个目录）");
   const target = path.resolve(dir);
   if (!merge && fs.existsSync(target) && fs.readdirSync(target).length > 0) {
     fail(ERROR_CODES.VALIDATE, "目标目录必须为空或不存在，避免覆盖已有文件；知识库目录请用 merge 模式");
   }
-  const pages = [...store.publishedPages.values()].filter(
-    (page) => project === undefined || (page.project ?? null) === (project ?? null),
-  );
   fs.mkdirSync(target, { recursive: true, mode: 0o700 });
   const manifest = readExportManifest(target);
   const stamp = new Date().toISOString().replace(/[:.]/g, "-");
@@ -1063,8 +1122,14 @@ export function exportPages(
     written.push({ slug: page.slug, file: result.file, revision: page.revision ?? 0 });
   }
   if (merge && prune !== false) {
+    // 仍在草稿中的页面投影属于有效投影（健康检查也按活跃页算），整包导出不回收。
+    const activeDraftRels = new Set(
+      [...store.draftPages.values()]
+        .filter((page) => project === undefined || (page.project ?? null) === (project ?? null))
+        .map((page) => `${syncBucket(page)}/${page.slug}.md`),
+    );
     for (const [rel, entry] of Object.entries({ ...manifest.files })) {
-      if (expected.has(rel)) continue;
+      if (expected.has(rel) || activeDraftRels.has(rel)) continue;
       if (project !== undefined && (entry.project ?? null) !== (project ?? null)) continue;
       const abs = path.join(target, ...rel.split("/"));
       if (fs.existsSync(abs)) {
@@ -1091,55 +1156,10 @@ export function exportPages(
       try { fs.rmSync(legacyCardsDir, { recursive: true, force: true }); } catch { /* 保留现场，下次再清 */ }
     }
   }
-  {
-    const indexSig = JSON.stringify([
-      project === undefined ? null : project,
-      pages.map((page) => [page.slug, page.title ?? "", page.kind ?? "concept"]),
-    ]);
-    const indexFile = path.join(target, "index.md");
-    if (!fs.existsSync(indexFile) || manifest.indexSig !== indexSig) {
-      const nowIso = new Date().toISOString();
-      const index = [
-        "---",
-        'okf_version: "0.3"',
-        `title: ${JSON.stringify(project ?? "continue-learning")}`,
-        "source: continue-learning",
-        `generated: ${nowIso}`,
-        "---",
-        "",
-        "# 知识库索引",
-        "",
-        ...pages.map((page) => `- [[${page.slug}]]${page.title ? ` — ${page.title}` : ""}`),
-        "",
-      ].join("\n");
-      fs.writeFileSync(indexFile, index, { mode: 0o600 });
-      manifest.indexSig = indexSig;
-    }
-    if (written.length) {
-      const logFile = path.join(target, "log.md");
-      let prefix = "";
-      if (!fs.existsSync(logFile)) prefix = "# Log\n\n";
-      else {
-        const existingLog = fs.readFileSync(logFile, "utf8");
-        if (existingLog && !existingLog.endsWith("\n")) prefix = "\n";
-      }
-      const nowIso = new Date().toISOString();
-      const lines = written.map((item) => `- ${nowIso} · export · [[${item.slug}]] · r${item.revision ?? 0}`).join("\n");
-      fs.appendFileSync(logFile, `${prefix}${lines}\n`, { mode: 0o600 });
-    }
-    const graphFile = path.join(target, "graph.md");
-    const graphText = graphMindmap(store, { project, by });
-    if (!fs.existsSync(graphFile) || fs.readFileSync(graphFile, "utf8") !== graphText) {
-      fs.writeFileSync(graphFile, graphText, { mode: 0o600 });
-    }
-    // BUG-1：卡片证据导出成 OKF 可读的信任字段（sources / verified）；隐藏目录避免进 Obsidian 图谱。
-    const cardDir = path.join(target, ".cards");
-    fs.mkdirSync(cardDir, { recursive: true, mode: 0o700 });
-    for (const card of store.cards?.values?.() ?? []) {
-      if (project !== undefined && (card.project ?? null) !== (project ?? null)) continue;
-      fs.writeFileSync(path.join(cardDir, cardExportFileName(card)), cardExportMarkdown(card), { mode: 0o600 });
-    }
-  }
+  writeBundleIndex(target, manifest, project, rootPages);
+  appendExportLog(target, written);
+  writeBundleGraph(store, { target, project, by });
+  writeBundleCards(store, { target, project });
   saveExportManifest(target, manifest);
   return {
     dir: target,
@@ -1150,6 +1170,55 @@ export function exportPages(
     removed,
     graph: "graph.md",
     manifest: EXPORT_MANIFEST,
+  };
+}
+
+/** 页面导出到目录（只读快照）：统一 OKF 知识包结构，按桶分文件并生成根 index.md / log.md / graph.md / .cards/。 */
+export function exportPages(
+  store,
+  { dir, project, split = true, merge = false, force = false, prune = true, by = "page" } = {},
+) {
+  const pages = [...store.publishedPages.values()].filter(
+    (page) => project === undefined || (page.project ?? null) === (project ?? null),
+  );
+  return exportBundle(store, { dir, project, pages, rootPages: pages, split, merge, force, prune, by });
+}
+
+/**
+ * 单页导出：知识库导出的子集，与整包共享 manifest/冲突处理/根 index/log/graph/.cards。
+ * 只写该页，不回收其他投影；后续整包导出的未变页面会按 manifest 跳过，不会重复写 log。
+ * @returns {{dir:string,file:string|null,status:"written"|"skipped"|"conflict",conflicts:object[],...}}
+ */
+export function exportPage(store, page, { dir = null, force = false, by = "page" } = {}) {
+  if (!page?.slug) fail(ERROR_CODES.VALIDATE, "页面缺少 slug，无法导出");
+  const targetDir = dir ?? store.artifactsDir ?? null;
+  if (!targetDir) {
+    fail(ERROR_CODES.VALIDATE, "还没有知识库目录：先在设置里填 project.artifactsDir，或用 cl_learning_home 指定目录，或显式传 dir");
+  }
+  const project = page.project ?? null;
+  const rootPages = [...store.publishedPages.values()].filter((p) => (p.project ?? null) === project);
+  const result = exportBundle(store, {
+    dir: targetDir,
+    project,
+    pages: [page],
+    rootPages,
+    split: true,
+    merge: true,
+    force,
+    prune: false,
+    by,
+  });
+  const rel = `${syncBucket(page)}/${page.slug}.md`;
+  const filePath = path.join(result.dir, ...rel.split("/"));
+  const conflict = result.conflicts.find((item) => item.slug === page.slug) ?? null;
+  const status = conflict ? "conflict" : result.files.includes(page.slug) ? "written" : "skipped";
+  return {
+    ...result,
+    slug: page.slug,
+    file: fs.existsSync(filePath) ? filePath : null,
+    filePath,
+    status,
+    conflict,
   };
 }
 

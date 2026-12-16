@@ -9,6 +9,7 @@
 
 ### Added
 
+- 单页导出与知识库导出兼容：`cl_page_export({ slug, view? })` 与面板页面详情「导出」统一走 `exportPage`，属于知识库导出的子集——与整包导出共享 `renderObsidianPage`、manifest（`.continue-learning-export.json`）、冲突保护/`.trash-export/` 备份、根 `index.md`/`log.md`/`graph.md`、`assets/` 与隐藏 `.cards/`，只写目标页且不回收其他投影，后续整包导出按 manifest 跳过未变页面且不重复记录日志；面板导出支持 `force` 冲突提示。同步学习协议、工具说明、DESIGN / KNOWLEDGE-SYSTEM / ui-design 与回归测试。
 - 知识图谱与页面互链交互：面板「知识库 → 图谱」改为可点击的交互 SVG（节点按被引用次数着色，点击打开页面；已解析实线、未解析虚线并带图例）；正文 `[[slug]]` 双链与页面详情「被引用」反链可点击跳转（未发布或未解析时给出提示）；`cl_graph` 的 `by=page/project/tag` 分组修复多标签页归组、空组与边虚实，`dir` 写 `graph.md` 时透传 `by`、`graphMindmap` 支持 `by`；同步回归测试与中英文文案。
 - 知识包增量导出与冲突保护：`exportPages` / `cl_page_export` 增加 manifest（`.continue-learning-export.json`，记录页面 id/slug/kind/status/baseRevision/hash）；未变文件跳过，手改或未登记文件默认不覆盖并给出冲突提示与 `.trash-export/` 备份，`force:true` 才覆盖；merge 模式回收已删除/改名/取消发布的旧投影（`prune:false` 可保留）；根 `index.md`/`log.md`/`graph.md` 增量维护、`log.md` 只追加；显式非空 `dir` 仅在 `merge:true` 时允许。单页投影同步复用同一渲染与 manifest，面板导出与全文导出内容一致；面板/CLI 新增 `merge`/`force`/`prune`/`by` 参数说明。
 - 页面投影健康与写入质量提示：`cl_page_health` 与面板健康页新增磁盘投影检查（缺失、过期/被改、已删/改名残留、根脚手架缺失）与四类指标；`cl_page_upsert` 返回 `quality`（图片数、Python 块数、每小点图示/伪代码轻量告警，不阻断写入）与 `panelHint`，`cl_page_review`/`cl_page_merge`/`cl_learning_home` 等返回面板提示；公开文档与学习协议同步。

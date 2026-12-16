@@ -212,3 +212,77 @@ test("录屏验收回归：趋势热力尺寸/收尾连续天数/设置目标与
   assert.ok(client.includes("data.ui?.debugUiLog === true && data.toolTrace"), "错误与延迟默认隐藏");
   assert.ok(client.includes("按天看近 7 天与最近 28 天的学习、复习节奏"), "趋势文案与 7/28 天一致");
 });
+
+test("单页导出是知识库导出的子集：共用 manifest/根索引/日志/图谱/.cards，后续整包跳过未变页", async () => {
+  const { store } = await tempStore();
+  const { draftPage, reviewPage, exportPage, exportPages } = await import("../src/core/pages.mjs");
+  const dir = freshDir("single-compat");
+  store.artifactsDir = dir;
+  const a = draftPage(store, { slug: "compat-a", title: "兼容 A", body: "见 [[compat-b]]", project: "p1" });
+  reviewPage(store, { id: a.id, action: "publish", confirm: true });
+  const b = draftPage(store, { slug: "compat-b", title: "兼容 B", body: "B 正文", project: "p1" });
+  reviewPage(store, { id: b.id, action: "publish", confirm: true });
+  fs.rmSync(dir, { recursive: true, force: true });
+
+  const first = exportPage(store, store.publishedPages.get(a.id));
+  assert.equal(first.status, "written");
+  assert.equal(fs.existsSync(path.join(dir, "10-knowledge", "compat-a.md")), true);
+  assert.equal(fs.existsSync(path.join(dir, "index.md")), true);
+  assert.equal(fs.existsSync(path.join(dir, "graph.md")), true);
+  assert.equal(fs.existsSync(path.join(dir, "log.md")), true);
+  assert.equal(fs.existsSync(path.join(dir, ".cards")), true);
+  const manifest1 = JSON.parse(fs.readFileSync(path.join(dir, ".continue-learning-export.json"), "utf8"));
+  assert.ok(manifest1.files["10-knowledge/compat-a.md"].hash);
+  const index1 = fs.readFileSync(path.join(dir, "index.md"), "utf8");
+  assert.match(index1, /\[\[compat-a\]\]/);
+  assert.match(index1, /\[\[compat-b\]\]/);
+  const graph1 = fs.readFileSync(path.join(dir, "graph.md"), "utf8");
+  assert.match(graph1, /n_compat_a/);
+  assert.match(graph1, /n_compat_b/);
+  const log1 = fs.readFileSync(path.join(dir, "log.md"), "utf8");
+  assert.match(log1, /export · \[\[compat-a\]\]/);
+  assert.doesNotMatch(log1, /export · \[\[compat-b\]\]/);
+
+  const second = exportPage(store, store.publishedPages.get(b.id));
+  assert.equal(second.status, "written");
+  assert.match(fs.readFileSync(path.join(dir, "log.md"), "utf8"), /export · \[\[compat-b\]\]/);
+  const repeat = exportPage(store, store.publishedPages.get(a.id));
+  assert.equal(repeat.status, "skipped");
+  assert.equal((fs.readFileSync(path.join(dir, "log.md"), "utf8").match(/export · \[\[compat-a\]\]/g) ?? []).length, 1);
+
+  const full = exportPages(store, { dir, project: "p1", merge: true });
+  assert.equal(full.pages, 0);
+  assert.deepEqual(full.skipped.sort(), ["compat-a", "compat-b"]);
+  assert.equal((fs.readFileSync(path.join(dir, "log.md"), "utf8").match(/export · \[\[compat-a\]\]/g) ?? []).length, 1);
+
+  const fileA = path.join(dir, "10-knowledge", "compat-a.md");
+  fs.writeFileSync(fileA, "用户手改\n");
+  draftPage(store, { id: a.id, title: "兼容 A", body: "见 [[compat-b]]，已更新", project: "p1" });
+  reviewPage(store, { id: a.id, action: "publish", confirm: true });
+  const conflict = exportPage(store, store.publishedPages.get(a.id));
+  assert.equal(conflict.status, "conflict");
+  assert.ok(conflict.conflict?.backup);
+  assert.match(fs.readFileSync(fileA, "utf8"), /用户手改/);
+  const forced = exportPage(store, store.publishedPages.get(a.id), { force: true });
+  assert.equal(forced.status, "written");
+  assert.match(fs.readFileSync(fileA, "utf8"), /已更新/);
+
+  const d = draftPage(store, { slug: "compat-draft", title: "草稿", body: "draft body", project: "p1" });
+  const draftFile = path.join(dir, "10-knowledge", "compat-draft.md");
+  fs.rmSync(draftFile, { force: true });
+  const draftRes = exportPage(store, d);
+  assert.equal(draftRes.status, "written");
+  assert.equal(fs.existsSync(draftFile), true);
+  const after = exportPages(store, { dir, project: "p1", merge: true });
+  assert.equal(fs.existsSync(draftFile), true);
+  assert.equal(after.removed.length, 0);
+});
+
+test("宿主与工具接入单页导出：页面详情导出与 cl_page_export(slug) 走同一 exportPage 管线", () => {
+  const host = fs.readFileSync(path.join(process.cwd(), "src/hosts/dsh/index.mjs"), "utf8");
+  assert.ok(host.includes("exportPage(entry.store, page"));
+  assert.ok(host.includes("exportPage(store, page"));
+  assert.ok(host.includes('slug: { type: "string"'));
+  assert.ok(host.includes('view: { type: "string", enum: ["published", "draft"]'));
+  assert.ok(host.includes("知识库导出的子集"));
+});

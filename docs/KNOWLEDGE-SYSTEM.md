@@ -62,12 +62,14 @@ cl_page_export({ dir: "<空目录>" })                  # 首次全量 bundle：
 cl_page_export({})                                   # 默认 merge 增量导出到知识库目录
 cl_page_export({ dir: "<目录>", merge: true })       # 增量合并（冲突默认不覆盖，备份到 .trash-export/）
 cl_page_export({ dir: "<目录>", merge: true, force: true, prune: true, by: "tag" })
+cl_page_export({ slug: "concept" })                 # 单页导出：知识库导出的子集（默认已发布修订）
+cl_page_export({ slug: "concept", view: "draft" })   # 单页导出草稿快照
 cl_graph({ by: "tag" })                              # page / project / tag 分组
 cl_graph({ dir: "<目录>", by: "tag" })               # OKF mindmap（graph.md）并尊重 by
 ```
 
 - 增量契约：manifest `.continue-learning-export.json` 记录每文件 `pageId/slug/kind/status/baseRevision/hash`；哈希一致跳过，手改/未登记默认保留 + 冲突提示 + 备份，`force:true` 才覆盖；删除/改名/取消发布的旧投影移入 `.trash-export/<时间>/`（`prune:false` 保留）。`merge` 且 `prune:true` 时同时把旧版投影在桶目录里的图片副本与旧 `cards/` 移入 `.trash-export/<时间>/`（新卡片统一写隐藏目录 `.cards/`、图片统一写根 `assets/`，避免 Obsidian 图谱出现孤立卡片节点）。
-- 单页投影与导出包共用同一渲染与 manifest；面板导出默认按已发布修订，显式草稿视图才导出草稿；导出不回写页面状态。
+- 单页投影与导出包共用同一渲染与 manifest；显式单页导出 `cl_page_export({ slug, view? })` 与面板页面详情「导出」属于知识库导出的子集：写同一份 manifest、冲突备份、根 `index.md`/`log.md`/`graph.md`/`assets/`/`.cards/`，只写目标页且不 prune 其他投影；后续整包导出按 manifest 跳过未变页面，`log.md` 不重复记录；面板导出默认按已发布修订，显式草稿视图才导出草稿；导出不回写页面状态。
 - 健康检查投影项：缺失（应有未写）、过期/被改（未登记或哈希不一致）、残留（无对应页面的旧 md 或桶目录内旧图片副本）、根脚手架缺失（index.md/log.md/graph.md/.cards/）。
 
 ## 6. 不做清单（见 `docs/FEATURES.md` 附录 K）
