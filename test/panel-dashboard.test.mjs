@@ -748,3 +748,18 @@ test("BUG-137 回归：28 天热力格悬停/聚焦显示日期与次数", () =>
   assert.match(trends, /heatHover \? t\("\{0\} · \{1\} 次", \[heatHover\.date, heatHover\.count\]\)/);
   assert.match(src, /\.cl-heat i:hover, \.cl-heat i:focus-visible/);
 });
+
+test("BUG-142 回归：知识图谱页只展示关系数据并提示导出后在 Obsidian 查看", () => {
+  const client = fs.readFileSync(path.join(here, "..", "client.js"), "utf8");
+  const pages = client.slice(client.indexOf("function ScreenPages("), client.indexOf("function ScreenErrors("));
+  const start = pages.indexOf('tab === "graph"');
+  const end = pages.indexOf('tab === "health"', start);
+  assert.ok(start >= 0 && end > start, "找不到图谱页签");
+  const graph = pages.slice(start, end);
+  assert.ok(!graph.includes('h("svg"') && !graph.includes("cl-arrow"), "图谱页签不再渲染 SVG 可视化");
+  assert.ok(!graph.includes("fillComposerPrompt"), "图谱页签不再重复底部指令按钮");
+  assert.ok(!graph.includes('t("导出知识包")'), "图谱页签不重复 Hero 的导出知识包按钮");
+  assert.ok(graph.includes("页面关系") && graph.includes("出链 {0} 条") && graph.includes("未解析链接"), "图谱页签只展示关系数据");
+  assert.ok(graph.includes("jumpPage(node.slug)"), "页面关系行可点击打开页面");
+  assert.ok(graph.includes("需要图谱视图？先点上方「导出知识包」，再用 Obsidian 打开知识库目录查看关系图谱。"), "图谱页签提示导出后在 Obsidian 查看");
+});

@@ -413,6 +413,14 @@ const EN = {
   "页面「{0}」还不存在（可能未发布或未解析）。": "Page \"{0}\" does not exist yet (not published or unresolved).",
   "还没有已发布页面，暂无图谱。": "No published pages yet; no graph to show.",
   "知识图谱：点击节点打开页面": "Knowledge graph: click a node to open the page",
+  "知识关系": "Knowledge relations",
+  "页面关系": "Page relations",
+  "出链 {0} 条": "{0} outgoing links",
+  "未解析 {0}": "{0} unresolved",
+  "未解析链接": "Unresolved links",
+  "需要图谱视图？先点上方「导出知识包」，再用 Obsidian 打开知识库目录查看关系图谱。": "Need a graph view? Click “Export bundle” above, then open the knowledge folder in Obsidian to view the relation graph.",
+  "导出目录里含 graph.md 与 [[slug]] 双链，Obsidian 会据此生成关系图谱。": "The export folder contains graph.md and [[slug]] wikilinks; Obsidian builds the relation graph from them.",
+  "点击页面行可打开该页；正文里的 [[双链]] 与页面详情反链也可点击跳转。": "Click a page row to open it; [[wikilinks]] in the body and backlinks in page details are also clickable.",
   "被引用 {0} 次": "{0} backlinks",
   "点击节点或正文里的 [[双链]]、下方反链可跳转；虚线是尚未创建的链接。": "Click a node, a [[wikilink]] in the body, or a backlink below to open a page; dashed edges point to pages not created yet.",
   "投影缺失": "Missing projection",
@@ -3656,102 +3664,74 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
               }))) : null,
         tab === "graph"
           ? (graphStats ? h(Card, null,
-          h(Kicker, null, t("知识图谱")),
-          h("div", { className: "cl-faint", style: { fontSize: 12, marginTop: 4 } },
-            t("{0} 页 · {1} 条链接 · {2} 个孤页 · {3} 条未解析", [
-              graphStats.pages ?? 0,
-              graphStats.links ?? 0,
-              graphStats.isolated ?? 0,
-              graphStats.unresolved ?? 0,
-            ])),
-          (graphStats.hubs ?? []).length
-            ? h("div", { className: "cl-faint", style: { fontSize: 11.5, marginTop: 4 } },
-                t("被引用最多：") + graphStats.hubs.map((hub) => `${hub.slug} × ${hub.backlinks}`).join(" · "))
-            : null,
-          (() => {
-            const nodes = graphStats.nodes ?? [];
-            const edges = graphStats.edges ?? [];
-            if (!nodes.length) return h("div", { className: "cl-empty" }, t("还没有已发布页面，暂无图谱。"));
-            const cols = Math.min(4, Math.max(2, Math.ceil(Math.sqrt(nodes.length))));
-            const cellW = 190;
-            const cellH = 92;
-            const nodeW = 156;
-            const nodeH = 44;
-            const width = 20 + cols * cellW;
-            const rows = Math.ceil(nodes.length / cols);
-            const height = 20 + rows * cellH;
-            const pos = new Map();
-            nodes.forEach((node, index) => {
-              const col = index % cols;
-              const row = Math.floor(index / cols);
-              pos.set(node.slug, { x: 20 + col * cellW, y: 20 + row * cellH });
-            });
-            const maxLinks = Math.max(1, ...nodes.map((node) => node.backlinks ?? 0));
-            return h("div", { style: { marginTop: 10, overflowX: "auto" } },
-              h("svg", {
-                role: "img",
-                "aria-label": t("知识图谱：点击节点打开页面"),
-                viewBox: `0 0 ${width} ${height}`,
-                style: { width: "100%", minWidth: Math.min(width, 560), height: "auto", display: "block" },
-              },
-                h("defs", null,
-                  h("marker", { id: "cl-arrow", viewBox: "0 0 10 10", refX: "8", refY: "5", markerWidth: "6", markerHeight: "6", orient: "auto-start-reverse" },
-                    h("path", { d: "M 0 0 L 10 5 L 0 10 z", fill: "var(--cl-line)" }))),
-                edges.filter((edge) => pos.has(edge.from) && pos.has(edge.to)).map((edge, index) => {
-                  const a = pos.get(edge.from);
-                  const b = pos.get(edge.to);
-                  const x1 = a.x + nodeW / 2;
-                  const y1 = a.y + nodeH / 2;
-                  const x2 = b.x + nodeW / 2;
-                  const y2 = b.y + nodeH / 2;
-                  return h("line", {
-                    key: `e-${edge.from}-${edge.to}-${index}`,
-                    x1, y1, x2, y2,
-                    stroke: edge.resolved ? "var(--cl-line)" : "var(--cl-warm)",
-                    strokeWidth: 1.2,
-                    strokeDasharray: edge.resolved ? undefined : "4 4",
-                    markerEnd: "url(#cl-arrow)",
-                  });
-                }),
-                nodes.map((node) => {
-                  const at = pos.get(node.slug);
-                  const strength = (node.backlinks ?? 0) / maxLinks;
-                  const isHub = (node.backlinks ?? 0) > 0;
-                  return h("g", {
-                    key: `n-${node.slug}`,
-                    transform: `translate(${at.x}, ${at.y})`,
-                    style: { cursor: "pointer" },
-                    onClick: () => jumpPage(node.slug),
-                  },
-                    h("title", null, `${node.title ?? node.slug} · ${node.slug}${node.backlinks ? ` · ${t("被引用 {0} 次", [node.backlinks])}` : ""}`),
-                    h("rect", {
-                      width: nodeW, height: nodeH, rx: 10, ry: 10,
-                      fill: isHub ? "color-mix(in srgb, var(--cl-accent) " + Math.round(18 + strength * 30) + "%, transparent)" : "var(--cl-inset, rgba(127,127,127,0.12))",
-                      stroke: isHub ? "var(--cl-accent)" : "var(--cl-line)",
-                      strokeWidth: 1.2,
-                    }),
-                    h("text", {
-                      x: 10, y: 19,
-                      fill: "var(--cl-fg)",
-                      fontSize: 11,
-                      fontWeight: 600,
-                      style: { pointerEvents: "none" },
-                    }, String(node.title ?? node.slug).slice(0, 14)),
-                    h("text", {
-                      x: 10, y: 34,
-                      fill: "var(--cl-muted, var(--cl-fg))",
-                      fontSize: 9.5,
-                      style: { pointerEvents: "none", opacity: 0.78 },
-                    }, String(node.slug).slice(0, 20)),
-                  );
-                })),
+              h(Kicker, null, t("知识关系")),
+              h("div", { className: "cl-faint", style: { fontSize: 12, marginTop: 4 } },
+                t("{0} 页 · {1} 条链接 · {2} 个孤页 · {3} 条未解析", [
+                  graphStats.pages ?? 0,
+                  graphStats.links ?? 0,
+                  graphStats.isolated ?? 0,
+                  graphStats.unresolved ?? 0,
+                ])),
+              (graphStats.hubs ?? []).length
+                ? h("div", { className: "cl-faint", style: { fontSize: 11.5, marginTop: 4 } },
+                    t("被引用最多：") + graphStats.hubs.map((hub) => `${hub.slug} × ${hub.backlinks}`).join(" · "))
+                : null,
+              (() => {
+                const nodes = graphStats.nodes ?? [];
+                const edges = graphStats.edges ?? [];
+                if (!nodes.length) return h("div", { className: "cl-empty" }, t("还没有已发布页面，暂无图谱。"));
+                const outgoing = new Map();
+                for (const edge of edges) {
+                  if (!outgoing.has(edge.from)) outgoing.set(edge.from, []);
+                  outgoing.get(edge.from).push(edge);
+                }
+                const unresolvedEdges = edges.filter((edge) => !edge.resolved);
+                return h("div", { style: { marginTop: 10, display: "grid", gap: 10 } },
+                  h("div", null,
+                    h(Kicker, null, t("页面关系")),
+                    h("ul", { className: "cl-list", style: { marginTop: 4 } },
+                      nodes.map((node) => {
+                        const outs = outgoing.get(node.slug) ?? [];
+                        const unresolvedOut = outs.filter((edge) => !edge.resolved).length;
+                        return h("li", { key: node.slug },
+                          h("div", {
+                            className: "cl-row",
+                            role: "button",
+                            tabIndex: 0,
+                            style: { cursor: "pointer", alignItems: "baseline", gap: 8, flexWrap: "wrap" },
+                            onClick: () => jumpPage(node.slug),
+                            onKeyDown: (event) => {
+                              if (event.key === "Enter" || event.key === " ") {
+                                event.preventDefault();
+                                jumpPage(node.slug);
+                              }
+                            },
+                          },
+                            h("span", { style: { fontSize: 12.5 } }, node.title ?? node.slug),
+                            TYPE_LABEL[node.kind ?? "concept"] ? h(Chip, { tone: "muted" }, t(TYPE_LABEL[node.kind ?? "concept"])) : null,
+                            h("span", { className: "cl-faint", style: { fontSize: 11, marginLeft: "auto" } },
+                              t("被引用 {0} 次", [node.backlinks ?? 0]) + " · " + t("出链 {0} 条", [outs.length])),
+                            unresolvedOut ? h(Chip, { tone: "warm" }, t("未解析 {0}", [unresolvedOut])) : null,
+                          ));
+                      }))),
+                  unresolvedEdges.length
+                    ? h("div", null,
+                        h(Kicker, null, t("未解析链接")),
+                        h("ul", { className: "cl-list", style: { marginTop: 4 } },
+                          unresolvedEdges.map((edge, index) => h("li", { key: `${edge.from}-${edge.to}-${index}` },
+                            h("div", { className: "cl-row", style: { fontSize: 12 } },
+                              h("span", { className: "cl-mono", style: { fontSize: 11 } }, edge.from),
+                              h("span", { className: "cl-faint" }, "→"),
+                              h("span", { className: "cl-mono", style: { fontSize: 11 } }, edge.to))))))
+                    : null);
+              })(),
+              h("div", { className: "cl-inset", style: { marginTop: 10, fontSize: 12 } },
+                h("div", null, t("需要图谱视图？先点上方「导出知识包」，再用 Obsidian 打开知识库目录查看关系图谱。")),
+                h("div", { className: "cl-faint", style: { fontSize: 11, marginTop: 2 } },
+                  t("导出目录里含 graph.md 与 [[slug]] 双链，Obsidian 会据此生成关系图谱。"))),
               h("div", { className: "cl-faint", style: { fontSize: 11, marginTop: 6 } },
-                t("点击节点或正文里的 [[双链]]、下方反链可跳转；虚线是尚未创建的链接。")));
-          })(),
-          h("div", { className: "cl-row", style: { marginTop: 8, gap: 6, flexWrap: "wrap" } },
-            h("button", { className: "cl-btn ghost", onClick: () => fillComposerPrompt(t("出一张知识图谱（cl_graph by=page）并说明有哪些孤页和未解析链接。"), onToast) }, t("页面级")),
-            h("button", { className: "cl-btn ghost", onClick: () => fillComposerPrompt(t("出一张按项目分组的知识图谱（cl_graph by=project）。"), onToast) }, t("按项目")),
-            h("button", { className: "cl-btn ghost", onClick: () => fillComposerPrompt(t("出一张按标签分组的知识图谱（cl_graph by=tag）。"), onToast) }, t("按标签")))) : h(Card, { quiet: true }, h("div", { className: "cl-empty" }, t("还没有知识图谱数据。"))))
+                t("点击页面行可打开该页；正文里的 [[双链]] 与页面详情反链也可点击跳转。")))
+            : h(Card, { quiet: true }, h("div", { className: "cl-empty" }, t("还没有知识图谱数据。"))))
           : null,
         tab === "health"
           ? h("div", null,

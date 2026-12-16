@@ -173,7 +173,11 @@ test("host/client 回归：learningDefault 用实际产物目录、导出/健康
   assert.ok(client.includes("#cl-page-"), "wikilink 点击跳转");
   assert.ok(client.includes("jumpPage"), "面板支持页面跳转");
   assert.ok(client.includes("投影缺失"), "健康页展示磁盘投影");
-  assert.ok(client.includes('h("svg"'), "图谱页为交互 SVG");
+  const pagesBlock = client.slice(client.indexOf("function ScreenPages("), client.indexOf("function ScreenErrors("));
+  const graphBlock = pagesBlock.slice(pagesBlock.indexOf('tab === "graph"'), pagesBlock.indexOf('tab === "health"'));
+  assert.ok(!graphBlock.includes('h("svg"'), "图谱页不再渲染 SVG 可视化");
+  assert.ok(graphBlock.includes("需要图谱视图？先点上方「导出知识包」，再用 Obsidian 打开知识库目录查看关系图谱。"), "图谱页提示导出知识包后在 Obsidian 查看");
+  assert.ok(graphBlock.includes("页面关系") && graphBlock.includes("未解析链接"), "图谱页只展示关系数据");
 });
 
 test("投影统一 assets 与隐藏 .cards：旧桶内图片/旧 cards 在 merge 时归档清理", async () => {
