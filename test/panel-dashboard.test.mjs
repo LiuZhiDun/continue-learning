@@ -740,3 +740,11 @@ test("BUG-132 回归：待复习页按 dayStartHour 计算相对日期、未来 
   assert.ok(!review.includes("relDay(item.due)"), "待复习列表不再用会显示同一「今天」的旧相对日期 helper");
   assert.ok(client.includes('"未来 6 天": "Next 6 days"') && client.includes('"今天起 7 天": "7 days from today"') && client.includes('"按时间": "By time"'), "新增待复习文案有英文翻译");
 });
+
+test("BUG-137 回归：28 天热力格悬停/聚焦显示日期与次数", () => {
+  const trends = src.slice(src.indexOf("function ScreenTrends"), src.indexOf("function ScreenAppearance"));
+  assert.match(trends, /onMouseEnter: \(\) => setHeatHover\(day\)/);
+  assert.match(trends, /"data-date": day\.date/);
+  assert.match(trends, /heatHover \? t\("\{0\} · \{1\} 次", \[heatHover\.date, heatHover\.count\]\)/);
+  assert.match(src, /\.cl-heat i:hover, \.cl-heat i:focus-visible/);
+});

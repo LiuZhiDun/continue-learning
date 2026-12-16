@@ -1427,7 +1427,8 @@ window.__ModuleLoader__.load({
       .cl-bar-dot.is-learn { background: var(--cl-accent); }
       .cl-bar-dot.is-review { background: var(--cl-warm); }
       .cl-heat { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; margin: 10px auto 0; width: 100%; max-width: 336px; }
-      .cl-heat i { display: block; aspect-ratio: 1 / 1; border-radius: 3px; background: color-mix(in srgb, var(--cl-accent) calc(var(--d, .1) * 100%), transparent); }
+      .cl-heat i { display: block; aspect-ratio: 1 / 1; border-radius: 3px; background: color-mix(in srgb, var(--cl-accent) calc(var(--d, .1) * 100%), transparent); cursor: default; }
+      .cl-heat i:hover, .cl-heat i:focus-visible { outline: 1px solid var(--cl-accent); outline-offset: 1px; }
       /* 会话视图侧栏可收起：收起后留一条窄条，点箭头展开。 */
       .cl-rail { position: relative; }
       .cl-rail-toggle {
@@ -3911,6 +3912,8 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
       const days = weekly.days ?? [];
       const max = Math.max(1, ...days.flatMap((day) => [day.learned ?? 0, day.reviewedOnly ?? 0]));
       const totals = weekly.totals ?? {};
+      const [heatHover, setHeatHover] = useState(null);
+      const heatMax = Math.max(1, ...(data.history ?? []).map((item) => item.count));
       return h(
         "div",
         null,
@@ -3956,9 +3959,16 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
                   (data.history ?? []).map((day) => h("i", {
                     key: day.date,
                     title: t("{0} · {1} 次", [day.date, day.count]),
-                    style: { "--d": String(Math.max(0.06, Math.min(1, day.count / Math.max(1, ...(data.history ?? []).map((item) => item.count))))) },
+                    "data-date": day.date,
+                    tabIndex: 0,
+                    "aria-label": t("{0} · {1} 次", [day.date, day.count]),
+                    onMouseEnter: () => setHeatHover(day),
+                    onMouseLeave: () => setHeatHover(null),
+                    onFocus: () => setHeatHover(day),
+                    onBlur: () => setHeatHover(null),
+                    style: { "--d": String(Math.max(0.06, Math.min(1, day.count / heatMax))) },
                   }))),
-                h("div", { className: "cl-faint", style: { fontSize: 10.5, marginTop: 6, maxWidth: 336, marginLeft: "auto", marginRight: "auto", textAlign: "center" } }, t("最近 28 天 · 颜色越深，当天过的卡越多")))
+                h("div", { className: "cl-faint", role: "status", "aria-live": "polite", style: { fontSize: 10.5, marginTop: 6, maxWidth: 336, marginLeft: "auto", marginRight: "auto", textAlign: "center" } }, heatHover ? t("{0} · {1} 次", [heatHover.date, heatHover.count]) : t("最近 28 天 · 颜色越深，当天过的卡越多")))
             : null,
           h("div", { className: "cl-muted", style: { fontSize: 12, marginTop: 8 } },
             t("涉及 {0} 张卡 · {1} 轮", [weekly.totals?.allCards ?? weekly.totals?.cards ?? 0, weekly.totals?.sessions ?? 0])),
