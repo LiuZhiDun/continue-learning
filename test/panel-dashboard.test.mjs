@@ -763,3 +763,72 @@ test("BUG-142 回归：知识图谱页只展示关系数据并提示导出后在
   assert.ok(graph.includes("jumpPage(node.slug)"), "页面关系行可点击打开页面");
   assert.ok(graph.includes("需要图谱视图？先点上方「导出知识包」，再用 Obsidian 打开知识库目录查看关系图谱。"), "图谱页签提示导出后在 Obsidian 查看");
 });
+
+test("BUG-143 回归：知识页列表按引用关系分层、可折叠且列对齐（与学习路径一致的层次感）", () => {
+  const client = fs.readFileSync(path.join(here, "..", "client.js"), "utf8");
+  const fnStart = client.indexOf("    function pageTreeOf(");
+  const fnEnd = client.indexOf("    function ScreenPages(", fnStart);
+  assert.ok(fnStart >= 0 && fnEnd > fnStart, "缺少 pageTreeOf 层级推导函数");
+  const pageTreeOf = new Function(client.slice(fnStart, fnEnd) + "\nreturn pageTreeOf;")();
+
+  const pages = [
+    { slug: "basics", title: "基础" },
+    { slug: "react", title: "ReAct" },
+    { slug: "reflection", title: "反思" },
+    { slug: "tool", title: "工具" },
+    { slug: "cost", title: "成本" },
+    { slug: "planning", title: "规划" },
+    { slug: "draft", title: "草稿" },
+  ];
+  const edges = [
+    { from: "react", to: "basics", resolved: true },
+    { from: "reflection", to: "basics", resolved: true },
+    { from: "reflection", to: "react", resolved: true },
+    { from: "tool", to: "basics", resolved: true },
+    { from: "tool", to: "reflection", resolved: true },
+    { from: "cost", to: "basics", resolved: true },
+    { from: "cost", to: "reflection", resolved: true },
+    { from: "cost", to: "tool", resolved: true },
+    { from: "planning", to: "react", resolved: true },
+    { from: "planning", to: "basics", resolved: true },
+    { from: "planning", to: "tool", resolved: true },
+    { from: "draft", to: "basics", resolved: false },
+    { from: "basics", to: "ghost", resolved: true },
+    { from: "basics", to: "basics", resolved: true },
+  ];
+  const tree = pageTreeOf(pages, { edges });
+  assert.deepEqual(tree.roots.map((page) => page.slug), ["basics", "draft"], "基础页与无有效引用的草稿应在顶层");
+  assert.deepEqual(
+    tree.childrenOf.get("basics").map((page) => page.slug),
+    ["react", "reflection", "tool", "cost", "planning"],
+    "引用基础页的页面按原始顺序缩进在基础页下，保持单层并列而非任意深链",
+  );
+  assert.equal(tree.parentOf.get("reflection"), "basics", "多引用时归到最基础（顺序最早）的已放置页面");
+  assert.equal(tree.parentOf.get("planning"), "basics", "多引用统一收束到基础页，避免语义误归属");
+
+  const nested = pageTreeOf(
+    [{ slug: "a" }, { slug: "b" }, { slug: "c" }],
+    { edges: [{ from: "b", to: "a", resolved: true }, { from: "c", to: "b", resolved: true }] },
+  );
+  assert.deepEqual(nested.childrenOf.get("a").map((page) => page.slug), ["b"]);
+  assert.deepEqual(nested.childrenOf.get("b").map((page) => page.slug), ["c"], "只有更细页面引用子页时才形成更深层级");
+
+  const cyclic = pageTreeOf(
+    [{ slug: "x" }, { slug: "y" }],
+    { edges: [{ from: "x", to: "y", resolved: true }, { from: "y", to: "x", resolved: true }] },
+  );
+  assert.equal(cyclic.roots.length + [...cyclic.childrenOf.values()].reduce((sum, rows) => sum + rows.length, 0), 2, "循环引用不能丢页");
+  assert.equal(cyclic.roots.length, 1, "循环引用只保留一个根");
+
+  const screen = client.slice(client.indexOf("function ScreenPages("), client.indexOf("function ScreenErrors("));
+  assert.ok(screen.includes("const tree = pageTreeOf(pages, graphStats);"), "页面列表使用引用关系树");
+  assert.ok(screen.includes('tree.roots.map((page) => renderPageNode(page, 0))'), "顶层按树根渲染");
+  assert.ok(screen.includes('children.map((child) => renderPageNode(child, depth + 1))'), "子页递归渲染并缩进");
+  assert.ok(screen.includes('const [foldedPages, setFoldedPages] = useState({});'), "分支可折叠状态");
+  assert.ok(screen.includes('children.length && !folded'), "折叠后隐藏子页");
+  assert.ok(screen.includes('className: "cl-page-tree-head"'), "列表有对齐表头");
+  assert.match(client, /\.cl-page-tree-head, \.cl-page-row \{ display: grid; grid-template-columns: 18px minmax\(0, 1fr\) 58px 48px 68px;/, "标题/修订/类型/状态列对齐");
+  assert.ok(client.includes(".cl-page-tree-children { display: grid; gap: 4px; margin-left: 18px; padding-left: 12px; border-left: 1px dashed"), "子层级用连接线缩进");
+  assert.ok(client.includes('"按引用关系分层：基础页在上，引用它的页缩在下方；点箭头折叠，点标题查看正文。": "Layered by references'), "层级提示有英文翻译");
+  assert.ok(client.includes('"展开子页": "Expand subpages"') && client.includes('"折叠子页": "Collapse subpages"'), "折叠按钮有英文翻译");
+});

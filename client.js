@@ -197,6 +197,12 @@ const EN = {
   "对比：所选版本 → 当前": "Diff: selected revision → current",
   "复制恢复指令": "Copy restore prompt",
   "修订 {0}": "Rev {0}",
+  "修订": "Rev",
+  "类型": "Type",
+  "状态": "Status",
+  "展开子页": "Expand subpages",
+  "折叠子页": "Collapse subpages",
+  "按引用关系分层：基础页在上，引用它的页缩在下方；点箭头折叠，点标题查看正文。": "Layered by references: foundational pages sit on top and pages that link to them nest below. Click an arrow to collapse, click a title to read.",
   "第 {0} 版 · {1}": "Rev {0} · {1}",
   "已移到「{0}」": "Moved to \"{0}\"",
   "把「{0}」的第 {1} 版恢复成草稿：用 cl_capture 更新这页，标题和正文用修订里的内容。": "Restore revision {1} of \"{0}\" as a draft: update the page with cl_capture using the revised title and body.",
@@ -1310,6 +1316,31 @@ window.__ModuleLoader__.load({
         .cl-wf-wrap .cl-path-detail { position: static; }
         .cl-wf-legend-hint { margin-left: 0; width: 100%; }
       }
+      .cl-page-tree { margin-top: 2px; }
+      .cl-page-tree-head, .cl-page-row { display: grid; grid-template-columns: 18px minmax(0, 1fr) 58px 48px 68px; align-items: center; column-gap: 8px; }
+      .cl-page-tree-head { padding: 0 10px 6px; font-size: 10.5px; font-weight: 600; letter-spacing: .02em; color: var(--cl-faint); }
+      .cl-page-tree-head > span:nth-child(n+3) { text-align: right; }
+      .cl-page-tree-hint { margin: 0 10px 8px; font-size: 11px; line-height: 1.5; color: var(--cl-faint); }
+      .cl-page-tree-root, .cl-page-tree-children { list-style: none; margin: 0; padding: 0; }
+      .cl-page-tree-root { display: grid; gap: 4px; }
+      .cl-page-node { min-width: 0; display: grid; gap: 4px; }
+      .cl-page-row { padding: 7px 10px; border: 1px solid transparent; border-radius: 10px; cursor: pointer; transition: background .15s, border-color .15s; }
+      .cl-page-row:hover { background: color-mix(in srgb, var(--cl-accent) 5%, transparent); }
+      .cl-page-row:focus-visible { outline: 2px solid var(--cl-accent); outline-offset: 1px; }
+      .cl-page-row.is-open { background: color-mix(in srgb, var(--cl-accent) 7%, transparent); border-color: color-mix(in srgb, var(--cl-accent) 22%, var(--cl-border)); }
+      .cl-page-caret { width: 18px; height: 18px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: none; border-radius: 4px; background: transparent; color: var(--cl-faint); font: inherit; font-size: 11px; line-height: 1; cursor: pointer; }
+      .cl-page-caret:hover { color: var(--cl-fg); background: color-mix(in srgb, var(--cl-accent) 10%, transparent); }
+      .cl-page-caret:focus-visible { outline: 2px solid var(--cl-accent); outline-offset: 1px; }
+      .cl-page-caret.is-leaf { pointer-events: none; opacity: .45; font-size: 8px; }
+      .cl-page-row-main { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+      .cl-page-row-title { font-size: 13px; line-height: 1.45; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .cl-page-row-meta { font-size: 10.5px; color: var(--cl-faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .cl-page-row-rev, .cl-page-row-kind, .cl-page-row-status { justify-self: end; display: inline-flex; align-items: center; justify-content: flex-end; gap: 4px; white-space: nowrap; }
+      .cl-page-row-rev { font-size: 10.5px; }
+      .cl-page-tree-children { display: grid; gap: 4px; margin-left: 18px; padding-left: 12px; border-left: 1px dashed color-mix(in srgb, var(--cl-border) 68%, var(--cl-accent) 32%); }
+      .cl-page-tree-children > .cl-page-node { position: relative; }
+      .cl-page-tree-children > .cl-page-node::before { content: ""; position: absolute; left: -12px; top: 22px; width: 10px; height: 1px; background: color-mix(in srgb, var(--cl-border) 68%, var(--cl-accent) 32%); }
+      .cl-page-node > .cl-inset { margin-left: 18px; }
       .cl-list { list-style: none; margin: 0; padding: 0; }
       .cl-list > li { padding: 9px 0; border-top: 1px solid var(--cl-border); }
       .cl-list > li:first-child { border-top: 0; }
@@ -3385,6 +3416,53 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
 
 
 
+    function pageTreeOf(pages, graphStats) {
+      const list = (pages ?? []).filter((page) => page && page.slug);
+      const known = new Set(list.map((page) => page.slug));
+      const orderIndex = new Map(list.map((page, index) => [page.slug, index]));
+      const outgoing = new Map();
+      const backlinks = new Map(list.map((page) => [page.slug, 0]));
+      for (const edge of (graphStats?.edges ?? [])) {
+        if (!edge || edge.resolved === false) continue;
+        const from = String(edge.from ?? "");
+        const to = String(edge.to ?? "");
+        if (!known.has(from) || !known.has(to) || from === to) continue;
+        if (!outgoing.has(from)) outgoing.set(from, new Set());
+        const targets = outgoing.get(from);
+        if (targets.has(to)) continue;
+        targets.add(to);
+        backlinks.set(to, (backlinks.get(to) ?? 0) + 1);
+      }
+      const foundationOrder = list.slice().sort((a, b) => {
+        const oa = outgoing.get(a.slug)?.size ?? 0;
+        const ob = outgoing.get(b.slug)?.size ?? 0;
+        if (oa !== ob) return oa - ob;
+        const ba = backlinks.get(a.slug) ?? 0;
+        const bb = backlinks.get(b.slug) ?? 0;
+        if (ba !== bb) return bb - ba;
+        return orderIndex.get(a.slug) - orderIndex.get(b.slug);
+      });
+      const orderPos = new Map(foundationOrder.map((page, index) => [page.slug, index]));
+      const placed = new Set();
+      const parentOf = new Map();
+      for (const page of foundationOrder) {
+        const candidates = [...(outgoing.get(page.slug) ?? [])].filter((slug) => placed.has(slug));
+        if (candidates.length) {
+          candidates.sort((a, b) => orderPos.get(a) - orderPos.get(b));
+          parentOf.set(page.slug, candidates[0]);
+        }
+        placed.add(page.slug);
+      }
+      const childrenOf = new Map(list.map((page) => [page.slug, []]));
+      const roots = [];
+      for (const page of list) {
+        const parent = parentOf.get(page.slug);
+        if (parent && childrenOf.has(parent)) childrenOf.get(parent).push(page);
+        else roots.push(page);
+      }
+      return { roots, childrenOf, parentOf };
+    }
+
     function ScreenPages({ data, onCopy, onReload, onToast }) {
       const pages = data.pages ?? [];
       const health = data.health ?? null;
@@ -3393,6 +3471,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
       const [detail, setDetail] = useState({});
       const [pageView, setPageView] = useState({});
       const [picked, setPicked] = useState({});
+      const [foldedPages, setFoldedPages] = useState({});
       const healthPrompt = t("跑一下知识健康检查（cl_page_health），列出孤儿页、断链、久未更新页、没挂页的卡、待审草稿和磁盘投影（缺失/过期/已删残留/根脚手架），先问我整理哪一类；清理前先给我看清单和确认。");
       const pageDefaultView = (page) => ((page?.draft === true || page?.hasDraft === true) ? "draft" : "published");
       const pagesSig = pages.map((page) => [
@@ -3518,53 +3597,55 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
       const pageTotal = pages.filter((page) => page.draft !== true).length;
       const [tab, setTab] = useState("pages");
       const graphStats = data.graphStats ?? null;
+      const tree = pageTreeOf(pages, graphStats);
       const healthCount = healthTotals
         ? (healthTotals.orphanPages ?? 0) + (healthTotals.brokenLinks ?? 0) + (healthTotals.stalePages ?? 0) + (healthTotals.orphanCards ?? 0) + (healthTotals.drafts ?? 0) +
           (healthTotals.projectionMissing ?? 0) + (healthTotals.projectionStale ?? 0) + (healthTotals.projectionOutdated ?? 0)
         : 0;
-      const tabs = [["pages", t("页面")], ["graph", t("图谱")], ["health", t("健康")]];
-      return h("div", null,
-        h(Hero, {
-          kicker: t("知识库 · {0} 页", [pageTotal]),
-          title: t("知识库"),
-          sub: t("页面只在对话里经 cl_page_* 起草 / 发布；工作台只读，发布前先给你看草稿。"),
-          actions: [
-            h(Btn, { key: "organize", variant: "primary", icon: "book", onClick: () => fillComposerPrompt(t("把刚才这段理解整理成一页知识页草稿，先给我看草稿。"), onToast) }, t("整理成知识页")),
-            h(Btn, { key: "export", variant: "ghost", icon: "layers", onClick: () => fillComposerPrompt(t("把知识页导出成知识包（cl_page_export），写进设置里的知识库目录，并告诉我导出到哪里。"), onToast) }, t("导出知识包")),
-          ],
-          stats: [
-            [t("已发布"), pageTotal],
-            [t("待审草稿"), data.drafts ?? 0],
-            [t("知识链接"), graphStats?.links ?? 0],
-            [t("健康提醒"), healthCount],
-          ],
-        }),
-        h("div", { className: "cl-seg cl-seg-tabs", role: "tablist", "aria-label": t("知识库视图") },
-          tabs.map(([key, label]) => h("button", {
-            key, type: "button", role: "tab", "aria-selected": tab === key, "data-on": tab === key ? "1" : "0",
-            onClick: () => setTab(key),
-          }, label))),
-        tab === "pages" ? h(Card, null,         pages.length === 0
-          ? h("div", { className: "cl-empty" }, t("还没有页面。让 agent 整理一段内容时会先起草，你确认后再发布。"))
-          : h("ul", { className: "cl-list" },
-              pages.map((page) => {
-                const revisions = page.revisions ?? [];
-                const isOpen = expanded === page.slug;
-                return h("li", { key: page.slug },
-                  h("div", {
-                    className: "cl-row",
-                    style: { justifyContent: "space-between", gap: 10, alignItems: "baseline", cursor: "pointer" },
-                    onClick: () => openPage(page.slug, pageDefaultView(page)),
-                  },
-                    h("span", { style: { fontSize: 13, opacity: page.draft ? 0.7 : 1 } }, page.title),
-                    h("div", { style: { display: "flex", gap: 6, alignItems: "center" } },
-                      revisions.length ? h("span", { className: "cl-faint", style: { fontSize: 11 } }, t("修订 {0}", [revisions.length])) : null,
-                      h(Chip, null, TYPE_LABEL[page.kind] ?? t(page.kind ?? "concept")),
-                      h(Chip, { tone: page.draft || page.hasDraft ? "warm" : null }, page.draft ? t("待审") : t("已发布")),
-                      page.hasDraft ? h(Chip, { tone: "warm" }, t("待审")) : null)),
-                  h("div", { className: "cl-faint", style: { fontSize: 11, marginTop: 2 } },
-                    page.slug + (page.updatedAt ? " · " + fmtTime(page.updatedAt) : "")),
-                  isOpen
+      const renderPageNode = (page, depth) => {
+        const revisions = page.revisions ?? [];
+        const isOpen = expanded === page.slug;
+        const children = tree.childrenOf.get(page.slug) ?? [];
+        const folded = foldedPages[page.slug] === true;
+        const toggleFold = (event) => {
+          if (event) event.stopPropagation();
+          setFoldedPages((prev) => ({ ...prev, [page.slug]: !prev[page.slug] }));
+        };
+        return h("li", { key: page.slug, className: "cl-page-node", "data-depth": depth },
+          h("div", {
+            className: "cl-page-row" + (isOpen ? " is-open" : "") + (children.length ? " is-branch" : ""),
+            role: "button",
+            tabIndex: 0,
+            "aria-expanded": isOpen,
+            onClick: () => openPage(page.slug, pageDefaultView(page)),
+            onKeyDown: (event) => {
+              if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                openPage(page.slug, pageDefaultView(page));
+              }
+            },
+          },
+            children.length
+              ? h("button", {
+                  type: "button",
+                  className: "cl-page-caret",
+                  "aria-label": t(folded ? "展开子页" : "折叠子页"),
+                  "aria-expanded": !folded,
+                  onClick: toggleFold,
+                }, folded ? "▸" : "▾")
+              : h("span", { className: "cl-page-caret is-leaf", "aria-hidden": "true" }, "•"),
+            h("span", { className: "cl-page-row-main" },
+              h("span", { className: "cl-page-row-title", title: page.title, style: { opacity: page.draft ? 0.7 : 1 } }, page.title),
+              h("span", { className: "cl-page-row-meta" },
+                page.slug + (page.updatedAt ? " · " + fmtTime(page.updatedAt) : ""))),
+            h("span", { className: "cl-page-row-rev cl-faint" },
+              revisions.length ? t("修订 {0}", [revisions.length]) : "—"),
+            h("span", { className: "cl-page-row-kind" },
+              h(Chip, null, TYPE_LABEL[page.kind] ?? t(page.kind ?? "concept"))),
+            h("span", { className: "cl-page-row-status" },
+              h(Chip, { tone: page.draft || page.hasDraft ? "warm" : null }, page.draft ? t("待审") : t("已发布")),
+              page.hasDraft ? h(Chip, { tone: "warm" }, t("待审")) : null)),
+                            isOpen
                     ? (() => {
                         const info = detail[page.slug];
                         const rows = info?.revisions ?? [];
@@ -3660,8 +3741,46 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
                               onClick: () => onCopy?.(t("把「{0}」的第 {1} 版恢复成草稿：用 cl_capture 更新这页，标题和正文用修订里的内容。", [page.slug, ordinalByAt.get(chosen) ?? "?"]), "revision"),
                             }, t("复制恢复指令"))));
                       })()
-                    : null);
-              }))) : null,
+                    : null,
+          children.length && !folded
+            ? h("ul", { className: "cl-page-tree-children" }, children.map((child) => renderPageNode(child, depth + 1)))
+            : null);
+      };
+      const tabs = [["pages", t("页面")], ["graph", t("图谱")], ["health", t("健康")]];
+      return h("div", null,
+        h(Hero, {
+          kicker: t("知识库 · {0} 页", [pageTotal]),
+          title: t("知识库"),
+          sub: t("页面只在对话里经 cl_page_* 起草 / 发布；工作台只读，发布前先给你看草稿。"),
+          actions: [
+            h(Btn, { key: "organize", variant: "primary", icon: "book", onClick: () => fillComposerPrompt(t("把刚才这段理解整理成一页知识页草稿，先给我看草稿。"), onToast) }, t("整理成知识页")),
+            h(Btn, { key: "export", variant: "ghost", icon: "layers", onClick: () => fillComposerPrompt(t("把知识页导出成知识包（cl_page_export），写进设置里的知识库目录，并告诉我导出到哪里。"), onToast) }, t("导出知识包")),
+          ],
+          stats: [
+            [t("已发布"), pageTotal],
+            [t("待审草稿"), data.drafts ?? 0],
+            [t("知识链接"), graphStats?.links ?? 0],
+            [t("健康提醒"), healthCount],
+          ],
+        }),
+        h("div", { className: "cl-seg cl-seg-tabs", role: "tablist", "aria-label": t("知识库视图") },
+          tabs.map(([key, label]) => h("button", {
+            key, type: "button", role: "tab", "aria-selected": tab === key, "data-on": tab === key ? "1" : "0",
+            onClick: () => setTab(key),
+          }, label))),
+        tab === "pages" ? h(Card, null, pages.length === 0
+          ? h("div", { className: "cl-empty" }, t("还没有页面。让 agent 整理一段内容时会先起草，你确认后再发布。"))
+          : h("div", { className: "cl-page-tree" },
+              h("div", { className: "cl-page-tree-head", "aria-hidden": "true" },
+                h("span", null, ""),
+                h("span", null, t("页面")),
+                h("span", null, t("修订")),
+                h("span", null, t("类型")),
+                h("span", null, t("状态"))),
+              h("div", { className: "cl-page-tree-hint" },
+                t("按引用关系分层：基础页在上，引用它的页缩在下方；点箭头折叠，点标题查看正文。")),
+              h("ul", { className: "cl-page-tree-root" },
+                tree.roots.map((page) => renderPageNode(page, 0))))) : null,
         tab === "graph"
           ? (graphStats ? h(Card, null,
               h(Kicker, null, t("知识关系")),
