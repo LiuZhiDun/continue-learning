@@ -635,7 +635,7 @@ v1 实现前 8 个；M2 加设置/改期/列表/检索/导出/导入/拟合/来�
 }
 ```
 
-所有键有默认值；配置文件损坏时使用默认值并警告（不 fail-closed 到不可用）。`pages.enabled=false` 时页面工具返回 `E_STATE`。投影与导出统一使用 `store.artifactsDir`：用户设置 `project.artifactsDir`（面板「工作区设置 → 知识库目录」或 `cl_learning_home`）优先；未设置时取 `<工作区>/learning/`；若工作区根已有知识库结构（`00-index`/`10-knowledge`/`20-projects`/`30-problems`/`90-reviews`/`.continue-learning-export.json`）则取工作区根；默认不写入 `<状态目录>/learning/`。设置保存后即时刷新该值。`pages.syncFiles=false` 时不投影（默认 true）。旧的 `pages.exportDir` 与 `project.artifacts` 已废弃：读取配置时自动迁移/移除并提示（`root` 迁移为 `project.artifactsDir=<工作区>`），不再作为目录模式生效。投影见 §12。
+所有键有默认值；配置文件损坏时使用默认值并警告（不 fail-closed 到不可用）。`pages.enabled=false` 时页面工具返回 `E_STATE`。投影与导出统一使用 `store.artifactsDir`：用户设置 `project.artifactsDir`（面板「工作区设置 → 知识库目录」或 `cl_learning_home`）优先；未设置时取 `<工作区>/learning/`；若工作区根已有知识库结构（`00-index`/`10-knowledge`/`20-projects`/`30-problems`/`90-reviews`/`.continue-learning-export.json`）则取工作区根；默认不写入 `<状态目录>/learning/`。设置保存后即时刷新该值。`pages.syncFiles=false` 时不投影（默认 true）。旧的 `pages.exportDir` 与 `project.subdir` 已移除，读取时丢弃且不再识别；旧的 `project.artifacts` 仍按前述规则迁移/移除并提示（`root` 迁移为 `project.artifactsDir=<工作区>`），不再作为目录模式生效。投影见 §12。
 
 ---
 

@@ -21,6 +21,7 @@
 
 ### Fixed
 
+- 清理废弃配置键：移除 `project.subdir` 与 `pages.exportDir` 的默认值、可写设置和旧键迁移逻辑，读取旧配置时直接丢弃这两个键；保留 `project.artifacts` 模式迁移。同步回归测试与 DESIGN 说明。
 - 知识库产物目录统一：移除 `<状态目录>/learning/` 隐藏目录模式，所有产物目录统一由 `store.artifactsDir`（用户设置 `project.artifactsDir`）提供，保存设置后即时刷新；解析优先级为「用户设置 → `<工作区>/learning/` → 工作区根（已有知识库结构）」、否则默认 `<工作区>/learning/`；旧 `project.artifacts` 模式键读取时迁移/移除并提示（`root` 迁移为工作区根）；面板设置说明与目录输入、学习协议、工具说明及 README/DESIGN/KNOWLEDGE-SYSTEM/ui-design 同步，新增目录优先级/配置迁移/即时刷新/协议回归测试。
 
 - 趋势页 28 天热力格支持悬停/聚焦即时显示日期与次数（标题与底部提示联动，附回归断言）。

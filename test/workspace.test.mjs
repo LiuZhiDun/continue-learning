@@ -13,13 +13,10 @@ test("工作区绑定持久化并可按项目读取", async () => {
   assert.equal(reloaded.workspaceFor("nope"), null);
 });
 
-test("project.subdir 可配置且拒绝路径分隔符", async () => {
+test("已移除的 project.subdir 不再是可配置键", async () => {
   const { store } = await tempStore();
-  assert.equal(DEFAULT_CONFIG.project.subdir, ".learning");
-  setConfigValue(store, { key: "project.subdir", value: "学习资料" });
-  assert.equal(store.config.project.subdir, "学习资料");
-  assert.throws(() => setConfigValue(store, { key: "project.subdir", value: "a/b" }), /路径分隔符/);
-  assert.throws(() => setConfigValue(store, { key: "project.subdir", value: ".." }), /路径分隔符/);
+  assert.equal("subdir" in DEFAULT_CONFIG.project, false);
+  assert.throws(() => setConfigValue(store, { key: "project.subdir", value: "学习资料" }), /未知配置键/);
 });
 
 test("会话绑定与最近项目回退", async () => {

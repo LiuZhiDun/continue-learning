@@ -14,7 +14,7 @@ export const DEFAULT_CONFIG = Object.freeze({
   requestRetention: 0.9,
   fsrsParams: null,
   readOnly: false,
-  project: { default: null, autoTag: "project/", subdir: ".learning", artifactsDir: null },
+  project: { default: null, autoTag: "project/", artifactsDir: null },
   reminder: { enabled: true, time: "09:00", maxPerDay: 1 },
   pages: { enabled: true, syncFiles: true },
   goals: null,
@@ -185,12 +185,15 @@ export function loadConfig(dir) {
       warnings.push(`config.schemaVersion=${parsed.schemaVersion} 与当前实现不一致，按默认值继续`);
     }
   }
-  // project 配置规范化：产物目录统一由 project.artifactsDir + 工作区推导，移除旧 artifacts 模式键。
-  if (!isPlainObject(config.project)) config.project = { ...DEFAULT_CONFIG.project };
-  else config.project = { ...DEFAULT_CONFIG.project, ...config.project };
-  if (Object.prototype.hasOwnProperty.call(config.project, "artifacts")) {
-    const legacyMode = config.project.artifacts;
-    delete config.project.artifacts;
+  // project 配置规范化：产物目录统一由 project.artifactsDir + 工作区推导，移除旧 artifacts 模式键与废弃键。
+  const rawProject = isPlainObject(config.project) ? config.project : {};
+  config.project = {
+    default: rawProject.default ?? DEFAULT_CONFIG.project.default,
+    autoTag: rawProject.autoTag ?? DEFAULT_CONFIG.project.autoTag,
+    artifactsDir: rawProject.artifactsDir ?? DEFAULT_CONFIG.project.artifactsDir,
+  };
+  if (Object.prototype.hasOwnProperty.call(rawProject, "artifacts")) {
+    const legacyMode = rawProject.artifacts;
     let migratedRoot = false;
     if (legacyMode === "root" && !config.project.artifactsDir) {
       const resolved = path.resolve(dir);
@@ -204,16 +207,13 @@ export function loadConfig(dir) {
       warnings.push(`project.artifacts=${legacyMode} 已移除，目录统一按 project.artifactsDir > <工作区>/learning/ > <工作区>/ 解析`);
     }
   }
-  // 旧键迁移：pages.exportDir 与 project.artifactsDir 语义重叠，统一到后者（BUG-80）。
-  if (config.pages && Object.prototype.hasOwnProperty.call(config.pages, "exportDir")) {
-    const legacy = config.pages.exportDir;
-    if (legacy && !config.project?.artifactsDir) {
-      config.project = { ...(config.project ?? {}), artifactsDir: legacy };
-      warnings.push(`pages.exportDir 已迁移到 project.artifactsDir（${legacy}）`);
-    }
-    const { exportDir: _legacyExportDir, ...rest } = config.pages;
-    config.pages = rest;
-  }
+  // pages 配置规范化：只保留当前有效键，丢弃已移除的历史键。
+  config.pages = isPlainObject(config.pages)
+    ? {
+        enabled: config.pages.enabled ?? DEFAULT_CONFIG.pages.enabled,
+        syncFiles: config.pages.syncFiles ?? DEFAULT_CONFIG.pages.syncFiles,
+      }
+    : { ...DEFAULT_CONFIG.pages };
   // 外观只从 global.json 读取（见 global.mjs），工作区配置里不再合并全局外观。
   return { config, warnings, exists: parsed !== null };
 }
@@ -252,7 +252,6 @@ export const SETTINGS_SPEC = Object.freeze({
   newPerDay: { kind: "int", min: 0, max: 100 },
   requestRetention: { kind: "number", min: 0.7, max: 0.97 },
   "project.default": { kind: "project" },
-  "project.subdir": { kind: "string", min: 1, max: 64 },
   "project.artifactsDir": { kind: "path", min: 1, max: 400 },
   "pages.syncFiles": { kind: "boolean" },
   "reminder.enabled": { kind: "boolean" },
@@ -411,8 +410,6 @@ export function setConfigValue(store, { key, value, confirm = false }) {
   delete next.ui;
   if (key === "project.default") {
     next.project = { ...next.project, default: parsed };
-  } else if (key === "project.subdir") {
-    next.project = { ...next.project, subdir: parsed };
   } else if (key === "project.artifactsDir") {
     const raw = parsed === null || parsed === "" ? null : String(parsed).trim();
     // 知识库目录必须是绝对路径：相对路径会落到进程 cwd，和面板显示的位置对不上。

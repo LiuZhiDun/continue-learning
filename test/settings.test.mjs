@@ -121,7 +121,7 @@ test("知识库目录：不存在则创建，同名文件则拒绝", async () =>
   assert.throws(() => setConfigValue(store, { key: "project.artifactsDir", value: blocker }), /不是文件夹/);
 });
 
-test("旧键 pages.exportDir 迁移到 project.artifactsDir（BUG-80）", async () => {
+test("已移除的 pages.exportDir 与 project.subdir 读取时丢弃且不再迁移", async () => {
   const fs = await import("node:fs");
   const os = await import("node:os");
   const pathMod = await import("node:path");
@@ -131,12 +131,14 @@ test("旧键 pages.exportDir 迁移到 project.artifactsDir（BUG-80）", async 
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(pathMod.join(dir, "config.json"), JSON.stringify({
     schemaVersion: 1,
+    project: { subdir: ".learning" },
     pages: { enabled: true, syncFiles: true, exportDir: "/tmp/legacy-export" },
   }), "utf8");
   const { config, warnings } = loadConfig(dir);
-  assert.equal(config.project.artifactsDir, "/tmp/legacy-export");
-  assert.equal("exportDir" in config.pages, false, "旧键应被删除");
-  assert.ok(warnings.some((w) => w.includes("pages.exportDir")), "迁移要留提示");
+  assert.equal(config.project.artifactsDir, null);
+  assert.equal("subdir" in config.project, false, "旧键应被丢弃");
+  assert.equal("exportDir" in config.pages, false, "旧键应被丢弃");
+  assert.equal(warnings.some((w) => w.includes("pages.exportDir")), false, "不再提示迁移");
 });
 
 test("知识库目录设置即时刷新统一 artifactsDir，清除后回到工作区默认", async () => {
