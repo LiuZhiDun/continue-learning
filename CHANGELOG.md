@@ -20,6 +20,9 @@
 
 ### Fixed
 
+- 录屏验收 UI 修复（BUG-136）：趋势 28 天热力图改为限宽紧凑网格（不再在宽面板下被拉成巨块）且「近 7 天 / 最近 28 天」文案一致；收尾屏连续天数与阶段回顾统一读取 `todayPlan.streak`；设置页学习主旨读取真实目标标题、知识库目录改左对齐单行等宽输入不再裁切/挤压复制按钮；点上半屏按钮时的提示条回退底部居中不再遮住标题；健康页「错误与延迟」诊断默认隐藏，仅全局设置开启工具日志（`debugUiLog`）时显示。新增回归断言。
+- 导出投影适配 Obsidian：本地图片统一复制到知识库根 `assets/`（桶内页面引用 `../assets/<name>`，单页导出引用 `assets/<name>`），桶目录只留 markdown；卡片导出移到隐藏目录 `.cards/`，避免 Obsidian 图谱出现孤立卡片节点；merge+prune 自动把旧桶内图片复制与旧 `cards/` 移入 `.trash-export/`，健康检查投影残留覆盖旧图片，根脚手架检查改为 `.cards/`。同步 DESIGN / KNOWLEDGE-SYSTEM / ui-design 与测试。
+
 - 知识图谱分组与导出、投影一致性问题（九项修复）：`graphMermaidBy(by:"tag")` 多标签页按标签分别进入各 `subgraph` 且不再产生空组，已解析链接输出实线、未解析链接输出虚线；`graphMindmap`/`cl_graph(dir)` 写 `graph.md` 尊重 `by`；`exportPages` 不再静默跳过已变更文件、不再覆盖根 `index.md`/`log.md`、旧投影可回收；`syncPageFile` 与 `exportPages` 统一渲染；健康检查覆盖磁盘投影；真实工作区残留投影与已删草稿清理（保留已发布页面）。同步回归测试 `test/page-export-manifest.test.mjs`。
 
 - 收尾口径与知识页草稿查看指引对齐实际行为（BUG-134）：`cl_finish_session` 返回新增 `passed` / `pendingShortReview`，收尾摘要区分「已过」与「待短复习（保持短间隔、不重复记分）」，成功调用一次即结束不重复调用；学习协议、工具说明与设计文档不再教用户刷新整页、切页签或手动切换到「草稿（新）」，改为告知知识库页会自动刷新并默认打开最新草稿/待审草稿；新增回归测试。

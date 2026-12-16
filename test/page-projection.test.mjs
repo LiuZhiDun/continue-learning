@@ -81,7 +81,7 @@ test("syncPageFile：没有产物目录时安静返回 null", async () => {
   assert.equal(file, null);
 });
 
-test("页面投影：本地图片复制到同目录并改写为相对文件名（BUG-86）", async () => {
+test("页面投影：本地图片复制到根 assets 并改写为相对链接（BUG-86）", async () => {
   const { dir, store } = await tempStore();
   const root = path.join(dir, "ws");
   const artifacts = path.join(root, "learning");
@@ -96,9 +96,9 @@ test("页面投影：本地图片复制到同目录并改写为相对文件名�
     body: "# 图示\n\n![](media/loop.svg)\n\n远程 ![](https://example.com/x.png)",
   });
   const text = read(path.join(artifacts, "10-knowledge", "diagram.md"));
-  assert.match(text, /!\[\]\(loop\.svg\)/);
+  assert.match(text, /!\[\]\(\.\.\/assets\/loop\.svg\)/);
   assert.match(text, /https:\/\/example\.com\/x\.png/);
-  assert.equal(fs.existsSync(path.join(artifacts, "10-knowledge", "loop.svg")), true);
+  assert.equal(fs.existsSync(path.join(artifacts, "assets", "loop.svg")), true);
 });
 
 test("页面导出：统一按桶落盘，图片一并复制到导出目录（BUG-86）", async () => {
@@ -117,8 +117,8 @@ test("页面导出：统一按桶落盘，图片一并复制到导出目录（BU
   reviewPage(store, { id: page.id, action: "publish", confirm: true });
   const target = path.join(dir, "out");
   exportPages(store, { dir: target, project: "p1" });
-  assert.match(read(path.join(target, "10-knowledge", "exported.md")), /!\[\]\(loop\.svg\)/);
-  assert.equal(fs.existsSync(path.join(target, "10-knowledge", "loop.svg")), true);
+  assert.match(read(path.join(target, "10-knowledge", "exported.md")), /!\[\]\(\.\.\/assets\/loop\.svg\)/);
+  assert.equal(fs.existsSync(path.join(target, "assets", "loop.svg")), true);
 });
 
 test("面板导出：md 里的图片落地到导出目录并改写（BUG-86）", async () => {
@@ -137,8 +137,8 @@ test("面板导出：md 里的图片落地到导出目录并改写（BUG-86）",
   const out = path.join(dir, "pages");
   const file = writePageExport(store, page, out);
   assert.equal(file, path.join(out, "panel-export.md"));
-  assert.match(read(file), /!\[\]\(loop\.svg\)/);
-  assert.equal(fs.existsSync(path.join(out, "loop.svg")), true);
+  assert.match(read(file), /!\[\]\(assets\/loop\.svg\)/);
+  assert.equal(fs.existsSync(path.join(out, "assets", "loop.svg")), true);
 });
 
 test("页面导出：merge 模式跳过已存在文件、补写缺失文件", async () => {

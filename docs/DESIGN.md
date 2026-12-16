@@ -733,7 +733,7 @@ v1 实现前 8 个；M2 加设置/改期/列表/检索/导出/导入/拟合/来�
 4. **反哺**：卡片 `source` 可指向页面；页面 `cardIds` 反向索引；从页面起草候选卡用 `cl_add_cards`，不自动建卡。
 5. **漂移**：发布后关联卡被改，读取时标"关联卡已变化"，不自动改正文。
 6. **合并**：`cl_page_merge` 把来源页正文并入目标页并直接发布（必须用户确认，带 `mergedFrom`）；检测到同主题相似页时先提示，不静默覆盖；原页保留。
-7. **导出**：页面统一导出为 OKF 知识包（按桶分文件 + index.md/log.md + cards/）；省略 dir 写设置里的知识库目录，显式 dir 须为空；插件不扫描、不自动同步外部编辑。**命名规则**：页面 `<桶>/<slug>.md`（slug 小写字母/数字/连字符）；卡片 `cards/<id前8位>-<标题短名>.md`（标题短名取 front 前 24 字、保留中文，空白、反引号与 `\ / : * ? " < > |` 转 `-`（反引号直接去除）、合并连续 `-`、去首尾 `-`，无可用标题退为 `<id前8位>-card.md`；唯一键仍是 frontmatter `x-cl-card`）；根 `index.md` / `log.md` 固定小写。
+7. **导出**：页面统一导出为 OKF 知识包（按桶分文件 + index.md/log.md + `.cards/` + `assets/`）；省略 dir 写设置里的知识库目录，显式 dir 须为空；插件不扫描、不自动同步外部编辑。**命名规则**：页面 `<桶>/<slug>.md`（slug 小写字母/数字/连字符，图片统一落根 `assets/`）；卡片 `.cards/<id前8位>-<标题短名>.md`（隐藏目录，避免 Obsidian 图谱出现孤立卡片节点）（标题短名取 front 前 24 字、保留中文，空白、反引号与 `\ / : * ? " < > |` 转 `-`（反引号直接去除）、合并连续 `-`、去首尾 `-`，无可用标题退为 `<id前8位>-card.md`；唯一键仍是 frontmatter `x-cl-card`）；根 `index.md` / `log.md` 固定小写。
 
 ### 8.7 思维方法论（哲学姿态，M2 可评估）
 
@@ -905,17 +905,17 @@ M3 收敛时为"今日 + 复习 + 收尾 + 设置"四屏 + 知识页审阅最小
 - 联网补充：插件自身不联网；若 agent 在会话里检索网络再把内容写进卡片/页面，`source.kind` 必须用 `web`（ref=链接、title=页面标题），正文里也要标出处，不允许写成 `self` 糊过去。
 - 来源失效检测（M2 起）：`source.hash` 存在且文件内容变化时提示"重建/确认"，不自动改卡；kind=page 时以页面 revision 为 hash 口径，revision 变化提示"页面已更新"。
 - 笔记格式：Markdown + frontmatter + `[[wikilink]]`/`#tag`，可被任意 Markdown 工具读；插件不做双向同步、不把调度写回笔记。
-- 页面投影（2026-12-11，用户确认「自动投影」）：`draftPage`/`reviewPage(publish)`/`mergePages` 成功后把页面写成 `<知识库目录>/10-knowledge/<slug>.md`（`kind=index|moc` → `00-index/`；标签 `problem` → `30-problems/`；`kind=project` 或项目页 → `20-projects/`），文件 = frontmatter（`id/title/slug/kind/project/status/revision/created/updated/tags/source: continue-learning`）+ 正文；文件名即 slug，`[[slug]]` 在 Obsidian 里可直接跳转；单页投影与知识包导出共用 `renderObsidianPage` 渲染与同一份 manifest（`.continue-learning-export.json`，记录 `files{path:{pageId,slug,kind,status,baseRevision,hash}}`）：未变化文件跳过、目标文件被手改或未登记时默认不覆盖并给出冲突提示与 `.trash-export/<时间>/` 备份（`force:true` 才覆盖）、merge 模式把已删除/改名/取消发布的旧投影移入 `.trash-export/<时间>/`（`prune:false` 保留）；工具 `cl_page_export` 不回写页面状态，写入失败只记 `W_SYNC` 警告，不阻断工具；外部手改不自动回读（state 仍是真相源）。知识库目录可整体用 Obsidian 打开（含 `00-index/10-knowledge/20-projects/30-problems/90-reviews` 分层，见 §? 知识库产物）。
+- 页面投影（2026-12-11，用户确认「自动投影」）：`draftPage`/`reviewPage(publish)`/`mergePages` 成功后把页面写成 `<知识库目录>/10-knowledge/<slug>.md`（`kind=index|moc` → `00-index/`；标签 `problem` → `30-problems/`；`kind=project` 或项目页 → `20-projects/`），文件 = frontmatter（`id/title/slug/kind/project/status/revision/created/updated/tags/source: continue-learning`）+ 正文；文件名即 slug，`[[slug]]` 在 Obsidian 里可直接跳转；单页投影与知识包导出共用 `renderObsidianPage` 渲染、同一份 manifest 与根 `assets/` 图片落点（桶内 md 引用 `../assets/<name>`，单页导出引用 `assets/<name>`）（`.continue-learning-export.json`，记录 `files{path:{pageId,slug,kind,status,baseRevision,hash}}`）：未变化文件跳过、目标文件被手改或未登记时默认不覆盖并给出冲突提示与 `.trash-export/<时间>/` 备份（`force:true` 才覆盖）、merge 模式把已删除/改名/取消发布的旧投影移入 `.trash-export/<时间>/`（`prune:false` 保留）；工具 `cl_page_export` 不回写页面状态，写入失败只记 `W_SYNC` 警告，不阻断工具；外部手改不自动回读（state 仍是真相源）。知识库目录可整体用 Obsidian 打开（含 `00-index/10-knowledge/20-projects/30-problems/90-reviews` 分层，见 §? 知识库产物）。
 - 知识页与用户自己的知识文档是两件事：知识页在插件状态目录、由插件管理；工作区里的文档仍归用户/agent，插件不读不写。
 - 页面身份与视图：页面以 `id` 为唯一键，同 id 的草稿与已发布视为同一页的两个视图（`hasDraft`），不同 id 即使 slug 相同也不串页；`cl_page_get({id})` 草稿优先、`cl_page_get({slug})` 已发布优先；知识库列表行、待审标记、修订历史与面板导出都按 id 取页；`cl_page_export` 默认在已发布修订上导出，显式 `view: "draft"` 才导出草稿快照。
 - 笔记默认入知识库：`cl_note` 除写 `learning_notes.md` 外，默认把正文追加到当前项目的知识库页草稿《学习笔记》（稳定 id、按 `## YYYY-MM-DD HH:MM` 分段；只读拒绝；仍走 `cl_page_review` 发布）。
 
 ### 12.0 知识库投影与增量导出
 
-- 渲染统一：单页同步 `syncPageFile` 与知识包导出 `exportPages` 都调用 `renderObsidianPage`（frontmatter + 正文 + `# Citations` + 本地图片复制/重写），按桶目录落盘（`00-index` / `10-knowledge` / `20-projects` / `30-problems` / `90-reviews`）。单页导出默认按 manifest 判断，手改冲突返回 `E_VALIDATE` 并提示用 `force:true` 覆盖（先备份到 `.trash-export/`）。
+- 渲染统一：单页同步 `syncPageFile` 与知识包导出 `exportPages` 都调用 `renderObsidianPage`（frontmatter + 正文 + `# Citations` + 本地图片复制到根 `assets/` 并重写相对链接），按桶目录落盘（`00-index` / `10-knowledge` / `20-projects` / `30-problems` / `90-reviews`，桶目录只留 md）。单页导出默认按 manifest 判断，手改冲突返回 `E_VALIDATE` 并提示用 `force:true` 覆盖（先备份到 `.trash-export/`）。
 - manifest 与增量：导出目录根 `.continue-learning-export.json` 记录 `schemaVersion` / `project` / `exportedAt` / `files`（每文件 `pageId`、`slug`、`kind`、`status`、`baseRevision`、`hash`）。内容哈希与 manifest 一致则跳过（`skipped`）；哈希不一致（用户手改）或未登记文件默认保留并备份为冲突（`conflicts`），`force:true` 才覆盖（`files`）；merge 模式回收已不存在于已发布集合的旧投影到 `.trash-export/<时间>/`（`removed`，`prune:false` 可保留）。
-- 根文件：`index.md` 按页面清单/哈希增量更新（不重复追加链接），`log.md` 只追加导出事件，`graph.md` 按 `by` 生成 `type: mindmap` 图谱；`cards/` 导出关联卡。显式非空 `dir` 在非 merge 模式仍抛 `E_VALIDATE`。
-- 磁盘投影健康：`pageHealth` / 面板健康页比较知识库目录与已发布页面集合及 manifest，报告 `projectionMissing`（应有文件缺失）、`projectionOutdated`（未登记或哈希不一致）、`projectionStale`（无对应页面的残留 md/旧投影）与 `projectionRootMissing`（根 `index.md`/`log.md`/`graph.md`/`cards/` 缺失）。
+- 根文件：`index.md` 按页面清单/哈希增量更新（不重复追加链接），`log.md` 只追加导出事件，`graph.md` 按 `by` 生成 `type: mindmap` 图谱；`.cards/` 导出关联卡；merge+prune 时旧桶内图片与旧 `cards/` 一并移入 `.trash-export/`。显式非空 `dir` 在非 merge 模式仍抛 `E_VALIDATE`。
+- 磁盘投影健康：`pageHealth` / 面板健康页比较知识库目录与已发布页面集合及 manifest，报告 `projectionMissing`（应有文件缺失）、`projectionOutdated`（未登记或哈希不一致）、`projectionStale`（无对应页面的残留 md/旧投影）与 `projectionRootMissing`（根 `index.md`/`log.md`/`graph.md`/`.cards/` 缺失）；桶目录内遗留图片记入残留。
 
 ### 12.1 导出包与导入
 

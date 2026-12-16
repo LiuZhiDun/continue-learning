@@ -772,7 +772,7 @@ const EN = {
   "涉及卡片": "Cards involved",
   "错因与标签": "Error types & tags",
   "学习节奏": "Learning rhythm",
-  "按天看这两周的学习与复习节奏；颜色越深代表当天过的卡越多。": "Daily learning and review rhythm over two weeks; darker means more cards reviewed that day.",
+  "按天看近 7 天与最近 28 天的学习、复习节奏；颜色越深代表当天过的卡越多。": "Daily learning and review rhythm for the last 7 and 28 days; darker means more cards reviewed that day.",
   "本周学习": "Learned this week",
   "本周新卡": "New cards this week",
   "说清「今天串起了什么」，再留一个下次可以接着想的 seed。学习内容留在知识库，明天从这里继续。": "Say what connected today and leave a seed to pick up next time. Learning stays in your knowledge base.",
@@ -841,6 +841,8 @@ window.__ModuleLoader__.load({
       if (!lastPointer) return null;
       const width = typeof window !== "undefined" ? window.innerWidth : 1200;
       const height = typeof window !== "undefined" ? window.innerHeight : 800;
+      // 点在上半屏时改回底部居中，避免提示条遮住页面标题/说明（录屏验收）。
+      if (lastPointer.y < height * 0.55) return null;
       const left = Math.min(Math.max(lastPointer.x, 120), Math.max(120, width - 120));
       const top = Math.min(Math.max(lastPointer.y - 10, 56), Math.max(56, height - 16));
       return { left: left + "px", top: top + "px" };
@@ -1309,6 +1311,9 @@ window.__ModuleLoader__.load({
       .cl-num { width: 86px; padding: 4px 8px; font: inherit; font-size: 12px; color: inherit; text-align: right; background: transparent; border: 1px solid var(--cl-border); border-radius: 7px; }
       .cl-num:focus { outline: none; border-color: var(--cl-accent, #35c56b); }
       .cl-num:disabled { opacity: 0.55; }
+      .cl-path-input { flex: 1 1 240px; min-width: 0; width: auto; padding: 4px 8px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: inherit; text-align: left; background: transparent; border: 1px solid var(--cl-border); border-radius: 7px; }
+      .cl-path-input:focus { outline: none; border-color: var(--cl-accent, #35c56b); }
+      .cl-path-input:disabled { opacity: 0.55; }
       .cl-row:first-child { border-top: 0; }
       .cl-rail {
         width: 204px; flex: none; display: flex; flex-direction: column;
@@ -1421,7 +1426,7 @@ window.__ModuleLoader__.load({
       .cl-bar-dot { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 4px; vertical-align: middle; }
       .cl-bar-dot.is-learn { background: var(--cl-accent); }
       .cl-bar-dot.is-review { background: var(--cl-warm); }
-      .cl-heat { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-top: 10px; }
+      .cl-heat { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; margin: 10px auto 0; width: 100%; max-width: 336px; }
       .cl-heat i { display: block; aspect-ratio: 1 / 1; border-radius: 3px; background: color-mix(in srgb, var(--cl-accent) calc(var(--d, .1) * 100%), transparent); }
       /* 会话视图侧栏可收起：收起后留一条窄条，点箭头展开。 */
       .cl-rail { position: relative; }
@@ -2938,7 +2943,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
       const todayCards = data.today?.cards ?? [];
       const reviewedToday = data.today?.reviews ?? 0;
       const dueLeft = data.queue?.due?.total ?? 0;
-      const streak = data.plan?.streak?.current ?? 0;
+      const streak = data.todayPlan?.streak?.current ?? data.plan?.streak?.current ?? 0;
       return h("div", null,
         h(Hero, {
           kicker: t("收尾"),
@@ -3038,6 +3043,8 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
         }, h("i", null), h("span", null, on ? t(hint?.on ?? "开") : t(hint?.off ?? "关"))));
       const modes = [["quiet", t("安静")], ["standard", t("标准")], ["proactive", t("主动")]];
       const guidance = config.guidance ?? "standard";
+      const goalTitle = data.goal?.title ?? data.goalMeta?.title ?? config.goals?.title ?? t("未设目标");
+      const knowledgeDir = String(config.artifactsDir || config.learningDefault || data.learningDefault || cwdRef.current || "");
       return h(
         "div",
         null,
@@ -3055,7 +3062,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
             lbl(t("学习主旨"), t("目标是「学什么、要达到什么」，起点决定从哪一层讲起。也可直接在对话里说「把起点改成有点基础」。")),
             h("div", { style: { display: "flex", gap: 6, flexWrap: "wrap", maxWidth: 430 } },
               h("span", { className: "cl-faint", style: { fontSize: 11.5, flex: "1 1 100%" } },
-                (config.goals?.title ?? t("未设目标")) + (data.diagnosis?.focus ? " · " + data.diagnosis.focus : "")),
+                goalTitle + (data.diagnosis?.focus ? " · " + data.diagnosis.focus : "")),
               [["beginner", t("从零开始")], ["some", t("有点基础")], ["solid", t("先验证")]].map(([value, label]) =>
                 h(Btn, {
                   key: value, size: "sm", variant: data.diagnosis?.phase === value ? "primary" : "ghost",
@@ -3087,12 +3094,12 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
               }, label)))),
           h("div", { className: "cl-row" },
             lbl(t("知识库目录"), t("填完整目录路径（绝对路径，如 E:\\projects\\demo-project\\my-learning 或 /home/me/learning）。留空 = 用下面显示的默认目录。")),
-            h("div", { style: { display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap", flex: "1 1 420px", minWidth: 280 } },
+            h("div", { style: { display: "flex", gap: 6, alignItems: "center", flexWrap: "nowrap", flex: "1 1 420px", minWidth: 240 } },
               h("input", {
                 type: "text", defaultValue: String(config.artifactsDir ?? ""),
                 placeholder: String(config.learningDefault ?? data.learningDefault ?? cwdRef.current ?? ""),
-                className: "cl-num",
-                style: { flex: "1 1 100%", minWidth: 0, width: "100%", fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace", fontSize: 12 },
+                title: knowledgeDir,
+                className: "cl-path-input",
                 key: `artifacts-${config.artifactsDir ?? ""}`,
                 disabled: config.readOnly === true || busy === "project.artifactsDir",
                 onChange: () => { setError((prev) => (prev ? "" : prev)); },
@@ -3105,6 +3112,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
               }),
               h("button", {
                 className: "cl-btn ghost",
+                style: { flex: "none", whiteSpace: "nowrap" },
                 onClick: async () => {
                   const target = String(config.artifactsDir || config.learningDefault || data.learningDefault || cwdRef.current || "");
                   if (!target) return;
@@ -3790,7 +3798,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
               h("div", { className: "cl-row", style: { marginTop: 8, gap: 8 } },
                 h("button", { className: "cl-btn ghost", onClick: () => onCopy?.(healthPrompt) }, t("复制健康检查指令"))))
           : null) : h(Card, { quiet: true }, h("div", { className: "cl-empty" }, t("还没有健康检查数据。"))),
-              data.toolTrace && data.toolTrace.total > 0
+              data.ui?.debugUiLog === true && data.toolTrace && data.toolTrace.total > 0
           ? h("div", { className: "cl-inset", style: { marginTop: 10 } },
               h(Kicker, null, t("错误与延迟")),
               h("div", { className: "cl-faint", style: { fontSize: 12, marginTop: 4 } },
@@ -3909,7 +3917,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
         h(Hero, {
           kicker: t("趋势"),
           title: t("学习节奏"),
-          sub: t("按天看这两周的学习与复习节奏；颜色越深代表当天过的卡越多。"),
+          sub: t("按天看近 7 天与最近 28 天的学习、复习节奏；颜色越深代表当天过的卡越多。"),
           actions: [
             h(Btn, { key: "errors", variant: "primary", icon: "alert", onClick: () => onFill?.(t("我总在哪些地方卡住")) }, t("看错题")),
             h(Btn, { key: "stage", variant: "ghost", icon: "chart", onClick: () => onFill?.("这阵子学得怎么样") }, t("阶段回顾")),
@@ -3950,7 +3958,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
                     title: t("{0} · {1} 次", [day.date, day.count]),
                     style: { "--d": String(Math.max(0.06, Math.min(1, day.count / Math.max(1, ...(data.history ?? []).map((item) => item.count))))) },
                   }))),
-                h("div", { className: "cl-faint", style: { fontSize: 10.5, marginTop: 6 } }, t("最近 28 天 · 颜色越深，当天过的卡越多")))
+                h("div", { className: "cl-faint", style: { fontSize: 10.5, marginTop: 6, maxWidth: 336, marginLeft: "auto", marginRight: "auto", textAlign: "center" } }, t("最近 28 天 · 颜色越深，当天过的卡越多")))
             : null,
           h("div", { className: "cl-muted", style: { fontSize: 12, marginTop: 8 } },
             t("涉及 {0} 张卡 · {1} 轮", [weekly.totals?.allCards ?? weekly.totals?.cards ?? 0, weekly.totals?.sessions ?? 0])),

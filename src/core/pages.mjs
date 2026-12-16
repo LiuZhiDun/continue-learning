@@ -381,12 +381,14 @@ function pageRoot(store, page) {
 const LOCAL_IMAGE = /!\[([^\]]*)\]\(\s*(<[^>\n]*>|[^)\s]+)(\s+"[^"\n]*")?\s*\)/g;
 
 /**
- * 把正文里的本地图片“落地”到输出目录：相对路径按工作区根解析，命中的文件
- * 复制到与 md 同目录并改写为同目录文件名，远程/内联地址原样保留（BUG-86）。
- * 这样面板（按工作区 cwd 解析）和导出文件（按 md 相对解析）都能显示同一张图。
+ * 把正文里的本地图片“落地”到统一的 assets 目录：相对路径按工作区根解析，命中的文件
+ * 复制到 targetDir 并按 linkPrefix 改写相对链接，远程/内联地址原样保留（BUG-86）。
+ * 图片集中放根 assets/，桶目录只留 md，Obsidian 图谱/文件树里不再散落 SVG 副本。
  */
-export function localizePageImages(markdown, { root, targetDir } = {}) {
+export function localizePageImages(markdown, { root, targetDir, linkPrefix = "" } = {}) {
   if (!root || !targetDir) return markdown;
+  const prefix = String(linkPrefix ?? "").replace(/\/+$/, "");
+  let prepared = false;
   return String(markdown ?? "").replace(LOCAL_IMAGE, (whole, alt, rawDest, title) => {
     const dest = rawDest.startsWith("<") ? rawDest.slice(1, -1) : rawDest;
     if (/^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(dest)) return whole;
@@ -402,12 +404,17 @@ export function localizePageImages(markdown, { root, targetDir } = {}) {
     const base = path.basename(absolute);
     const out = path.join(targetDir, base);
     try {
+      if (!prepared) {
+        fs.mkdirSync(targetDir, { recursive: true, mode: 0o700 });
+        prepared = true;
+      }
       if (path.resolve(out) !== path.resolve(absolute)) fs.copyFileSync(absolute, out);
     } catch {
       return whole;
     }
     const encoded = base.replace(/ /g, "%20");
-    return `![${alt}](${encoded}${title ?? ""})`;
+    const href = prefix ? `${prefix}/${encoded}` : encoded;
+    return `![${alt}](${href}${title ?? ""})`;
   });
 }
 
@@ -466,13 +473,13 @@ function manifestEntry(page, hash) {
 }
 
 /** 统一页面渲染：投影、单页导出与知识包导出共用（frontmatter + 正文 + 关联卡 + 本地图落地）。 */
-export function renderObsidianPage(store, page, { targetDir = null } = {}) {
+export function renderObsidianPage(store, page, { targetDir = null, linkPrefix = "" } = {}) {
   const related = (page.cardIds ?? [])
     .map((id) => store.getCard(id))
     .filter(Boolean)
     .map((card) => `- ${card.front}`);
   const raw = `${obsidianMarkdown(page)}${related.length ? `\n## 关联卡\n\n${related.join("\n")}\n` : ""}`;
-  return targetDir ? localizePageImages(raw, { root: pageRoot(store, page), targetDir }) : raw;
+  return targetDir ? localizePageImages(raw, { root: pageRoot(store, page), targetDir, linkPrefix }) : raw;
 }
 
 function backupToTrash(target, rel, stamp, file) {
@@ -540,7 +547,7 @@ export function syncPageFile(store, page, { force = false } = {}) {
     const dir = path.join(base, bucket);
     fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
     const rel = `${bucket}/${page.slug}.md`;
-    const content = renderObsidianPage(store, page, { targetDir: dir });
+    const content = renderObsidianPage(store, page, { targetDir: path.join(base, "assets"), linkPrefix: "../assets" });
     const manifest = readExportManifest(base);
     const stamp = new Date().toISOString().replace(/[:.]/g, "-");
     const result = writeManagedPage({ target: base, rel, content, page, manifest, force, stamp });
@@ -586,7 +593,7 @@ export function writePageExport(store, page, dirPath) {
   fs.mkdirSync(dirPath, { recursive: true, mode: 0o700 });
   const base = String(page.slug || page.id.slice(0, 8)).replace(/[^a-z0-9-_.]/gi, "-");
   const file = path.join(dirPath, `${base}.md`);
-  const content = renderObsidianPage(store, page, { targetDir: dirPath });
+  const content = renderObsidianPage(store, page, { targetDir: path.join(dirPath, "assets"), linkPrefix: "assets" });
   fs.writeFileSync(file, content, { mode: 0o600 });
   return file;
 }
@@ -768,7 +775,9 @@ export function pageHealth(store, opts = {}) {
   };
 }
 
-function listProjectionMarkdown(dir) {
+const PROJECTION_IMAGE = /\.(?:svg|png|jpe?g|gif|webp)$/i;
+
+function listProjectionBucketFiles(dir) {
   const out = [];
   if (!fs.existsSync(dir)) return out;
   const walk = (abs, rel) => {
@@ -777,7 +786,7 @@ function listProjectionMarkdown(dir) {
       const childAbs = path.join(abs, entry.name);
       const childRel = `${rel}/${entry.name}`;
       if (entry.isDirectory()) walk(childAbs, childRel);
-      else if (entry.isFile() && entry.name.endsWith(".md")) out.push({ rel: childRel, abs: childAbs });
+      else if (entry.isFile()) out.push({ rel: childRel, abs: childAbs });
     }
   };
   for (const bucket of Object.values(BUCKETS)) {
@@ -785,6 +794,43 @@ function listProjectionMarkdown(dir) {
     if (fs.existsSync(abs)) walk(abs, bucket);
   }
   return out;
+}
+
+function listBucketImageFiles(dir) {
+  return listProjectionBucketFiles(dir)
+    .map((file) => file.rel)
+    .filter((rel) => PROJECTION_IMAGE.test(rel));
+}
+
+function listLegacyCardFiles(target) {
+  const dir = path.join(target, "cards");
+  if (!fs.existsSync(dir)) return [];
+  const out = [];
+  const walk = (abs, rel) => {
+    for (const entry of fs.readdirSync(abs, { withFileTypes: true })) {
+      if (entry.name.startsWith(".")) continue;
+      const childAbs = path.join(abs, entry.name);
+      const childRel = `${rel}/${entry.name}`;
+      if (entry.isDirectory()) walk(childAbs, childRel);
+      else if (entry.isFile()) out.push(childRel);
+    }
+  };
+  walk(dir, "cards");
+  return out;
+}
+
+function trashProjectionFile(target, rel, stamp) {
+  const abs = path.join(target, ...rel.split("/"));
+  if (!fs.existsSync(abs)) return null;
+  const trash = path.join(target, EXPORT_TRASH, stamp, ...rel.split("/"));
+  fs.mkdirSync(path.dirname(trash), { recursive: true, mode: 0o700 });
+  try {
+    fs.renameSync(abs, trash);
+  } catch {
+    fs.copyFileSync(abs, trash);
+    fs.unlinkSync(abs);
+  }
+  return path.relative(target, trash).split(path.sep).join("/");
 }
 
 /** 磁盘投影健康：缺失文件、旧版本/被改文件、已删/取消发布页残留、根脚手架缺失。 */
@@ -831,9 +877,13 @@ function projectionHealth(store, { project, pages, limit }) {
   for (const file of ["index.md", "log.md", "graph.md"]) {
     if (!fs.existsSync(path.join(base, file))) rootMissing.push(file);
   }
-  if (!fs.existsSync(path.join(base, "cards"))) rootMissing.push("cards/");
-  for (const file of listProjectionMarkdown(base)) {
+  if (!fs.existsSync(path.join(base, ".cards"))) rootMissing.push(".cards/");
+  for (const file of listProjectionBucketFiles(base)) {
     const name = path.basename(file.rel);
+    if (!name.endsWith(".md")) {
+      if (PROJECTION_IMAGE.test(name)) stale.push({ path: file.rel, slug: name, inManifest: false, legacyAsset: true });
+      continue;
+    }
     if (name === "index.md" || name === "_template.md") continue;
     if (activeRels.has(file.rel) || expected.has(file.rel)) continue;
     if (project !== undefined) {
@@ -990,7 +1040,10 @@ export function exportPages(
     fs.mkdirSync(dirPath, { recursive: true, mode: 0o700 });
     const rel = bucket ? `${bucket}/${page.slug}.md` : `${page.slug}.md`;
     expected.add(rel);
-    const content = renderObsidianPage(store, page, { targetDir: dirPath });
+    const content = renderObsidianPage(store, page, {
+      targetDir: path.join(target, "assets"),
+      linkPrefix: bucket ? "../assets" : "assets",
+    });
     const result = writeManagedPage({ target, rel, content, page, manifest, force, stamp });
     if (result.status === "skipped") {
       skipped.push(page.slug);
@@ -1015,21 +1068,27 @@ export function exportPages(
       if (project !== undefined && (entry.project ?? null) !== (project ?? null)) continue;
       const abs = path.join(target, ...rel.split("/"));
       if (fs.existsSync(abs)) {
-        const trash = path.join(target, EXPORT_TRASH, stamp, ...rel.split("/"));
-        fs.mkdirSync(path.dirname(trash), { recursive: true, mode: 0o700 });
-        try {
-          fs.renameSync(abs, trash);
-        } catch {
-          fs.copyFileSync(abs, trash);
-          fs.unlinkSync(abs);
-        }
+        const to = trashProjectionFile(target, rel, stamp);
         removed.push({
           slug: entry.slug ?? null,
           path: rel,
-          to: path.relative(target, trash).split(path.sep).join("/"),
+          to,
         });
       }
       delete manifest.files[rel];
+    }
+    // 旧版投影把图片复制在桶目录里：统一迁移到根 assets/ 后，将桶内残留图片与旧 cards/ 归档。
+    for (const rel of listBucketImageFiles(target)) {
+      const to = trashProjectionFile(target, rel, stamp);
+      if (to) removed.push({ slug: null, path: rel, to, kind: "legacy-image" });
+    }
+    for (const rel of listLegacyCardFiles(target)) {
+      const to = trashProjectionFile(target, rel, stamp);
+      if (to) removed.push({ slug: null, path: rel, to, kind: "legacy-card" });
+    }
+    const legacyCardsDir = path.join(target, "cards");
+    if (fs.existsSync(legacyCardsDir)) {
+      try { fs.rmSync(legacyCardsDir, { recursive: true, force: true }); } catch { /* 保留现场，下次再清 */ }
     }
   }
   {
@@ -1073,8 +1132,8 @@ export function exportPages(
     if (!fs.existsSync(graphFile) || fs.readFileSync(graphFile, "utf8") !== graphText) {
       fs.writeFileSync(graphFile, graphText, { mode: 0o600 });
     }
-    // BUG-1：卡片证据导出成 OKF 可读的信任字段（sources / verified）。
-    const cardDir = path.join(target, "cards");
+    // BUG-1：卡片证据导出成 OKF 可读的信任字段（sources / verified）；隐藏目录避免进 Obsidian 图谱。
+    const cardDir = path.join(target, ".cards");
     fs.mkdirSync(cardDir, { recursive: true, mode: 0o700 });
     for (const card of store.cards?.values?.() ?? []) {
       if (project !== undefined && (card.project ?? null) !== (project ?? null)) continue;

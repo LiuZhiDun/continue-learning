@@ -175,3 +175,40 @@ test("host/client 回归：learningDefault 用实际产物目录、导出/健康
   assert.ok(client.includes("投影缺失"), "健康页展示磁盘投影");
   assert.ok(client.includes('h("svg"'), "图谱页为交互 SVG");
 });
+
+test("投影统一 assets 与隐藏 .cards：旧桶内图片/旧 cards 在 merge 时归档清理", async () => {
+  const { store } = await tempStore();
+  const { draftPage, reviewPage, exportPages } = await import("../src/core/pages.mjs");
+  const p = draftPage(store, { slug: "asset-page", title: "图示页", body: "![](media/a.svg)", project: "p1" });
+  const rootDir = path.join(store.dir, "ws-assets");
+  fs.mkdirSync(path.join(rootDir, "media"), { recursive: true });
+  fs.writeFileSync(path.join(rootDir, "media", "a.svg"), "<svg/>");
+  store.workspaces.set("p1", { dir: rootDir });
+  reviewPage(store, { id: p.id, action: "publish", confirm: true });
+  const dir = freshDir("assets");
+  exportPages(store, { dir, project: "p1" });
+  assert.equal(fs.existsSync(path.join(dir, "assets", "a.svg")), true, "图片统一写根 assets");
+  assert.equal(fs.existsSync(path.join(dir, "10-knowledge", "a.svg")), false, "桶目录不再放图片副本");
+  assert.equal(fs.existsSync(path.join(dir, ".cards")), true, "卡片导出到隐藏 .cards");
+  assert.equal(fs.existsSync(path.join(dir, "cards")), false, "不再新建可见 cards 目录");
+  // 模拟旧版导出残留
+  fs.writeFileSync(path.join(dir, "10-knowledge", "legacy.svg"), "<svg/>");
+  fs.mkdirSync(path.join(dir, "cards"), { recursive: true });
+  fs.writeFileSync(path.join(dir, "cards", "old-card.md"), "old");
+  const result = exportPages(store, { dir, project: "p1", merge: true });
+  assert.equal(fs.existsSync(path.join(dir, "10-knowledge", "legacy.svg")), false);
+  assert.equal(fs.existsSync(path.join(dir, "cards")), false);
+  assert.ok(result.removed.some((item) => item.kind === "legacy-image"));
+  assert.ok(result.removed.some((item) => item.kind === "legacy-card"));
+});
+
+test("录屏验收回归：趋势热力尺寸/收尾连续天数/设置目标与目录/水印提示条与工具诊断隐藏", () => {
+  const client = fs.readFileSync(path.join(process.cwd(), "client.js"), "utf8");
+  assert.ok(client.includes("max-width: 336px"), "热力图限制在紧凑宽度");
+  assert.ok(client.includes('className: "cl-path-input"'), "知识库目录左对齐单行输入");
+  assert.ok(client.includes("data.todayPlan?.streak?.current ?? data.plan?.streak?.current"), "收尾连续天数回退到 todayPlan");
+  assert.ok(client.includes("const goalTitle = data.goal?.title ?? data.goalMeta?.title"), "设置页显示真实学习主旨");
+  assert.ok(client.includes("if (lastPointer.y < height * 0.55) return null;"), "上半屏点击提示条回退底部不遮标题");
+  assert.ok(client.includes("data.ui?.debugUiLog === true && data.toolTrace"), "错误与延迟默认隐藏");
+  assert.ok(client.includes("按天看近 7 天与最近 28 天的学习、复习节奏"), "趋势文案与 7/28 天一致");
+});

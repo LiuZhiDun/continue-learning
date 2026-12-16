@@ -87,9 +87,9 @@ test("exportPages(format=okf)：卡片导出带 sources/verified 信任字段", 
   card.sourceTier = "external-verified";
   const dir = path.join(os.tmpdir(), `cl-okf-card-${Date.now()}`);
   exportPages(store, { dir, project: "p1" });
-  const cardFile = fs.readdirSync(path.join(dir, "cards")).find((name) => name.includes(card.id.slice(0, 8)));
+  const cardFile = fs.readdirSync(path.join(dir, ".cards")).find((name) => name.includes(card.id.slice(0, 8)));
   assert.ok(cardFile, "卡片导出文件名应含 id 前 8 位");
-  const md = fs.readFileSync(path.join(dir, "cards", cardFile), "utf8");
+  const md = fs.readFileSync(path.join(dir, ".cards", cardFile), "utf8");
   assert.match(md, /type: card/);
   assert.match(md, /sources:/);
   assert.match(md, /verified:/, "已核实来源应写 verified");
