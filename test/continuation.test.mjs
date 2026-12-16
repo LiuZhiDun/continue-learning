@@ -25,6 +25,14 @@ test("协议与宿主：断点恢复 / 交接卡 / 反思建议 / 发布合并�
   assert.match(hostDoc, /页面与主动沉淀：.*主动判断.*查重.*起草.*告知.*发布\/合并仍须用户确认/s, "DESIGN 要同步主动沉淀协议");
   assert.match(prompt, /页面图文并茂（沉淀硬要求）：.*至少一张自解释图示.*对比表或分步示意.*具体例子或生活化类比.*记忆钩子.*不用 mermaid/s, "协议要要求知识页图文并茂并有可验证要素");
   assert.match(prompt, /continue-learning.*assets.*相对工作区路径/s, "协议要给出工作区图示存放与相对路径引用约定");
+  assert.match(prompt, /必要时可加动图（如 GIF/, "协议允许必要时在知识页加动图");
+  assert.match(hostDoc, /必要时可加动图/, "DESIGN 要同步动图约定");
+  assert.match(source, /沉淀知识页按图文并茂要求：.*必要时可加动图 GIF/s, "cl_page_upsert 说明要包含动图约定");
+  const client = fs.readFileSync(new URL("../client.js", import.meta.url), "utf8");
+  assert.match(client, /必要时可加 GIF 动图/, "扩写提示中文要同步动图约定");
+  assert.match(client, /animated GIF may be added when helpful/, "扩写提示英文要同步动图约定");
+  assert.match(source, /webp\|gif\|svg/, "图片路由要继续支持 GIF 动图");
+  assert.match(source, /ext === "\.gif" \? "image\/gif"/, "GIF 动图要返回 image/gif");
   assert.match(prompt, /写入正文前确认图片文件真实存在/, "协议要要求写页前确认图片存在");
   assert.match(hostDoc, /页面图文并茂（沉淀硬要求）/, "DESIGN 要同步图文并茂协议");
   assert.match(source, /沉淀知识页按图文并茂要求：.*至少一张自解释图示.*对比表.*记忆钩子/s, "cl_page_upsert 说明要包含图文并茂要求");

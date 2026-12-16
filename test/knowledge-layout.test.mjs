@@ -29,12 +29,14 @@ test("scaffoldLearningDir：建出 AGENTS/README/00-index/分层 index 与模板
   assert.match(agents, /type: concept/, "AGENTS.md 应写清 frontmatter 约定");
   assert.match(agents, /OKF v0\.3/, "约定应引用 OKF 版本");
   assert.match(agents, /图文并茂.*自解释图示.*记忆钩子/s, "AGENTS.md 应写清知识页图文并茂约定");
+  assert.match(agents, /必要时可加 GIF 动图/, "AGENTS.md 应写清必要时可加动图");
   const conceptTemplate = fs.readFileSync(path.join(dir, "10-knowledge/_template.md"), "utf8");
   assert.match(conceptTemplate, /## 一图看懂/, "概念页模板应含一图看懂小节");
   assert.match(conceptTemplate, /## 例子与类比/, "概念页模板应含例子与类比小节");
   assert.match(conceptTemplate, /## 记忆钩子/, "概念页模板应含记忆钩子小节");
   const readme = fs.readFileSync(path.join(dir, "README.md"), "utf8");
   assert.match(readme, /知识页图文并茂/, "README 应写清图文并茂约定");
+  assert.match(readme, /必要时可加 GIF 动图/, "README 应写清必要时可加动图");
 });
 
 test("scaffoldLearningDir：重复执行不重建、不覆盖已有内容", async () => {
