@@ -243,10 +243,30 @@ test("BUG-98 回归：知识库列表把待审草稿混排出来，点进去能�
   const host = fs.readFileSync(path.join(here, "..", "src", "hosts", "dsh", "index.mjs"), "utf8");
   assert.ok(host.includes('const drafts = listPages(store, { project, status: "draft", limit: 20 });'), "状态接口要取草稿列表，不能只取 1 条计数");
   assert.ok(host.includes("draft: page.draft === true") && host.includes("hasDraft: page.hasDraft === true"), "页面行要带草稿标记");
-  assert.match(src, /openPage\(page\.slug, page\.draft \? "draft" : "published"\)/, "草稿行点击要默认打开草稿视图");
+  assert.match(src, /pageDefaultView\(page\)/, "要按草稿/待审状态给出默认视图");
+  assert.match(src, /openPage\(page\.slug, pageDefaultView\(page\)\)/, "草稿行点击要默认打开草稿视图");
+  assert.ok(src.includes("page?.draft === true || page?.hasDraft === true"), "已发布页存在待审草稿时默认视图也要走草稿");
   assert.match(src, /page\.draft \? t\("待审"\) : t\("已发布"\)/, "列表行要给草稿标「待审」");
-  assert.ok(src.includes("(page.draft !== true && info?.page?.hasDraft)"), "纯草稿页不应出现已发布/草稿切换");
+  assert.ok(src.includes("const hasDraft = page.hasDraft === true || info?.page?.hasDraft === true;") && src.includes("(page.draft !== true && hasDraft)"), "纯草稿页不应出现已发布/草稿切换，待审草稿要显示切换");
   assert.ok(src.includes('"待审": "Pending review"'), "EN 文案缺「待审」");
+});
+
+test("BUG-133 回归：知识页面板详情按列表签名失效，默认视图能发现草稿", () => {
+  assert.ok(
+    src.includes('const pageDefaultView = (page) => ((page?.draft === true || page?.hasDraft === true) ? "draft" : "published");'),
+    "默认视图：草稿页与存在待审草稿的已发布页都应进入草稿视图",
+  );
+  assert.ok(src.includes("const [pageView, setPageView] = useState({});"), "视图切换状态必须保留，避免 pageView 未定义");
+  assert.ok(src.includes("const pagesSig = pages.map((page) => ["), "页面列表签名要包含草稿/待审/更新时间/修订数");
+  assert.ok(src.includes("page.hasDraft === true ? 1 : 0"), "列表签名要纳入 hasDraft");
+  assert.ok(src.includes("if (pagesSigRef.current === pagesSig) return;"), "列表签名未变时不重复请求详情");
+  assert.ok(src.includes("loadDetail(expanded, view);"), "列表签名变化时要按当前视图重新拉取已展开页详情");
+  assert.ok(src.includes("if (detailReq.current[slug] !== reqId) return;"), "详情请求要用序号防止乱序覆盖");
+  assert.ok(src.includes("{ ...payload.value, view, sig }"), "详情缓存要记录列表签名");
+  assert.ok(src.includes("info.view === view && info.sig === pagesSigRef.current"), "打开页面时签名变化要强制刷新缓存");
+  assert.ok(src.includes("const hasDraft = page.hasDraft === true || info?.page?.hasDraft === true;"), "切换条要同时识别列表与详情的待审标记");
+  assert.ok(src.includes("(page.draft !== true && hasDraft)"), "只有存在待审草稿的已发布页才显示已发布/草稿切换");
+  assert.ok(src.includes('pageView[page.slug] ?? pageDefaultView(page)'), "切换条高亮要跟随默认视图");
 });
 
 test("BUG-101 回归：知识图谱「孤页」与 pageHealth「孤儿页」同口径（无反向链接且未挂卡）", () => {

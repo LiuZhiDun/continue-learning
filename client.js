@@ -470,7 +470,7 @@ const EN = {
   "把学习数据导出": "Export my learning data",
   "把容易忘的点做成可复习的卡": "Turn easily forgotten points into reviewable cards",
   "把每天新卡改成 8 张": "Set new cards per day to 8",
-  "把知识页《{0}》（slug：{1}，id：{2}）扩写成图文并茂、更好懂也更好记的一页：保留现有结构与观点，补充定义、关键机制、一个具体例子或生活化类比、适用边界与常见误区；配至少一张自解释图示（优先手写 SVG，存到工作区如 .continue-learning/learning/assets/<slug>-图示.svg，正文用相对工作区路径 ![](路径.svg) 引用；也可用 PNG；必要时可加 GIF 动图）和一张对比表或分步示意，再加一句「记忆钩子」（口诀 / 画面 / 锚点）；图要准确清晰、不堆装饰，不用 mermaid。写回时用 cl_page_upsert 传 id={2}（只写草稿，等我确认再发布），完成前先说明改动分成哪几块。": "Expand the knowledge page “{0}” (slug: {1}, id: {2}) into an illustrated, clearer and more memorable page: keep the existing structure and points, add definitions, key mechanisms, a concrete example or everyday analogy, boundaries and common pitfalls; include at least one self-explanatory diagram (hand-written SVG preferred, saved under the workspace such as .continue-learning/learning/assets/<slug>-diagram.svg, referenced with a workspace-relative path ![](path.svg); PNG also works; an animated GIF may be added when helpful) plus a comparison table or step-by-step visual, and end with a memory hook (mnemonic / image / anchor); keep diagrams accurate and clean, no decorative clutter, no mermaid. When writing back, call cl_page_upsert with id={2} (draft only; wait for my confirmation before publishing) and first explain which parts you'll change.",
+  "把知识页《{0}》（slug：{1}，id：{2}）扩写成图文并茂、更好懂也更好记的一页：保留现有结构与观点，补充定义、关键机制、一个具体例子或生活化类比、适用边界与常见误区；每个小点尽可能配一张小图示（优先手写 SVG，存到工作区如 .continue-learning/learning/assets/<slug>-图示.svg，正文用相对工作区路径 ![](路径.svg) 引用；也可用 PNG；必要时可加 GIF 动图）和一小段伪代码（统一用 Python 代码块，写清输入、步骤与判定，不混用其他语言；纯定义/清单类小点可用表格或分步示意），再加一张对比表或分步示意和一句「记忆钩子」（口诀 / 画面 / 锚点）；图要准确清晰、不堆装饰，不用 mermaid。写回时用 cl_page_upsert 传 id={2}（只写草稿，等我确认再发布），完成前先说明改动分成哪几块。": "Expand the knowledge page “{0}” (slug: {1}, id: {2}) into an illustrated, clearer and more memorable page: keep the existing structure and points, add definitions, key mechanisms, a concrete example or everyday analogy, boundaries and common pitfalls; for each key point include a small diagram when possible (hand-written SVG preferred, saved under the workspace such as .continue-learning/learning/assets/<slug>-diagram.svg, referenced with a workspace-relative path ![](path.svg); PNG also works; an animated GIF may be added when helpful) and a short pseudocode snippet (always a Python code block with inputs, steps and checks; do not mix other languages; table or step-by-step sketch is fine for pure definitions/lists), plus a comparison table or step-by-step visual, and end with a memory hook (mnemonic / image / anchor); keep diagrams accurate and clean, no decorative clutter, no mermaid. When writing back, call cl_page_upsert with id={2} (draft only; wait for my confirmation before publishing) and first explain which parts you'll change.",
   "把知识页导出成知识包（cl_page_export），写进设置里的知识库目录，并告诉我导出到哪里。": "Export the knowledge pages as a knowledge pack (cl_page_export) into the learning folder set in Settings, and tell me where it was exported.",
   "把这 2 张卡推到明天": "Push these 2 cards to tomorrow",
   "把这 3 张卡推到明天": "Push these 3 cards to tomorrow",
@@ -3338,12 +3338,25 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
       const healthTotals = health?.totals ?? null;
       const [expanded, setExpanded] = useState(null);
       const [detail, setDetail] = useState({});
+      const [pageView, setPageView] = useState({});
       const [picked, setPicked] = useState({});
       const healthPrompt = t("跑一下知识健康检查（cl_page_health），列出孤儿页、断链、久未更新页、没挂页的卡和待审草稿，先问我整理哪一类。");
-      const [pageView, setPageView] = useState({});
+      const pageDefaultView = (page) => ((page?.draft === true || page?.hasDraft === true) ? "draft" : "published");
+      const pagesSig = pages.map((page) => [
+        page.slug,
+        page.draft === true ? 1 : 0,
+        page.hasDraft === true ? 1 : 0,
+        page.updatedAt ?? "",
+        (page.revisions ?? []).length,
+      ].join(":")).join("|");
+      const pagesSigRef = useRef(pagesSig);
+      const detailReq = useRef({});
       const loadDetail = async (slug, view) => {
         const switchStart = Date.now();
         const session = readSession();
+        const sig = pagesSigRef.current;
+        const reqId = (detailReq.current[slug] ?? 0) + 1;
+        detailReq.current[slug] = reqId;
         try {
           const res = await fetch("/api/continue-learning/page-detail", {
             method: "POST",
@@ -3351,23 +3364,35 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
             body: JSON.stringify({ cwd: session.cwd, sessionId: session.sessionId, slug, view }),
           });
           const payload = await res.json().catch(() => null);
+          if (detailReq.current[slug] !== reqId) return;
           if (!res.ok || payload?.ok !== true) {
             uiLog("page-detail-fail", slug + " " + res.status + " " + JSON.stringify(payload?.error ?? null));
-            setDetail((prev) => ({ ...prev, [slug]: { view, error: "fail" } }));
+            setDetail((prev) => ({ ...prev, [slug]: { view, sig, error: "fail" } }));
             return;
           }
-          setDetail((prev) => ({ ...prev, [slug]: { ...payload.value, view } }));
+          setDetail((prev) => ({ ...prev, [slug]: { ...payload.value, view, sig } }));
           uiLog("page-detail-ms", JSON.stringify({ slug, ms: Date.now() - switchStart }));
         } catch (error) {
+          if (detailReq.current[slug] !== reqId) return;
           uiLog("page-detail-error", String((error && error.message) || error));
-          setDetail((prev) => ({ ...prev, [slug]: { view, error: "throw" } }));
+          setDetail((prev) => ({ ...prev, [slug]: { view, sig, error: "throw" } }));
         }
       };
+      useEffect(() => {
+        if (pagesSigRef.current === pagesSig) return;
+        pagesSigRef.current = pagesSig;
+        if (!expanded) return;
+        const page = pages.find((item) => item.slug === expanded);
+        if (!page) return;
+        const view = pageView[expanded] ?? pageDefaultView(page);
+        loadDetail(expanded, view);
+      }, [pagesSig, expanded]);
       const openPage = async (slug, defaultView = "published") => {
         if (expanded === slug) { setExpanded(null); return; }
         setExpanded(slug);
         const view = pageView[slug] ?? defaultView;
-        if (detail[slug] && detail[slug].view === view) return;
+        const info = detail[slug];
+        if (info && info.view === view && info.sig === pagesSigRef.current) return;
         await loadDetail(slug, view);
       };
       const [busy, setBusy] = useState({});
@@ -3389,7 +3414,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
       };
       const expandPage = (page) => {
         const prompt = t(
-          "把知识页《{0}》（slug：{1}，id：{2}）扩写成图文并茂、更好懂也更好记的一页：保留现有结构与观点，补充定义、关键机制、一个具体例子或生活化类比、适用边界与常见误区；配至少一张自解释图示（优先手写 SVG，存到工作区如 .continue-learning/learning/assets/<slug>-图示.svg，正文用相对工作区路径 ![](路径.svg) 引用；也可用 PNG；必要时可加 GIF 动图）和一张对比表或分步示意，再加一句「记忆钩子」（口诀 / 画面 / 锚点）；图要准确清晰、不堆装饰，不用 mermaid。写回时用 cl_page_upsert 传 id={2}（只写草稿，等我确认再发布），完成前先说明改动分成哪几块。",
+          "把知识页《{0}》（slug：{1}，id：{2}）扩写成图文并茂、更好懂也更好记的一页：保留现有结构与观点，补充定义、关键机制、一个具体例子或生活化类比、适用边界与常见误区；每个小点尽可能配一张小图示（优先手写 SVG，存到工作区如 .continue-learning/learning/assets/<slug>-图示.svg，正文用相对工作区路径 ![](路径.svg) 引用；也可用 PNG；必要时可加 GIF 动图）和一小段伪代码（统一用 Python 代码块，写清输入、步骤与判定，不混用其他语言；纯定义/清单类小点可用表格或分步示意），再加一张对比表或分步示意和一句「记忆钩子」（口诀 / 画面 / 锚点）；图要准确清晰、不堆装饰，不用 mermaid。写回时用 cl_page_upsert 传 id={2}（只写草稿，等我确认再发布），完成前先说明改动分成哪几块。",
           [page.title, page.slug, page.id],
         );
         fillComposerPrompt(prompt, onToast);
@@ -3461,7 +3486,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
                   h("div", {
                     className: "cl-row",
                     style: { justifyContent: "space-between", gap: 10, alignItems: "baseline", cursor: "pointer" },
-                    onClick: () => openPage(page.slug, page.draft ? "draft" : "published"),
+                    onClick: () => openPage(page.slug, pageDefaultView(page)),
                   },
                     h("span", { style: { fontSize: 13, opacity: page.draft ? 0.7 : 1 } }, page.title),
                     h("div", { style: { display: "flex", gap: 6, alignItems: "center" } },
@@ -3484,17 +3509,18 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
                         const session = readSession();
                         const bodyNow = info?.page?.body ?? "";
                         const status = info?.page?.status ?? null;
+                        const hasDraft = page.hasDraft === true || info?.page?.hasDraft === true;
                         return h("div", { className: "cl-inset", style: { marginTop: 8 } },
                           h("div", { className: "cl-row", style: { justifyContent: "space-between", alignItems: "center", gap: 8 } },
                             h("div", { className: "cl-row", style: { gap: 6, alignItems: "center" } },
                               page.draft ? h(Chip, { tone: "warm" }, t("待审")) : (info?.page?.hasDraft ? null : h(Chip, { tone: status === "published" ? null : "warm" }, status === "published" ? t("已发布") : t("草稿"))),
-                              (page.draft !== true && info?.page?.hasDraft)
+                              (page.draft !== true && hasDraft)
                                 ? h("div", { className: "cl-seg", style: { marginLeft: 4 } },
                                     [["published", t("已发布")], ["draft", t("草稿（新）")]].map(([key, label]) =>
                                       h("button", {
                                         key,
                                         type: "button",
-                                        "data-on": (pageView[page.slug] ?? (page.draft ? "draft" : "published")) === key ? "1" : "0",
+                                        "data-on": (pageView[page.slug] ?? pageDefaultView(page)) === key ? "1" : "0",
                                         onClick: () => { setPageView((prev) => ({ ...prev, [page.slug]: key })); loadDetail(page.slug, key); },
                                       }, label)))
                                 : null,
