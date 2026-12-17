@@ -892,3 +892,12 @@ test("BUG-148 回归：近 7 天口径、待复习行布局与提示、收尾去
   assert.ok(!healthBlock.includes("healthTotals.drafts"), "健康提醒不再把待审草稿计为问题");
   assert.ok(!pages.includes('className: "cl-faint", style: { fontSize: 11, marginTop: 8 } }, t("页面只在对话里经 cl_page_* 起草/发布；工作台只读。")'), "移除知识库底部重复说明");
 });
+
+test("BUG-151 回归：切换会话/重进面板时恢复上次所在页面", () => {
+  assert.ok(src.includes('const SCREEN_STORAGE_KEY = "cl-screen";'), "记住上次页面需要独立存储键");
+  assert.ok(src.includes('const screenValues = new Set([...WB_NAV.map(([key]) => key), "look"]);'), "只允许恢复已知页面与全局设置");
+  assert.ok(src.includes("const [screen, setScreenState] = useState(readSavedScreen);"), "初始页面要从已保存值恢复");
+  assert.ok(src.includes("const setScreen = (next) => {") && src.includes("const value = screenValues.has(next) ? next : \"start\";"), "切换页面时校验合法值");
+  assert.ok(src.includes("localStorage.setItem(SCREEN_STORAGE_KEY, value);"), "切换页面时写入 localStorage");
+  assert.ok(src.includes('localStorage.getItem(SCREEN_STORAGE_KEY);') && src.includes('return screenValues.has(saved) ? saved : "start";'), "保存值非法时回退启动页");
+});

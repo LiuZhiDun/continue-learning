@@ -410,7 +410,8 @@ test("用户可见文案统一用「该复习」，不再出现旧词「到期�
 
 test("默认首屏是「启动」（A09）", () => {
   const client = fs.readFileSync(new URL("../client.js", import.meta.url), "utf8");
-  assert.ok(/useState\("start"\)/.test(client), "默认屏应落在 start");
+  assert.ok(client.includes('return screenValues.has(saved) ? saved : "start";'), "没有保存页面时默认屏应落在 start");
+  assert.ok(client.includes("useState(readSavedScreen)"), "初始页面由 readSavedScreen 决定（无缓存或非法值回退 start）");
   const nav = client.slice(client.indexOf(`["start", "启动"`), client.indexOf(`["start", "启动"`) + 1600);
   const startAt = nav.indexOf(`["start"`);
   const todayAt = nav.indexOf(`["today"`);

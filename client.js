@@ -4474,6 +4474,14 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
     let bgBlobUrl = null;
     let bgKey = 0;
     function Workbench({ openView, variant, sessionId }) {
+      const SCREEN_STORAGE_KEY = "cl-screen";
+      const screenValues = new Set([...WB_NAV.map(([key]) => key), "look"]);
+      const readSavedScreen = () => {
+        try {
+          const saved = localStorage.getItem(SCREEN_STORAGE_KEY);
+          return screenValues.has(saved) ? saved : "start";
+        } catch { return "start"; }
+      };
       const [navOpen, setNavOpen] = useState(() => {
         try { return localStorage.getItem("cl-nav") !== "0"; } catch { return true; }
       });
@@ -4526,7 +4534,12 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
         window.addEventListener("cl-refresh", refresh);
         return () => window.removeEventListener("cl-refresh", refresh);
       }, [load]);
-      const [screen, setScreen] = useState("start");
+      const [screen, setScreenState] = useState(readSavedScreen);
+      const setScreen = (next) => {
+        const value = screenValues.has(next) ? next : "start";
+        setScreenState(value);
+        try { localStorage.setItem(SCREEN_STORAGE_KEY, value); } catch { /* 忽略：无存储时仅在本次会话内切换 */ }
+      };
       const [bgTick, setBgTick] = useState(0);
       const data = state.data;
       // 会话视图本身就是一整页：始终铺满并收起宿主输入框（A02）。
