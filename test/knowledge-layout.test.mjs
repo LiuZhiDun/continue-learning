@@ -30,17 +30,25 @@ test("scaffoldLearningDir：建出 AGENTS/README/00-index/分层 index 与模板
   assert.match(agents, /OKF v0\.3/, "约定应引用 OKF 版本");
   assert.match(agents, /图文并茂.*自解释图示.*记忆钩子/s, "AGENTS.md 应写清知识页图文并茂约定");
   assert.match(agents, /必要时可加 GIF 动图/, "AGENTS.md 应写清必要时可加动图");
-  assert.match(agents, /每个小点尽可能配小图示与伪代码（统一用 Python 代码块/, "AGENTS.md 应写清每个小点配图与统一 Python 伪代码");
+  assert.match(agents, /每个小点尽可能配小图示；必要时，例如软件类的知识可以加上 Python 伪代码/, "AGENTS.md 应写清按需加 Python 伪代码");
+  assert.doesNotMatch(agents, /统一用 Python 代码块/, "AGENTS.md 不应再强制统一 Python 伪代码块");
   const conceptTemplate = fs.readFileSync(path.join(dir, "10-knowledge/_template.md"), "utf8");
   assert.match(conceptTemplate, /## 一图看懂/, "概念页模板应含一图看懂小节");
   assert.match(conceptTemplate, /## 例子与类比/, "概念页模板应含例子与类比小节");
   assert.match(conceptTemplate, /## 记忆钩子/, "概念页模板应含记忆钩子小节");
-  assert.match(conceptTemplate, /## 伪代码（Python）/, "概念页模板应含 Python 伪代码小节");
-  assert.match(conceptTemplate, /每个小点配小图示 \+ 伪代码/, "概念页模板应提示每个小点配小图示与伪代码");
+  assert.match(conceptTemplate, /## 伪代码（必要时，例如软件类的知识，用 Python）/, "概念页模板应标明 Python 伪代码按需添加");
+  assert.match(conceptTemplate, /每个小点配小图示/, "概念页模板应提示每个小点配小图示");
+  assert.doesNotMatch(conceptTemplate, /每个小点配小图示 \+ 伪代码/, "概念页模板不应强制每小点配伪代码");
+  for (const rel of ["20-projects/_template.md", "30-problems/_template.md"]) {
+    const tpl = fs.readFileSync(path.join(dir, rel), "utf8");
+    assert.match(tpl, /## 伪代码（必要时，例如软件类的知识，用 Python）/, `${rel} 应标明 Python 伪代码按需添加`);
+    assert.doesNotMatch(tpl, /每个小点配小图示 \+ 伪代码/, `${rel} 不应强制每小点配伪代码`);
+  }
   const readme = fs.readFileSync(path.join(dir, "README.md"), "utf8");
   assert.match(readme, /知识页图文并茂/, "README 应写清图文并茂约定");
   assert.match(readme, /必要时可加 GIF 动图/, "README 应写清必要时可加动图");
-  assert.match(readme, /每个小点尽可能配小图示与伪代码（统一用 Python 代码块/, "README 应写清每个小点配图与统一 Python 伪代码");
+  assert.match(readme, /每个小点尽可能配小图示；必要时，例如软件类的知识可以加上 Python 伪代码/, "README 应写清按需加 Python 伪代码");
+  assert.doesNotMatch(readme, /统一用 Python 代码块/, "README 不应再强制统一 Python 伪代码块");
 });
 
 test("scaffoldLearningDir：重复执行不重建、不覆盖已有内容", async () => {

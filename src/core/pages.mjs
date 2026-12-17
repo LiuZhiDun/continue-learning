@@ -1299,9 +1299,7 @@ export function pageQuality(page) {
   const headings = (body.match(/^#{2,3}\s+.+/gm) ?? []).length;
   const warnings = [];
   if (!images) warnings.push("缺少自解释图示：建议至少配一张 SVG/PNG 图（工作区图片 ![](.continue-learning/assets/x.svg) 或内嵌 SVG）");
-  if (!pythonBlocks) warnings.push("缺少 Python 伪代码块：每个小点尽量配 ```python 示例");
   if (headings >= 2 && images === 1) warnings.push("要点较多但只有 1 张图：建议每个小点配小图示");
-  if (headings >= 2 && pythonBlocks === 1) warnings.push("要点较多但只有 1 段 Python：建议每个小点配 Python 伪代码");
   return { images, pythonBlocks, headings, warnings };
 }
 

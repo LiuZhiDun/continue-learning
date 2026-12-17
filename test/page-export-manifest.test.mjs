@@ -129,17 +129,20 @@ test("pageHealth：磁盘投影缺失/过期/残留/根脚手架检查", async (
   assert.equal(health.projection.stale[0].path, "10-knowledge/stray-old.md");
 });
 
-test("pageQuality：缺图/缺 Python 给轻量提示，不阻断", async () => {
+test("pageQuality：缺图给轻量提示，Python 伪代码为可选不告警，不阻断", async () => {
   const { pageQuality } = await import("../src/core/pages.mjs");
   const bare = pageQuality({ body: "## 小节一\n文字\n## 小节二\n文字" });
   assert.equal(bare.images, 0);
   assert.equal(bare.pythonBlocks, 0);
   assert.ok(bare.warnings.some((w) => w.includes("图示")));
-  assert.ok(bare.warnings.some((w) => w.includes("Python")));
-  const rich = pageQuality({ body: "## 一\n![](a.svg)\n```python\nprint(1)\n```\n## 二\n![](b.svg)\n```python\nprint(2)\n```" });
-  assert.equal(rich.images, 2);
-  assert.equal(rich.pythonBlocks, 2);
-  assert.equal(rich.warnings.length, 0);
+  assert.ok(!bare.warnings.some((w) => w.includes("Python")), "缺 Python 伪代码不应告警");
+  const noPython = pageQuality({ body: "## 一\n![](a.svg)\n## 二\n![](b.svg)" });
+  assert.equal(noPython.pythonBlocks, 0);
+  assert.equal(noPython.warnings.length, 0, "没有 Python 但有图示不应告警");
+  const optional = pageQuality({ body: "## 一\n![](a.svg)\n```python\nprint(1)\n```\n## 二\n![](b.svg)" });
+  assert.equal(optional.images, 2);
+  assert.equal(optional.pythonBlocks, 1);
+  assert.equal(optional.warnings.length, 0, "只有 1 段 Python 不应告警");
 });
 
 test("graphMermaidBy(tag)：多标签进各自分组、无空组、解析实线/未解析虚线；graphMindmap 透传 by", async () => {
