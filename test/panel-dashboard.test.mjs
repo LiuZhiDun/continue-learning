@@ -893,11 +893,14 @@ test("BUG-148 回归：近 7 天口径、待复习行布局与提示、收尾去
   assert.ok(!pages.includes('className: "cl-faint", style: { fontSize: 11, marginTop: 8 } }, t("页面只在对话里经 cl_page_* 起草/发布；工作台只读。")'), "移除知识库底部重复说明");
 });
 
-test("BUG-151 回归：切换会话/重进面板时恢复上次所在页面", () => {
-  assert.ok(src.includes('const SCREEN_STORAGE_KEY = "cl-screen";'), "记住上次页面需要独立存储键");
+test("BUG-151/152 回归：页面记忆按项目/工作区绑定，切会话恢复且隔离各项目", () => {
+  assert.ok(src.includes('const SCREEN_STORAGE_KEY = "cl-screens";'), "页面记忆使用按项目映射的存储键");
+  assert.ok(src.includes('const LEGACY_SCREEN_STORAGE_KEY = "cl-screen";'), "兼容旧版全局页面记忆");
   assert.ok(src.includes('const screenValues = new Set([...WB_NAV.map(([key]) => key), "look"]);'), "只允许恢复已知页面与全局设置");
-  assert.ok(src.includes("const [screen, setScreenState] = useState(readSavedScreen);"), "初始页面要从已保存值恢复");
-  assert.ok(src.includes("const setScreen = (next) => {") && src.includes("const value = screenValues.has(next) ? next : \"start\";"), "切换页面时校验合法值");
-  assert.ok(src.includes("localStorage.setItem(SCREEN_STORAGE_KEY, value);"), "切换页面时写入 localStorage");
-  assert.ok(src.includes('localStorage.getItem(SCREEN_STORAGE_KEY);') && src.includes('return screenValues.has(saved) ? saved : "start";'), "保存值非法时回退启动页");
+  assert.ok(src.includes("const screenScopeKey = (data) => {") && src.includes("const workspace = data?.workspace?.dir ?? \"\";") && src.includes("const project = data?.project ?? \"\";") && src.includes("return workspace || project ? `${workspace}::${project}` : \"\";"), "页面记忆作用域应与工作区/项目解析保持一致");
+  assert.ok(src.includes("const [screen, setScreenState] = useState(\"start\");"), "无作用域的初始页面应从启动页开始");
+  assert.ok(src.includes("useEffect(() => {") && src.includes("screenScopeRef.current = screenScope;") && src.includes("setScreenState(readSavedScreen(screenScope));"), "作用域变化（切项目/切会话）时恢复该作用域上次页面");
+  assert.ok(src.includes("const setScreen = (next) => {") && src.includes("writeSavedScreen(screenScopeRef.current || screenScope, value);"), "切换页面时按当前项目作用域写入");
+  assert.ok(src.includes('if (!scope) return "start";') && src.includes('if (typeof map[scope] === "string" && screenValues.has(map[scope])) return map[scope];') && src.includes('return "start";'), "无作用域或非法保存值回退启动页");
+  assert.ok(src.includes("localStorage.setItem(SCREEN_STORAGE_KEY, JSON.stringify(map));"), "按作用域写入页面映射");
 });

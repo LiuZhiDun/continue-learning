@@ -4474,13 +4474,43 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
     let bgBlobUrl = null;
     let bgKey = 0;
     function Workbench({ openView, variant, sessionId }) {
-      const SCREEN_STORAGE_KEY = "cl-screen";
+      const SCREEN_STORAGE_KEY = "cl-screens";
+      const LEGACY_SCREEN_STORAGE_KEY = "cl-screen";
       const screenValues = new Set([...WB_NAV.map(([key]) => key), "look"]);
-      const readSavedScreen = () => {
+      const screenScopeKey = (data) => {
+        const workspace = data?.workspace?.dir ?? "";
+        const project = data?.project ?? "";
+        return workspace || project ? `${workspace}::${project}` : "";
+      };
+      const readScreenMap = () => {
         try {
-          const saved = localStorage.getItem(SCREEN_STORAGE_KEY);
-          return screenValues.has(saved) ? saved : "start";
-        } catch { return "start"; }
+          const raw = localStorage.getItem(SCREEN_STORAGE_KEY);
+          const parsed = raw ? JSON.parse(raw) : {};
+          return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
+        } catch { return {}; }
+      };
+      const readSavedScreen = (scope) => {
+        if (!scope) return "start";
+        try {
+          const map = readScreenMap();
+          if (typeof map[scope] === "string" && screenValues.has(map[scope])) return map[scope];
+          const legacy = localStorage.getItem(LEGACY_SCREEN_STORAGE_KEY);
+          if (screenValues.has(legacy)) {
+            map[scope] = legacy;
+            localStorage.setItem(SCREEN_STORAGE_KEY, JSON.stringify(map));
+            localStorage.removeItem(LEGACY_SCREEN_STORAGE_KEY);
+            return legacy;
+          }
+        } catch { /* 忽略：无存储时回到启动页 */ }
+        return "start";
+      };
+      const writeSavedScreen = (scope, value) => {
+        if (!scope) return;
+        try {
+          const map = readScreenMap();
+          map[scope] = value;
+          localStorage.setItem(SCREEN_STORAGE_KEY, JSON.stringify(map));
+        } catch { /* 忽略：无存储时仅在本次会话内切换 */ }
       };
       const [navOpen, setNavOpen] = useState(() => {
         try { return localStorage.getItem("cl-nav") !== "0"; } catch { return true; }
@@ -4534,14 +4564,21 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
         window.addEventListener("cl-refresh", refresh);
         return () => window.removeEventListener("cl-refresh", refresh);
       }, [load]);
-      const [screen, setScreenState] = useState(readSavedScreen);
+      const data = state.data;
+      const screenScope = screenScopeKey(data);
+      const screenScopeRef = useRef("");
+      const [screen, setScreenState] = useState("start");
       const setScreen = (next) => {
         const value = screenValues.has(next) ? next : "start";
         setScreenState(value);
-        try { localStorage.setItem(SCREEN_STORAGE_KEY, value); } catch { /* 忽略：无存储时仅在本次会话内切换 */ }
+        writeSavedScreen(screenScopeRef.current || screenScope, value);
       };
+      useEffect(() => {
+        if (!screenScope || screenScope === screenScopeRef.current) return;
+        screenScopeRef.current = screenScope;
+        setScreenState(readSavedScreen(screenScope));
+      }, [screenScope]);
       const [bgTick, setBgTick] = useState(0);
-      const data = state.data;
       // 会话视图本身就是一整页：始终铺满并收起宿主输入框（A02）。
       const fullView = variant === "view";
       useEffect(() => {
