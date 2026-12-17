@@ -69,7 +69,7 @@ test("笔记追加", async () => {
 
 test("笔记解析：listNotes 读出时间、项目前缀与正文", async () => {
   const { store } = await tempStore();
-  const now = new Date("2026-12-15T09:00:00+08:00");
+  const now = new Date("2026-12-15T09:00:00");
   store.now = () => now;
   store.appendNote("[project:p] 第一条");
   store.appendNote("无项目笔记");

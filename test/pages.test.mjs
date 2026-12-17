@@ -149,11 +149,11 @@ test("BUG-99 回归：parseLinks 忽略行内代码与围栏代码块里的 [[..
 
 test("appendNoteToKnowledge：笔记默认追加到知识库页草稿《学习笔记》", async () => {
   const { store } = await tempStore();
-  const first = appendNoteToKnowledge(store, { text: "module1 已验收，3 题待建卡", project: "p1", at: "2026-12-15T10:00:00+08:00" });
+  const first = appendNoteToKnowledge(store, { text: "module1 已验收，3 题待建卡", project: "p1", at: "2026-12-15T10:00:00" });
   assert.equal(first.title, "学习笔记");
   assert.equal(first.slug, "learning-notes");
   assert.equal(first.status, "draft");
-  const second = appendNoteToKnowledge(store, { text: "第二条笔记", project: "p1", at: "2026-12-15T11:30:00+08:00" });
+  const second = appendNoteToKnowledge(store, { text: "第二条笔记", project: "p1", at: "2026-12-15T11:30:00" });
   assert.equal(second.id, first.id, "同一项目复用同一页，不新建重复页");
   const page = getPage(store, { id: first.id });
   assert.match(page.body, /## 2026-12-15 10:00/);
@@ -161,7 +161,7 @@ test("appendNoteToKnowledge：笔记默认追加到知识库页草稿《学习�
   assert.match(page.body, /## 2026-12-15 11:30/);
   assert.match(page.body, /第二条笔记/);
   // 项目隔离
-  const other = appendNoteToKnowledge(store, { text: "别的项目笔记", project: "p2", at: "2026-12-15T12:00:00+08:00" });
+  const other = appendNoteToKnowledge(store, { text: "别的项目笔记", project: "p2", at: "2026-12-15T12:00:00" });
   assert.notEqual(other.id, first.id, "不同项目各自一页，不串内容");
   assert.equal(getPage(store, { id: other.id }).body.includes("module1"), false);
   assert.match(getPage(store, { id: other.id }).body, /别的项目笔记/);
