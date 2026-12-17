@@ -1,7 +1,7 @@
 {
   "name": "continue-learning",
   "version": "0.5.3",
-  "description": "DSH plugin: a persistent learning layer for agents. Local JSONL state, FSRS-4.5 scheduling, agent-graded reviews.",
+  "description": "Agent plugin: a persistent learning layer for agents. Local JSONL state, FSRS-4.5 scheduling, agent-graded reviews.",
   "type": "module",
   "main": "src/hosts/dsh/index.mjs",
   "icon": "icon.svg",
@@ -76,9 +76,18 @@
     }
   },
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/LiuZhiDun/continue-learning.git"
+  },
+  "homepage": "https://github.com/LiuZhiDun/continue-learning#readme",
+  "bugs": {
+    "url": "https://github.com/LiuZhiDun/continue-learning/issues"
+  },
   "keywords": [
     "dsh",
     "dsh-plugin",
+    "agent-plugin",
     "learning",
     "spaced-repetition",
     "fsrs",

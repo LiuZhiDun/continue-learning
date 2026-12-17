@@ -254,19 +254,19 @@ const EN = {
   "外观": "Appearance",
   "全局设置": "Global settings",
   "工作区设置": "Workspace settings",
-  "全局设置：外观 / 语言 / 调试，均不随工作区变化；自动模式跟随 DSH 深浅。": "Global settings: appearance / language / debug, shared across workspaces; auto mode follows DSH light-dark.",
+  "全局设置：外观 / 语言 / 调试，均不随工作区变化；自动模式跟随 Agent 深浅。": "Global settings: appearance / language / debug, shared across workspaces; auto mode follows Agent light-dark.",
   "工作区设置：只对当前工作区生效，换工作区不共享。": "Workspace settings: apply only to this workspace and are not shared.",
   "语言": "Language",
   "语言是全局设置，切换后整个插件界面立即生效。": "Language is global; switching applies to the whole plugin instantly.",
   "主题与背景": "Theme & background",
-  "外观是全局设置（不随工作区变化）：只作用于持续学习自己的界面；自动模式跟随 DSH 深浅。": "Appearance is global (not workspace-scoped): it only affects Continue Learning's own UI; Auto follows DSH light/dark.",
+  "外观是全局设置（不随工作区变化）：只作用于持续学习自己的界面；自动模式跟随 Agent 深浅。": "Appearance is global (not workspace-scoped): it only affects Continue Learning's own UI; Auto follows Agent light/dark.",
   "深浅": "Light & dark",
   "自动": "Auto",
   "浅色": "Light",
   "深色": "Dark",
   "调色板": "Palette",
-  "跟随 DSH": "Follows DSH",
-  "DSH 适配": "DSH native",
+  "跟随 Agent": "Follows Agent",
+  "Agent 适配": "Agent native",
   "中性灰 · 一点蓝": "Neutral grey · a touch of blue",
   "玻璃质感": "Glass",
   "柔光 · 毛玻璃": "Soft light · frosted glass",
@@ -892,7 +892,7 @@ window.__ModuleLoader__.load({
     // 输入框预填的唯一入口。
     // 宿主能力：conversation.input.overlay / conversation.view 的 props.inputActions
     // （官方槽位 standardProps，含 insertText / captureInsertion / setDraft / focus）。
-    // 宿主拿不到时退回 DOM：DSH 的输入区是 Lexical contenteditable，不是 textarea。
+    // 宿主拿不到时退回 DOM：Agent 输入区是 Lexical contenteditable，不是 textarea。
     let composerActions = null;
     const rememberComposerActions = (props) => {
       if (props && props.inputActions) composerActions = props.inputActions;
@@ -976,7 +976,7 @@ window.__ModuleLoader__.load({
           cwd: typeof cwd === "string" && cwd !== "" ? cwd : null,
         };
         if (!resolved.cwd) {
-          // DSH 把「会话属于哪个工作区」记在 workspace registry，而不是 session header；
+          // 宿主把「会话属于哪个工作区」记在 workspace registry，而不是 session header；
           // header.cwd 缺失时按 sessionId 反查工作区路径，避免开关/面板各自猜。
           try {
             const ws = workspacesService;
@@ -1002,7 +1002,7 @@ window.__ModuleLoader__.load({
 
     // 座位按钮样式独立于面板生命周巪：面板关掉时 <style> 会随 React 卸载消失，
   // 座位就退回宿主默认按钮（一块发亮的胶囊）。这组规则只注入一次到 head。
-  // 尺寸/间距对齐 DSH 自己的「设计台」胶囊：24 高、6 圆角、无边框；
+  // 尺寸/间距对齐宿主自己的「设计台」胶囊：24 高、6 圆角、无边框；
   // 关闭态只有灰字，开启态才有一层极淡的底，不用粗体，避免比宿主控件更抢眼。
   const SEAT_CSS = `
       /* overlay 槽位默认 pointer-events: none，座位必须显式接管鼠标，否则点了会穿透到输入框（BUG-58）。 */
@@ -1047,7 +1047,7 @@ window.__ModuleLoader__.load({
         line-height: 1.55;
         -webkit-font-smoothing: antialiased;
       }
-      /* DSH 主题由宿主写在 body[data-ds-dark-theme] 上；浅色/深色/跟随系统都会落到这个属性。 */
+      /* 宿主主题写在 body[data-ds-dark-theme] 上；浅色/深色/跟随系统都会落到这个属性。 */
       body[data-ds-dark-theme] .cl-root {
         --cl-accent: #6fd6ab;
         --cl-accent-ink: #06231a;
@@ -4241,8 +4241,8 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
     }
 
     const THEMES = [
-      ["auto", "自动", "跟随 DSH", ["#eef2f7", "#ffffff", "#2f6fd0", "#c9a86a"]],
-      ["dsh", "DSH 适配", "中性灰 · 一点蓝", ["#f6f8fb", "#ffffff", "#2f6fd0", "#1b2433"]],
+      ["auto", "自动", "跟随 Agent", ["#eef2f7", "#ffffff", "#2f6fd0", "#c9a86a"]],
+      ["dsh", "Agent 适配", "中性灰 · 一点蓝", ["#f6f8fb", "#ffffff", "#2f6fd0", "#1b2433"]],
       ["glass", "玻璃质感", "柔光 · 毛玻璃", ["#eaf0f6", "#ffffff", "#cc4520", "#23303f"]],
       ["nightgold", "夜色金线", "近黑 · 香槟金", ["#0e0e10", "#17171a", "#c9a86a", "#efe6d6"]],
       ["paper", "极简纸白", "细线 · 黑白", ["#fafaf9", "#ffffff", "#18181b", "#5a5a63"]],
@@ -4343,7 +4343,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
         null,
         h(Kicker, null, t("外观")),
         h("p", { className: "cl-muted", style: { margin: "4px 0 12px", fontSize: 12 } },
-          t("全局设置：外观 / 语言 / 调试，均不随工作区变化；自动模式跟随 DSH 深浅。")),
+          t("全局设置：外观 / 语言 / 调试，均不随工作区变化；自动模式跟随 Agent 深浅。")),
         h("div", { style: { display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 8 } },
           THEMES.map(([key, name, caption, swatches]) =>
             h("button", {

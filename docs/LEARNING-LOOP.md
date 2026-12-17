@@ -2,11 +2,11 @@
 
 > 版本 0.5.3 · 2026-12-17
 > 目的：把「开始学习 = 直接指定卡片」的突兀感，改成「从目标到收获」的完整闭环；同时决定游戏化做到哪一级。
-> 调研来源：DSH 插件市场同类插件（GitHub README 为主要依据）、多邻国公开机制文章。竞品事实以实际抓取内容为准，抓取失败的条目标注为「未验证」。
+> 调研来源：Agent 插件市场同类插件（GitHub README 为主要依据）、多邻国公开机制文章。竞品事实以实际抓取内容为准，抓取失败的条目标注为「未验证」。
 
 ## 0. 调研方法
 
-- DSH 插件市场聚合站 `dshbazaar.io` 在本机被代理阻断（TLS 断连），改用 GitHub 仓库 README + 镜像页核对；能拿到 README 的都按 README 事实描述。
+- Agent 插件市场聚合站 `dshbazaar.io` 在本机被代理阻断（TLS 断连），改用 GitHub 仓库 README + 镜像页核对；能拿到 README 的都按 README 事实描述。
 - 多邻国机制主要依据 [Lenny's：Duolingo Streaks](https://www.lennysnewsletter.com/p/behind-the-product-duolingo-streaks)、[官方博客：streak 与习惯](https://blog.duolingo.com/how-duolingo-streak-builds-habit/)、[官方博客：主页改版](https://blog.duolingo.com/new-duolingo-home-screen-design/)、[Deconstructor of Fun：多邻国的游戏化](https://www.deconstructoroffun.com/blog/2025/4/14/duolingo-how-the-15b-app-uses-gaming-principles-to-supercharge-dau-growth)。
 - 局限性：同类插件的实际体验未逐一安装验证；多邻国数据为二手转述。
 
@@ -17,7 +17,7 @@
 | [StudyHub](https://github.com/EricWang1358/dsh-web-studyhub) | 课件→可直接溯源回原页的题，FSRS-6 复习 | 无长期目标、无入门诊断；今日安排按到期/薄弱点给理由与分钟 | 无阶段计划 | FSRS-6，0–5 自评，调度零 token | 无 | 独立页 + 会话标签 + 右栏 | 题↔原文双向溯源；AI 出题先审后发；万卡性能优化 | 功能重、无目标、无游戏化 |
 | [Aha Tutor 开窍](https://github.com/BaronCyrus/dsh-aha-tutor) | 说主题→诊断→生成整门课→白板讲课 | 有目标输入 + 选择题轻诊断 + 课程蓝图 | 周计划、单元测验、错题次日重练 | 自研间隔，未明示 FSRS | 星级 + 掌握度 | 独立页 + 会话预设 | 教学临场感最强；信心度能区分猜对/犹豫 | token 重；复习粒度弱 |
 | [Study-Mate](https://github.com/Miaotofu01/Study-Mate) | 数学/计算机的定计划+讲知识+做项目 | 开课盘问五项，写 `MISSION.md`；DAG 路线图 | 最强：DAG + 节点 kind/objective + 实验验收 | **最弱**：无到期队列、无调度器 | 无 | 独立阅读端 + 预设 | 课程结构工程化、门禁校验、证据核验 | 无复习闭环；角色/文件重 |
-| [OpenMAIC](https://github.com/THU-MAIC/dsh-openmaic) | 云端课堂接进 DSH | 无 | 无 | 无 | 无 | 会话内卡片 + 外链课堂 | 交互 widget 强 | 零学习闭环、强依赖外部服务 |
+| [OpenMAIC](https://github.com/THU-MAIC/dsh-openmaic) | 云端课堂接进 Agent | 无 | 无 | 无 | 无 | 会话内卡片 + 外链课堂 | 交互 widget 强 | 零学习闭环、强依赖外部服务 |
 | [dsh-life-planner](https://github.com/Ralirael/dsh-life-planner) | 任务计划 + 学习模式 | 每日目标拆新学/复习两段 | 任务树/日历/看板 | 自研熟练度 0–10 | 无 | 独立页 + 预设 | 任务与学习一体 | 熟练度太粗、绑 Desktop |
 | [dsh-study-desk](https://github.com/slow-stack/dsh-study-desk) | 零依赖的专注+复习桌面 | 今日建议带理由、按科目轮换 | 无阶段计划 | 简化 SM-2 三档 + 记忆曲线 | 无 | 常驻迷你条 + 面板 | 单 JSON 可审计、热力图按专注分钟 | 无目标/诊断/计划结构 |
 | [dsh-plugin-lookatstudy](https://github.com/Kaiji-Z/dsh-plugin-lookatstudy) | 课程+笔记+复习+考试 | lesson 有目标与毕业线（≥50% 解锁、≥90% 毕业） | 课程/lesson 结构 | SM-2 | **最重**：XP、streak、Lv、星级结算、粒子庆祝 | 三栏面板 + 34 工具 + 3 秒轮询 | 游戏化完整、BKT 最弱概念定关卡 | 考试化语言（星级结算）、面板重 |

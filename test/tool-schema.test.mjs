@@ -1,4 +1,4 @@
-// 宿主工具 schema 守卫：DSH 要求每个 type:"object" 都显式声明 additionalProperties。
+// 宿主工具 schema 守卫：宿主要求每个 type:"object" 都显式声明 additionalProperties。
 // 这类问题只会让整批工具注册失败，之前 101 条测试覆盖不到宿主层，所以用一个静态守卫兜住。
 import { test } from "node:test";
 import assert from "node:assert/strict";

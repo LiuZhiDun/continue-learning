@@ -7,13 +7,21 @@
 
 ## [Unreleased]
 
-暂无。
+### Added
+
+- 开源社区规范文件：新增 `CONTRIBUTING.md`、`CODE_OF_CONDUCT.md`、`SECURITY.md`、GitHub Issue / PR 模板，以及 GitHub Actions CI 与标签驱动的 Release 工作流；README 增加 CI / Release / License 徽章与社区文件入口，安全披露改为通过 GitHub Security Advisories 私下报告。
+
+### Changed
+
+- 公开文档与界面文案中的宿主品牌统一泛化为「Agent」：README、设计/功能/定位/学习闭环/UI 文档、CHANGELOG 历史说明与面板主题/设置文案均改为通用表述；`dsh` manifest 字段、包名与兼容范围等技术契约保持不变。
+- README 补充开发过程使用 [my-ai-pm](https://github.com/LiuZhiDun/my-ai-pm) 技能套件进行项目管理的说明；移除公开文档中不适合公开的内部运营策略表述。
+
 
 ## [0.5.3] - 2026-12-17
 
 ### Added
 
-- 公开文档升级（设计哲学、亮点与获客）：`README.md` 重组为价值导向首页，新增设计哲学五原则、亮点速览、适合人群、与常见学习形态的差异对照、九屏与 42 工具导览、常见问题与可直接复制的对话示例，保留完整真机截图与隐私/限制说明；`docs/POSITIONING.md` 新增 §1.1 设计哲学与用户价值、§5.1 对外差异化口径；`docs/METHODOLOGY.md` 新增 §7 方法论到产品原则映射；`docs/RELEASING.md` 升级市场文案并新增 §3.1 获客与上架运营技巧；对应文档头版本同步 0.5.3。
+- 公开文档升级（设计哲学与亮点）：`README.md` 重组为价值导向首页，新增设计哲学五原则、亮点速览、适合人群、与常见学习形态的差异对照、九屏与 42 工具导览、常见问题与可直接复制的对话示例，保留完整真机截图与隐私/限制说明；`docs/POSITIONING.md` 新增 §1.1 设计哲学与用户价值、§5.1 对外差异化口径；`docs/METHODOLOGY.md` 新增 §7 方法论到产品原则映射；`docs/RELEASING.md` 升级市场文案与发布清单；对应文档头版本同步 0.5.3。
 
 ### Changed
 
@@ -55,7 +63,7 @@
 
 - 插件版本只在「全局设置 → 关于」显示（工作区相关页面不再显示版本与更新时间）；未初始化 / 未绑定项目状态也返回插件版本。
 
-- 会话断点恢复：活动轮次快照落盘 `sessions.jsonl`（追加式 `session_state` 事件，重启回放重建当前出题卡与进度）；DSH 重启后可继续同一轮（`cl_today` 返回 `unfinishedSessions`，面板显示未完成轮次），`cl_record_review` 续记不报错；只读模式不落盘，快照写失败不阻断学习。
+- 会话断点恢复：活动轮次快照落盘 `sessions.jsonl`（追加式 `session_state` 事件，重启回放重建当前出题卡与进度）；宿主重启后可继续同一轮（`cl_today` 返回 `unfinishedSessions`，面板显示未完成轮次），`cl_record_review` 续记不报错；只读模式不落盘，快照写失败不阻断学习。
 
 - `cl_errors` 新增 `suggestions`：同一张卡在窗口内反复低分（≥2 次）时给出改进建议（拆小问题 / 补判据 / 换问法），只读展示，不自动改卡，需用户确认后调用 `cl_add_cards`。
 
@@ -269,7 +277,7 @@
 - 建卡可靠性：`cl_add_cards` 在缺 `criteria` 或 `source.kind=self` 时返回 `warnings`（照实转述），不再静默建不可判分的卡。
 - 教练视图补来源质量：`cl_coach_status` 新增 `sourceQuality {self, external, unknown, cardsWithCriteria, total}`。
 - 开关即插件生效/失效（BUG-57）：任一工作区开启时注册 40 个 `cl_*` 工具与学习协议段；全部关闭时整包撤掉——宿主随之提示「工具已更新」「continue-learning:protocol no longer apply」，行为与「电脑控制」一致。
-- 「打开对话开始 / 回到对话开始」不再只切换视图：会切回对话并把一句起步话**预填进输入框**（不自动发送，由用户按发送）；DSH 无公开预填 API，用原生 setter + input 事件实现，失败时记 `prefill-fail` 日志。
+- 「打开对话开始 / 回到对话开始」不再只切换视图：会切回对话并把一句起步话**预填进输入框**（不自动发送，由用户按发送）；宿主无公开预填 API，用原生 setter + input 事件实现，失败时记 `prefill-fail` 日志。
 - 工作区设置去掉「默认项目」（仍作工具兜底），新增「知识库目录」输入框：可显式写绝对路径或相对路径 `my-learning`，留空回到默认。
 - 设置每项都有「?」说明；数字框回车/失焦即保存。
 - 「工作区设置」不再只读：面板内可直接改「一天开始于 / 每日上限 / 每天新卡 / 提示模式 / 提醒 / 页面写入知识库目录」，打开只读需二次确认；写入走新路由 `/api/continue-learning/settings-set`，与 `cl_settings_set` 共用 `setConfigValue` 校验。
@@ -301,7 +309,7 @@
 
 ### 变更
 - 插件 logo 统一：`icon.svg`（书 + 向上箭头）为唯一美术源，`scripts/gen-icon.mjs` / `scripts/sync-icon.mjs` 生成与同步；输入框座位按钮、面板标题、插件市场图标共用 `Mark` 组件。
-- 座位按钮对齐 DSH「设计台」胶囊：24px 高、6px 圆角、开启态淡底 + 品牌绿图标、关闭态灰点灰字，不再随所在视图改变外观。
+- 座位按钮对齐宿主「设计台」胶囊：24px 高、6px 圆角、开启态淡底 + 品牌绿图标、关闭态灰点灰字，不再随所在视图改变外观。
 
 ## [0.4.4] - 2026-12-11
 
@@ -313,7 +321,7 @@
 - 会话视图左侧栏可收起，状态记在本机（BUG-22）。
 
 ### 修复
-- 正文渲染改用 DSH 官方 `MarkdownText`（GFM 表格、任务列表、代码块与生态一致），删除自研渲染器、`assets/vendor/`、vendor 路由与 mermaid 运行时；正文里的图改用工作区内的 SVG/PNG 图片表达（BUG-28）。
+- 正文渲染改用宿主官方 `MarkdownText`（GFM 表格、任务列表、代码块与生态一致），删除自研渲染器、`assets/vendor/`、vendor 路由与 mermaid 运行时；正文里的图改用工作区内的 SVG/PNG 图片表达（BUG-28）。
 - 知识页「保存草稿 / 发布」点了没反应：根因 `postJson` 未定义、异常被吞；随面板只读一并移除（BUG-19）。
 - 工作区「学习」开关在宿主重启后可能整体消失：客户端拿不到会话 cwd 时按 sessionId 反查工作区（BUG-25）。
 - 宿主重启后知识页面板按 sessionId 找回已启用工作区，取不到时给明确提示与「重试」（BUG-10/BUG-17）。
@@ -575,10 +583,10 @@
 ## [0.4.3-rc.2] - 2026-12-10
 
 ### Added
-- 工作台新增「外观」页：8 套内置主题（自动 / DSH 适配 / 玻璃质感 / 夜色金线 / 极简纸白 / 蓝调时刻 / 雪原清晨 / 秋日落叶），每套含浅色与深色。
+- 工作台新增「外观」页：8 套内置主题（自动 / Agent 适配 / 玻璃质感 / 夜色金线 / 极简纸白 / 蓝调时刻 / 雪原清晨 / 秋日落叶），每套含浅色与深色。
 - 自定义调色板：底色、卡片色、文字色、强调色四色可调，强调色自动推导文字对比色。
 - 背景图：支持 PNG/JPEG/WebP（≤4MB）上传与清除；自动叠加压暗层保证可读。
-- 主题只作用于 `.cl-root` 作用域，可与其他主题插件共存；`auto` 跟随 DSH 深浅。
+- 主题只作用于 `.cl-root` 作用域，可与其他主题插件共存；`auto` 跟随 Agent 深浅。
 
 ### Changed
 - 主题持久化到 `config.json` 的 `ui.theme` / `ui.mode` / `ui.custom`；背景图存状态目录 `background.bin`，不入库。
@@ -643,8 +651,8 @@
 - 会话/工作区跟随（M3 UI）：新增 `scope.jsonl` 记录「会话 → 项目」绑定（`cl_start_session`/`cl_add_cards` 成功时自动写）；`POST /api/continue-learning/state` 接受 `sessionId`/`cwd`，按「显式选择 → 会话绑定 → cwd 目录名 → 默认」解析展示项目；工作台三个入口默认跟随当前会话，不同会话/工作区互不串味；`schemaVersion` 升 2（additive，旧版本忽略新文件）。
 
 - M4 提醒落地：`cl_reminder`（每天至多一次、可静音、空库不打扰；投递日志 `reminders.jsonl`）+ 协议提醒行；`source.kind` 增 `skill`/`preset`（M5 复习路径），协议补「引用→批判→应用」提问方式；新增 `test/reminder.test.mjs`。
-- UI 定稿：一个 `Workbench` 组件挂在三个入口——左侧栏「学习」（`sidebar.panellist` + root `main`）、会话顶部「学习」视图（`conversation.view`）、右侧栏「学习」tab（`sidebarRightTabs` + `sidebar.right.pane.tab`）；七屏（今日/待复习/知识页/错题/趋势/设置/收尾），右栏窄宽变体用顶部横向导航；主题跟随 DSH token，深色经 `body[data-ds-dark-theme]`；`/continue-learning` 命令直达；插件路由 `POST /api/continue-learning/state`（只读快照、60s 轮询、项目切换）；增加 `window.error`/`unhandledrejection` 探针写 `ui-log.jsonl`。
-- M0 实现落地：核心层（`contracts`/`time`/`config`/`store`/`fsrs`/`queue`/`cards`/`sessions`/`status`）与 DSH 宿主层（`apply(ctx, config)` + 8 个 `cl_*` 工具），全部 ESM + JSDoc，运行时依赖仅 `ts-fsrs@^4.7.1`。
+- UI 定稿：一个 `Workbench` 组件挂在三个入口——左侧栏「学习」（`sidebar.panellist` + root `main`）、会话顶部「学习」视图（`conversation.view`）、右侧栏「学习」tab（`sidebarRightTabs` + `sidebar.right.pane.tab`）；七屏（今日/待复习/知识页/错题/趋势/设置/收尾），右栏窄宽变体用顶部横向导航；主题跟随宿主 token，深色经 `body[data-ds-dark-theme]`；`/continue-learning` 命令直达；插件路由 `POST /api/continue-learning/state`（只读快照、60s 轮询、项目切换）；增加 `window.error`/`unhandledrejection` 探针写 `ui-log.jsonl`。
+- M0 实现落地：核心层（`contracts`/`time`/`config`/`store`/`fsrs`/`queue`/`cards`/`sessions`/`status`）与 Agent 宿主层（`apply(ctx, config)` + 8 个 `cl_*` 工具），全部 ESM + JSDoc，运行时依赖仅 `ts-fsrs@^4.7.1`。
 - `locale/{en,zh}.json`、`docs/DETAIL.md`、`icon.svg`；`scripts/acceptance.sh` 与 `eslint.config.mjs`；7 个测试文件 22 例。
 - 本机联调：bundle 装入 Windows 桌面 profile，建卡 → 复习 → 收尾 → 教练状态全链路通过；状态 JSONL 可重放。
 - 规格回写：`docs/M0-SPEC.md` §8 记录实现偏差（ts-fsrs 步进语义、schema `additionalProperties`、状态目录回退、显式测试文件列表）。

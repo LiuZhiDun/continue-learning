@@ -1,4 +1,4 @@
-// continue-learning — DSH Host 插件入口。
+// continue-learning — 宿主插件入口。
 // 注册 cl_* 工具、注入学习协议，并为侧栏 UI 提供只读状态路由（/api/continue-learning/state）。
 
 import crypto from "node:crypto";

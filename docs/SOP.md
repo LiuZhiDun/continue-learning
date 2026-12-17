@@ -43,8 +43,8 @@
 
 ## 和 harness / workflow 的关系
 
-- **harness**：本仓库用 `node:test` + `scripts/acceptance.sh` 做验收（临时状态目录，不碰真实数据）；DSH 本身是宿主，不另起 harness。
-- **workflow**：DSH 的 workflow 是 agent 侧的多步编排能力，不是学习者的概念；本插件不内置 workflow 引擎，闭环编排由 agent 按上面的 SOP 驱动。
+- **harness**：本仓库用 `node:test` + `scripts/acceptance.sh` 做验收（临时状态目录，不碰真实数据）；Agent 本身是宿主，不另起 harness。
+- **workflow**：Agent 的 workflow 是 agent 侧的多步编排能力，不是学习者的概念；本插件不内置 workflow 引擎，闭环编排由 agent 按上面的 SOP 驱动。
 - **SOP 的自动化**：能自动的都做成 `cl_*` 工具（存状态、算调度、校验）；判断类（讲什么、怎么判）留给 agent。
 
 

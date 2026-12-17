@@ -34,7 +34,7 @@
 > 三周后：agent 用 `cl_start_session` 把这题翻出来，几分钟复习完。
 
 **故事二：跨会话的连续性**
-> 用户打开 DSH，agent 在会话开始调 `cl_review_queue`，发现 12 张到期、2 张候选。
+> 用户打开 Agent，agent 在会话开始调 `cl_review_queue`，发现 12 张到期、2 张候选。
 > "有 12 张到期的，还有 2 张上次的候选没确认。现在过几张？"
 > （不是"你已经 5 天没学了"。）
 
@@ -97,7 +97,7 @@
 
 ```
 ┌────────────────────────────────────────────────────────┐
-│  宿主：DSH（agent 会话 / 工具注册 / 指令注入 / UI 槽位）   │
+│  宿主：Agent（agent 会话 / 工具注册 / 指令注入 / UI 槽位）   │
 └───────────────▲────────────────────────────────────────┘
                 │ 工具调用 / systemPrompt.section / 生命周期
 ┌───────────────┴────────────────────────────────────────┐
@@ -113,12 +113,12 @@
 ```
 
 - **契约层**：类型、枚举、JSON schema、错误码。零依赖，被 core 与 hosts 共用。
-- **核心层**：不 import 任何 DSH 模块；可被 CLI、测试、未来其他宿主复用。
-- **宿主层**：DSH 插件形态（manifest、`apply(ctx, config)`、工具注册、prompt 注入、生命周期）。
+- **核心层**：不 import 任何宿主模块；可被 CLI、测试、未来其他宿主复用。
+- **宿主层**：Agent 插件形态（manifest、`apply(ctx, config)`、工具注册、prompt 注入、生命周期）。
 
-### 3.2 DSH 宿主形态
+### 3.2 Agent 宿主形态
 
-- 作为 DSH bundle 安装（`dsh.bundle.patch` 指向 `cordis.patch.yml`）。
+- 作为 Agent bundle 安装（`dsh.bundle.patch` 指向 `cordis.patch.yml`）。
 - 插件 `apply(ctx, config)` 中通过 `ctx.effect()` 管理注册与清理；配置用 `Config` schema。
 - 暴露：42 个工具（8 个状态/会话 + 8 个 M2 + 5 个页面 + 11 个 M4/M5 + 8 个闭环与沉淀（目标/今日/诊断/计划/阶段回顾/沉淀/想法/九步自检）+ 2 个检索与快照（`cl_recall` / `cl_context_brief`）），见 §7）；一段 `systemPrompt.section`；两个 UI 入口（会话顶部 `conversation.view`、右栏 tab）渲染同一工作台（左栏 panellist 已于 2026-12-12 移除）（十屏 + 全局设置），见 ui-design.md。
 - 生命周期钩子只用于注入提示与温和提醒，不读取会话内容。
@@ -141,11 +141,11 @@
 
 | 决策 | 选择 | 理由 | 备选与否决 |
 |---|---|---|---|
-| 语言 | JavaScript（ESM `.mjs` + JSDoc 类型） | 与 DSH 插件栈一致；零构建；`.d.ts` 由类型检查生成 | TS 编译链（否决：M0 阶段不引入构建） |
+| 语言 | JavaScript（ESM `.mjs` + JSDoc 类型） | 与 Agent 插件栈一致；零构建；`.d.ts` 由类型检查生成 | TS 编译链（否决：M0 阶段不引入构建） |
 | 调度库 | `ts-fsrs` 4.x（锁定 4.x，算法语义与本文 §6 对齐） | 成熟、可测试、纯函数 | 自写 FSRS（否决：一致性风险） |
-| 运行时 | Node ≥ 22（DSH 内置 Electron 24 可用） | `crypto.randomUUID`、`structuredClone` | 无 |
+| 运行时 | Node ≥ 22（宿主内置 Electron 24 可用） | `crypto.randomUUID`、`structuredClone` | 无 |
 | 存储 | JSONL 追加 + 全量重放 | 事件溯源、易备份、diff 友好、免服务端 | SQLite（否决：M0 过重） |
-| 发布 | npm 包 + DSH bundle（本地目录安装） | 安装简单；跨平台 | 独立 daemon（否决：需要常驻进程） |
+| 发布 | npm 包 + Agent bundle（本地目录安装） | 安装简单；跨平台 | 独立 daemon（否决：需要常驻进程） |
 | 测试 | `node --test` + 临时目录隔离 | 零依赖 | vitest（M2 可评估） |
 
 ### 3.4 模块划分
@@ -169,7 +169,7 @@ src/
     └── config.js       # Config schema 与解析
 ```
 
-依赖方向：`contracts ← core ← hosts`；`core` 不得 import `hosts`，也不 import 任何 DSH 模块。
+依赖方向：`contracts ← core ← hosts`；`core` 不得 import `hosts`，也不 import 任何宿主模块。
 
 ### 3.5 数据流
 
@@ -349,7 +349,7 @@ Page = 一篇可通读的主题页；是知识组织单元，不是课程、不�
 新增功能或数据文件时先判定归属：不确定按工作区级处理；全局级要写进上表并说明理由，工作区级要补一条“跨工作区不串”的测试。
 
 规则：
-- 判据是**进程所在操作系统**，不是 DSH 装在哪台机器。Windows 上用 `C:\Users\<user>\.continue-learning\`；WSL 用 `/home/<user>/.continue-learning/`（不自动桥接，避免 9P 性能与权限问题）。
+- 判据是**进程所在操作系统**，不是 Agent 宿主装在哪台机器。Windows 上用 `C:\Users\<user>\.continue-learning\`；WSL 用 `/home/<user>/.continue-learning/`（不自动桥接，避免 9P 性能与权限问题）。
 - 状态目录按会话工作区解析；同一进程内多个工作区各自一个状态目录（内存中有缓存），互不可见。
 - 工作区本地化：仓库里建一个空的 `.continue-learning/` 目录即可让该项目的数据与产物都跟着仓库走（建议把它写进仓库的 `.gitignore`）。
 - 目录权限：创建时 `0700`，文件 `0600`（Windows 走默认 ACL，见 §13）。
@@ -385,7 +385,7 @@ Page = 一篇可通读的主题页；是知识组织单元，不是课程、不�
 ### 5.3 JSONL 规则
 
 - 追加：`O_APPEND` + 单行 + `\n`；写后 `fsync`（可配置 `fsync:false` 用于测试）。
-- 单写者：插件进程内串行；跨进程不做锁（DSH 单实例假设）。
+- 单写者：插件进程内串行；跨进程不做锁（宿主单实例假设）。
 - 幂等：带 `id` 的事件重复追加时按 `id` 去重。
 - 不可变：日志行不修改；更正走新事件（`card_updated` 记录完整新状态）。
 - 审计：删除写 tombstone；不提供"清空"接口。
@@ -859,9 +859,9 @@ M3 收敛时为"今日 + 复习 + 收尾 + 设置"四屏 + 知识页审阅最小
 
 ### 10.1 主题与外观（0.4.3-rc.12 起）
 
-主题只作用于插件自己的界面（`.cl-root` 作用域变量），不修改 DSH 全局样式，也不与其他主题插件抢变量：
+主题只作用于插件自己的界面（`.cl-root` 作用域变量），不修改宿主全局样式，也不与其他主题插件抢变量：
 
-- 内置：`auto`（跟随 DSH 深浅）、`dsh`、`glass`、`nightgold`、`paper`、`bluehour`、`snow`、`autumn`，各含浅/深两套；
+- 内置：`auto`（跟随 Agent 深浅）、`dsh`、`glass`、`nightgold`、`paper`、`bluehour`、`snow`、`autumn`，各含浅/深两套；
 - 自定义：`ui.custom` 存 `{bg, surface, text, accent}` 四个 `#rrggbb`，自动推导强调色上的文字色；
 - 背景图：由工作台「外观」页上传（PNG/JPEG/WebP，≤4MB），存全局 `~/.continue-learning/background.bin`（外观是全局设置），不进 config、不进工作区、不进仓库；渲染时叠一层压暗层保证文字可读；未启用/未初始化的工作区同样生效。
 - 持久化：`ui.theme` / `ui.mode` / `ui.custom` 走 `config.json`；切主题立即生效、不重启；
@@ -885,7 +885,7 @@ M3 收敛时为"今日 + 复习 + 收尾 + 设置"四屏 + 知识页审阅最小
 - 防串味验收：同目录新开会话，`queue` 必须带出正确 project 的卡；换目录不成。
 - M3 起提供项目注册表与配置覆盖；v1 用 `cl_note`/tags 表达。
 
-发布形态：本插件同时作为 **DSH 插件**与**独立 npm 包 + CLI**（`cl` 命令，M2 起）发布；两者共用契约与核心。
+发布形态：本插件同时作为 **Agent 插件**与**独立 npm 包 + CLI**（`cl` 命令，M2 起）发布；两者共用契约与核心。
 
 ---
 
@@ -970,9 +970,9 @@ M3 收敛时为"今日 + 复习 + 收尾 + 设置"四屏 + 知识页审阅最小
 ### M0 — 状态层与工具冒烟（1–2 天）
 
 - 范围：插件骨架、contracts、状态读写、FSRS、`start/next/record/finish/queue/coach_status/note` 七工具（`add_cards` 可先返回"候选"）、改/删卡（`mode`）、跳过/重出、四键只产 1–4、逾期口径、`project=default`、单测。
-- 交付：可安装的 DSH bundle + `docs/DESIGN.md` + 验收脚本。
+- 交付：可安装的 Agent bundle + `docs/DESIGN.md` + 验收脚本。
 - 验收：见 §16.2 的 M0 行。
-- 风险：DSH 工具 API 版本差异（以实测为准）。
+- 风险：Agent 宿主工具 API 版本差异（以实测为准）。
 
 ### M1 — 单 agent 闭环（1 周）✅ 已实现
 
@@ -1079,7 +1079,7 @@ M3 收敛时为"今日 + 复习 + 收尾 + 设置"四屏 + 知识页审阅最小
 
 | 版本 | 日期 | 变更 |
 |---|---|---|
-| 0.5.3 | 2026-12-17 | 文档发布：README 价值叙事与设计哲学、亮点/对比/导览/FAQ；POSITIONING §1.1/§5.1、METHODOLOGY §7、RELEASING 获客指南；Python 伪代码按需沉淀并入本版 |
+| 0.5.3 | 2026-12-17 | 文档发布：README 价值叙事与设计哲学、亮点/对比/导览/FAQ；POSITIONING §1.1/§5.1、METHODOLOGY §7、RELEASING 发布清单；Python 伪代码按需沉淀并入本版 |
 | 0.5.2 | 2026-12-17 | 正式发布：先学后测闭环、路径三级与章/节、知识页树形与真机截图、想法删除、源配图与知识库导出分离、同步部署精简与开源合规 |
 | 0.4.3-rc.1 | 2026-12-10 | 功能冻结：暂停大功能迭代，转入使用与优化 |
 | 0.4.5 | 2026-12-14 | 重新冻结（ACTIVE）：新增 `docs/POSITIONING.md`（边界/不做/三问/冻结白名单），见 POSITIONING §8 |
@@ -1274,5 +1274,5 @@ M3 收敛时为"今日 + 复习 + 收尾 + 设置"四屏 + 知识页审阅最小
 
 - FSRS 论文与 ts-fsrs 实现（调度算法语义对齐）；
 - 间隔重复相关研究（长期保持、提取练习）；
-- DSH 插件文档（宿主 API 与安装）；以本机实际版本为准。
+- Agent 宿主文档（API 与安装）；以本机实际版本为准。
 
