@@ -68,5 +68,5 @@ test("阶段回顾：容器 active 时下一步指向活跃叶子章，并用「
   assert.deepEqual(review.units, { done: 1, total: 2, percent: 50 }, "容器不计入完成度");
   assert.match(review.next, /节二/);
   assert.match(review.next, /这一章收掉/, "下一步用章口径，不写单元");
-  assert.match(stageSentence(review), /章 1\/2/, "一句话回顾用章口径");
+  assert.match(stageSentence(review), /1\/2 章/, "一句话回顾用章口径");
 });

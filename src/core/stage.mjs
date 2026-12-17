@@ -75,7 +75,7 @@ export function stageSentence(review) {
   if (!review) throw new ClError(ERROR_CODES.STATE, "还没有可回顾的学习记录");
   const parts = [];
   if (review.streak.current > 0) parts.push(`连续 ${review.streak.current} 天`);
-  if (review.units.total > 0) parts.push(`章 ${review.units.done}/${review.units.total}`);
+  if (review.units.total > 0) parts.push(`${review.units.done}/${review.units.total} 章`);
   if (review.reviewed > 0) parts.push(`近 ${review.windowDays} 天过了 ${review.reviewed} 张`);
   return `${parts.join(" · ") || "还没开始"}；下一步：${review.next}`;
 }
