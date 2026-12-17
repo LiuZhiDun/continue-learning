@@ -4566,18 +4566,22 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
       }, [load]);
       const data = state.data;
       const screenScope = screenScopeKey(data);
-      const screenScopeRef = useRef("");
-      const [screen, setScreenState] = useState("start");
+      const [screenState, setScreenState] = useState({ scope: "", value: "start" });
+      // 作用域就绪的同一帧直接解析出上次页面，避免先渲染「启动」再跳走（BUG-153）。
+      const screen = !screenScope
+        ? "start"
+        : screenState.scope === screenScope
+          ? screenState.value
+          : readSavedScreen(screenScope);
       const setScreen = (next) => {
         const value = screenValues.has(next) ? next : "start";
-        setScreenState(value);
-        writeSavedScreen(screenScopeRef.current || screenScope, value);
+        setScreenState({ scope: screenScope, value });
+        writeSavedScreen(screenScope, value);
       };
       useEffect(() => {
-        if (!screenScope || screenScope === screenScopeRef.current) return;
-        screenScopeRef.current = screenScope;
-        setScreenState(readSavedScreen(screenScope));
-      }, [screenScope]);
+        if (!screenScope || screenState.scope === screenScope) return;
+        setScreenState((prev) => (prev.scope === screenScope ? prev : { scope: screenScope, value: readSavedScreen(screenScope) }));
+      }, [screenScope, screenState.scope]);
       const [bgTick, setBgTick] = useState(0);
       // 会话视图本身就是一整页：始终铺满并收起宿主输入框（A02）。
       const fullView = variant === "view";

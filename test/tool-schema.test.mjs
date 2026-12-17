@@ -411,7 +411,7 @@ test("用户可见文案统一用「该复习」，不再出现旧词「到期�
 test("默认首屏是「启动」（A09）", () => {
   const client = fs.readFileSync(new URL("../client.js", import.meta.url), "utf8");
   assert.ok(client.includes('if (!scope) return "start";'), "没有保存页面/作用域时默认屏应落在 start");
-  assert.ok(client.includes("const [screen, setScreenState] = useState(\"start\");") && client.includes("setScreenState(readSavedScreen(screenScope));"), "初始页面从 start 起步，加载作用域后恢复合法保存值");
+  assert.ok(client.includes("const [screenState, setScreenState] = useState({ scope: \"\", value: \"start\" });") && client.includes("const screen = !screenScope") && client.includes("? screenState.value") && client.includes(": readSavedScreen(screenScope);"), "作用域就绪时同一帧恢复合法保存值，不先闪启动页");
   const nav = client.slice(client.indexOf(`["start", "启动"`), client.indexOf(`["start", "启动"`) + 1600);
   const startAt = nav.indexOf(`["start"`);
   const todayAt = nav.indexOf(`["today"`);
