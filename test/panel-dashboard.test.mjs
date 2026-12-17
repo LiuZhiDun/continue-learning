@@ -410,16 +410,17 @@ test("面板回归：插件版本只在「全局设置」显示，工作区屏�
   assert.ok(host.includes("const PLUGIN_VERSION ="), "宿主需要统一的插件版本读取");
 });
 
-test("面板回归：今天屏与启动屏把今日进展做成显著区块（新学卡 / 今天已复习 / 笔记落账）", () => {
+test("面板回归：今天屏与启动屏把今日进展做成显著区块（新建卡 / 今天已复习 / 笔记落账）", () => {
   assert.ok(src.includes('function TodayProgress({ plan })'), "缺少今日进展组件 TodayProgress");
   assert.ok(src.includes('h(TodayProgress, { plan })'), "今天屏要渲染显著今日进展区块");
   assert.ok(src.includes('h(TodayProgress, { plan: data.todayPlan })'), "启动屏要渲染同样的今日进展区块");
-  assert.ok(src.includes('t("新学卡")') && src.includes('t("今天已复习")') && src.includes('t("笔记落账")'), "进展区块要分别露出新学卡、今天已复习、笔记落账");
+  assert.ok(src.includes('t("新建卡")') && src.includes('t("今天已复习")') && src.includes('t("笔记落账")'), "进展区块要分别露出新建卡、今天已复习、笔记落账");
+  assert.ok(!src.includes('t("新学卡")'), "进展区块不再把当天新建卡误写成新学卡");
   assert.ok(src.includes('.cl-progress-grid b {') && src.includes('font-size: 23px'), "进展区块要用与复习同等视觉权重的大数字");
-  assert.ok(src.includes('createdToday ?? 0') && src.includes('reviewedToday ?? 0') && src.includes('notesToday ?? 0'), "进展区块要读 todayPlan 的新学 / 复习 / 验收数字");
+  assert.ok(src.includes('createdToday ?? 0') && src.includes('reviewedToday ?? 0') && src.includes('notesToday ?? 0'), "进展区块要读 todayPlan 的新建 / 复习 / 笔记数字");
   assert.ok(src.includes('className: "cl-help", title: helpText'), "进展三格每项要带 ? 说明（helpText）");
   assert.ok(src.includes('编码固化 · 建卡') && src.includes('间隔提取 · 复习') && src.includes('笔记落账 · 记录'), "? 说明要写清对应学习方法阶段");
-  assert.ok(src.includes('t("新学 {0} · 复习 {1} · 笔记 {2}"') && !src.includes("验收 {2}"), "进展区块右上角摘要文案也要用「笔记」而不是旧称");
+  assert.ok(src.includes('t("新建 {0} · 复习 {1} · 笔记 {2}"') && !src.includes("验收 {2}"), "进展区块右上角摘要文案也要用「笔记」而不是旧称");
 });
 
 test("回归：待复习屏柱图不重叠、导航徽标与阶段计数口径一致", () => {
@@ -851,4 +852,28 @@ test("BUG-145 回归：想法卡片悬停/聚焦显示完整内容", () => {
   assert.ok(!/\.cl-idea-pop-b \{[^}]*line-clamp/.test(src), "浮层正文不截断");
   assert.ok(src.includes("悬停或聚焦卡片可查看完整内容"), "页面提示说明悬停/聚焦可看完整内容");
   assert.ok(src.includes('"对话里冒出的假设、灵感、待验证的判断，先记一笔；把卡片拖到对应列即可改状态，悬停或聚焦卡片可查看完整内容。"'), "新增提示有英文翻译键");
+});
+
+test("BUG-148 回归：近 7 天口径、待复习行布局与提示、收尾去重、健康提醒不含草稿", () => {
+  const today = src.slice(src.indexOf("function TodayProgress("), src.indexOf("const FLOW_STEPS"));
+  assert.ok(today.includes("还没学也算"), "新建卡说明写清当天建卡还没学也算");
+  assert.ok(src.includes(".cl-progress-grid > div > span:not(.cl-help)") && src.includes(".cl-progress-grid .cl-help { display: inline-flex;"), "进展标签不再把 ? 说明挤到下一行");
+  const start = src.slice(src.indexOf("function ScreenStart("), src.indexOf("function ScreenGoal("));
+  assert.ok(start.includes('t("近 7 天复习")') && start.includes("data.weekly?.totals?.reviews ?? data.goal?.doneWeekReviews ?? 0"), "启动页复习数字改用近 7 天口径");
+  const trends = src.slice(src.indexOf("function ScreenTrends("), src.indexOf("function ScreenAppearance("));
+  assert.ok(trends.includes('t("近 7 天学习")') && trends.includes('t("近 7 天复习")') && trends.includes('t("近 7 天新增")'), "趋势页四格改为近 7 天口径");
+  assert.ok(src.includes('"近 7 天复习": "Reviews (7d)"') && src.includes('"近 7 天学习": "Learned (7d)"') && src.includes('"近 7 天新增": "New cards (7d)"'), "近 7 天文案有英文翻译");
+  const review = src.slice(src.indexOf("function ScreenReview("), src.indexOf("function ScreenFinish("));
+  assert.ok(review.includes('flexDirection: "column"') && review.includes('whiteSpace: "nowrap"') && review.includes('marginLeft: "auto"'), "待复习行标题/标签分两层，相对日期靠右不换行");
+  const hintStart = src.indexOf("function ScreenHint(");
+  const hint = src.slice(hintStart, src.indexOf("function ScreenReview(", hintStart));
+  assert.ok(hint.includes('if (screen === "review" && (data?.sessions ?? []).length === 0) return null;'), "没有进行中会话时待复习页不显示跳过/重出/改期提示");
+  assert.ok(src.includes('h(ScreenHint, { screen, data, onCopy:'), "提示组件需要拿到状态数据判断会话");
+  const finish = src.slice(src.indexOf("function ScreenFinish("), src.indexOf("function ScreenSettings("));
+  assert.ok(finish.includes('const summary = data.stageReview?.sentence ?? "";'), "收尾摘要直接使用阶段回顾一句话，不再拼接重复的下一步");
+  assert.ok(!finish.includes('t("下一步：{0}", [data.stageReview.next'), "阶段回顾卡片不重复渲染下一步");
+  const pages = src.slice(src.indexOf("function ScreenPages("), src.indexOf("function ScreenErrors("));
+  const healthBlock = pages.slice(pages.indexOf("const healthCount"), pages.indexOf("const renderPageNode"));
+  assert.ok(!healthBlock.includes("healthTotals.drafts"), "健康提醒不再把待审草稿计为问题");
+  assert.ok(!pages.includes('className: "cl-faint", style: { fontSize: 11, marginTop: 8 } }, t("页面只在对话里经 cl_page_* 起草/发布；工作台只读。")'), "移除知识库底部重复说明");
 });

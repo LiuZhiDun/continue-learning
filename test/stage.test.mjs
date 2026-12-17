@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { addCards } from "../src/core/cards.mjs";
 import { Sessions } from "../src/core/sessions.mjs";
 import { buildStageReview, stageSentence } from "../src/core/stage.mjs";
+import { updatePlan } from "../src/core/plan.mjs";
 import { tempStore } from "./helpers.mjs";
 
 const NOW = new Date("2026-12-10T20:00:00+08:00");
@@ -51,4 +52,21 @@ test("阶段回顾：没有评分记录时给保守建议", async () => {
   assert.equal(review.reviewed, 0);
   assert.equal(review.weakest.length, 0);
   assert.ok(review.next.length > 0);
+});
+
+test("阶段回顾：容器 active 时下一步指向活跃叶子章，并用「章」口径（BUG-148 回归）", async () => {
+  const { store } = await tempStore();
+  updatePlan(store, {
+    nodes: [
+      { id: "s1", title: "阶段一", kind: "concept", status: "done" },
+      { id: "u1", title: "章一", kind: "concept", status: "active", dependsOn: ["s1"] },
+      { id: "u1.1", title: "节一", kind: "concept", status: "done", dependsOn: ["u1"] },
+      { id: "u1.2", title: "节二", kind: "concept", status: "active", dependsOn: ["u1"] },
+    ],
+  });
+  const review = buildStageReview(store, { project: "p", now: NOW });
+  assert.deepEqual(review.units, { done: 1, total: 2, percent: 50 }, "容器不计入完成度");
+  assert.match(review.next, /节二/);
+  assert.match(review.next, /这一章收掉/, "下一步用章口径，不写单元");
+  assert.match(stageSentence(review), /章 1\/2/, "一句话回顾用章口径");
 });

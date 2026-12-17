@@ -93,3 +93,16 @@ test("Obsidian 导入：:: 语法与 #flashcard", async () => {
   assert.equal(result.candidates[1].front, "问题二");
   assert.match(result.candidates[1].back, /答案二的第一行/);
 });
+
+test("趋势：weeklySummary.totals.sessions 统计近 7 天已收尾会话轮数（BUG-148 回归）", async () => {
+  const { store } = await tempStore();
+  const now = new Date("2026-12-17T20:00:00+08:00");
+  const day = 86400000;
+  store.appendSession({ id: "s1", project: "p1", state: "completed", finishedAt: new Date(now.getTime() - day).toISOString() });
+  store.appendSession({ id: "s2", project: "p1", state: "completed", finishedAt: new Date(now.getTime() - 8 * day).toISOString() });
+  store.appendSession({ id: "s3", project: "p1", state: "active", startedAt: new Date(now.getTime() - 1000).toISOString(), finishedAt: null });
+  store.appendSession({ id: "s4", project: "p2", state: "completed", finishedAt: new Date(now.getTime() - 1000).toISOString() });
+  assert.equal(weeklySummary(store, { project: "p1", now }).totals.sessions, 1, "只计当前项目、近 7 天已收尾轮数，不含进行中或窗口外会话");
+  assert.equal(weeklySummary(store, { project: "p2", now }).totals.sessions, 1);
+  assert.equal(weeklySummary(store, { now }).totals.sessions, 2, "不带项目时统计全部项目");
+});

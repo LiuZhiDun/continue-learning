@@ -339,6 +339,13 @@ export function weeklySummary(store, opts = {}) {
   const newCards = store
     .listCards()
     .filter((card) => inProject(card.project) && toDate(card.createdAt ?? card.due).getTime() >= since).length;
+  // 近 7 天收尾的会话轮数：按 finishedAt 落在窗口内、且属于当前项目计数（进行中的会话不计）。
+  let sessionCount = 0;
+  for (const session of store.sessionSnapshots?.() ?? []) {
+    if (!inProject(session.project)) continue;
+    const finishedMs = session.finishedAt ? toDate(session.finishedAt).getTime() : NaN;
+    if (Number.isFinite(finishedMs) && finishedMs >= since && finishedMs <= now.getTime()) sessionCount += 1;
+  }
   const total = allCards.size;
   const learnCards = learnCardSet.size;
   const reviewCards = reviewCardSet.size;
@@ -362,6 +369,7 @@ export function weeklySummary(store, opts = {}) {
       allCards: total,
       newCards,
       weakReviews,
+      sessions: sessionCount,
     },
     maintenance: {
       orphanPages: health.totals.orphanPages,

@@ -73,11 +73,12 @@ test("建卡时缺 criteria 或 self 来源会返回 warnings", async () => {
   assert.equal(warnings.length, 2);
 });
 
-test("工具说明引导：单元内学习用 cl_start_session(nodeId)，cl_add_cards 不推进单元进度", () => {
+test("工具说明引导：章/节内学习用 cl_start_session(nodeId)，cl_add_cards 不推进章节进度", () => {
   const host = readFileSync(new URL("../src/hosts/dsh/index.mjs", import.meta.url), "utf8");
-  assert.ok(host.includes("直接 cl_add_cards 建的卡不绑定学习路径单元、不推进单元进度"), "cl_add_cards 说明需要写清不推进单元进度");
-  assert.ok(host.includes("cl_start_session({nodeId})"), "需要指引用 cl_start_session({nodeId}) 限定单元出卡");
-  assert.ok(host.includes("已有学习路径时在单元内学习请用 cl_start_session({nodeId}) 限定出卡范围"), "host 提示词需要同步这条引导");
+  assert.ok(host.includes("直接 cl_add_cards 建的卡不绑定学习路径节点、不推进章节进度"), "cl_add_cards 说明需要写清不推进章节进度");
+  assert.ok(host.includes("cl_start_session({nodeId})"), "需要指引用 cl_start_session({nodeId}) 限定章/节出卡");
+  assert.ok(host.includes("已有学习路径时在章/节内学习请用 cl_start_session({nodeId}) 限定出卡范围"), "host 提示词需要同步这条引导");
+  assert.ok(!host.includes("不绑定学习路径单元、不推进单元进度"), "工具说明不再混用旧术语「单元」");
 });
 
 test("cl_goal 启动提问改为按项目/诉求智能拟题（不再写死 Agent 选项）", () => {

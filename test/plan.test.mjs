@@ -162,6 +162,11 @@ test("plan：阶段/章节容器不计入完成度，三级树只统计叶子（
     planLeafNodes(view.nodes.filter((node) => node.status !== "archived")).map((node) => node.id),
     ["u1.1", "u1.2", "u2"],
   );
+  updatePlan(store, { nodeId: "u1", status: "active" });
+  updatePlan(store, { nodeId: "u1.2", status: "active" });
+  assert.equal(planView(store).activeNode?.id, "u1.2", "当前节点优先取活跃叶子，容器节点不抢占当前标题（BUG-148）");
+  updatePlan(store, { nodeId: "u1", status: "done" });
+  updatePlan(store, { nodeId: "u1.2", status: "todo" });
 
   // 归档叶子排除、只剩容器时兜底；面板路径树与核心口径一致
   updatePlan(store, {

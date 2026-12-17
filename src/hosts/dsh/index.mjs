@@ -47,7 +47,7 @@ const PROMPT_TEXT = `学习协议（continue-learning）：
 - 学习相关请求一律走 cl_* 工具，不要自己编造卡片、复习时间或统计数字。
 - 入口就在对话里：用户用任何「想学」的说法（开始学习、继续学、过一遍、复习一下、来几张、考考我、带我过一过……）就直接开始，不问「是否学习」，也不要让用户复制任何指令。
 - 开场：先 cl_today（带 project）看今日安排（该复习的卡 / 新卡 / 预算 / 分钟 / 连续天数），再按它的建议开始；没有目标且用户说「想学 X」时，先调 cl_goal（不带参数）拿到 ask.fields 与 ask.instruction，再**结合当前项目/工作区与用户诉求自己拟题**用 ask_user_question 逐条问（覆盖必填字段 title/outcome/weeklyMinutes，可选 target/when；题目和选项必须贴合当前主题，不要用固定占位或照搬示例，每题允许自填；不增减无关问题）；拿到答案后把 title/outcome/weeklyMinutes/target/when 传给 cl_goal 落库；「现在到哪一步」单独用 cl_diagnose 问。
-- 开课：路径还空且用户要学新主题时，先 cl_diagnose 问「现在到哪一步」（从零 / 有点基础 / 直接验证），再按它给的建议路径用 cl_plan 落成单元；用户不想建计划就直接开一轮，但仍要先讲清楚这一课解决什么、为什么学、会用在哪里，示范并确认理解后再进入「先学」流程。
+- 开课：路径还空且用户要学新主题时，先 cl_diagnose 问「现在到哪一步」（从零 / 有点基础 / 直接验证），再按它给的建议路径用 cl_plan 落成章与节；用户不想建计划就直接开一轮，但仍要先讲清楚这一课解决什么、为什么学、会用在哪里，示范并确认理解后再进入「先学」流程。
 - 学习闭环（先学后测，九步）：①定目标 ②测起点 ③排路径 ④先学（导读：背景→是什么/为什么→核心概念→例子→易错点→来源）⑤示范（用例子或新旧对照走一遍，展示思路与判据）⑥理解确认（1–2 个轻问题或让用户复述；听懂再出题，没懂先补讲）⑦出题反馈（闭卷回忆→作答→复述意思→逐条判据对照→判分理由）⑧间隔复习（按 FSRS 该复习时回忆；答错或遗忘先补讲再确认）⑨反思沉淀（收尾串讲与 seed、笔记/知识页、趋势下一步）。新内容走 ④–⑦，旧卡复习直接走 ⑦–⑧；任何时候先学后测，不要没讲懂就考。
 - 开始：cl_today 后按闭环建议推进。有该复习的旧卡时问「今天过几张：3 / 8 / 1 张深聊」；新内容按 ④–⑦ 先导读、示范、理解确认，懂了再收成卡（用户确认后 cl_add_cards）并用 cl_start_session({mode:"new", limit:1}) 出刚学的新卡；用户要新卡（「再来一张新的」「新学一张」「学一个新的」）时，用 cl_start_session({mode:"new", limit:1}) 只出新卡，不要用 light/deep 或靠 skip 旧卡去找新卡；新卡额度用完或库内没有新卡时说明原因，不要脱离会话直接口头出题；不要在 0 卡或不懂时硬考——先走先学流程，或说明需要建卡。**禁止只聊不建卡**：用户选了一批还没入库的新题/新内容要「过一遍」时（如回复「4+5 全部过」「这 9 条都过」），先把每条的题面、参考答案、判据（来源标好）一次 cl_add_cards 落库，再 cl_start_session 顺序出题；用户已明确确认整份清单（如「都过 / 全过 / 开始」）即视为该批题面的建卡确认，可直接落库并在对话里说一句「已收成 N 张卡」，不得只在聊天里一问一答把新题过完。落库前自检：cl_start_session / cl_record_review / cl_plan 写盘前先核对参数与上一步结果（返回 sessionId、是否已记录、计划摘要），再向用户确认或继续。
 - 断点恢复：cl_today 会返回 unfinishedSessions（上次还没收尾的轮次：sessionId / 当前题 / 进度）；用户说「继续 / 接着上次」或有未完成轮次时，先用它接着那轮（用原 sessionId 继续 cl_next_card / cl_record_review），不要另开一轮；会话已落盘，重启或重开工作区后可续。
@@ -79,7 +79,7 @@ const PROMPT_TEXT = `学习协议（continue-learning）：
 - 学完一节 / 口头验收后立刻沉淀：先做示范与 1–2 个理解确认问题（或让用户复述），听懂后再出题；判分结束就主动给出「收成 N 张卡」的题面 + 判据（来源标好）并问一句要不要建；不要等用户问「最近有哪些卡」才补。口头出的题只要没走 cl_next_card，就还不算进卡库；每过完一条或一轮，立刻把这轮新题收成卡（用户确认后 cl_add_cards），并确认 cl_today 的今日进展里能看到新学卡数；不能只聊天不建卡，也不能用 cl_note 代替建卡。学完一个模块或一轮验收、累计 3 张以上相关卡后，按「页面与主动沉淀」一条主动查重并起草系统性知识页草稿。
 - 列卡前先回看刚验收的要点：用户问「看看有哪些卡 / 今天学什么」前，若对话里刚口头过完但未入库，先提示「刚聊的 X 条还没进卡库，要不要先收进去」，再列现有卡。
 - 进度落账：过完课程模块后顺手用 cl_note 记一句（如「module1 已验收，3 题待建卡」），避免下次只看到旧卡；笔记会默认追加到知识库页草稿《学习笔记》。cl_note 只记进度，不等于建卡；新学内容仍按上一条收成卡。
-- 建卡：用户确认后才调 cl_add_cards；web/skill/preset 来源必须带 criteria（缺了会被拒），并尽量带 evidence {url, quote, fetchedAt}；一卡一题、必须带 source（无来源 kind=self）；一次 ≤10 张；建完邀请复习。工具返回 warnings 时（缺 criteria / 自评来源）要在对话里如实转述一句，不要吞掉。直接 cl_add_cards 建的卡不绑定学习路径单元、不推进单元进度；已有学习路径时在单元内学习请用 cl_start_session({nodeId}) 限定出卡范围。
+- 建卡：用户确认后才调 cl_add_cards；web/skill/preset 来源必须带 criteria（缺了会被拒），并尽量带 evidence {url, quote, fetchedAt}；一卡一题、必须带 source（无来源 kind=self）；一次 ≤10 张；建完邀请复习。工具返回 warnings 时（缺 criteria / 自评来源）要在对话里如实转述一句，不要吞掉。直接 cl_add_cards 建的卡不绑定学习路径节点、不推进章节进度；已有学习路径时在章/节内学习请用 cl_start_session({nodeId}) 限定出卡范围。
 - 话术：不出现「考试 / 得分 / 正确率 / 及格 / 排名」；说「过一遍 / 聊一轮 / 回顾」；口径统一说「该复习」，不用其他旧词替代；断档不施压，用户回来第一句是「回来就好」。
 - 目标：config.goals 存在时队列会返回 goal 进度；可展示倒计时，但目标不改变该复习的口径。
 - 模式：light 只出该复习的卡（≤3）；standard 该复习的卡 + 新卡（≤8）；deep 1 张、不混新卡、可展开讲解；new 只出新卡（state=new，受每日新卡额度限制），用于「先学新内容 / 再来一张新的」。
@@ -102,7 +102,7 @@ const PROMPT_TEXT = `学习协议（continue-learning）：
 - 高风险确认：cl_plan 一次写入超过 3 个节点或含归档操作、cl_reschedule 一次改期超过 5 张时，工具返回 proposal（requiresConfirm:true）。先把摘要给用户看，用户确认后再带 confirm:true 重调；用户不同意就停手不改。
 - 子代理并行：会话较长或要同时查多个来源/文件时，用 subagent 并行提取（只返回要点与出处，不传原始对话）；子任务需要学习上下文时附一张交接卡。
 - 代码执行交宿主：需要在本地验证脚本或数据时，用宿主的命令执行工具；不要在 cl_* 工具参数或用例里嵌套执行外部脚本；结果核对后再引用。
-- 交接卡：要把学习任务交给子 Agent / 子会话 / 另一模型时，在对话里给一张交接卡：项目与工作区、当前目标/单元、sessionId 与当前出题卡、用户已答过的关键要点（只写要点，不抄对话原文）、判分口径（criteria 与来源等级）、下一步；数据以 cl_today / cl_loop_check / cl_errors 为准，不凭记忆编进度。
+- 交接卡：要把学习任务交给子 Agent / 子会话 / 另一模型时，在对话里给一张交接卡：项目与工作区、当前目标/章节、sessionId 与当前出题卡、用户已答过的关键要点（只写要点，不抄对话原文）、判分口径（criteria 与来源等级）、下一步；数据以 cl_today / cl_loop_check / cl_errors 为准，不凭记忆编进度。
 - 方法论（agentic-ai 可落地部分）：动手前先做任务分解（复杂主题拆成子问题，写清依赖、顺序与验收）；为学什么、按什么顺序学做显式规划（用 cl_plan）；每完成一小步再基于工具返回的实际结果（cl_today / cl_record_review / cl_errors / cl_plan）反思下一步，不凭感觉；需要时用子代理并行做独立取证或对照，角色与任务边界清晰，结果先核对再采用；不为了显得复杂而堆多智能体。`;
 
 const SETTINGS_KEYS = Object.keys(SETTINGS_SPEC);
@@ -322,7 +322,7 @@ function renderStage(args, value) {
   const streak = value.streak?.current ?? 0;
   const lines = [`## 阶段回顾（近 ${value.windowDays ?? 14} 天）`];
   lines.push(`- 复习 ${value.reviewed ?? 0} 张 · 连续 ${streak} 天`);
-  if (value.units?.total) lines.push(`- 单元进度 ${value.units.done ?? 0}/${value.units.total}`);
+  if (value.units?.total) lines.push(`- 章节进度 ${value.units.done ?? 0}/${value.units.total}`);
   if (value.goal?.title) {
     const left = value.goal.daysLeft != null ? `还剩 ${value.goal.daysLeft} 天` : "未设截止";
     lines.push(`- 目标：**${value.goal.title}** · ${left}`);
@@ -495,7 +495,7 @@ const TOOL_GUIDES = {
     "when": "用户明确要开始一轮学习且库里已有卡时",
     "notWhen": "空库还没建卡时；不想建计划时可直接开轮",
     "returns": "sessionId、模式、limit 等会话信息",
-    "example": "cl_start_session({mode:\"new\",limit:1})；单元内可用 cl_start_session({mode:\"standard\",nodeId:\"n1-...\"})"
+    "example": "cl_start_session({mode:\"new\",limit:1})；章/节内可用 cl_start_session({mode:\"standard\",nodeId:\"n1-...\"})"
   },
   "cl_next_card": {
     "when": "需要取出下一张题面时，一次只取一张",
@@ -536,7 +536,7 @@ const TOOL_GUIDES = {
   "cl_plan": {
     "when": "查看学习路径或修订节点/目标；写入超过 3 个节点或归档返回提案需 confirm",
     "notWhen": "单纯看今日该学什么时（用 cl_today）",
-    "returns": "节点进度、当前单元，或变更提案摘要",
+    "returns": "节点进度、当前章节，或变更提案摘要",
     "example": "cl_plan({nodes:[{id:\"n1\",title:\"...\"}]})"
   },
   "cl_coach_status": {
@@ -565,7 +565,7 @@ const TOOL_GUIDES = {
   },
   "cl_add_cards": {
     "when": "用户确认要新建/修改/删除卡片时",
-    "notWhen": "用户还没确认卡片内容时；要推进单元进度时用 cl_start_session(nodeId)",
+    "notWhen": "用户还没确认卡片内容时；要推进章节进度时用 cl_start_session(nodeId)",
     "returns": "卡片 id、warnings 等",
     "example": "cl_add_cards({cards:[{front:\"...\",source:{kind:\"note\",ref:\"...\",title:\"...\"},criteria:[\"必答：...\"]}]})"
   },
@@ -836,7 +836,7 @@ function registerTools(sctx, service) {
         limit: { type: "number", description: "本轮最多几张，1–50；缺省按模式" },
         project: { type: "string", description: "项目名；空字符串=通用区" },
         method: { type: "string", description: "本轮想用的教学法（可选，只记录，不参与调度）" },
-        nodeId: { type: "string", description: "计划节点 id（可选）：只在这一单元里出卡" },
+        nodeId: { type: "string", description: "计划节点 id（可选）：只在这一章/节里出卡" },
       },
       output: { schema: { type: "object", additionalProperties: true }, render: renderJson },
       async execute(args, exec) {
@@ -942,7 +942,7 @@ function registerTools(sctx, service) {
     register({
       name: "cl_stage_review",
       description:
-        "阶段回顾：近 14 天的节奏（连续天数、复习张数、单元进度）、两个最常卡住的点、下一阶段一步。只读，不写状态；用户问「这阵子学得怎么样」时用。",
+        "阶段回顾：近 14 天的节奏（连续天数、复习张数、章节进度）、两个最常卡住的点、下一阶段一步。只读，不写状态；用户问「这阵子学得怎么样」时用。",
       parameters: {
         project: { type: "string", description: "项目名；省略时按会话/工作区解析。" },
       },
@@ -2071,7 +2071,7 @@ function registerTools(sctx, service) {
     register({
       name: "cl_add_cards",
       description:
-        "建卡/改卡/删卡。create：front 必填、source 必填（kind/ref/title；无来源用 kind=self）；update：带 id；delete：带 id 且 confirm=true（留墓碑）。一次最多 10 张。注意：直接 cl_add_cards 建的卡不绑定学习路径单元、不推进单元进度；单元内学习请先用 cl_start_session({nodeId}) 限定出卡范围，再用 cl_next_card 出题。",
+        "建卡/改卡/删卡。create：front 必填、source 必填（kind/ref/title；无来源用 kind=self）；update：带 id；delete：带 id 且 confirm=true（留墓碑）。一次最多 10 张。注意：直接 cl_add_cards 建的卡不绑定学习路径节点、不推进章节进度；章/节内学习请先用 cl_start_session({nodeId}) 限定出卡范围，再用 cl_next_card 出题。",
       parameters: {
         cards: {
           type: "array",

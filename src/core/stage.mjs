@@ -48,8 +48,8 @@ export function buildStageReview(store, { now = new Date(), project = null, dayS
   let next;
   if (units.total > 0 && units.done < units.total) {
     next = plan.activeNode
-      ? `先把「${plan.activeNode.title}」这一单元收掉`
-      : "先把当前单元收掉，再开下一关";
+      ? `先把「${plan.activeNode.title}」这一章收掉`
+      : "先把当前章收掉，再开下一关";
   } else if (streak.current >= 3) {
     next = `保持每天 ${goal?.weeklyMinutes ? Math.max(5, Math.round(goal.weeklyMinutes / 7)) : 10} 分钟，下周过一遍最常卡住的点`;
   } else if (weakest.length > 0) {
@@ -75,7 +75,7 @@ export function stageSentence(review) {
   if (!review) throw new ClError(ERROR_CODES.STATE, "还没有可回顾的学习记录");
   const parts = [];
   if (review.streak.current > 0) parts.push(`连续 ${review.streak.current} 天`);
-  if (review.units.total > 0) parts.push(`单元 ${review.units.done}/${review.units.total}`);
+  if (review.units.total > 0) parts.push(`章 ${review.units.done}/${review.units.total}`);
   if (review.reviewed > 0) parts.push(`近 ${review.windowDays} 天过了 ${review.reviewed} 张`);
   return `${parts.join(" · ") || "还没开始"}；下一步：${review.next}`;
 }

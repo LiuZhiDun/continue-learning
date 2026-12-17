@@ -236,7 +236,10 @@ export function planViewOf(plan) {
   // 否则「阶段本身」会被当成单元计入（如 3 阶段 + 8 单元显示成 11 个单元）。
   const leafNodes = planLeafNodes(activeNodes);
   const done = leafNodes.filter((node) => node.status === "done").length;
-  const active = activeNodes.find((node) => node.status === "active") ?? null;
+  // 当前节点优先取活跃叶子（章/节），避免容器节点（阶段、含子节点的章）抢占标题与下一步。
+  const active = leafNodes.find((node) => node.status === "active")
+    ?? activeNodes.find((node) => node.status === "active")
+    ?? null;
   return {
     ...plan,
     nodes,

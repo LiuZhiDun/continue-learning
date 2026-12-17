@@ -344,11 +344,11 @@ const EN = {
   "今天已过": "Reviewed today",
   "今日进展：新收 {0} 张卡 · 笔记落账 {1} 条": "Today's progress: {0} new cards · {1} notes logged",
   "今日进展": "Today's progress",
-  "新学 {0} · 复习 {1} · 笔记 {2}": "Learned {0} · Reviewed {1} · Notes {2}",
-  "新学卡": "New cards",
+  "新建 {0} · 复习 {1} · 笔记 {2}": "Added {0} · Reviewed {1} · Notes {2}",
+  "新建卡": "Cards added",
   "今天已复习": "Reviewed today",
   "笔记落账": "Notes logged",
-  "编码固化 · 建卡：今天新收进卡库的卡片张数（含从验收要点整理出的卡）。": "Encoding · cards: cards newly added to the library today (including cards built from acceptance points).",
+  "编码固化 · 建卡：今天新收进卡库的卡片张数（含从验收要点整理出的卡），还没学也算。": "Encoding · cards: cards newly added to the library today (including cards built from acceptance points), even before first study.",
   "间隔提取 · 复习：今天完成判分并记入复习的次数，不含只看不评。": "Spaced retrieval · review: reviews graded and recorded today, excluding ungraded browsing.",
   "笔记落账 · 记录：今天用 cl_note 记下的笔记条数（含模块验收、阅读与调研记录），不进入复习排期；笔记会默认追加到知识库页草稿《学习笔记》。": "Notes log · notes: notes recorded with cl_note today (module acceptance, reading, research), not scheduled for review; notes are appended to the knowledge page draft \"学习笔记\" by default.",
   "今天想学点新的也行，新卡额度在下面。": "Feel like something new? New-card allowance is below.",
@@ -560,7 +560,7 @@ const EN = {
   "未设目标": "No goal yet",
   "未验证": "Unverified",
   "本会话进行中 · 已过 {0} 张": "Session in progress · {0} done",
-  "本周复习": "Reviews this week",
+  "近 7 天复习": "Reviews (7d)",
   "本地": "Local",
   "来源": "Sources",
   "来源检查 / 参数拟合": "Source check / Parameter fit",
@@ -789,8 +789,8 @@ const EN = {
   "错因与标签": "Error types & tags",
   "学习节奏": "Learning rhythm",
   "按天看近 7 天与最近 28 天的学习、复习节奏；颜色越深代表当天过的卡越多。": "Daily learning and review rhythm for the last 7 and 28 days; darker means more cards reviewed that day.",
-  "本周学习": "Learned this week",
-  "本周新卡": "New cards this week",
+  "近 7 天学习": "Learned (7d)",
+  "近 7 天新增": "New cards (7d)",
   "说清「今天串起了什么」，再留一个下次可以接着想的 seed。学习内容留在知识库，明天从这里继续。": "Say what connected today and leave a seed to pick up next time. Learning stays in your knowledge base.",
 };
 const ERROR_TEXT = {
@@ -1563,7 +1563,8 @@ window.__ModuleLoader__.load({
       .cl-progress-grid > div { min-width: 0; }
       .cl-progress-grid b { display: block; font-size: 23px; font-weight: 600; line-height: 1.1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; color: var(--cl-muted); }
       .cl-progress-grid > div.is-on b { color: var(--cl-accent); }
-      .cl-progress-grid span { display: block; margin-top: 3px; font-size: 11px; color: var(--cl-muted); }
+      .cl-progress-grid > div > span:not(.cl-help) { display: block; margin-top: 3px; font-size: 11px; color: var(--cl-muted); }
+      .cl-progress-grid .cl-help { display: inline-flex; vertical-align: middle; }
       .cl-flow { margin-top: 14px; padding: 12px 14px; border: 1px solid var(--cl-border); border-radius: 10px; background: color-mix(in srgb, var(--cl-accent) 5%, var(--cl-surface)); }
       .cl-flow .cl-kicker { margin-bottom: 8px; }
       .cl-flow-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
@@ -1918,9 +1919,9 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
       return h("div", { className: "cl-progress" },
         h("div", { className: "cl-kicker" },
           h("span", null, t("今日进展")),
-          h("span", null, t("新学 {0} · 复习 {1} · 笔记 {2}", [newCards, reviewed, notes]))),
+          h("span", null, t("新建 {0} · 复习 {1} · 笔记 {2}", [newCards, reviewed, notes]))),
         h("div", { className: "cl-progress-grid" },
-          cell(newCards, t("新学卡"), t("编码固化 · 建卡：今天新收进卡库的卡片张数（含从验收要点整理出的卡）。")),
+          cell(newCards, t("新建卡"), t("编码固化 · 建卡：今天新收进卡库的卡片张数（含从验收要点整理出的卡），还没学也算。")),
           cell(reviewed, t("今天已复习"), t("间隔提取 · 复习：今天完成判分并记入复习的次数，不含只看不评。")),
           cell(notes, t("笔记落账"), t("笔记落账 · 记录：今天用 cl_note 记下的笔记条数（含模块验收、阅读与调研记录），不进入复习排期；笔记会默认追加到知识库页草稿《学习笔记》。"))));
     }
@@ -2314,7 +2315,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
             [t("该复习"), data.queue?.due?.total ?? 0],
             [t("新卡可学"), data.queue?.newLearnable ?? 0],
             [t("连续"), t("{0} 天", [data.todayPlan?.streak?.current ?? 0])],
-            [t("本周复习"), data.goal?.doneWeekReviews ?? 0],
+            [t("近 7 天复习"), data.weekly?.totals?.reviews ?? data.goal?.doneWeekReviews ?? 0],
           ],
         }),
         h(TodayProgress, { plan: data.todayPlan }),
@@ -2863,9 +2864,10 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
       );
     }
 
-    function ScreenHint({ screen, onCopy }) {
+    function ScreenHint({ screen, onCopy, data }) {
       const items = SCREEN_HINTS[screen];
       if (!items || items.length === 0) return null;
+      if (screen === "review" && (data?.sessions ?? []).length === 0) return null;
       return h("div", { className: "cl-faint", style: { fontSize: 11.5, marginTop: 10, display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" } },
         t("还能："),
         items.map((item) => h("button", { key: item[0], className: "cl-link", onClick: () => onCopy(item[1], "hint") }, t(item[0]))));
@@ -2908,16 +2910,18 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
       const renderReviewRow = (item, index) => {
         const rs = reviewState(item);
         return h(ExpandableListRow, { key: item.cardId, item, className: rs.cls || undefined },
-          h("div", { style: { display: "flex", gap: 8, alignItems: "baseline", flexWrap: "wrap" } },
-            h("span", { className: "cl-mono cl-faint", style: { fontSize: 11, flex: "none" } }, String(index).padStart(2, "0")),
-            h("span", { style: { fontSize: 12.5, flex: "1 1 240px", minWidth: 0 } }, item.front),
-            h(Chip, { tone: rs.tone }, rs.label),
-            h("span", { className: "cl-faint", style: { display: "inline-flex", gap: 6, alignItems: "center", flexWrap: "wrap", fontSize: 10.5 } },
-              TIER_LABEL[item.sourceTier ?? "self"] ? h("span", { title: item.quote || item.sourceTitle || undefined }, t(TIER_LABEL[item.sourceTier ?? "self"])) : null,
-              item.criteriaTotal > 0 ? h("span", { title: t("这次判分覆盖的判据条数") }, t("判据 {0} 条", [item.criteriaTotal])) : null,
-              item.tier === "fragile" ? h("span", null, t("易忘")) : null,
-              item.tier === "stable" ? h("span", null, t("稳了")) : null),
-            h("span", { className: "cl-faint", style: { fontSize: 10.5, marginLeft: "auto" }, title: formatDueTime(item.due) }, dueLabel(item))));
+          h("div", { style: { display: "flex", gap: 8, alignItems: "flex-start", width: "100%" } },
+            h("span", { className: "cl-mono cl-faint", style: { fontSize: 11, flex: "none", paddingTop: 1 } }, String(index).padStart(2, "0")),
+            h("div", { style: { flex: "1 1 auto", minWidth: 0, display: "flex", flexDirection: "column", gap: 4 } },
+              h("div", { style: { display: "flex", gap: 6, alignItems: "baseline", flexWrap: "wrap" } },
+                h("span", { style: { fontSize: 12.5 } }, item.front),
+                h(Chip, { tone: rs.tone }, rs.label)),
+              h("span", { className: "cl-faint", style: { display: "inline-flex", gap: 6, alignItems: "center", flexWrap: "wrap", fontSize: 10.5 } },
+                TIER_LABEL[item.sourceTier ?? "self"] ? h("span", { title: item.quote || item.sourceTitle || undefined }, t(TIER_LABEL[item.sourceTier ?? "self"])) : null,
+                item.criteriaTotal > 0 ? h("span", { title: t("这次判分覆盖的判据条数") }, t("判据 {0} 条", [item.criteriaTotal])) : null,
+                item.tier === "fragile" ? h("span", null, t("易忘")) : null,
+                item.tier === "stable" ? h("span", null, t("稳了")) : null)),
+            h("span", { className: "cl-faint", style: { fontSize: 10.5, flex: "none", whiteSpace: "nowrap", marginLeft: "auto", paddingTop: 1 }, title: formatDueTime(item.due) }, dueLabel(item))));
       };
       const groups = [
         ["learning", "学习中", "今天刚接触，短间隔内还会再见到"],
@@ -2992,7 +2996,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
 
         function ScreenFinish({ data, onCopy, onFill }) {
       const [copied, setCopied] = useState(false);
-      const summary = [data.stageReview?.sentence ?? "", data.stageReview?.next ? t("下一步：{0}", [data.stageReview.next]) : ""].filter(Boolean).join("\n");
+      const summary = data.stageReview?.sentence ?? "";
       const copySummary = async () => {
         if (!summary) return;
         try { await navigator.clipboard.writeText(summary); } catch { /* 忽略：无剪贴板权限 */ }
@@ -3033,9 +3037,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
                       h("div", { key: item.id, className: "cl-row" },
                         h("span", { className: "cl-muted", style: { fontSize: 12 } }, item.front),
                         h("span", { className: "cl-faint", style: { fontSize: 11 } }, t("过了 {0} 次", [item.tries])))))
-                : null,
-              h("div", { className: "cl-muted", style: { marginTop: 8, fontSize: 12.5 } },
-                t("下一步：{0}", [data.stageReview.next ?? "—"])))
+                : null)
           : null,
         todayCards.length
           ? h(Card, { quiet: true },
@@ -3646,7 +3648,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
       const graphStats = data.graphStats ?? null;
       const tree = pageTreeOf(pages, graphStats);
       const healthCount = healthTotals
-        ? (healthTotals.orphanPages ?? 0) + (healthTotals.brokenLinks ?? 0) + (healthTotals.stalePages ?? 0) + (healthTotals.orphanCards ?? 0) + (healthTotals.drafts ?? 0) +
+        ? (healthTotals.orphanPages ?? 0) + (healthTotals.brokenLinks ?? 0) + (healthTotals.stalePages ?? 0) + (healthTotals.orphanCards ?? 0) +
           (healthTotals.projectionMissing ?? 0) + (healthTotals.projectionStale ?? 0) + (healthTotals.projectionOutdated ?? 0)
         : 0;
       const renderPageNode = (page, depth) => {
@@ -3975,7 +3977,6 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
               h("div", { className: "cl-faint", style: { fontSize: 11, marginTop: 6 } }, t("每次工具调用落一行 trace，存在本工作区 runtime/ 下；只读。")))
           : null)
           : null,
-        h("div", { className: "cl-faint", style: { fontSize: 11, marginTop: 8 } }, t("页面只在对话里经 cl_page_* 起草/发布；工作台只读。")),
       );
     }
 
@@ -4072,9 +4073,9 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
             h(Btn, { key: "stage", variant: "ghost", icon: "chart", onClick: () => onFill?.("这阵子学得怎么样") }, t("阶段回顾")),
           ],
           stats: [
-            [t("本周学习"), totals.learnedReviews ?? 0],
-            [t("本周复习"), totals.reviews ?? 0],
-            [t("本周新卡"), totals.newCards ?? 0],
+            [t("近 7 天学习"), totals.learnedReviews ?? 0],
+            [t("近 7 天复习"), totals.reviews ?? 0],
+            [t("近 7 天新增"), totals.newCards ?? 0],
             [t("涉及卡片"), totals.allCards ?? totals.cards ?? 0],
           ],
         }),
@@ -4780,7 +4781,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
                       screen === "start" ? h(ScreenStart, { data, onCopy, onFill: goChat, onChat: () => goChat(t("开始学习")), go: setScreen })
                           : (screen === "today" ? h(ScreenToday, { data, onCopy, onFill: goChat, onChat: () => goChat(t("开始学习")) }) : null),
                         screen === "path" ? h(ScreenPath, { data, onCopy, onFill: goChat, onReload: () => load(""), onToast: (msg) => { setToast(msg); setTimeout(() => setToast(""), 2500); } }) : null,
-                        h(ScreenHint, { screen, onCopy: (text) => onCopy(text, "hint") }),
+                        h(ScreenHint, { screen, data, onCopy: (text) => onCopy(text, "hint") }),
                       screen === "review" ? h(ScreenReview, { data, onCopy, onFill: goChat, go: setScreen }) : null,
                       screen === "pages" ? h(ScreenPages, { data, onCopy, onReload: () => load(""), onToast: (msg) => { setToast(msg); setTimeout(() => setToast(""), 3000); } }) : null,
                       screen === "ideas" ? h(ScreenIdeas, { data, onCopy, onFill: goChat, onReload: () => load(""), onToast: (msg) => { setToast(msg); setTimeout(() => setToast(""), 2500); } }) : null,
