@@ -443,7 +443,7 @@ const EN = {
   "学代码仓或把闪卡搬进来": "Study a codebase or bring in flashcards",
   "安静": "Quiet",
   "安静=只在被问时答；标准=每次会话最多一条自然提示；主动=最多两条，可随时叫停。": "Quiet = answer only when asked; Standard = at most one natural hint per session; Proactive = up to two, stop anytime.",
-  "对话里冒出的假设、灵感、待验证的判断，先记一笔；把卡片拖到对应列即可改状态。": "Capture hypotheses, sparks and open judgments from the chat; drag a card to a column to change its status.",
+  "对话里冒出的假设、灵感、待验证的判断，先记一笔；把卡片拖到对应列即可改状态，悬停或聚焦卡片可查看完整内容。": "Capture hypotheses, sparks and open judgments from the chat; drag a card to a column to change its status. Hover or focus a card to read its full content.",
   "导出": "Export",
   "导出 / 导入": "Export / Import",
   "导出失败": "Export failed",
@@ -1419,11 +1419,15 @@ window.__ModuleLoader__.load({
       .cl-lane { background: var(--cl-surface2); border: 1px solid var(--cl-border); border-radius: 12px; padding: 10px; min-height: 140px; display: flex; flex-direction: column; gap: 8px; }
       .cl-lane.is-over { border-color: var(--cl-accent); background: var(--cl-surface); }
       .cl-lane-h { display: flex; justify-content: space-between; align-items: center; font-size: 11.5px; color: var(--cl-muted); }
-      .cl-idea { background: var(--cl-surface); border: 1px solid var(--cl-border); border-radius: 10px; padding: 8px 9px; cursor: grab; }
+      .cl-idea { background: var(--cl-surface); border: 1px solid var(--cl-border); border-radius: 10px; padding: 8px 9px; cursor: grab; outline: none; }
       .cl-idea:active { cursor: grabbing; }
       .cl-idea.dragging { opacity: .5; }
+      .cl-idea.is-previewing, .cl-idea:focus-visible { border-color: color-mix(in srgb, var(--cl-accent) 55%, var(--cl-border)); box-shadow: 0 0 0 2px color-mix(in srgb, var(--cl-accent) 18%, transparent); }
       .cl-idea-t { font-size: 12.5px; font-weight: 560; line-height: 1.45; }
       .cl-idea-b { font-size: 11.5px; color: var(--cl-muted); margin-top: 3px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+      .cl-idea-pop { position: fixed; z-index: 90; box-sizing: border-box; display: flex; flex-direction: column; gap: 6px; padding: 11px 12px; border-radius: 11px; background: var(--cl-surface); border: 1px solid color-mix(in srgb, var(--cl-accent) 38%, var(--cl-border)); box-shadow: 0 14px 38px rgba(0,0,0,.42); overflow: auto; pointer-events: none; }
+      .cl-idea-pop-t { font-size: 13px; font-weight: 600; line-height: 1.5; color: var(--cl-fg); white-space: pre-wrap; overflow-wrap: anywhere; }
+      .cl-idea-pop-b { font-size: 12.5px; line-height: 1.65; color: var(--cl-muted); white-space: pre-wrap; overflow-wrap: anywhere; }
       .cl-lane-empty { border: 1px dashed var(--cl-border); border-radius: 9px; padding: 8px; font-size: 11px; color: var(--cl-faint); text-align: center; }
       .cl-diff { margin-top: 8px; border: 1px solid var(--cl-border); border-radius: 9px; padding: 6px 0; max-height: 240px; overflow: auto; background: var(--cl-surface); }
       .cl-diff-line { display: flex; gap: 8px; font: 11px/1.6 var(--cl-mono, ui-monospace, monospace); padding: 0 9px; white-space: pre-wrap; word-break: break-word; }
@@ -3229,6 +3233,12 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
       const open = ideas.filter((idea) => idea.status === "open").length;
       const [dragging, setDragging] = useState(null);
       const [over, setOver] = useState(null);
+      const [preview, setPreview] = useState(null);
+      const showPreview = (idea, event) => {
+        const rect = event.currentTarget.getBoundingClientRect();
+        setPreview({ id: idea.id, idea, rect: { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom } });
+      };
+      const hidePreview = (id) => setPreview((current) => (current && current.id === id ? null : current));
 
       const move = async (id, status) => {
         const idea = ideas.find((entry) => entry.id === id);
@@ -3256,7 +3266,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
         h(Hero, {
           kicker: t("{0} 条待验证 · 共 {1} 条", [open, ideas.length]),
           title: t("想法"),
-          sub: t("对话里冒出的假设、灵感、待验证的判断，先记一笔；把卡片拖到对应列即可改状态。"),
+          sub: t("对话里冒出的假设、灵感、待验证的判断，先记一笔；把卡片拖到对应列即可改状态，悬停或聚焦卡片可查看完整内容。"),
           actions: [
             h(Btn, { key: "idea", variant: "primary", icon: "bulb", onClick: () => onFill(t("帮我把刚才这段记成一条想法")) }, t("记一条想法")),
             h(Btn, { key: "page", icon: "book", variant: "ghost", onClick: () => onFill(t("把这段整理成一页知识页草稿")) }, t("沉淀成知识页")),
@@ -3290,9 +3300,14 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
                   ideas.filter((idea) => idea.status === status).map((idea) =>
                     h("article", {
                       key: idea.id,
-                      className: "cl-idea" + (dragging === idea.id ? " dragging" : ""),
+                      className: "cl-idea" + (dragging === idea.id ? " dragging" : "") + (preview?.id === idea.id ? " is-previewing" : ""),
                       draggable: true,
-                      onDragStart: (event) => { event.dataTransfer?.setData("text/plain", idea.id); setDragging(idea.id); },
+                      tabIndex: 0,
+                      onMouseEnter: (event) => showPreview(idea, event),
+                      onMouseLeave: () => hidePreview(idea.id),
+                      onFocus: (event) => showPreview(idea, event),
+                      onBlur: () => hidePreview(idea.id),
+                      onDragStart: (event) => { setPreview(null); event.dataTransfer?.setData("text/plain", idea.id); setDragging(idea.id); },
                       onDragEnd: () => { setDragging(null); setOver(null); },
                     },
                       h("div", { className: "cl-idea-t" }, idea.title),
@@ -3301,6 +3316,23 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
                     ? h("div", { className: "cl-lane-empty" }, t("拖到这里"))
                     : null)),
             ),
+        preview
+          ? (() => {
+              const vw = typeof window !== "undefined" ? window.innerWidth : 1280;
+              const vh = typeof window !== "undefined" ? window.innerHeight : 800;
+              const width = Math.min(380, Math.max(220, vw - 24));
+              const left = Math.max(12, Math.min(preview.rect.left, vw - width - 12));
+              const spaceBelow = vh - preview.rect.bottom - 12;
+              const placeAbove = spaceBelow < 180 && preview.rect.top > spaceBelow;
+              const maxHeight = Math.max(120, Math.min(360, placeAbove ? preview.rect.top - 20 : vh - preview.rect.bottom - 20));
+              const pos = placeAbove
+                ? { left, bottom: Math.max(12, vh - preview.rect.top + 8), maxHeight, width }
+                : { left, top: preview.rect.bottom + 8, maxHeight, width };
+              return h("div", { className: "cl-idea-pop", role: "tooltip", "data-idea-preview": preview.id, style: pos },
+                h("div", { className: "cl-idea-pop-t" }, preview.idea.title),
+                preview.idea.body ? h("div", { className: "cl-idea-pop-b" }, preview.idea.body) : null);
+            })()
+          : null,
       );
     }
 

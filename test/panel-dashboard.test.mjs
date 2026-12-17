@@ -832,3 +832,22 @@ test("BUG-143 回归：知识页列表按引用关系分层、可折叠且列对
   assert.ok(client.includes('"按引用关系分层：基础页在上，引用它的页缩在下方；点箭头折叠，点标题查看正文。": "Layered by references'), "层级提示有英文翻译");
   assert.ok(client.includes('"展开子页": "Expand subpages"') && client.includes('"折叠子页": "Collapse subpages"'), "折叠按钮有英文翻译");
 });
+
+test("BUG-145 回归：想法卡片悬停/聚焦显示完整内容", () => {
+  const ideas = src.slice(src.indexOf("function ScreenIdeas"), src.indexOf("function ScreenPages"));
+  assert.ok(ideas.includes("const [preview, setPreview] = useState(null);"), "想法屏维护预览状态");
+  assert.ok(ideas.includes('className: "cl-idea-pop"'), "悬停/聚焦时渲染完整内容浮层");
+  assert.ok(ideas.includes('role: "tooltip"'), "浮层具备 tooltip 语义");
+  assert.ok(ideas.includes("onMouseEnter: (event) => showPreview(idea, event)"), "鼠标悬停触发预览");
+  assert.ok(ideas.includes("onMouseLeave: () => hidePreview(idea.id)"), "鼠标离开关闭预览");
+  assert.ok(ideas.includes("onFocus: (event) => showPreview(idea, event)"), "键盘聚焦触发预览");
+  assert.ok(ideas.includes("onBlur: () => hidePreview(idea.id)"), "失焦关闭预览");
+  assert.ok(ideas.includes("tabIndex: 0"), "卡片可聚焦支持键盘查看完整内容");
+  assert.ok(ideas.includes('className: "cl-idea-pop-b"') && ideas.includes("preview.idea.body"), "浮层展示完整正文");
+  assert.ok(ideas.includes("placeAbove"), "浮层根据视口空间选择上方/下方展示");
+  assert.ok(src.includes(".cl-idea-pop { position: fixed;"), "浮层固定定位避免被列裁切");
+  assert.ok(src.includes(".cl-idea-pop-t {") && src.includes("white-space: pre-wrap"), "浮层标题与正文保留换行");
+  assert.ok(!/\.cl-idea-pop-b \{[^}]*line-clamp/.test(src), "浮层正文不截断");
+  assert.ok(src.includes("悬停或聚焦卡片可查看完整内容"), "页面提示说明悬停/聚焦可看完整内容");
+  assert.ok(src.includes('"对话里冒出的假设、灵感、待验证的判断，先记一笔；把卡片拖到对应列即可改状态，悬停或聚焦卡片可查看完整内容。"'), "新增提示有英文翻译键");
+});
