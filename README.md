@@ -79,6 +79,8 @@ flowchart LR
 
 ![浅色启动](docs/screenshots/01-start-light.jpg)
 
+![浅色路径](docs/screenshots/02-path-light.jpg)
+
 ![浅色今天](docs/screenshots/03-today-light.jpg)
 
 ![浅色知识库](docs/screenshots/07-knowledge-pages-light.jpg)
