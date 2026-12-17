@@ -13,6 +13,10 @@
 
 - 开源社区规范文件：新增 `CONTRIBUTING.md`、`CODE_OF_CONDUCT.md`、`SECURITY.md`、GitHub Issue / PR 模板，以及 GitHub Actions CI 与标签驱动的 Release 工作流；README 增加 CI / Release / License 徽章与社区文件入口，安全披露改为通过 GitHub Security Advisories 私下报告。
 
+### Fixed
+
+- 同步 `package-lock.json` 中的 peer 依赖条目，修复干净环境 `npm ci` 失败导致 CI 不通过的问题。
+
 ### Changed
 
 - 公开文档与界面文案中的宿主品牌统一泛化为「Agent」：README、设计/功能/定位/学习闭环/UI 文档、CHANGELOG 历史说明与面板主题/设置文案均改为通用表述；`dsh` manifest 字段、包名与兼容范围等技术契约保持不变。
