@@ -30,7 +30,7 @@ test("协议与宿主：断点恢复 / 交接卡 / 反思建议 / 发布合并�
   assert.match(prompt, /每个小点尽可能配一张小图示.*必要时，例如软件类的知识可以加上 Python 伪代码/s, "协议要求每个小点配图示，必要时（如软件类知识）加 Python 伪代码");
   assert.doesNotMatch(prompt, /每个小点尽可能配一张小图示.*统一用 Python 代码块/s, "协议不再强制每个小点都配 Python 伪代码");
   assert.match(prompt, /沉淀迭代：.*必要时，例如软件类的知识可以加上 Python 伪代码/s, "协议沉淀迭代要同步按需加 Python 伪代码");
-  assert.match(hostDoc, /必要时，例如软件类的知识可以加上 Python 伪代码/s, "DESIGN 要同步按需加 Python 伪代码约定");
+  assert.match(hostDoc, /必要时，例如软件类的知识可以加上 (?:\[Python\]\([^)]+\)|Python) 伪代码/s, "DESIGN 要同步按需加 Python 伪代码约定");
   assert.match(source, /cl_page_upsert[\s\S]*?必要时，例如软件类的知识可以加上 Python 伪代码/, "cl_page_upsert 说明要包含按需 Python 伪代码");
   assert.match(hostDoc, /必要时可加动图/, "DESIGN 要同步动图约定");
   assert.match(source, /沉淀知识页按图文并茂要求：.*必要时可加动图 GIF/s, "cl_page_upsert 说明要包含动图约定");
