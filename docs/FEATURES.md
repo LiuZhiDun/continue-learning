@@ -11,7 +11,7 @@
 
 ## 两种学习模式（同一闭环，两套模板）
 
-学习内容主要分两大块；闭环、判分、FSRS、收尾、沉淀完全复用，差别只在**诊断与计划这两步的模板**。目前没有 `kind` 开关，靠 agent 按内容判断；冻结期后若立项，优先加 `cl_goal.kind`。
+学习内容主要分两大块；闭环、判分、[FSRS](https://github.com/open-spaced-repetition/free-spaced-repetition-scheduler)、收尾、沉淀完全复用，差别只在**诊断与计划这两步的模板**。目前没有 `kind` 开关，靠 agent 按内容判断；冻结期后若立项，优先加 `cl_goal.kind`。
 
 | | 知识学习（Knowledge） | 项目梳理掌握（Project） |
 |---|---|---|
@@ -128,12 +128,12 @@ flowchart LR
 | BUG-4 | 合并候选 | `cl_page_merge` `cl_merge_candidates` | 相似页检测，逐条确认 | 重要 | 高级 |
 | BUG-5 | 修订历史 | 知识页屏 | 第 N 版·日期·标题 → 行级 diff | 特色 | 中级 |
 | BUG-6 | 知识健康 | `cl_page_health` / 健康条 | 孤儿页/断链/久未更新/孤儿卡/草稿 | 普通 | 中级 |
-| BUG-7 | 图谱 | `cl_graph` | Mermaid 导出 + 未链接提及 | 普通 | 中级 |
+| BUG-7 | 图谱 | `cl_graph` | [Mermaid](https://mermaid.js.org/) 导出 + 未链接提及 | 普通 | 中级 |
 | BUG-8 | 增量阅读 | `cl_reading_add` | 阅读进度记录 | 普通 | 初级 |
-| BUG-9 | 页面导出 | `cl_page_export` / 知识页导出按钮 | 只导出 Markdown（Obsidian frontmatter），同时落 `learning/pages/` | 普通 | 初级 |
+| BUG-9 | 页面导出 | `cl_page_export` / 知识页导出按钮 | 只导出 Markdown（[Obsidian](https://obsidian.md/) frontmatter），同时落 `learning/pages/` | 普通 | 初级 |
 | BUG-11 | 文档导入 | 知识页「导入文档」 | 只接受 `.md`/`.markdown`，导入为草稿 | 普通 | 初级 |
 | BUG-12 | 查看/编辑/扩写 | 知识页详情 | Markdown 阅读、纯文本编辑（编辑/分屏/预览三档）保存为草稿、「扩写」把指令放进输入框 | 重要 | 中级 |
-| BUG-10 | Obsidian 导入 | `cl_import_obsidian` | 指定 vault 导入 | 普通 | 中级 |
+| BUG-10 | [Obsidian](https://obsidian.md/) 导入 | `cl_import_obsidian` | 指定 vault 导入 | 普通 | 中级 |
 
 ## E. 沉淀与想法
 
@@ -270,7 +270,7 @@ quadrantChart
 |---|---|---|
 | 真实学习会话由用户跑一轮 | 未验证 | 最便宜的验收，先做 |
 | skill/preset 来源联调 | 未做 | 单独立题 |
-| 独立计划页 / 关卡地图 | 未做 | 影响多邻国式体验，优先级最高 |
+| 独立计划页 / 关卡地图 | 未做 | 影响[多邻国](https://www.duolingo.com/)式体验，优先级最高 |
 | 后台定时提醒 | 靠 agent 调用 | 宿主计划任务承接 |
 | 排行榜/金币/庆祝 | 刻意不做 | 保持非惩罚 |
 | 想法拖拽的撤销 | 未做 | 可加「刚才移错了」一键撤回 |
@@ -304,14 +304,14 @@ quadrantChart
 
 ### K.5 知识体系标准化（2026-12-13 已采纳）
 
-- 采纳 OKF v0.3：`type`/`sources`/`index.md`/`log.md`/`# Citations`（`docs/KNOWLEDGE-SYSTEM.md`）。
+- 采纳 [OKF](https://okf.md/spec/) v0.3：`type`/`sources`/`index.md`/`log.md`/`# Citations`（`docs/KNOWLEDGE-SYSTEM.md`）。
 - 采纳 LLM Wiki 结构：`00-raw/` 原始层 + 编译页 + 索引/日志 + `AGENTS.md` 目录宪法。
 - 新增 `cl_page_upsert.template`（concept/project/problem/review/source 骨架）与 `cl_graph.dir`（OKF mindmap）。
 - 卡片导出 `cards/<id前8位>-<标题短名>.md` 带 `sources` / `verified`（`external-verified` 才写）。
 
 ### K.6 明确不做（2026-12-13）
 
-- 不做 vault 操作工具集（读/改 Obsidian 笔记）：那是 dsh-obsidian 的职责。
+- 不做 vault 操作工具集（读/改 [Obsidian](https://obsidian.md/) 笔记）：那是 dsh-obsidian 的职责。
 - 不做个人工作台/任务管理（Apex Dashboard、FLO.W 的路线）。
 - 不做本体/知识推理（open-ontologies 的路线）。
 - 不做云同步/多端（与「本地磁盘、单写者」冲突）。

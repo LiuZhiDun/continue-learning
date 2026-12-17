@@ -2,19 +2,19 @@
 
 > 版本 0.5.4 · 2026-12-17
 > 目的：把「开始学习 = 直接指定卡片」的突兀感，改成「从目标到收获」的完整闭环；同时决定游戏化做到哪一级。
-> 调研来源：Agent 插件市场同类插件（GitHub README 为主要依据）、多邻国公开机制文章。竞品事实以实际抓取内容为准，抓取失败的条目标注为「未验证」。
+> 调研来源：Agent 插件市场同类插件（GitHub README 为主要依据）、[多邻国](https://www.duolingo.com/)公开机制文章。竞品事实以实际抓取内容为准，抓取失败的条目标注为「未验证」。
 
 ## 0. 调研方法
 
-- Agent 插件市场聚合站 `dshbazaar.io` 在本机被代理阻断（TLS 断连），改用 GitHub 仓库 README + 镜像页核对；能拿到 README 的都按 README 事实描述。
-- 多邻国机制主要依据 [Lenny's：Duolingo Streaks](https://www.lennysnewsletter.com/p/behind-the-product-duolingo-streaks)、[官方博客：streak 与习惯](https://blog.duolingo.com/how-duolingo-streak-builds-habit/)、[官方博客：主页改版](https://blog.duolingo.com/new-duolingo-home-screen-design/)、[Deconstructor of Fun：多邻国的游戏化](https://www.deconstructoroffun.com/blog/2025/4/14/duolingo-how-the-15b-app-uses-gaming-principles-to-supercharge-dau-growth)。
-- 局限性：同类插件的实际体验未逐一安装验证；多邻国数据为二手转述。
+- Agent 插件市场聚合站 [dshbazaar.io](https://dshbazaar.io/) 在本机被代理阻断（TLS 断连），改用 GitHub 仓库 README + 镜像页核对；能拿到 README 的都按 README 事实描述。
+- [多邻国](https://www.duolingo.com/)机制主要依据 [Lenny's：Duolingo Streaks](https://www.lennysnewsletter.com/p/behind-the-product-duolingo-streaks)、[官方博客：streak 与习惯](https://blog.duolingo.com/how-duolingo-streak-builds-habit/)、[官方博客：主页改版](https://blog.duolingo.com/new-duolingo-home-screen-design/)、[Deconstructor of Fun：多邻国的游戏化](https://www.deconstructoroffun.com/blog/2025/4/14/duolingo-how-the-15b-app-uses-gaming-principles-to-supercharge-dau-growth)。
+- 局限性：同类插件的实际体验未逐一安装验证；[多邻国](https://www.duolingo.com/)数据为二手转述。
 
 ## 1. 竞品对照
 
 | 插件 | 定位 | 目标/诊断 | 计划/单元 | 复习调度 | 游戏化 | 交互形态 | 优点 | 短板 |
 |---|---|---|---|---|---|---|---|---|
-| [StudyHub](https://github.com/EricWang1358/dsh-web-studyhub) | 课件→可直接溯源回原页的题，FSRS-6 复习 | 无长期目标、无入门诊断；今日安排按到期/薄弱点给理由与分钟 | 无阶段计划 | FSRS-6，0–5 自评，调度零 token | 无 | 独立页 + 会话标签 + 右栏 | 题↔原文双向溯源；AI 出题先审后发；万卡性能优化 | 功能重、无目标、无游戏化 |
+| [StudyHub](https://github.com/EricWang1358/dsh-web-studyhub) | 课件→可直接溯源回原页的题，[FSRS-6](https://github.com/open-spaced-repetition/free-spaced-repetition-scheduler) 复习 | 无长期目标、无入门诊断；今日安排按到期/薄弱点给理由与分钟 | 无阶段计划 | FSRS-6，0–5 自评，调度零 token | 无 | 独立页 + 会话标签 + 右栏 | 题↔原文双向溯源；AI 出题先审后发；万卡性能优化 | 功能重、无目标、无游戏化 |
 | [Aha Tutor 开窍](https://github.com/BaronCyrus/dsh-aha-tutor) | 说主题→诊断→生成整门课→白板讲课 | 有目标输入 + 选择题轻诊断 + 课程蓝图 | 周计划、单元测验、错题次日重练 | 自研间隔，未明示 FSRS | 星级 + 掌握度 | 独立页 + 会话预设 | 教学临场感最强；信心度能区分猜对/犹豫 | token 重；复习粒度弱 |
 | [Study-Mate](https://github.com/Miaotofu01/Study-Mate) | 数学/计算机的定计划+讲知识+做项目 | 开课盘问五项，写 `MISSION.md`；DAG 路线图 | 最强：DAG + 节点 kind/objective + 实验验收 | **最弱**：无到期队列、无调度器 | 无 | 独立阅读端 + 预设 | 课程结构工程化、门禁校验、证据核验 | 无复习闭环；角色/文件重 |
 | [OpenMAIC](https://github.com/THU-MAIC/dsh-openmaic) | 云端课堂接进 Agent | 无 | 无 | 无 | 无 | 会话内卡片 + 外链课堂 | 交互 widget 强 | 零学习闭环、强依赖外部服务 |
@@ -23,7 +23,7 @@
 | [dsh-plugin-lookatstudy](https://github.com/Kaiji-Z/dsh-plugin-lookatstudy) | 课程+笔记+复习+考试 | lesson 有目标与毕业线（≥50% 解锁、≥90% 毕业） | 课程/lesson 结构 | SM-2 | **最重**：XP、streak、Lv、星级结算、粒子庆祝 | 三栏面板 + 34 工具 + 3 秒轮询 | 游戏化完整、BKT 最弱概念定关卡 | 考试化语言（星级结算）、面板重 |
 | [dsh-deeptutor](https://github.com/TecFancy/dsh-deeptutor) | 把 DeepTutor 服务接成 MCP 工具 | `mastery_path` 有路径规划 | 服务端生成 | 无 | 无 | 会话内工具 | 教学能力外包、工具丰富 | 必须有服务端、无进度模型 |
 
-**共同缺口**：没有一款同时做到「目标 → 诊断 → 计划单元 → 每日安排 → FSRS 复习 → 收尾复盘 → 阶段回顾」。多数要么只有内容（OpenMAIC/Study-Mate/deeptutor），要么只有调度（StudyHub/study-desk/lookatstudy/life-planner）。
+**共同缺口**：没有一款同时做到「目标 → 诊断 → 计划单元 → 每日安排 → FSRS 复习 → 收尾复盘 → 阶段回顾」。多数要么只有内容（[OpenMAIC](https://github.com/THU-MAIC/dsh-openmaic)/[Study-Mate](https://github.com/Miaotofu01/Study-Mate)/[deeptutor](https://github.com/TecFancy/dsh-deeptutor)），要么只有调度（[StudyHub](https://github.com/EricWang1358/dsh-web-studyhub)/[study-desk](https://github.com/slow-stack/dsh-study-desk)/[lookatstudy](https://github.com/Kaiji-Z/dsh-plugin-lookatstudy)/[life-planner](https://github.com/Ralirael/dsh-life-planner)）。
 
 ## 2. 我们现状 vs 目标闭环
 
@@ -41,12 +41,12 @@
 
 ## 3. 差异化机会（取长补短）
 
-1. **开课仪式**：诊断即 onboarding（5 题定起点 + 3 题定目标），把最稀缺的「目标 → 诊断」两块补上；Aha 有诊断却没复习、StudyHub 有复习却没目标。
+1. **开课仪式**：诊断即 onboarding（5 题定起点 + 3 题定目标），把最稀缺的「目标 → 诊断」两块补上；Aha 有诊断却没复习、[StudyHub](https://github.com/EricWang1358/dsh-web-studyhub) 有复习却没目标。
 2. **三层绑定**：计划节点 ↔ 卡片 ↔ 到期队列。我们已有 FSRS + 强制溯源 + 页面层，天然能把竞品分裂的两半缝合。
-3. **非惩罚游戏化**：竞品要么零游戏化，要么像 lookatstudy 绑「考试星级」。我们做「宽限 streak + 单元通关 + 掌握度」，明确不做 hearts、排行榜、时长压力。
-4. **极薄 UI**：竞品越做越重（StudyHub 7 组件、lookatstudy 三栏）。我们坚持「对话内闭环，侧栏只做节奏灯」。
-5. **可审计数据**：JSONL 追加 + 导出/导入 + 强制来源。竞品里只有 study-desk（单 JSON）与 StudyHub（分片库）做到可迁移。
-6. **首启引导**：只有 StudyHub 有 7 步 tour。我们把「诊断即引导」做成默认开场。
+3. **非惩罚游戏化**：竞品要么零游戏化，要么像 [lookatstudy](https://github.com/Kaiji-Z/dsh-plugin-lookatstudy) 绑「考试星级」。我们做「宽限 streak + 单元通关 + 掌握度」，明确不做 hearts、排行榜、时长压力。
+4. **极薄 UI**：竞品越做越重（[StudyHub](https://github.com/EricWang1358/dsh-web-studyhub) 7 组件、[lookatstudy](https://github.com/Kaiji-Z/dsh-plugin-lookatstudy) 三栏）。我们坚持「对话内闭环，侧栏只做节奏灯」。
+5. **可审计数据**：JSONL 追加 + 导出/导入 + 强制来源。竞品里只有 [study-desk](https://github.com/slow-stack/dsh-study-desk)（单 JSON）与 [StudyHub](https://github.com/EricWang1358/dsh-web-studyhub)（分片库）做到可迁移。
+6. **首启引导**：只有 [StudyHub](https://github.com/EricWang1358/dsh-web-studyhub) 有 7 步 tour。我们把「诊断即引导」做成默认开场。
 
 ## 4. 学习闭环设计
 
@@ -104,8 +104,8 @@
 
 | 级别 | 内容 | 建议 | 理由 |
 |---|---|---|---|
-| 轻 | streak（宽限）、每日目标（完成一次会话即算）、连续天数 | **做** | 多邻国公开数据：streak ≥7 天完成课程概率 3.6×；但刚性规则不如留余地（Freeze 让日活 +0.38%） |
-| 中 | 单元/关卡、掌握度、最弱概念、XP | **只做结构，不做分数结算** | 借 lookatstudy 的「最弱概念定关卡」，避开「考试星级」这类考试语言 |
+| 轻 | streak（宽限）、每日目标（完成一次会话即算）、连续天数 | **做** | [多邻国](https://www.duolingo.com/)公开数据：streak ≥7 天完成课程概率 3.6×；但刚性规则不如留余地（Freeze 让日活 +0.38%） |
+| 中 | 单元/关卡、掌握度、最弱概念、XP | **只做结构，不做分数结算** | 借 [lookatstudy](https://github.com/Kaiji-Z/dsh-plugin-lookatstudy) 的「最弱概念定关卡」，避开「考试星级」这类考试语言 |
 | 重 | 排行榜、对战、联赛、hearts、时长任务 | **不做** | 与「非应试、非惩罚」冲突；插件不联网，排行榜无处落地 |
 
 一句话原则：**用结构和连续性推动回来，不用惩罚和比较推动留下。**

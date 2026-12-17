@@ -13,7 +13,7 @@
 
 ### 1.1 一句话
 
-**continue-learning（中文名：持续学习）是给 agent 加一个"记得住"的学习层：状态落在本地，判断由模型做，调度交给 FSRS。**
+**continue-learning（中文名：持续学习）是给 agent 加一个"记得住"的学习层：状态落在本地，判断由模型做，调度交给 [FSRS](https://github.com/open-spaced-repetition/free-spaced-repetition-scheduler)。**
 
 学习大多发生在对话里：读一个概念、踩一个坑、把两件事连起来。这些理解在会话里成立，会话一结束就散了。下一次可以从头再讲一遍，也可以什么都不讲。continue-learning 要做的是第三种选择——**让理解留下来、按时回访、并且越用越准**。
 
@@ -24,7 +24,7 @@
 | 学习内容站 / 题库 | 内容在用户的项目和对话里，插件不生产内容 |
 | 聊天机器人 | 对话由宿主 agent 负责，插件只提供工具和协议 |
 | 自动写作 / 知识生成器 | 页面内容由 agent 与用户共同写，插件只做存储、审阅、组织与溯源 |
-| Anki 的替代品 | 不追求卡库管理；只服务"会话中产生的理解" |
+| [Anki](https://apps.ankiweb.net/) 的替代品 | 不追求卡库管理；只服务"会话中产生的理解" |
 | 判题器 / 课程系统 | 不判对错、不打分，只记录"这次回忆起来了吗" |
 
 ### 1.3 三个用户故事
@@ -143,7 +143,7 @@
 | 决策 | 选择 | 理由 | 备选与否决 |
 |---|---|---|---|
 | 语言 | JavaScript（ESM `.mjs` + JSDoc 类型） | 与 Agent 插件栈一致；零构建；`.d.ts` 由类型检查生成 | TS 编译链（否决：M0 阶段不引入构建） |
-| 调度库 | `ts-fsrs` 4.x（锁定 4.x，算法语义与本文 §6 对齐） | 成熟、可测试、纯函数 | 自写 FSRS（否决：一致性风险） |
+| 调度库 | [`ts-fsrs`](https://github.com/open-spaced-repetition/ts-fsrs) 4.x（锁定 4.x，算法语义与本文 §6 对齐） | 成熟、可测试、纯函数 | 自写 FSRS（否决：一致性风险） |
 | 运行时 | Node ≥ 22（宿主内置 Electron 24 可用） | `crypto.randomUUID`、`structuredClone` | 无 |
 | 存储 | JSONL 追加 + 全量重放 | 事件溯源、易备份、diff 友好、免服务端 | SQLite（否决：M0 过重） |
 | 发布 | npm 包 + Agent bundle（本地目录安装） | 安装简单；跨平台 | 独立 daemon（否决：需要常驻进程） |
@@ -548,13 +548,13 @@ S' = S + (S'f - S)·(I/S) 或 S + (S'r - S)·(I/S)
 | `cl_errors` | M4 | 错题视图：窗口内评分 ≤2 的复习按错因/标签分组（只读） | `windowDays?` `limit?` `project?` |
 | `cl_reminder` | M4 | 每日提醒：至多一次/天、可静音、空库不打扰（投递写 `reminders.jsonl`） | `project?` |
 | `cl_merge_candidates` | M4 | 同项目标题相似的合并候选（只读） | `project?` `limit?` |
-| `cl_page_export` | M4 | 页面增量导出为 OKF 知识包（manifest 记录哈希；未变跳过、手改冲突默认不覆盖并备份、merge 回收旧投影；省略 dir 默认 merge 到知识库目录，显式 dir 非空需 merge:true）；传 `slug` 时只导出该页，是知识库导出的子集，与整包共用 manifest/冲突处理/根 index/log/graph/.cards 且不回收其他投影 | `dir?` `project?` `slug?` `view?` `merge?` `force?` `prune?` `by?` |
+| `cl_page_export` | M4 | 页面增量导出为 [OKF](https://okf.md/spec/) 知识包（manifest 记录哈希；未变跳过、手改冲突默认不覆盖并备份、merge 回收旧投影；省略 dir 默认 merge 到知识库目录，显式 dir 非空需 merge:true）；传 `slug` 时只导出该页，是知识库导出的子集，与整包共用 manifest/冲突处理/根 index/log/graph/.cards 且不回收其他投影 | `dir?` `project?` `slug?` `view?` `merge?` `force?` `prune?` `by?` |
 | `cl_learning_home` | M3 | 绑定知识库目录 + 源码仓，搭分层脚手架（只建缺失） | `project?` `dir` `source?` `scaffold?` |
 | `cl_code_map` | M3 | 代码地图：目录树/语言/入口/顶层符号（只读；可按语言过滤、符号带行号） | `path?` `project?` `depth?` `symbols?` `lang?` |
-| `cl_graph` | M5 | 页面链接派生 Mermaid 图谱（只读；page/project/tag 分组；dir 写 graph.md 并透传 by） | `project?` `by?` `dir?` `title?` |
+| `cl_graph` | M5 | 页面链接派生 [Mermaid](https://mermaid.js.org/) 图谱（只读；page/project/tag 分组；dir 写 graph.md 并透传 by） | `project?` `by?` `dir?` `title?` |
 | `cl_page_health` | M5 | 知识健康（只读）：孤儿页/断链/久未更新/孤儿卡/草稿 + 磁盘投影（缺失/过期/残留/根脚手架） | `project?` `staleDays?` `limit?` |
 | `cl_reading_add` | M5 | 增量阅读：摘录追加到页面草稿（新建或修订） | `excerpt` `id?`/`slug?` `source?` `project?` |
-| `cl_import_obsidian` | M5 | 解析 Obsidian `问题::答案`/`#flashcard` 为候选卡（只读） | `dir` `limit?` |
+| `cl_import_obsidian` | M5 | 解析 [Obsidian](https://obsidian.md/) `问题::答案`/`#flashcard` 为候选卡（只读） | `dir` `limit?` |
 | `cl_reschedule` | M2 | 改期 | `cardIds[]` `due?` `skipLearning?` |
 | `cl_settings_set` | M1 | 写配置的唯一入口：`goals`/`readOnly`/`dayStartHour`/模式默认 | `key` `value` `confirm?`（敏感项需确认） |
 | `cl_list_cards` | M2 | 列卡（分页、项目/状态过滤） | `project?` `state?` `limit?` `offset?` |
@@ -692,7 +692,7 @@ v1 实现前 8 个；M2 加设置/改期/列表/检索/导出/导入/拟合/来�
 32. 学习闭环（先学后测，九步）：①定目标 ②测起点 ③排路径 ④先学（导读：背景→是什么/为什么→核心概念→例子→易错点→来源）⑤示范（用例子或新旧对照走一遍，展示思路与判据）⑥理解确认（1–2 个轻问题或让用户复述；听懂再出题，没懂先补讲）⑦出题反馈（闭卷回忆→作答→复述意思→逐条判据对照→判分理由）⑧间隔复习（按 FSRS 该复习时回忆；答错或遗忘先补讲再确认）⑨反思沉淀（收尾串讲与 seed、笔记/知识页、趋势下一步）。新内容走 ④–⑦，旧卡复习直接走 ⑦–⑧；任何时候先学后测，不要没讲懂就考。
 33. 模式与「新卡」请求：new 只出新卡（state=new，受每日新卡额度限制）；用户要新卡（「再来一张新的」「新学一张」「学一个新的」）时用 cl_start_session({mode:"new", limit:1})，不要用 light/deep 或靠 skip 旧卡去找新卡；新卡额度用完或库内没有新卡时说明原因，不要脱离会话直接口头出题；0 卡或不懂时先走先学流程，或在用户确认后建卡。
 34. 方法论（agentic-ai 可落地部分）：任务分解（复杂问题先拆子任务再学）、显式规划（需要路径时用 cl_plan，别只在话里说计划）、基于工具结果的反思（用 cl_today/判分/错题的真实反馈调整下一步，不凭空说「掌握得不错」）、按需子代理并行（只把独立取证/整理交给 subagent）、不为多智能体而堆多智能体（先想清楚哪个环节需要角色分工）。
-35. 页面图文并茂（沉淀硬要求）：知识页要形象生动、有助于理解和记忆，拒绝纯文字堆砌——① 每页至少一张自解释图示（优先手写 SVG，存到状态目录 `assets/`，工作区即 `.continue-learning/assets/<slug>-<图名>.svg`，正文用相对工作区路径 `![](路径.svg)` 引用，也可用 PNG；必要时可加动图（如 GIF，用于流程/状态变化/前后对比，静态能讲清就不硬加，控制体积，面板直接显示）；图内中文标注、简洁清晰、亮暗主题可读、不依赖外链）；② 每个小点尽可能配一张小图示（局部流程/结构/对比简图）；必要时，例如软件类的知识可以加上 Python 伪代码（用 Python 代码块写清输入、步骤与判定，不混用其他语言；纯定义/清单可用表格或分步示意）；③ 配一个整体对比表或分步示意，讲清是什么/为什么/怎么用；④ 用一个具体例子或生活化类比落地，再补「常见误区」和「记忆钩子」（口诀/锚点/画面）；⑤ 图为理解服务，宁可一张清晰的图也不要堆装饰，画不出图时用表格+例子替代；⑥ 写入前确认图片文件存在，不留失效图片，不用 mermaid。
+35. 页面图文并茂（沉淀硬要求）：知识页要形象生动、有助于理解和记忆，拒绝纯文字堆砌——① 每页至少一张自解释图示（优先手写 SVG，存到状态目录 `assets/`，工作区即 `.continue-learning/assets/<slug>-<图名>.svg`，正文用相对工作区路径 `![](路径.svg)` 引用，也可用 PNG；必要时可加动图（如 GIF，用于流程/状态变化/前后对比，静态能讲清就不硬加，控制体积，面板直接显示）；图内中文标注、简洁清晰、亮暗主题可读、不依赖外链）；② 每个小点尽可能配一张小图示（局部流程/结构/对比简图）；必要时，例如软件类的知识可以加上 [Python](https://www.python.org/) 伪代码（用 Python 代码块写清输入、步骤与判定，不混用其他语言；纯定义/清单可用表格或分步示意）；③ 配一个整体对比表或分步示意，讲清是什么/为什么/怎么用；④ 用一个具体例子或生活化类比落地，再补「常见误区」和「记忆钩子」（口诀/锚点/画面）；⑤ 图为理解服务，宁可一张清晰的图也不要堆装饰，画不出图时用表格+例子替代；⑥ 写入前确认图片文件存在，不留失效图片，不用 mermaid。
 36. 短复习：同一张卡 30 分钟内再次出现（返回 shortReview: true）时，说明「这是刚才那张的短复习，换个角度复述一下」，只核对要点、不按新卡重新讲；判分按实际表现给 3 或 4；评分 ≤2 的卡补讲确认后保持短间隔、不重复记分，收尾标为「待短复习」，等它按短复习再出现时再判分。
 ```
 
@@ -736,7 +736,7 @@ v1 实现前 8 个；M2 加设置/改期/列表/检索/导出/导入/拟合/来�
 4. **反哺**：卡片 `source` 可指向页面；页面 `cardIds` 反向索引；从页面起草候选卡用 `cl_add_cards`，不自动建卡。
 5. **漂移**：发布后关联卡被改，读取时标"关联卡已变化"，不自动改正文。
 6. **合并**：`cl_page_merge` 把来源页正文并入目标页并直接发布（必须用户确认，带 `mergedFrom`）；检测到同主题相似页时先提示，不静默覆盖；原页保留。
-7. **导出**：页面统一导出为 OKF 知识包（按桶分文件 + index.md/log.md + `.cards/` + 导出用 `assets/` 副本；源配图在状态目录 `.continue-learning/assets/`）；省略 dir 写设置里的知识库目录，显式 dir 须为空；插件不扫描、不自动同步外部编辑。**命名规则**：页面 `<桶>/<slug>.md`（slug 小写字母/数字/连字符，图片统一落根 `assets/`）；卡片 `.cards/<id前8位>-<标题短名>.md`（隐藏目录，避免 Obsidian 图谱出现孤立卡片节点）（标题短名取 front 前 24 字、保留中文，空白、反引号与 `\ / : * ? " < > |` 转 `-`（反引号直接去除）、合并连续 `-`、去首尾 `-`，无可用标题退为 `<id前8位>-card.md`；唯一键仍是 frontmatter `x-cl-card`）；根 `index.md` / `log.md` 固定小写。
+7. **导出**：页面统一导出为 [OKF](https://okf.md/spec/) 知识包（按桶分文件 + index.md/log.md + `.cards/` + 导出用 `assets/` 副本；源配图在状态目录 `.continue-learning/assets/`）；省略 dir 写设置里的知识库目录，显式 dir 须为空；插件不扫描、不自动同步外部编辑。**命名规则**：页面 `<桶>/<slug>.md`（slug 小写字母/数字/连字符，图片统一落根 `assets/`）；卡片 `.cards/<id前8位>-<标题短名>.md`（隐藏目录，避免 [Obsidian](https://obsidian.md/) 图谱出现孤立卡片节点）（标题短名取 front 前 24 字、保留中文，空白、反引号与 `\ / : * ? " < > |` 转 `-`（反引号直接去除）、合并连续 `-`、去首尾 `-`，无可用标题退为 `<id前8位>-card.md`；唯一键仍是 frontmatter `x-cl-card`）；根 `index.md` / `log.md` 固定小写。
 
 ### 8.7 思维方法论（哲学姿态，M2 可评估）
 
@@ -839,7 +839,7 @@ v1 实现前 8 个；M2 加设置/改期/列表/检索/导出/导入/拟合/来�
 
 ## 10. 体验层
 
-范围：工作台十屏——启动 / 路径 / 今天 / 待复习 / 知识库 / 想法 / 错题 / 趋势 / 收尾 / 设置；**全局设置**不占左栏，放工作台右上角（外观/主题/背景/语言/运行日志），与工作区无关。启动屏放目标卡、学习主旨、学习路径、开课向导与开始一轮（自今日屏拆出）；今日屏保留今日数字、今天先过这些、今天已经过了、提醒卡与「今日建议」一行；知识页含列表、Markdown 阅读（官方 `MarkdownText` 渲染 GFM 与图片；内容要求图文并茂：一图看懂 + 每个小点尽量配图示 + 必要时（例如软件类的知识）的 Python 伪代码 + 对比表/例子/类比 + 记忆钩子；图示用工作区内的 SVG/PNG 图片（必要时可加 GIF 动图），面板显示原图、导出/投影自动复制到知识库目录，不渲染 Mermaid）、只读修订历史行级 diff、导出 MD、一键扩写；**面板不写盘**：起草/发布只在对话里经 `cl_page_*`（见 §12 与 CHANGELOG）；收尾屏含阶段回顾。设置屏可直接修改（数字输入/开关/提示模式，全部走 `/api/continue-learning/settings-set` → `setConfigValue`，只读需二次确认），与 `cl_settings_set` 共用同一校验。模式选择/收件箱/盲区没有独立屏。
+范围：工作台十屏——启动 / 路径 / 今天 / 待复习 / 知识库 / 想法 / 错题 / 趋势 / 收尾 / 设置；**全局设置**不占左栏，放工作台右上角（外观/主题/背景/语言/运行日志），与工作区无关。启动屏放目标卡、学习主旨、学习路径、开课向导与开始一轮（自今日屏拆出）；今日屏保留今日数字、今天先过这些、今天已经过了、提醒卡与「今日建议」一行；知识页含列表、Markdown 阅读（官方 `MarkdownText` 渲染 GFM 与图片；内容要求图文并茂：一图看懂 + 每个小点尽量配图示 + 必要时（例如软件类的知识）的 Python 伪代码 + 对比表/例子/类比 + 记忆钩子；图示用工作区内的 SVG/PNG 图片（必要时可加 GIF 动图），面板显示原图、导出/投影自动复制到知识库目录，不渲染 [Mermaid](https://mermaid.js.org/)）、只读修订历史行级 diff、导出 MD、一键扩写；**面板不写盘**：起草/发布只在对话里经 `cl_page_*`（见 §12 与 CHANGELOG）；收尾屏含阶段回顾。设置屏可直接修改（数字输入/开关/提示模式，全部走 `/api/continue-learning/settings-set` → `setConfigValue`，只读需二次确认），与 `cl_settings_set` 共用同一校验。模式选择/收件箱/盲区没有独立屏。
 
 界面级设计（屏幕地图、线框、四键界面、视觉规范）见 [ui-design.md](ui-design.md)。本文只约束原则：
 
@@ -898,7 +898,7 @@ M3 收敛时为"今日 + 复习 + 收尾 + 设置"四屏 + 知识页审阅最小
 | 教练笔记 | `learning_notes.md` | 插件 | agent 读 |
 | 知识文档 | 用户项目工作区（git） | 用户/agent | 插件不写、不扫、不索引 |
 | 会话 digest | 状态目录 `sessions.jsonl` | 插件 | 只存轮次运行态（断点恢复），同步在 `scope.jsonl` 记绑定；不存对话原文 |
-| 知识页 | 状态目录 `pages.jsonl`（canonical） | 插件存储；正文由 agent/用户写 | 起草/发布只在对话里经 `cl_page_*`；每次草稿/发布/合并后自动投影为 Obsidian 兼容 md（见下），投影只写不回读，增量导出带 manifest/冲突备份/旧投影回收；另可显式 `cl_page_export` 到指定目录 |
+| 知识页 | 状态目录 `pages.jsonl`（canonical） | 插件存储；正文由 agent/用户写 | 起草/发布只在对话里经 `cl_page_*`；每次草稿/发布/合并后自动投影为 [Obsidian](https://obsidian.md/) 兼容 md（见下），投影只写不回读，增量导出带 manifest/冲突备份/旧投影回收；另可显式 `cl_page_export` 到指定目录 |
 | 知识库产物（代码仓） | `<工作区>/learning/`（默认；用户设置 `project.artifactsDir` 或 `cl_learning_home` 可覆盖） | 插件导出/用户 | 统一变量 `store.artifactsDir`，不写入隐藏状态目录；插件不扫仓库 |
 | 代码地图 | 只读输出（不落盘） | agent | `cl_code_map` 只对显式路径/绑定的 source 做结构梳理 |
 | 导出包 | 用户指定路径 | 插件 | 只含状态，不含对话原文 |
@@ -908,7 +908,7 @@ M3 收敛时为"今日 + 复习 + 收尾 + 设置"四屏 + 知识页审阅最小
 - 联网补充：插件自身不联网；若 agent 在会话里检索网络再把内容写进卡片/页面，`source.kind` 必须用 `web`（ref=链接、title=页面标题），正文里也要标出处，不允许写成 `self` 糊过去。
 - 来源失效检测（M2 起）：`source.hash` 存在且文件内容变化时提示"重建/确认"，不自动改卡；kind=page 时以页面 revision 为 hash 口径，revision 变化提示"页面已更新"。
 - 笔记格式：Markdown + frontmatter + `[[wikilink]]`/`#tag`，可被任意 Markdown 工具读；插件不做双向同步、不把调度写回笔记。
-- 页面投影（「自动投影」）：`draftPage`/`reviewPage(publish)`/`mergePages` 成功后把页面写成 `<知识库目录>/10-knowledge/<slug>.md`（`kind=index|moc` → `00-index/`；标签 `problem` → `30-problems/`；`kind=project` 或项目页 → `20-projects/`），文件 = frontmatter（`id/title/slug/kind/project/status/revision/created/updated/tags/source: continue-learning`）+ 正文；文件名即 slug，`[[slug]]` 在 Obsidian 里可直接跳转；单页投影与知识包导出共用 `renderObsidianPage` 渲染、同一份 manifest 与根 `assets/` 图片落点（源图来自状态目录 `assets/` 或项目工作区，导出复制为 `<知识库目录>/assets/<name>`，桶内 md 引用 `../assets/<name>`，单页导出引用 `assets/<name>`；面板按项目绑定目录 → 工作区根 → 状态目录 → 知识库目录多候选解析）（`.continue-learning-export.json`，记录 `files{path:{pageId,slug,kind,status,baseRevision,hash}}`）：未变化文件跳过、目标文件被手改或未登记时默认不覆盖并给出冲突提示与 `.trash-export/<时间>/` 备份（`force:true` 才覆盖）、merge 模式把已删除/改名/取消发布的旧投影移入 `.trash-export/<时间>/`（`prune:false` 保留）；工具 `cl_page_export` 不回写页面状态，写入失败只记 `W_SYNC` 警告，不阻断工具；外部手改不自动回读（state 仍是真相源）。知识库目录可整体用 Obsidian 打开（含 `00-index/10-knowledge/20-projects/30-problems/90-reviews` 分层，见 §12.0 知识库投影与增量导出）。
+- 页面投影（「自动投影」）：`draftPage`/`reviewPage(publish)`/`mergePages` 成功后把页面写成 `<知识库目录>/10-knowledge/<slug>.md`（`kind=index|moc` → `00-index/`；标签 `problem` → `30-problems/`；`kind=project` 或项目页 → `20-projects/`），文件 = frontmatter（`id/title/slug/kind/project/status/revision/created/updated/tags/source: continue-learning`）+ 正文；文件名即 slug，`[[slug]]` 在 [Obsidian](https://obsidian.md/) 里可直接跳转；单页投影与知识包导出共用 `renderObsidianPage` 渲染、同一份 manifest 与根 `assets/` 图片落点（源图来自状态目录 `assets/` 或项目工作区，导出复制为 `<知识库目录>/assets/<name>`，桶内 md 引用 `../assets/<name>`，单页导出引用 `assets/<name>`；面板按项目绑定目录 → 工作区根 → 状态目录 → 知识库目录多候选解析）（`.continue-learning-export.json`，记录 `files{path:{pageId,slug,kind,status,baseRevision,hash}}`）：未变化文件跳过、目标文件被手改或未登记时默认不覆盖并给出冲突提示与 `.trash-export/<时间>/` 备份（`force:true` 才覆盖）、merge 模式把已删除/改名/取消发布的旧投影移入 `.trash-export/<时间>/`（`prune:false` 保留）；工具 `cl_page_export` 不回写页面状态，写入失败只记 `W_SYNC` 警告，不阻断工具；外部手改不自动回读（state 仍是真相源）。知识库目录可整体用 [Obsidian](https://obsidian.md/) 打开（含 `00-index/10-knowledge/20-projects/30-problems/90-reviews` 分层，见 §12.0 知识库投影与增量导出）。
 - 知识页与用户自己的知识文档是两件事：知识页在插件状态目录、由插件管理；工作区里的文档仍归用户/agent，插件不读不写。
 - 页面身份与视图：页面以 `id` 为唯一键，同 id 的草稿与已发布视为同一页的两个视图（`hasDraft`），不同 id 即使 slug 相同也不串页；`cl_page_get({id})` 草稿优先、`cl_page_get({slug})` 已发布优先；知识库列表行、待审标记、修订历史与面板导出都按 id 取页；`cl_page_export` 默认在已发布修订上导出，显式 `slug` 单页导出或 `view: "draft"` 才导出该页/草稿快照。
 - 笔记默认入知识库：`cl_note` 除写 `learning_notes.md` 外，默认把正文追加到当前项目的知识库页草稿《学习笔记》（稳定 id、按 `## YYYY-MM-DD HH:MM` 分段；只读拒绝；仍走 `cl_page_review` 发布）。
@@ -1003,7 +1003,7 @@ M3 收敛时为"今日 + 复习 + 收尾 + 设置"四屏 + 知识页审阅最小
 
 ### M5 — 演化（按需）✅ 已实现（只读输出）
 
-- 范围：知识图谱视图（页面链接派生 Mermaid）、Obsidian 语法导入（`::`/`#flashcard` → 候选卡）。
+- 范围：知识图谱视图（页面链接派生 [Mermaid](https://mermaid.js.org/)）、[Obsidian](https://obsidian.md/) 语法导入（`::`/`#flashcard` → 候选卡）。
 - 原则：先只读输出，不反向写；导入只产候选，写盘仍走 `cl_add_cards`。
 - 落地说明：图谱/导入/知识健康/增量阅读均在 `src/core/` 与工具层实现。
 
@@ -1064,7 +1064,7 @@ M3 收敛时为"今日 + 复习 + 收尾 + 设置"四屏 + 知识页审阅最小
 | 10 | 教学法/掌握度/错题本/置信度 | 教学法是菜单（§6.7）；掌握度、错题、置信度都做派生视图，不新增表 | 范围与 P3 |
 | 11 | 学习目标与计划 | `config.goals` 只经 `cl_settings_set` 写；影响排序与今日页，不改到期口径 | M1 ✅ |
 | 12 | 统计与预测 | 只读派生，M3 UI；不做拟合预测模型 | 范围 |
-| 13 | 概念图/知识图谱 | 由页面链接与卡片归属派生，M5 只读导出；面板只展示关系数据（页面关系/被引用/未解析链接，点击页面行跳转）并提示导出知识包后在 Obsidian 查看图谱；正文双链/反链可点击跳转；tag 分组按多标签归入各组且无空组，解析实线与未解析虚线 | 范围 |
+| 13 | 概念图/知识图谱 | 由页面链接与卡片归属派生，M5 只读导出；面板只展示关系数据（页面关系/被引用/未解析链接，点击页面行跳转）并提示导出知识包后在 [Obsidian](https://obsidian.md/) 查看图谱；正文双链/反链可点击跳转；tag 分组按多标签归入各组且无空组，解析实线与未解析虚线 | 范围 |
 
 以上 1–9 为背景决议；功能边界（四键、项目上下文、改/删、跳过、模式、逾期、导出、首次使用）见 §18。
 
