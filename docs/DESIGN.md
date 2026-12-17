@@ -109,7 +109,8 @@
 └───────────────┬────────────────────────────────────────┘
                 │ JSONL 追加 / 读取
 ┌───────────────▼────────────────────────────────────────┐
-│  存储：~/.continue-learning/（用户磁盘，插件独占写）       │
+│  学习状态：<工作区>/.continue-learning/（卡片/复习/页面）  │
+│  全局偏好：~/.continue-learning/（外观/语言/日志）        │
 └────────────────────────────────────────────────────────┘
 ```
 
@@ -623,7 +624,6 @@ v1 实现前 8 个；M2 加设置/改期/列表/检索/导出/导入/拟合/来�
 ```json
 {
   "schemaVersion": 1,
-  "stateDir": "~/.continue-learning",
   "dayStartHour": 4,
   "dailyCap": 20,
   "newPerDay": 5,
@@ -636,7 +636,7 @@ v1 实现前 8 个；M2 加设置/改期/列表/检索/导出/导入/拟合/来�
 }
 ```
 
-所有键有默认值；配置文件损坏时使用默认值并警告（不 fail-closed 到不可用）。`pages.enabled=false` 时页面工具返回 `E_STATE`。投影与导出统一使用 `store.artifactsDir`：用户设置 `project.artifactsDir`（面板「工作区设置 → 知识库目录」或 `cl_learning_home`）优先；未设置时取 `<工作区>/learning/`；若工作区根已有知识库结构（`00-index`/`10-knowledge`/`20-projects`/`30-problems`/`90-reviews`/`.continue-learning-export.json`）则取工作区根；默认不写入 `<状态目录>/learning/`。设置保存后即时刷新该值。`pages.syncFiles=false` 时不投影（默认 true）。旧的 `pages.exportDir` 与 `project.subdir` 已移除，读取时丢弃且不再识别；旧的 `project.artifacts` 仍按前述规则迁移/移除并提示（`root` 迁移为 `project.artifactsDir=<工作区>`），不再作为目录模式生效。投影见 §12。
+状态目录不是 config.json 的配置项：学习状态固定在工作区 `.continue-learning/`（仅支持环境变量/宿主显式覆盖），不再默认回落 `~/.continue-learning/`。所有键有默认值；配置文件损坏时使用默认值并警告（不 fail-closed 到不可用）。`pages.enabled=false` 时页面工具返回 `E_STATE`。投影与导出统一使用 `store.artifactsDir`：用户设置 `project.artifactsDir`（面板「工作区设置 → 知识库目录」或 `cl_learning_home`）优先；未设置时取 `<工作区>/learning/`；若工作区根已有知识库结构（`00-index`/`10-knowledge`/`20-projects`/`30-problems`/`90-reviews`/`.continue-learning-export.json`）则取工作区根；默认不写入 `<状态目录>/learning/`。设置保存后即时刷新该值。`pages.syncFiles=false` 时不投影（默认 true）。旧的 `pages.exportDir` 与 `project.subdir` 已移除，读取时丢弃且不再识别；旧的 `project.artifacts` 仍按前述规则迁移/移除并提示（`root` 迁移为 `project.artifactsDir=<工作区>`），不再作为目录模式生效。投影见 §12。
 
 ---
 
@@ -894,7 +894,7 @@ M3 收敛时为"今日 + 复习 + 收尾 + 设置"四屏 + 知识页审阅最小
 
 | 产物 | 位置 | 谁写 | 说明 |
 |---|---|---|---|
-| 调度事实 | `~/.continue-learning/` | 插件 | cards/reviews/config |
+| 调度事实 | `<工作区>/.continue-learning/` | 插件 | cards/reviews/config 等学习数据 |
 | 教练笔记 | `learning_notes.md` | 插件 | agent 读 |
 | 知识文档 | 用户项目工作区（git） | 用户/agent | 插件不写、不扫、不索引 |
 | 会话 digest | 状态目录 `sessions.jsonl` | 插件 | 只存轮次运行态（断点恢复），同步在 `scope.jsonl` 记绑定；不存对话原文 |
