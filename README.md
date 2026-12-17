@@ -186,6 +186,12 @@ flowchart LR
 
 演示工作区 `demo-project` 的真机截图（深/浅主题各一组；不含设置页与真实学习数据，完整截图见 `docs/screenshots/`）：
 
+### 右侧面板（与对话并排）
+
+![右侧面板](docs/screenshots/00-side-panel-dark.jpg)
+
+<p align="center"><sub>挂在右侧的持续学习面板：对话里学完，抬头就能看今天、路径与目标进度。</sub></p>
+
 ### 核心三屏（深色）
 
 | 路径 | 知识库 |

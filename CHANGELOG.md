@@ -14,7 +14,7 @@
 ### Changed
 
 - 公开文档与界面文案中的宿主品牌统一泛化为「Agent」：README、设计/功能/定位/学习闭环/UI 文档、CHANGELOG 历史说明与面板主题/设置文案均改为通用表述；`dsh` manifest 字段、包名与兼容范围等技术契约保持不变。
-- README 补充开发过程使用 [my-ai-pm](https://github.com/LiuZhiDun/my-ai-pm) 技能套件进行项目管理的说明；移除公开文档中不适合公开的内部运营策略表述。
+- README 补充开发过程使用 [my-ai-pm](https://github.com/LiuZhiDun/my-ai-pm) 技能套件进行项目管理的说明；移除公开文档中不适合公开的内部运营策略表述；界面章节新增右侧面板与对话并排的真机截图。
 
 
 
