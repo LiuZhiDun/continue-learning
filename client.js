@@ -4203,13 +4203,13 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
             throw Object.assign(new Error(payload?.error?.message ?? "state"), { code: payload?.error?.code });
           }
           const nextState = { loading: false, error: null, data: payload.value };
-          const nextProject = payload.value.project ?? "";
+          const resolvedProject = payload.value.project ?? "";
           const nextFollowing = payload.value.scope?.source ?? "";
           setState(nextState);
-          setProject(nextProject);
+          setProject(resolvedProject);
           setFollowing(nextFollowing);
           cacheLearningState(sessionId || readSession().sessionId || "", {
-            project: nextProject,
+            project: resolvedProject,
             following: nextFollowing,
             state: nextState,
           });

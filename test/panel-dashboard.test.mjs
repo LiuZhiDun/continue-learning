@@ -919,3 +919,24 @@ test("BUG-154 回归：切换会话/工作区时先用缓存状态渲染，不�
   assert.ok(block.includes("cacheLearningState(sessionId || readSession().sessionId || \"\", {"), "加载完成后按会话 id 缓存状态");
   assert.ok(!block.includes("setState({ loading: false, error: null, data: payload.value });\n          setProject"), "加载结果需同步写入缓存而不是只 setState");
 });
+
+test("BUG-154 回归：状态加载回调执行时不发生 nextProject 暂时性死区", async () => {
+  const hookStart = src.indexOf("function useLearningState(");
+  const hookEnd = src.indexOf("// 兼容旧调用点：统一走 prefillComposer", hookStart);
+  const block = src.slice(hookStart, hookEnd);
+  const callStart = block.indexOf("const load = useCallback(");
+  const callEnd = block.indexOf("}, [explicitSessionId]);", callStart) + "}, [explicitSessionId]);".length;
+  assert.ok(callStart >= 0 && callEnd > callStart, "找不到状态加载回调");
+  const arrow = block.slice(callStart, callEnd)
+    .replace("const load = useCallback(", "")
+    .replace(/,\s*\[explicitSessionId\]\);\s*$/, "");
+  let loaded = null;
+  const fetchStub = async () => ({ json: async () => ({ ok: true, value: { project: "demo-project", scope: { source: "workspace" }, queue: { due: { total: 0 } } } }) });
+  const load = new Function("useCallback", "readSession", "fetch", "uiLog", "sessionsService", "explicitSessionId", "setState", "setProject", "setFollowing", "cacheLearningState", "t", `return (${arrow});`)(
+    (fn) => fn, () => ({ sessionId: "s1", cwd: "/tmp" }), fetchStub, () => {}, null, "s1",
+    () => {}, () => {}, () => {}, (key, entry) => { loaded = { key, entry }; }, (text) => text,
+  );
+  await load("");
+  assert.strictEqual(loaded?.key, "s1", "加载成功后应按会话缓存状态");
+  assert.strictEqual(loaded?.entry?.project, "demo-project", "缓存应写入解析后的项目");
+});
