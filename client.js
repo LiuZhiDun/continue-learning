@@ -77,6 +77,7 @@ const EN = {
   "进度随学习与复习自动更新；排序只影响展示顺序。": "Progress updates with learning and reviews; ordering only affects display.",
   "选择左侧任一章查看详情": "Select a chapter on the left to see details",
   "先学这一章": "Learn this chapter first",
+  "先学这一节": "Learn this section first",
   "阶段 {0}": "Stage {0}",
   "待开始": "Not started",
   "{0}/{1} 完成": "{0}/{1} done",
@@ -473,6 +474,7 @@ const EN = {
   "开始学习，今天过 5 张": "Start learning; 5 cards today is enough",
   "开始学习，今天过几张你定": "Start learning — you decide how many today",
   "开始学习，先学「{0}」这一章": "Start learning with the chapter “{0}”",
+  "开始学习，先学「{0}」这一节": "Start learning with the section “{0}”",
   "开始这一张": "Start this card",
   "开课向导": "Kickoff guide",
   "开（任何工具都不写盘）": "On (no tool writes to disk)",
@@ -703,6 +705,7 @@ const EN = {
   "排学习路径": "Plan a path",
   "帮我排一条学习路径": "Help me plan a learning path",
   "先学这一章": "Learn this chapter first",
+  "先学这一节": "Learn this section first",
   "先学一张新内容": "Learn one new item first",
   "先学一张新内容，讲懂再出题": "Learn one new item first; explain it well before quizzing",
   "开始复习": "Start reviewing",
@@ -2849,7 +2852,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
                         : null,
                       h("div", { key: "actions", className: "cl-path-detail-actions" },
                         !selectedDone
-                          ? h(Btn, { variant: selectedActive ? "primary" : "primary", icon: "play", onClick: () => onFill(t("开始学习，先学「{0}」这一章", [selected.title])) }, t("先学这一章"))
+                          ? h(Btn, { variant: selectedActive ? "primary" : "primary", icon: "play", onClick: () => onFill(t(selectedMeta?.depth >= 2 ? "开始学习，先学「{0}」这一节" : "开始学习，先学「{0}」这一章", [selected.title])) }, t(selectedMeta?.depth >= 2 ? "先学这一节" : "先学这一章"))
                           : null,
                         h("button", { type: "button", className: "cl-path-move", disabled: saving, onClick: () => moveWithin(selected.id, -1) }, "↑ " + t("上移")),
                         h("button", { type: "button", className: "cl-path-move", disabled: saving, onClick: () => moveWithin(selected.id, 1) }, "↓ " + t("下移"))),

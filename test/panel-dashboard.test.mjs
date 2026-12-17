@@ -544,9 +544,9 @@ test("BUG-123 回归：路径屏改为树形大纲 + 详情面板（版本 B）�
   assert.ok(client.includes('onClick: () => toggleStage(root.id)') && client.includes('"aria-expanded": isOpen'), "点击阶段标题可展开/收起");
   assert.ok(client.includes('onClick: () => setSelectedId(node.id)'), "点击节点选中并更新详情");
   assert.ok(client.includes('selected.summary ? h("div"') && client.includes('selectedTags.map') && client.includes('selectedDeps.map'), "详情面板展示摘要、标签与依赖");
-  assert.ok(client.includes('t("先学这一章")') && client.includes('moveWithin(selected.id, -1)'), "详情面板提供先学与上下移");
+  assert.ok(client.includes('t(selectedMeta?.depth >= 2 ? "先学这一节" : "先学这一章")') && client.includes('moveWithin(selected.id, -1)'), "详情面板提供先学与上下移（三级节点用节）");
   assert.ok(client.includes("@container (max-width: 640px)") && client.includes(".cl-wf-wrap .cl-path-b { grid-template-columns: 1fr; }"), "窄版要转为单列");
-  assert.ok(client.includes('"路径大纲": "Path outline"') && client.includes('"全部展开": "Expand all"') && client.includes('"全部收起": "Collapse all"') && client.includes('"章 {0}": "Chapter {0}"'), "版本 B 新增文案要有英文翻译");
+  assert.ok(client.includes('"路径大纲": "Path outline"') && client.includes('"全部展开": "Expand all"') && client.includes('"全部收起": "Collapse all"') && client.includes('"章 {0}": "Chapter {0}"') && client.includes('"先学这一节": "Learn this section first"') && client.includes('"开始学习，先学「{0}」这一节": "Start learning with the section “{0}”"'), "版本 B 新增文案要有英文翻译");
 });
 
 
