@@ -968,7 +968,7 @@ M3 收敛时为"今日 + 复习 + 收尾 + 设置"四屏 + 知识页审阅最小
 
 > 当前进度：M0–M7 均已实现；后续演进以本文公开契约与版本记录为准。
 
-### M0 — 状态层与工具冒烟（1–2 天）
+### M0 — 状态层与工具冒烟（1–2 天）✅ 已实现
 
 - 范围：插件骨架、contracts、状态读写、FSRS、`start/next/record/finish/queue/coach_status/note` 七工具（`add_cards` 可先返回"候选"）、改/删卡（`mode`）、跳过/重出、四键只产 1–4、逾期口径、`project=default`、单测。
 - 交付：可安装的 Agent bundle + `docs/DESIGN.md` + 验收脚本。
@@ -977,12 +977,12 @@ M3 收敛时为"今日 + 复习 + 收尾 + 设置"四屏 + 知识页审阅最小
 
 ### M1 — 单 agent 闭环（1 周）✅ 已实现
 
-- 范围：systemPrompt 协议、`add_cards` 直入、项目选择入口（最近项目）、三种模式的取卡矩阵、学习目标（`config.goals` + `cl_settings_set`）与串讲协议、会话端到端（真实对话验证）、Windows/WSL 双平台验证。
+- 范围：systemPrompt 协议、`add_cards` 直入、项目选择入口（最近项目）、四模式取卡矩阵、学习目标（`config.goals` + `cl_settings_set`）与串讲协议、会话端到端（真实对话验证）、Windows/WSL 双平台验证。
 - 验收：会话中建卡 → 复习 → 数据落盘；重启后队列不变；无宿主内容读取。
 - 风险：agent 不稳定调用 → 协议里给明确触发条件。
 - 落地说明：prompt 注入点在 `src/hosts/dsh/index.mjs` 的 `continue-learning:protocol`；设置契约见 `src/core/config.mjs` 的 `SETTINGS_SPEC`；项目/目标派生见 `src/core/sessions.mjs`/`src/core/status.mjs`。
 
-### M2 — 设计升级（1–2 周）
+### M2 — 设计升级（1–2 周）✅ 已实现
 
 - 范围：调参优化、答案比对、来源失效检测、项目隔离深化、评估框架、多模态题型、方法效果对比（`method` 字段）、导出/导入契约、只读 UI、删除记录（批量 tombstone）。
 - 验收：参数 fitting 有 golden test；项目串味为零；评估脚本可跑。
@@ -990,22 +990,34 @@ M3 收敛时为"今日 + 复习 + 收尾 + 设置"四屏 + 知识页审阅最小
 
 ### M3 — 页面层与 UI（3 周）✅ 已实现
 
-- 范围：页面工具（`upsert/get/list/review/merge`）、草稿审阅与合并；轻 UI 以工具结果会话内卡片渲染（今日/出题/收尾）；导出/导入 M2 已覆盖。
-- 验收：草稿→批准→发布可重放；`[[slug]]`/backlinks 派生正确；合并必须确认且原页保留。
-- 落地说明：页面层在 `src/core/pages.mjs`；合并确认后直接发布，删除用 `delete` 墓碑。
+- 范围：页面工具（`upsert/get/list/review/merge`）、草稿审阅与合并、页面修订历史与行级 diff、知识页树形列表（按引用关系派生层级）与详情阅读；面板 v5 收敛为十屏工作台 + 全局设置（启动/路径/今天/待复习/知识库/想法/错题/趋势/收尾/设置），含路径屏树形大纲、章/节三级展示、页面记忆（按工作区::项目）与会话级状态缓存。
+- 验收：草稿→发布/驳回/删除可重放；`[[slug]]`/backlinks 派生正确；合并必须确认且原页保留；十屏可读，页面状态列只显示单个状态标签，切换会话/重开面板不闪「读取中…」或错误高亮「启动」。
+- 落地说明：页面层在 `src/core/pages.mjs`；页面审阅动作为 publish/reject/delete（delete 写墓碑）；面板实现以 `client.js` 与 `docs/ui-design.md` 为准。
 - 风险：中文标题 slug 派生为空 → 需显式 slug（契约已声明）。
 
 ### M4 — 合并、主动性与周报（1–2 周）✅ 已实现
 
-- 范围：合并候选（标题相似度）、页面导出到工作区、周摘要、趋势口径。
-- 验收：合并候选只读、必须用户确认后 `cl_page_merge`；显式导出目录必须为空，默认写知识库目录；周口径与 `coach_status` 一致。
+- 范围：合并候选（标题相似度）、页面与知识库增量导出、周摘要、错题视图、提醒、趋势口径。
+- 验收：合并候选只读、必须用户确认后 `cl_page_merge`；`cl_page_export` 与知识库导出共用渲染、manifest 与冲突保护（未变跳过、手改默认不覆盖并备份到 `.trash-export/`、merge 回收旧投影），单页导出是整包导出子集；周口径与 `coach_status` 一致。
 - 落地说明：周报/错题/合并/导出均为工具调用；提醒由 agent 触发 `cl_reminder`，插件不内置调度。
 
 ### M5 — 演化（按需）✅ 已实现（只读输出）
 
-- 范围：知识图谱视图（页面链接派生 [Mermaid](https://mermaid.js.org/)）、[Obsidian](https://obsidian.md/) 语法导入（`::`/`#flashcard` → 候选卡）。
+- 范围：知识图谱（`cl_graph` 输出页面链接派生的 [Mermaid](https://mermaid.js.org/) / `graph.md`；面板「知识库 → 图谱」只展示关系数据与可点击行，并提示导出后在 [Obsidian](https://obsidian.md/) 查看图谱）、[Obsidian](https://obsidian.md/) 语法导入（`::`/`#flashcard` → 候选卡）、知识健康（含磁盘投影检查）、增量阅读（摘录追加页面草稿）、代码地图。
 - 原则：先只读输出，不反向写；导入只产候选，写盘仍走 `cl_add_cards`。
-- 落地说明：图谱/导入/知识健康/增量阅读均在 `src/core/` 与工具层实现。
+- 落地说明：图谱/导入/知识健康/增量阅读/代码地图均在 `src/core/` 与工具层实现；知识包导出结构、manifest 与投影规则见 §12。
+
+### M6 — 学习闭环、路径与沉淀 ✅ 已实现
+
+- 范围：学习目标（`cl_goal`）、今日计划（`cl_today`）、起点诊断（`cl_diagnose`）、学习路径（`cl_plan`，阶段/章/节任意深度，进度只统计叶子学习项）、阶段回顾（`cl_stage_review`）、沉淀（`cl_capture`，页面草稿或想法）、想法管理（`cl_ideas`，列/改状态/改正文/删除墓碑）与九步闭环自检（`cl_loop_check`）。
+- 验收：目标→诊断→路径→今日→复习→阶段回顾/收尾可串起；路径容器节点不计入完成度；想法支持待验证/已验证/已证伪/已归档四态，删除需确认并在列表/面板/计数中隐藏；旧想法仍可重读。
+- 落地说明：实现位于 `src/core/` 与工具层；路径与页面状态在面板十屏内呈现，学习状态存于 `<工作区>/.continue-learning/`。
+
+### M7 — 检索、快照与评测可靠性 ✅ 已实现
+
+- 范围：本地混合检索 `cl_recall`（BM25 + 哈希向量 RRF，不联网、不新增运行时依赖）、上下文快照 `cl_context_brief`（≤300 字）、工具调用 trace、判分一致性与检索离线评测、高风险操作提案确认。
+- 验收：recall@k / MRR@k / nDCG@k 与离线评测门槛（recall@k ≥ 0.8、κ ≥ 0.6）由测试覆盖；高风险写操作按 §19.8 返回提案或要求 `confirm: true`。
+- 落地说明：实现位于 `src/core/` 与 `scripts/`（`eval.mjs`、`eval-offline.mjs`、`judge-eval.mjs`、`trace-report.mjs`）。
 
 ---
 
@@ -1019,17 +1031,20 @@ M3 收敛时为"今日 + 复习 + 收尾 + 设置"四屏 + 知识页审阅最小
 4. **平台**：Windows 与 WSL 各一次；文件权限、路径、换行；
 5. **验收脚本**：`scripts/acceptance.sh` 输出 PASS/FAIL 摘要；
 6. **图标一致性**：`test/icon.test.mjs` 校验 `icon.svg` 与 `client.js` 的 `Mark` 由 `scripts/sync-icon.mjs` 生成后完全一致（改图标执行 `npm run icon:gen`）。
+7. **仓库与发布**：GitHub Actions 在 push/PR 跑单元回归 + lint + 验收，标签推送触发 Release；发布前校验 tag 与 `package.json` 一致、`npm pack` 白名单不含内部文档/截图，并保持部署副本同步。
 
 ### 16.2 验收清单
 
 | 阶段 | 验收 |
 |---|---|
 | M0 | 工具可注册；空库不报错；建卡→复习→落盘→重启后队列一致；四键只产 1–4；跳过/重出不计日志；改/删可重放；单测全绿 |
-| M1 | 真实对话完成一轮；prompt 协议被遵守；项目选择正确；三种模式按矩阵取卡；目标可设置且今日页显示；串讲可走通；双平台通过 |
+| M1 | 真实对话完成一轮；prompt 协议被遵守；项目选择正确；四种模式（light/standard/deep/new）按矩阵取卡；目标可设置且今日页显示；串讲可走通；双平台通过 |
 | M2 | 参数优化 golden；答案比对正确；串味为零；导出→导入→重放一致；只读不写盘；删除留 tombstone；评估可复现 |
-| M3 | 页面草稿→批准→发布可重放；搜索命中标题/正文/标签/关联卡；工作台十屏（启动/路径/今日/待复习/知识页/想法/错题/趋势/收尾/工作区设置，数据经 `/api/continue-learning/state`）+ 全局设置页可用；统计页可读且与 `coach_status` 口径一致；串讲入口可用；导出→导入→回放一致；只读模式不写盘；首跑引导可走通；只读横幅与逾期展示正确 |
+| M3 | 页面草稿→发布/驳回/删除可重放；搜索命中标题/正文/标签/关联卡；工作台十屏（启动/路径/今天/待复习/知识库/想法/错题/趋势/收尾/设置，数据经 `/api/continue-learning/state`）+ 全局设置页可用；页面按「工作区::项目」记忆、切换会话/重开面板不闪「读取中…」或错误高亮「启动」，状态列单标签显示；趋势屏与 `coach_status` 口径一致；导出→导入→回放一致；只读模式不写盘；首跑引导可走通；只读横幅与逾期展示正确 |
 | M4 | 提醒 ≤1/天（`cl_reminder`）；周报口径一致；可静音；页面合并必须确认、冲突给候选；错题视图与掌握度证据链可用 |
-| M5 | 只读视图无写操作；导入需确认 |
+| M5 | 只读视图无写操作；图谱数据视图与正文双链/反链可点击跳转；知识健康含投影检查；Obsidian 导入只产候选且需确认；增量阅读只写页面草稿 |
+| M6 | 目标→诊断→路径（阶段/章/节任意深度，完成度只计叶子）→今日→复习→阶段回顾/收尾可走通；`cl_capture` 可沉淀草稿或想法；想法四态可改、删除需 `confirm:true` 且列表/计数隐藏；`cl_loop_check` 给出下一步 |
+| M7 | `cl_recall` 混合检索命中卡片/已发布页，不跨工作区、不联网；`cl_context_brief` ≤300 字且与 today/stage_review 同口径；工具 trace 写失败不影响工具；离线评测 recall@k ≥ 0.8、κ ≥ 0.6；高风险操作遵守提案/确认 |
 
 ---
 
@@ -1044,13 +1059,16 @@ M3 收敛时为"今日 + 复习 + 收尾 + 设置"四屏 + 知识页审阅最小
 | FSRS 参数不适用个人 | 调度偏差 | 默认参数 + 样本够再拟合 |
 | 多项目串味 | 信任崩塌 | 显式 project + 验收用例 |
 | Windows 路径/ACL | 写失败 | 双平台测试 + 错误提示 |
-| 插件 UI API 变化 | M3 延期 | 先验证 API 再定技术栈 |
+| 插件 UI/宿主 API 变化 | 面板挂载或样式回归 | 通过 `client.js` 单一入口适配；回归测试 + 真机截图验收；升级前先验证宿主 API |
 | 页面层拖重插件 | 偏离"薄服务" | 页面只存草稿/发布，不生成内容；合并必须确认；搜索全量扫描 |
-| 页面与卡片漂移 | 页面过时 | 读取时标"关联卡已变化"，不自动改正文 |
+| 页面与卡片漂移 | 页面过时 | 读取时标"关联卡已变化"；`cl_page_health` 检查孤儿卡与磁盘投影差异，不自动改正文 |
+| 导出投影与手改冲突 | 覆盖用户文件 | manifest 哈希；未变跳过；手改默认不覆盖并备份到 `.trash-export/`；仅 `force` 覆盖 |
+| 页面记忆/缓存串味 | 打开错页或错数据 | 页面记忆按「工作区::项目」键控；会话级状态缓存限制保留数量并随作用域切换 |
+| 配图迁移丢失 | 知识页/导出缺图 | 源图存状态目录 `assets/`，导出副本到知识库根 `assets/`；路径多候选解析；迁移保留修订与发布状态 |
 
-### 17.2 关键决策（待定，附建议默认）
+### 17.2 关键决策（已定，附默认与影响）
 
-| # | 决策 | 建议默认 | 影响 |
+| # | 决策 | 决议/默认 | 影响 |
 |---|---|---|---|
 | 1 | 语言：JS + JSDoc vs TS 编译 | JS（零构建） | M0 速度 |
 | 2 | `cl_add_cards` 进 v1 还是 v1.1 | 进 v1（候选+直入） | 核心体验 |
@@ -1062,11 +1080,16 @@ M3 收敛时为"今日 + 复习 + 收尾 + 设置"四屏 + 知识页审阅最小
 | 8 | 页面正文谁写 | agent/用户写，插件只存与审阅 | 内容边界 |
 | 9 | 合并是否自动 | 否，必须 review 确认 | 信任 |
 | 10 | 教学法/掌握度/错题本/置信度 | 教学法是菜单（§6.7）；掌握度、错题、置信度都做派生视图，不新增表 | 范围与 P3 |
-| 11 | 学习目标与计划 | `config.goals` 只经 `cl_settings_set` 写；影响排序与今日页，不改到期口径 | M1 ✅ |
+| 11 | 学习目标与计划 | `cl_goal` 三问与 `cl_settings_set` 写 `config.goals`；影响排序与今日页，不改到期口径 | M1/M6 ✅ |
 | 12 | 统计与预测 | 只读派生，M3 UI；不做拟合预测模型 | 范围 |
 | 13 | 概念图/知识图谱 | 由页面链接与卡片归属派生，M5 只读导出；面板只展示关系数据（页面关系/被引用/未解析链接，点击页面行跳转）并提示导出知识包后在 [Obsidian](https://obsidian.md/) 查看图谱；正文双链/反链可点击跳转；tag 分组按多标签归入各组且无空组，解析实线与未解析虚线 | 范围 |
+| 14 | 知识库导出与投影 | 统一 `renderObsidianPage` + manifest 增量导出；未变跳过、手改默认不覆盖并备份、merge 可回收旧投影；单页导出是整包导出子集；显式非空目录需 `merge:true` | 导出/同步 |
+| 15 | 源配图与导出分离 | 源图统一存 `<工作区>/.continue-learning/assets/`，导出副本写知识库根 `assets/`；正文引用工作区相对路径，解析按多候选查找 | 迁移/导出 |
+| 16 | 页面层级与路径进度 | 知识页列表按引用关系派生树（基础页在上、引用页缩进、可折叠）；路径支持阶段/章/节任意深度，完成度只统计叶子学习项，容器节点不计入分母 | 面板/进度口径 |
+| 17 | 面板页面记忆与状态缓存 | 页面记忆按「工作区::项目」写入 `localStorage`；会话级缓存先渲染再刷新，作用域就绪同一帧解析目标页，不闪「启动」 | 面板体验 |
+| 18 | 想法删除 | 追加 `idea_deleted` 墓碑记录，不物理改写 `ideas.jsonl`；需 `id + delete:true + confirm:true`，删除后列表/面板/计数隐藏 | 数据安全 |
 
-以上 1–9 为背景决议；功能边界（四键、项目上下文、改/删、跳过、模式、逾期、导出、首次使用）见 §18。
+以上 1–18 为项目决议；功能边界（四键、项目上下文、改/删、跳过、模式、逾期、导出、首次使用）见 §18。
 
 ### 17.3 版本约定与变更记录
 
@@ -1084,6 +1107,8 @@ M3 收敛时为"今日 + 复习 + 收尾 + 设置"四屏 + 知识页审阅最小
 | 0.5.3 | 2026-12-17 | 文档与发布体系完善：README 价值叙事与设计哲学、设计/定位/方法论文档更新、发布清单与截图物料；补充 Python 伪代码按需沉淀指引 |
 | 0.5.2 | 2026-12-17 | 正式发布：先学后测闭环、路径三级与章/节、知识页树形与真机截图、想法删除、源配图与知识库导出分离 |
 | 0.5.1 | 2026-12-14 | 首个公开版本：核心闭环、本地存储、FSRS 调度、知识页与导出、检索与评测、工具可靠性约定 |
+
+0.5.4 发布后，`main` 继续合入文档一致性修正（日常故事示例、度量实现状态、工具窄度口径与存储归属）；下次发版时一并固化版本号与变更记录。
 
 ---
 
@@ -1103,11 +1128,16 @@ M3 收敛时为"今日 + 复习 + 收尾 + 设置"四屏 + 知识页审阅最小
 | 学习目标与计划 | §9.1/§10/§15 M1 | 已实现（`config.goals` + `cl_settings_set`） |
 | 统计与预测（热力图、遗忘曲线、到期预测） | §9.2/§10/§15 M3 | 已实现（只读派生） |
 | 串讲 / 今日视图 | §8.2 第 19 条/§10 | 已实现 |
-| 概念图、知识图谱 | §4.6/§15 M5 | 关系由链接派生；M5 只读导出 |
-| RAG、联网检索 | §1.2/§13 | 不做（不联网） |
+| 概念图、知识图谱 | §4.6/§15 M5 | 关系由链接派生；工具输出 Mermaid/`graph.md`，面板展示关系数据与可点击行，提示导出后用 [Obsidian](https://obsidian.md/) 查看图谱 |
+| RAG、联网检索 | §1.2/§13 | 不做（插件运行时不发网络请求） |
 | 读宿主内容（会话/编辑器/工作区） | §8.2/§13 | 不做（只记路径与标题） |
 | 场景化内容（代码题、专项练习） | §15 | 暂未纳入 |
-| 导入与引用（文档/笔记） | §12/§15 | 暂未纳入 |
+| 导入与引用（文档/笔记） | §12/§15 M5 | 已实现（Obsidian 导入只产候选卡；`cl_reading_add` 只把摘录追加到页面草稿） |
+| 知识库导出与 Obsidian 兼容（OKF、manifest 增量、冲突保护、单页导出子集） | §12/§15 M4 | 已实现 |
+| 想法板与删除接口 | §8.9/§15 M6 | 已实现（四态看板 + 追加删除记录） |
+| 学习闭环、目标、路径三级与沉淀 | §15 M6 | 已实现（`config.goals`、`plan.json`、页面/想法沉淀；完成度只计叶子） |
+| 检索、上下文快照与离线评测 | §15 M7/§19 | 已实现（BM25+向量混合检索；recall@k ≥0.8、κ ≥0.6） |
+| 面板页面记忆与状态缓存 | §10/§15 M3 | 已实现（按工作区::项目记忆；切换会话不闪「读取中…/启动」） |
 
 ## 18. 功能边界决议
 
@@ -1121,14 +1151,14 @@ M3 收敛时为"今日 + 复习 + 收尾 + 设置"四屏 + 知识页审阅最小
 
 ### 18.2 项目上下文
 
-- **决议**：`project` 始终由 agent 显式传入。会话开始按 `config.project.default` → 最近项目 → `default`（M0 单项目）解析；仍不确定时 agent 问一句"这次在哪个项目"；今日页提供"最近项目"下拉（M1），切换只影响新会话。
-- **落地**：§7.1 `cl_start_session.project`、§11、ui-design §3。
-- **验收**：同目录新会话带出正确 project；不传 project 时行为符合默认；中途切换不影响本轮。
-- **会话/工作区跟随（M3 起）**：工具在 `exec.agent.session.id` / `exec.agent.session.header.cwd` 存在时自动记录会话→项目、项目→工作区绑定；省略 `project` 时按「会话绑定 → 工作区目录名 → 默认」解析。不同会话/工作区互不串味；显式参数永远优先。
+- **决议**：`project` 始终由 agent 显式传入优先。省略时按「本会话绑定（限当前工作区）→ 工作区目录名 → `config.project.default`」解析；仍不确定时 agent 问一句"这次在哪个项目"；面板顶部项目下拉用于展示/切换，切换项目只影响后续请求，不中途改本轮。
+- **落地**：§7.1 `cl_start_session.project` 与项目解析规则、§11、ui-design §3。
+- **验收**：同目录新会话带出正确 project；换工作区不沿用其他工作区绑定；不传 project 时行为符合默认；显式参数不被绑定覆盖。
+- **会话/工作区跟随（M3 起）**：工具在 `exec.agent.session.id` / `exec.agent.session.header.cwd` 存在时自动记录会话→项目、项目→工作区绑定。不同会话/工作区互不串味；显式参数永远优先。
 
 ### 18.3 改卡与删卡
 
-- **决议**：不新增工具。`cl_add_cards` 加 `mode: create|update|delete`（默认 `create`）：`update` 只改 front/back/criteria/tags/source，不动调度字段；`delete` 写 `card_deleted` tombstone，幂等，需 `confirm: true`。页面下架用 `cl_page_review(action="retire")`，不硬删。
+- **决议**：不新增工具。`cl_add_cards` 加 `mode: create|update|delete`（默认 `create`）：`update` 只改 front/back/criteria/tags/source，不动调度字段；`delete` 写 `card_deleted` tombstone，幂等，需 `confirm: true`。页面下架用 `cl_page_review(action="delete", confirm=true)` 写墓碑，不硬删。
 - **落地**：§7.1、§4.4 tombstone 不变量、§12.2。
 - **验收**：`update` 不改变 due/评级；`delete` 后队列与导出不含该卡，重放仍保留 tombstone。
 
@@ -1137,44 +1167,45 @@ M3 收敛时为"今日 + 复习 + 收尾 + 设置"四屏 + 知识页审阅最小
 - **决议**：
   - 跳过 = `cl_next_card({skip:true})`：不写 ReviewLog、不计入 limit、本会话不再出、下次照常到期；
   - 再来一遍 = `cl_next_card({retry:true})`：同一张卡立即重出，不写日志，连续最多 2 次，之后按跳过；
-  - 稍后 = 仅收件箱候选卡的会话内 snooze：不落盘、会话结束即失效。
+  - 稍后/推迟：当前版本没有独立收件箱 snooze 工具；需要推后到期时由 agent 调用 `cl_reschedule`（超过阈值按 §19.8 先给提案并确认），不改写复习日志。
 - **落地**：§7.1/§7.2/§7.3、§8.2 第 14–15 条。
-- **验收**：跳过不产生事件；`retry` 只重出；snooze 不写状态。
+- **验收**：跳过不产生事件；`retry` 只重出；改期工具只返回新排期，不改写历史复习日志。
 
-### 18.5 三种模式的行为差异
+### 18.5 四种模式的行为差异
 
 | 模式 | 取卡范围 | 上限 | 允许行为 |
 |---|---|---|---|
-| 轻度 | 只出到期卡，不出新卡 | 3 | 一句反馈；不展开讲解 |
-| 标准 | 到期 + 当日新卡额度 | 8 | 一句反馈 + 来源；可追问一次 |
-| 深聊 | 1 张（到期优先，可含新卡） | 1 | 允许展开讲解、举例、追问；可起草页面，但发布仍须审阅 |
+| 轻度 `light` | 只出到期卡，不出新卡 | 3 | 一句反馈；不展开讲解 |
+| 标准 `standard` | 到期卡 + 当日新卡额度 | 8 | 一句反馈 + 来源；可追问一次 |
+| 深聊 `deep` | 优先 1 张到期卡；无到期卡时可取 1 张新卡（不混出） | 1 | 允许展开讲解、举例、追问；可起草页面，但发布仍须审阅 |
+| 新学 `new` | 只出 `state=new` 的新卡（可配合 `nodeId`/`tags` 限定范围），不混旧卡 | 1（默认，可配 `limit`） | 用于「先学一张 / 再来一张新的」；先学后测流程后用 `cl_start_session({mode:"new"})` 出刚收的新卡 |
 
-- **落地**：§8.2 第 16 条、ui-design §4。
-- **验收**：三种模式各跑一轮，取卡范围与上限符合表。
+- **落地**：§8.2 第 16 条、ui-design §4、`src/core/queue.mjs`。
+- **验收**：四种模式各跑一轮，取卡范围与上限符合表；新卡额度按项目计算，额度用尽或库内无新卡时说明原因而非硬出题。
 
 ### 18.6 逾期口径
 
-- **决议**：`due.total` 含逾期；`overdue` 是其中的子集。今日页显示"到期 12 · 其中逾期 4"（弱提示，不主动弹）；`cl_coach_status` 与 heartbeat 同口径。
-- **落地**：§9.1、ui-design §3。
+- **决议**：`due.total` 含逾期；`overdue` 是其中的子集。今日屏以「有 N 张旧卡逾期，不催，回来就好」弱提示并展示逾期数字，不主动弹窗、不施压；`cl_coach_status` 与 heartbeat 同口径。
+- **落地**：§9.1、ui-design §3、`client.js` 今日屏。
 - **验收**：造两张逾期卡，queue 与 heartbeat 数字一致。
 
 ### 18.7 导出、导入、只读、删除
 
-- **决议**：导出包结构与导入规则见 §12.1；只读 = 所有写工具 `E_READ_ONLY` + UI 横幅、四键禁用；删除学习记录 = 按卡批量 tombstone + 备份，reviews 保留审计、导出可排除；页面 `retire`。
+- **决议**：导出包结构与导入规则见 §12.1；只读 = 所有写工具 `E_READ_ONLY` + UI 横幅、四键禁用；删除学习记录 = 按卡批量 tombstone + 备份，reviews 保留审计、导出可排除；页面下架用 `cl_page_review(action="delete", confirm=true)` 写墓碑。
 - **落地**：§12、§13、ui-design §11。
 - **验收**：导出→导入→重放一致；只读下无写盘；删除后重放保留 tombstone。
 
 ### 18.8 首次使用
 
-- **决议**：空库时今日页 CTA"从最近聊的一件事开始"；首张卡建好后 agent 立即邀请复习（"已经记下，现在过一遍？"）；首轮收尾必须给 seed。M0 验收包含"空库 → 建 1 卡 → 复习 → 落盘"。
-- **落地**：§8.2 第 18 条、ui-design §3 空态。
-- **验收**：空库全流程走通。
+- **决议**：新工作区首次真正使用时才惰性创建 `.continue-learning/`（未启用时只给启用入口，不提示初始化）；空库启动屏主操作「开始学习」，并提供「调整目标/开课向导」；首张卡建好后 agent 立即邀请复习（"已经记下，现在过一遍？"）；首轮收尾必须给 seed。M0 验收包含"空库 → 建 1 卡 → 复习 → 落盘"。
+- **落地**：§8.2 第 18 条、ui-design §3 空态、`client.js` 启动/未启用态。
+- **验收**：空库全流程走通；未启用工作区不创建状态目录。
 
 ### 18.9 学习内容的两大块（知识 / 项目）
 
 - **决议**：学习内容按来源与产物分两类——**知识学习**（概念/方法，产物是知识页与想法）与**项目梳理掌握**（结构/数据流/取舍，产物是理解页与代码地图）。闭环九步、判分与调度完全复用，差别只在诊断与计划模板。
 - **暂不做**：`cl_goal.kind` 开关与项目模式的模块级诊断/计划模板，留待后续版本评估。
-- **落地**：现状靠 agent 按内容判断模板；项目模式可先用 `cl_code_map` 产出模块清单再挑单元。
+- **落地**：现状靠 agent 按内容判断模板；项目模式可先用 `cl_code_map` 产出模块清单，再用 `cl_plan` 组织阶段/章/节路径。
 
 ---
 
@@ -1199,7 +1230,7 @@ M3 收敛时为"今日 + 复习 + 收尾 + 设置"四屏 + 知识页审阅最小
 ### 19.3 工具调用 trace
 
 - 每次工具执行落一行 `runtime/tool-trace.jsonl`：`{at, tool, ms, ok, code, error}`；best-effort，写失败不影响工具本身。
-- 状态接口返回 `toolTrace`：总调用数、错误率、p50/p95、按工具、按错误码、最近 5 条错误；面板"错误与延迟"卡只读展示。
+- 状态接口返回 `toolTrace`：总调用数、错误率、p50/p95、按工具、按错误码、最近 5 条错误；面板健康页的"错误与延迟"卡只在开启调试 UI 日志时只读展示。
 - 边界：工作区级、不入库（`.gitignore`）；不记参数原文（仅运行日志记截断参数）。
 
 ### 19.4 判分一致性评测
@@ -1234,12 +1265,13 @@ M3 收敛时为"今日 + 复习 + 收尾 + 设置"四屏 + 知识页审阅最小
 
 - `cl_reschedule`：一次改期张数 > `RESCHEDULE_CONFIRM_THRESHOLD`（5）且未带 `confirm: true` 时，返回 `{proposal: true, requiresConfirm: true, count, items, due, summary, message}`，不写盘。
 - `cl_plan`：本次 `nodes` 数 > `PLAN_NODE_CONFIRM_THRESHOLD`（3）、或 `nodeId` 的 `status === "archived"`、或任一节点的 `status === "archived"` 且未带 `confirm: true` 时，返回提案（含当前/新增/更新节点数、状态变化、目标变化与原因），不写盘。
+- `cl_page_review`（publish/reject/delete）、`cl_page_merge`、`cl_add_cards` 的 delete、`cl_ideas` 的 delete、`cl_import` 写盘、`cl_settings_set` 敏感项（如 `readOnly=true`）均要求 `confirm: true`；未确认不写盘。
 - 参数 schema 中对应 `confirm` 声明为 boolean，并在工具描述写明「提案不写盘」。
 
 ### 19.9 工具描述与学习协议
 
 - 42 个 `cl_*` 工具统一用 `TOOL_GUIDES` + `buildToolDescription(base, guide)` 生成四段式描述：何时用 / 何时不用 / 返回 / 示例。
-- 协议文本补充：落库前自检、两段式复习、高风险确认（提案 → `confirm:true`）、子代理并行（提取要点出处，不传原文）、代码执行交宿主。
+- 协议文本补充：落库前自检、先学后测（新内容先导读/示范/理解确认，确认后再建卡，禁止只聊不建卡）、四模式取卡（含 `new` 只出新卡）、两段式复习、高风险确认（提案 → `confirm:true`）、子代理并行（提取要点出处，不传原文）、代码执行交宿主、知识页图示与知识库导出/健康检查约定。
 
 ### 19.10 离线评测与 trace 报表
 
@@ -1250,7 +1282,35 @@ M3 收敛时为"今日 + 复习 + 收尾 + 设置"四屏 + 知识页审阅最小
 
 ## 附录 A：参考
 
-- FSRS 论文与 ts-fsrs 实现（调度算法语义对齐）；
-- 间隔重复相关研究（长期保持、提取练习）；
-- Agent 宿主文档（API 与安装）；以本机实际版本为准。
+> 下列文献与工具仅作为设计依据或对照阅读，插件运行时不联网、不调用其中的外部服务；认知科学结论只作为调度与交互取舍的参考方向，不等同于对学习效果的承诺。
+
+### A.1 间隔重复与调度算法
+
+- Xi, J., et al. (2022). A Stochastic Shortest Path Algorithm for Optimizing Spaced Repetition Scheduling. *Proceedings of the 28th ACM SIGKDD Conference on Knowledge Discovery and Data Mining (KDD '22)*.
+- FSRS 算法说明与开源实现：[fsrs4anki](https://github.com/open-spaced-repetition/fsrs4anki)（含算法 wiki 与参数说明）。
+- [ts-fsrs](https://github.com/open-spaced-repetition/ts-fsrs)：本插件唯一的运行时调度依赖，负责 FSRS 状态更新与间隔计算；本插件在此之上只做评分映射、每日额度与展示口径。
+- Ebbinghaus, H. (1885/1913). *Memory: A Contribution to Experimental Psychology*. Teachers College, Columbia University.（遗忘曲线与间隔复现的早期实验基础）
+- Anki Manual: FSRS 与牌组调度选项（https://docs.ankiweb.net/ ，用于核对调度术语与用户心智对照）。
+
+### A.2 提取练习、间隔与交错
+
+- Roediger, H. L., & Karpicke, J. D. (2006). Test-enhanced learning: Taking memory tests improves long-term retention. *Psychological Science*, 17(3), 249–255. https://doi.org/10.1111/j.1467-9280.2006.01693.x
+- Karpicke, J. D., & Roediger, H. L. (2008). The critical importance of retrieval for learning. *Science*, 319(5865), 966–968. https://doi.org/10.1126/science.1152408
+- Cepeda, N. J., Pashler, H., Vul, E., Wixted, J. T., & Rohrer, D. (2006). Distributed practice in verbal recall tasks: A review and quantitative synthesis. *Psychological Bulletin*, 132(3), 354–380. https://doi.org/10.1037/0033-2909.132.3.354
+- Rohrer, D., & Taylor, K. (2007). The shuffling of mathematics problems improves learning. *Instructional Science*, 35(6), 481–498. https://doi.org/10.1007/s11251-007-9015-8
+- Bjork, R. A., & Bjork, E. L. (2011). Making things hard on yourself, but in a good way: Creating desirable difficulties to enhance learning. In M. A. Gernsbacher et al. (Eds.), *Psychology and the Real World* (pp. 56–64). Worth Publishers.（§6.7 必要难度与交错练习的依据）
+- Dunlosky, J., Rawson, K. A., Marsh, E. J., Nathan, M. J., & Willingham, D. T. (2013). Improving students' learning with effective learning techniques: Promising directions from cognitive and educational psychology. *Psychological Science in the Public Interest*, 14(1), 4–58. https://doi.org/10.1177/1529100612453266
+- Hattie, J., & Timperley, H. (2007). The power of feedback. *Review of Educational Research*, 77(1), 81–112. https://doi.org/10.3102/003465430298487（§4.3/§8.3 反馈与错题复盘的设计参考）
+
+### A.3 知识组织、页面与互操作
+
+- Ahrens, S. (2017). *How to Take Smart Notes: One Simple Technique to Boost Writing, Learning and Thinking*（卡片盒笔记法与原子页、链接组织的实践来源）。
+- [Obsidian Help](https://help.obsidian.md/)：`[[wikilink]]`、反向链接与本地知识库组织方式；本插件导出的 OKF 页面包以可在 Obsidian 中直接打开和连线为目标。
+- [Mermaid 文档](https://mermaid.js.org/)：`cl_graph` / `graph.md` 的概念图输出语法。
+
+### A.4 宿主与工程依赖
+
+- DeepSeek Harness（DSH）官方文档与本机 `dsh-doc` 技能：插件挂载、工具注册、状态路由与面板 API；实现以本机实际版本为准。
+- Cordis 插件 API（DSH 宿主运行时）；插件生命周期与配置注入遵循宿主约定。
+- Node.js 标准库（`node:test`、`node:fs`、`node:path` 等）；测试不联网、不依赖构建步骤。
 
