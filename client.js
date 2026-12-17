@@ -4138,10 +4138,35 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
       );
     }
 
+    // BUG-154：切换会话/工作区时宿主会重新挂载面板；模块级缓存让重挂载的第一帧
+    // 就沿用上次的项目与页面数据，不再先闪一帧「读取中…」和默认「启动」高亮。
+    const wbStateCache = new Map();
+    let wbLastState = null;
+    const cacheLearningState = (key, entry) => {
+      if (key) {
+        wbStateCache.set(key, entry);
+        if (wbStateCache.size > 12) {
+          const oldest = wbStateCache.keys().next().value;
+          if (oldest !== undefined) wbStateCache.delete(oldest);
+        }
+      }
+      wbLastState = entry;
+    };
+
     function useLearningState(explicitSessionId, notify) {
-      const [project, setProject] = useState("");
-      const [following, setFollowing] = useState("");
-      const [state, setState] = useState({ loading: true, error: null, data: null });
+      const initialSession = (() => {
+        if (typeof explicitSessionId === "string" && explicitSessionId !== "") return { sessionId: explicitSessionId };
+        try { return readSession(); } catch { return { sessionId: null }; }
+      })();
+      const initialKey = initialSession.sessionId ?? "";
+      const seed = (initialKey && wbStateCache.get(initialKey)) || wbLastState;
+      const [project, setProject] = useState(seed?.project ?? "");
+      const [following, setFollowing] = useState(seed?.following ?? "");
+      const [state, setState] = useState(() => (
+        seed?.state
+          ? { loading: true, error: null, data: seed.state.data }
+          : { loading: true, error: null, data: null }
+      ));
       const [toast, setToast] = useState("");
       // 提示只有一条通道：Workbench 传进来就用它，否则退回 hook 自己的状态（全屏页仍能显示）。
       const raise = (message, ms) => {
@@ -4177,9 +4202,17 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
           if (!payload || payload.ok !== true) {
             throw Object.assign(new Error(payload?.error?.message ?? "state"), { code: payload?.error?.code });
           }
-          setState({ loading: false, error: null, data: payload.value });
-          setProject(payload.value.project ?? "");
-          setFollowing(payload.value.scope?.source ?? "");
+          const nextState = { loading: false, error: null, data: payload.value };
+          const nextProject = payload.value.project ?? "";
+          const nextFollowing = payload.value.scope?.source ?? "";
+          setState(nextState);
+          setProject(nextProject);
+          setFollowing(nextFollowing);
+          cacheLearningState(sessionId || readSession().sessionId || "", {
+            project: nextProject,
+            following: nextFollowing,
+            state: nextState,
+          });
         } catch (error) {
           // 面板错误要能自证：带上错误码与原始信息，避免只显示「出了点问题」。
           const detail = [error?.code, error?.message].filter(Boolean).join(": ");

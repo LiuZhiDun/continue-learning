@@ -906,3 +906,16 @@ test("BUG-151/152 回归：页面记忆按项目/工作区绑定，切会话恢�
   assert.ok(src.includes('if (!scope) return "start";') && src.includes('if (typeof map[scope] === "string" && screenValues.has(map[scope])) return map[scope];') && src.includes('return "start";'), "无作用域或非法保存值回退启动页");
   assert.ok(src.includes("localStorage.setItem(SCREEN_STORAGE_KEY, JSON.stringify(map));"), "按作用域写入页面映射");
 });
+
+test("BUG-154 回归：切换会话/工作区时先用缓存状态渲染，不再闪「读取中…」和默认启动页", () => {
+  const hookStart = src.indexOf("const wbStateCache = new Map();");
+  const hookEnd = src.indexOf("// 兼容旧调用点：统一走 prefillComposer", hookStart);
+  assert.ok(hookStart >= 0 && hookEnd > hookStart, "useLearningState 前必须有模块级状态缓存");
+  const block = src.slice(hookStart, hookEnd);
+  assert.ok(block.includes("let wbLastState = null;"), "缓存要保留最近一次成功状态作为兜底");
+  assert.ok(block.includes("const cacheLearningState = (key, entry) => {") && block.includes("wbStateCache.set(key, entry);"), "加载成功后要把项目与状态写入缓存");
+  assert.ok(block.includes("const seed = (initialKey && wbStateCache.get(initialKey)) || wbLastState;"), "重挂载时优先按会话取缓存，未命中再退回最近状态");
+  assert.ok(block.includes("seed?.state") && block.includes("? { loading: true, error: null, data: seed.state.data }"), "有缓存时初始 state 必须带上缓存数据，不能回到 data: null");
+  assert.ok(block.includes("cacheLearningState(sessionId || readSession().sessionId || \"\", {"), "加载完成后按会话 id 缓存状态");
+  assert.ok(!block.includes("setState({ loading: false, error: null, data: payload.value });\n          setProject"), "加载结果需同步写入缓存而不是只 setState");
+});
