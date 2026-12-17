@@ -541,7 +541,7 @@ S' = S + (S'f - S)·(I/S) 或 S + (S'r - S)·(I/S)
 | `cl_plan` | M6 | 单元/关卡路径写 `plan.json`，`activeNode` 串起每日学习 | `nodes?` `activeNode?` `goal?` `project?` |
 | `cl_stage_review` | M6 | 阶段回顾：近 14 天节奏、两个最卡的点、下一步（写 `lastStageAt`） | `project?` |
 | `cl_capture` | M6 | 沉淀：页面草稿（带修订）或想法，来源可选；页面修订保留 diff | `kind?(page/idea)` `title` `body` `tags?` `source?` `id?` `slug?` `project?` |
-| `cl_ideas` | M6 | 列想法 / 改状态 / 改正文 | `action?(list/status/update)` `id?` `status?` `title?` `body?` `limit?` `project?` |
+| `cl_ideas` | M6 | 列想法 / 改状态 / 改正文 / 删除（追加删除记录，需 confirm:true） | `action?(list/status/update/delete)` `id?` `status?` `title?` `body?` `delete?` `confirm?` `limit?` `project?` |
 | `cl_loop_check` | M6 | 九步闭环自检：回读工作区，指出每步是否走完与下一步 | `project?` |
 | `cl_weekly` | M4 | 近 7 天周摘要：学习/复习量（按 `reviewKind=learn` 与其它拆分）、新增/弱项标签/按天分布（`learned`、`reviewedOnly`）/建议 | `project?` |
 | `cl_errors` | M4 | 错题视图：窗口内评分 ≤2 的复习按错因/标签分组（只读） | `windowDays?` `limit?` `project?` |
@@ -777,7 +777,7 @@ v1 实现前 8 个；M2 加设置/改期/列表/检索/导出/导入/拟合/来�
 | 收尾 | `cl_finish_session` | 串起什么 + 弱项 + 下次时间 + 今日九步 |
 | 阶段回顾 | `cl_stage_review` | 近 14 天节奏、两个最卡的点、下一步；展示在收尾屏 |
 | 沉淀 | `cl_capture` | 页面草稿（带修订）/ 想法；页面修订可看行级 diff |
-| 想法管理 | `cl_ideas` + `idea-status` 路由 | 状态机 open/verified/refuted/done；看板拖拽 |
+| 想法管理 | `cl_ideas` + `idea-status` 路由 | 状态机 open/verified/refuted/done；看板拖拽；删除追加 `idea_deleted` 墓碑事件，列表/面板/计数隐藏（不物理删 JSONL） |
 | 自检 | `cl_loop_check` | 回读九步、指出缺哪步；`npm run loop` 可回归 |
 
 游戏化只取轻/中度：连续天数带 `graceDays` 宽限、单元进度、每日一句理由、自主节奏；不设排行榜/金币/扣分/断签惩罚。提示策略见 §8.8。

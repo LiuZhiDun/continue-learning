@@ -23,7 +23,7 @@ import { loopProgress, loopSentence } from "../../core/sop.mjs";
 import { patchConfig } from "../../core/config.mjs";
 import { planView, planViewOf, updatePlan, reorderPlan, nodeTagFilter, planChangeRisk, proposePlanChange } from "../../core/plan.mjs";
 import { buildDiagnosis } from "../../core/diagnose.mjs";
-import { addIdea, listIdeas, updateIdea } from "../../core/ideas.mjs";
+import { addIdea, deleteIdea, listIdeas, updateIdea } from "../../core/ideas.mjs";
 import { Sessions } from "../../core/sessions.mjs";
 import { coachStatus, errorView, goalStatus, reminderCheck } from "../../core/status.mjs";
 import { scaffoldLearningDir } from "../../core/knowledge-layout.mjs";
@@ -63,7 +63,7 @@ const PROMPT_TEXT = `学习协议（continue-learning）：
 - 跳过/重出：cl_next_card({skip:true}) / ({retry:true})；不评分、不追问、不落日志，连续两次重出后按跳过。
 - 短复习：同一张卡 30 分钟内再次出现（返回 shortReview: true）时，说明「这是刚才那张的短复习，换个角度复述一下」，只核对要点、不按新卡重新讲；判分按实际表现给 3 或 4；评分 ≤2 的卡补讲确认后保持短间隔、不重复记分，收尾标为「待短复习」，等它按短复习再出现时再判分。
 - 收尾：cl_finish_session；说清「今天串起了什么」+ seed + 下次时间，不展示分数；评分 ≤2 的卡补讲确认后保持短间隔、不重复记分（留给短复习），收尾要区分「已过」与「待短复习」，不要笼统说全过；成功调用一次即结束，不要重复调用 cl_finish_session；顺口问一句「今天有没有值得沉淀成页或想法的东西」，有就 cl_capture。
-- 沉淀迭代：cl_capture 把一段理解落成知识页草稿（按「页面图文并茂」配图、每个小点的图示与 Python 伪代码、记忆钩子；发布仍走 cl_page_review）或想法；想法后续用 cl_ideas 标 verified/refuted/done；页面更新会自动留修订记录。
+- 沉淀迭代：cl_capture 把一段理解落成知识页草稿（按「页面图文并茂」配图、每个小点的图示与 Python 伪代码、记忆钩子；发布仍走 cl_page_review）或想法；想法后续用 cl_ideas 标 verified/refuted/done，或经用户确认后删除；页面更新会自动留修订记录。
 - 提示与打扰（默认 standard，读 config.guidance；quiet 只在被问时答，proactive 可多提但最多两次）：
   - 用户开启插件不等于想天天学：不追问断签、不说「你几天没学」，不弹窗、不打断；
   - standard：每次会话最多一条自然提示，只在能明显省时间时给（比如收尾后问一句要不要沉淀），一句话、可忽略、不重复；
@@ -600,10 +600,10 @@ const TOOL_GUIDES = {
     "example": "cl_graph({project:\"demo-project\"})"
   },
   "cl_ideas": {
-    "when": "查看想法板或修改想法状态时",
-    "notWhen": "要新建想法时（用 cl_capture kind=idea）",
-    "returns": "想法列表或更新后的状态",
-    "example": "cl_ideas({filter:\"open\"})"
+    "when": "查看想法板、修改想法状态/正文，或用户确认后删除想法时",
+    "notWhen": "要新建想法时（用 cl_capture kind=idea）；用户未确认删除时",
+    "returns": "想法列表、更新后的想法或删除结果",
+    "example": "cl_ideas({filter:\"open\"}) / cl_ideas({id:\"…\", delete:true, confirm:true})"
   },
   "cl_import": {
     "when": "从导出目录预览/确认导入时",
@@ -1157,7 +1157,7 @@ function registerTools(sctx, service) {
           const tags = Array.isArray(args.tags) ? args.tags.map(String) : [];
           if (args.kind === "idea") {
             const idea = addIdea(store, { title: args.title, body: args.body, project, tags, source: args.source });
-            return { ok: true, kind: "idea", idea, project, hint: "验证后可用 cl_ideas 把它标成 verified / refuted / done" };
+            return { ok: true, kind: "idea", idea, project, hint: "验证后可用 cl_ideas 把它标成 verified / refuted / done；需要删除时请先向用户确认，再调 cl_ideas({id, delete:true, confirm:true})" };
           }
           if (args.kind !== "page") throw new ClError(ERROR_CODES.VALIDATE, "kind 只能是 page / idea");
           const existingPage = findPageByContent(store, {
@@ -1199,20 +1199,28 @@ function registerTools(sctx, service) {
 
     register({
       name: "cl_ideas",
-      description: "想法板：列出想法（可按项目/状态过滤）；带 id+status 时改状态（open/verified/refuted/done）。",
+      description: "想法板：列出想法（可按项目/状态过滤）；带 id+status/body 时改状态或正文；带 id+delete+confirm:true 时删除（追加删除记录，不再显示在想法板）。",
       parameters: {
-        id: { type: "string", description: "要改状态的想法 id（与 status 同用）" },
+        id: { type: "string", description: "要修改或删除的想法 id" },
         status: { type: "string", enum: ["open", "verified", "refuted", "done"], description: "新状态" },
         project: { type: "string", description: "项目名；省略时按会话/工作区解析。" },
         filter: { type: "string", description: "只看某状态；空=全部" },
         limit: { type: "number", description: "条数，默认 20" },
         body: { type: "string", description: "更新想法正文（可选，配合 id）" },
+        delete: { type: "boolean", description: "删除想法（需同时传 id 与 confirm:true；先向用户确认）" },
+        confirm: { type: "boolean", description: "删除时必须为 true（用户确认后）" },
       },
       output: { schema: { type: "object", additionalProperties: true }, render: renderJson },
       async execute(args, exec) {
         try {
           const { store } = await service.ready(exec);
           const project = resolveProjectFor(store, exec, args.project);
+          if (args.delete) {
+            if (!args.id) throw new ClError(ERROR_CODES.VALIDATE, "删除想法需要提供 id");
+            if (args.confirm !== true) throw new ClError(ERROR_CODES.VALIDATE, "删除想法需要 confirm:true（请先向用户确认）");
+            const idea = deleteIdea(store, { id: args.id });
+            return { ok: true, deleted: true, idea };
+          }
           if (args.id) {
             const idea = updateIdea(store, { id: args.id, status: args.status, body: args.body });
             return { ok: true, idea };
@@ -3015,6 +3023,13 @@ function registerUiRoute(sctx, service) {
       }
       const entry = await resolveBodyEntry(body, true);
       if (!entry) return json({ ok: false, error: { code: ERROR_CODES.VALIDATE, message: MISSING_WORKSPACE_HINT } });
+      if (body?.delete === true) {
+        if (body?.confirm !== true) {
+          return json({ ok: false, error: { code: ERROR_CODES.VALIDATE, message: "删除想法需要 confirm:true（请先向用户确认）" } });
+        }
+        const deleted = deleteIdea(entry.store, { id: ideaId });
+        return json({ ok: true, value: { deleted: true, idea: deleted, ideas: listIdeas(entry.store, { limit: 20 }) } });
+      }
       const updated = updateIdea(entry.store, {
         id: ideaId,
         status: typeof body?.status === "string" ? body.status : undefined,

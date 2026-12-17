@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { addIdea, listIdeas, updateIdea } from "../src/core/ideas.mjs";
+import fs from "node:fs";
+import path from "node:path";
+import { addIdea, deleteIdea, listIdeas, updateIdea } from "../src/core/ideas.mjs";
 import { draftPage, pageRevisions } from "../src/core/pages.mjs";
 import { tempStore } from "./helpers.mjs";
 
@@ -34,4 +36,23 @@ test("ideas：相同标题+正文不重复记（幂等）", async () => {
   assert.equal(b.id, a.id);
   assert.equal(b.deduped, true);
   assert.equal(listIdeas(store).length, 1);
+});
+
+test("ideas：删除写墓碑并从列表隐藏（append-only）", async () => {
+  const { store } = await tempStore();
+  const a = addIdea(store, { title: "旧想法", body: "待删", project: "p" });
+  const b = addIdea(store, { title: "留下的想法", body: "保留", project: "p" });
+  const deleted = deleteIdea(store, { id: a.id });
+  assert.equal(deleted.id, a.id);
+  assert.ok(deleted.deletedAt);
+  assert.deepEqual(listIdeas(store, { project: "p" }).map((idea) => idea.id), [b.id]);
+  const lines = fs.readFileSync(path.join(store.dir, "ideas.jsonl"), "utf8").trim().split("\n");
+  assert.equal(lines.length, 3);
+  assert.equal(JSON.parse(lines[2]).type, "idea_deleted");
+  assert.equal(JSON.parse(lines[2]).id, a.id);
+  assert.throws(() => deleteIdea(store, { id: a.id }), /不存在/);
+  assert.throws(() => updateIdea(store, { id: a.id, status: "done" }), /不存在/);
+  assert.throws(() => deleteIdea(store, { id: " " }), /需要提供 id/);
+  const c = addIdea(store, { title: "旧想法", body: "待删", project: "p" });
+  assert.notEqual(c.id, a.id);
 });

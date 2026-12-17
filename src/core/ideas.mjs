@@ -33,6 +33,8 @@ export function readIdeas(store) {
     }
     if (event.type === "idea_added" || event.type === "idea_updated") {
       byId.set(event.idea.id, event.idea);
+    } else if (event.type === "idea_deleted") {
+      byId.delete(event.id);
     }
   }
   return [...byId.values()].sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)));
@@ -87,4 +89,15 @@ export function updateIdea(store, { id, status, body } = {}) {
   next.updatedAt = localIso(store.now());
   appendIdeaEvent(store, { type: "idea_updated", idea: next });
   return next;
+}
+
+export function deleteIdea(store, { id } = {}) {
+  if (store.config.readOnly) throw new ClError(ERROR_CODES.READ_ONLY, "当前是只读模式，未删除想法");
+  const target = String(id ?? "").trim();
+  if (!target) throw new ClError(ERROR_CODES.VALIDATE, "删除想法需要提供 id");
+  const idea = readIdeas(store).find((entry) => entry.id === target);
+  if (!idea) throw new ClError(ERROR_CODES.NOT_FOUND, `想法 ${target} 不存在`);
+  const deletedAt = localIso(store.now());
+  appendIdeaEvent(store, { type: "idea_deleted", id: target, deletedAt });
+  return { ...idea, deletedAt };
 }
