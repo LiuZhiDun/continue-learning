@@ -7,7 +7,7 @@
 - 调度交给 FSRS：下次什么时候该复习，由间隔重复算法决定；
 - 不联网、不上传、不读对话正文。
 
-> 状态：`0.5.1`（冻结期；检索 / 评测 / 可观测与 v5 面板改版已发版）。42 个工具、9 个屏、2 个入口；292 条本地测试通过。
+> 状态：`0.5.1`（冻结期；检索 / 评测 / 可观测与 v5 面板改版已发版）。42 个工具、9 个屏、2 个入口；379 条本地测试通过。
 
 ## 安装与升级
 
@@ -51,15 +51,39 @@ flowchart LR
 
 ## 界面
 
-v0.5.1 工作台十屏（设计稿渲染，与实现同源 CSS；真机截图见 `docs/screenshots/`）：
+演示工作区 `demo-project` 的真机截图（13 屏深色 + 浅色一组，完整截图见 `docs/screenshots/`；不含设置页与真实学习数据）：
 
-![启动](docs/screenshots/v5-start.jpg)
+**深色主题**
 
-![今天](docs/screenshots/v5-today.jpg)
+![启动](docs/screenshots/01-start-dark.jpg)
 
-![待复习](docs/screenshots/v5-review.jpg)
+![路径](docs/screenshots/02-path-dark.jpg)
 
-![趋势](docs/screenshots/v5-trends.jpg)
+![今天](docs/screenshots/03-today-dark.jpg)
+
+![待复习](docs/screenshots/04-review-dark.jpg)
+
+![错题](docs/screenshots/05-errors-dark.jpg)
+
+![趋势](docs/screenshots/06-trends-dark.jpg)
+
+![知识库](docs/screenshots/07-knowledge-pages-dark.jpg)
+
+![知识页详情](docs/screenshots/08-knowledge-page-detail-dark.jpg)
+
+![想法](docs/screenshots/12-ideas-dark.jpg)
+
+![收尾](docs/screenshots/13-finish-dark.jpg)
+
+**浅色主题**
+
+![浅色启动](docs/screenshots/01-start-light.jpg)
+
+![浅色今天](docs/screenshots/03-today-light.jpg)
+
+![浅色知识库](docs/screenshots/07-knowledge-pages-light.jpg)
+
+![浅色收尾](docs/screenshots/13-finish-light.jpg)
 
 ## 数据与隐私
 
@@ -118,7 +142,7 @@ v0.5.1 工作台十屏（设计稿渲染，与实现同源 CSS；真机截图见
 ## 开发
 
 ```bash
-npm test          # node --test（292 条）
+npm test          # node --test（379 条）
 npm run lint      # eslint
 bash scripts/acceptance.sh   # 冒烟验收
 npm run loop      # 九步闭环自检
