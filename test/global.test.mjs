@@ -34,19 +34,19 @@ test("setGlobalValue 写入 appearance 并落盘", () => {
 test("旧版 shared.json 与 ui-state.json 首次读取时迁移", () => {
   const dir = tempDir();
   fs.writeFileSync(path.join(dir, "shared.json"), JSON.stringify({ ui: { theme: "snow", veil: 30 } }));
-  fs.writeFileSync(path.join(dir, "ui-state.json"), JSON.stringify({ project: "hot100", at: new Date().toISOString() }));
+  fs.writeFileSync(path.join(dir, "ui-state.json"), JSON.stringify({ project: "demo-project", at: new Date().toISOString() }));
   const global = readGlobal();
   assert.equal(global.appearance.theme, "snow");
   assert.equal(global.appearance.veil, 30);
-  assert.equal(readLastProject(), "hot100");
+  assert.equal(readLastProject(), "demo-project");
   const onDisk = JSON.parse(fs.readFileSync(path.join(dir, "global.json"), "utf8"));
   assert.equal(onDisk.appearance.theme, "snow");
 });
 
 test("显示记忆过期后返回 null", () => {
   tempDir();
-  rememberLastProject("hot100", { now: new Date("2026-12-01T00:00:00Z") });
-  assert.equal(readLastProject({ now: new Date("2026-12-10T00:00:00Z") }), "hot100");
+  rememberLastProject("demo-project", { now: new Date("2026-12-01T00:00:00Z") });
+  assert.equal(readLastProject({ now: new Date("2026-12-10T00:00:00Z") }), "demo-project");
   assert.equal(readLastProject({ now: new Date("2027-02-01T00:00:00Z") }), null);
 });
 

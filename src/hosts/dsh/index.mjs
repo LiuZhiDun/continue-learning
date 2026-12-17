@@ -69,7 +69,7 @@ const PROMPT_TEXT = `学习协议（continue-learning）：
   - standard：每次会话最多一条自然提示，只在能明显省时间时给（比如收尾后问一句要不要沉淀），一句话、可忽略、不重复；
   - 用户说「不用」「先这样」就停，下一轮不再提；
   - 只在用户表达学习意图或明确问功能时主动介入；无关对话里不推销功能。
-- 项目：project 优先显式传入；省略时按「本会话已绑定项目 → 工作区目录名（如 hot100）→ 配置默认」解析。cl_start_session / cl_add_cards / cl_review_queue 会自动记住会话与工作区的绑定；一个会话默认只学一个项目。
+- 项目：project 优先显式传入；省略时按「本会话已绑定项目 → 工作区目录名（如 demo-project）→ 配置默认」解析。cl_start_session / cl_add_cards / cl_review_queue 会自动记住会话与工作区的绑定；一个会话默认只学一个项目。
 - 会话与项目：一个会话默认只学一个 project；建议用工作区目录名（如 demo-project），同一工作区多主题用「工作区/主题」。省略 project 时自动取工作区目录名，侧栏跟随本会话最近一次绑定的项目。
 - 知识库目录：产物目录统一由 project.artifactsDir 用户设置与工作区推导，优先级：用户设置（project.artifactsDir 或 cl_learning_home 绑定）> <工作区>/learning/ > <工作区>/（工作区根已有知识库结构 00-index / 10-knowledge / 20-projects / 30-problems / 90-reviews 或 .continue-learning-export.json 时）；不再写入 <状态目录>/learning/ 隐藏目录。工作区有 <工作区>/.continue-learning/ 时按工作区推导；工作区没有时用全局 ~/.continue-learning/（首次真正用时自动创建），此时项目固定为「未配置项目」（default），不按目录名派生，保证工作区之间隔离。也可以用 project.artifactsDir 或 cl_learning_home 指定独立目录（可同时指定 source 源码仓）；产物按 00-index / 10-knowledge / 20-projects / 30-problems / 90-reviews 分层，插件只建缺失文件、不覆盖。
 - 代码仓学习意图：用户表达"想学/理解/梳理某个代码仓"时，产物直接落统一知识库目录（默认 <工作区>/learning/，随工作区隔离；工作区根已是知识库时落 <工作区>/）；除非用户明确要独立知识库目录，才用 cl_learning_home 指定，不要自行另建目录或假设用户已选。

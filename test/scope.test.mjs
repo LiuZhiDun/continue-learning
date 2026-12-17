@@ -9,12 +9,12 @@ test("会话→项目绑定持久化并重放", async () => {
   const { dir, store } = await tempStore();
   store.bindScope({ sessionId: "s1", project: "demo-project" });
   store.bindScope({ sessionId: "s1", project: "demo-project" });
-  store.bindScope({ sessionId: "s2", project: "hot100" });
+  store.bindScope({ sessionId: "s2", project: "demo-project" });
   assert.equal(store.scopeProject("s1"), "demo-project");
 
   const reloaded = await openStore(dir, { fsync: false });
   assert.equal(reloaded.scopeProject("s1"), "demo-project");
-  assert.equal(reloaded.scopeProject("s2"), "hot100");
+  assert.equal(reloaded.scopeProject("s2"), "demo-project");
   assert.equal(reloaded.scopeProject("missing"), null);
   assert.equal(fs.readFileSync(reloaded.scopePath, "utf8").trim().split("\n").length, 2);
 });
