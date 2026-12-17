@@ -3663,6 +3663,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
           if (event) event.stopPropagation();
           setFoldedPages((prev) => ({ ...prev, [page.slug]: !prev[page.slug] }));
         };
+        const pendingDraft = page.draft === true || page.hasDraft === true;
         return h("li", { key: page.slug, className: "cl-page-node", "data-depth": depth },
           h("div", {
             className: "cl-page-row" + (isOpen ? " is-open" : "") + (children.length ? " is-branch" : ""),
@@ -3695,8 +3696,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
             h("span", { className: "cl-page-row-kind" },
               h(Chip, null, TYPE_LABEL[page.kind] ?? t(page.kind ?? "concept"))),
             h("span", { className: "cl-page-row-status" },
-              h(Chip, { tone: page.draft || page.hasDraft ? "warm" : null }, page.draft ? t("待审") : t("已发布")),
-              page.hasDraft ? h(Chip, { tone: "warm" }, t("待审")) : null)),
+              h(Chip, { tone: pendingDraft ? "warm" : null }, pendingDraft ? t("待审") : t("已发布")))),
                             isOpen
                     ? (() => {
                         const info = detail[page.slug];

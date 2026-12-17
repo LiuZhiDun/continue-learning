@@ -246,9 +246,24 @@ test("BUG-98 回归：知识库列表把待审草稿混排出来，点进去能�
   assert.match(src, /pageDefaultView\(page\)/, "要按草稿/待审状态给出默认视图");
   assert.match(src, /openPage\(page\.slug, pageDefaultView\(page\)\)/, "草稿行点击要默认打开草稿视图");
   assert.ok(src.includes("page?.draft === true || page?.hasDraft === true"), "已发布页存在待审草稿时默认视图也要走草稿");
-  assert.match(src, /page\.draft \? t\("待审"\) : t\("已发布"\)/, "列表行要给草稿标「待审」");
+  assert.ok(src.includes("const pendingDraft = page.draft === true || page.hasDraft === true;"), "已发布页存在待审草稿时也算待审");
+  assert.ok(src.includes('h(Chip, { tone: pendingDraft ? "warm" : null }, pendingDraft ? t("待审") : t("已发布"))'), "列表行状态列只渲染一个状态 chip（待审/已发布）");
+  assert.ok(!src.includes('page.hasDraft ? h(Chip, { tone: "warm" }, t("待审")) : null'), "状态列不能叠加第二个「待审」chip 挤爆列宽");
   assert.ok(src.includes("const hasDraft = page.hasDraft === true || info?.page?.hasDraft === true;") && src.includes("(page.draft !== true && hasDraft)"), "纯草稿页不应出现已发布/草稿切换，待审草稿要显示切换");
   assert.ok(src.includes('"待审": "Pending review"'), "EN 文案缺「待审」");
+});
+
+test("BUG-150 回归：知识页列表状态列只显示一个状态标签，待审草稿不挤占类型列", () => {
+  const start = src.indexOf("const renderPageNode = (page, depth) => {");
+  assert.ok(start >= 0, "缺少知识页列表行渲染函数");
+  const tail = src.slice(start);
+  const statusAt = tail.indexOf('className: "cl-page-row-status"');
+  assert.ok(statusAt >= 0, "状态列渲染必须存在");
+  const statusBlock = tail.slice(statusAt, tail.indexOf("isOpen", statusAt));
+  assert.equal((statusBlock.match(/h\(Chip/g) ?? []).length, 1, "状态列只能渲染一个状态标签");
+  assert.ok(!statusBlock.includes("page.hasDraft ? h(Chip"), "已发布且有待审稿时不能追加第二个标签");
+  assert.ok(src.includes("const pendingDraft = page.draft === true || page.hasDraft === true;"), "草稿页或存在待审草稿的已发布页统一按待审显示");
+  assert.ok(statusBlock.includes('pendingDraft ? t("待审") : t("已发布")'), "单一状态标签文案需覆盖已发布/待审");
 });
 
 test("BUG-133 回归：知识页面板详情按列表签名失效，默认视图能发现草稿", () => {
