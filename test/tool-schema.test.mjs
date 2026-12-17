@@ -104,7 +104,7 @@ test("预填提示词的按钮统一走一个入口（BUG-52/BUG-53）", () => {
   ];
 // 带模板参数的推测按钮也要走 onFill
   assert.ok(src.includes('onFill(t("{0}。我想学：", [text]))'), "起点三选一应预填");
-  assert.ok(src.includes('onFill(t("开始学习，先学「{0}」这一单元", [node.title]))'), "单元「开始」应预填");
+  assert.ok(src.includes('onFill(t("开始学习，先学「{0}」这一章", [node.title]))'), "单元「开始」应预填");
   for (const text of promptButtons) {
     const fill = `onFill(t("${text}"))`;
     const copy = `onCopy(t("${text}")`;

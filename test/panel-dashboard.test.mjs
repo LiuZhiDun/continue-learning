@@ -347,7 +347,7 @@ test("BUG-106 回归：路径单元全量列表归路径屏，启动页只保留
   assert.ok(!/nodes\.slice\(\s*0\s*,\s*4\s*\)/.test(pathBlock), "路径屏不能截断为前 4 个单元（BUG-106 不回退）");
   assert.ok(!startBlock.includes("data.plan.nodes.map("), "启动页不再重复渲染完整学习路径列表");
   assert.ok(startBlock.includes('t("查看路径图")') && startBlock.includes('go?.("path")'), "启动页保留通往路径屏的入口");
-  assert.ok(startBlock.includes('t("{0}/{1} 单元", [plan.progress.done, plan.progress.total])'), "下一步摘要继续显示全部单元进度 total");
+  assert.ok(startBlock.includes('t("{0}/{1} 章", [plan.progress.done, plan.progress.total])'), "下一步摘要继续显示全部单元进度 total");
 });
 
 test("BUG-124 回归：启动页合并摘要卡并把低频内容折叠，不再堆叠十个区块", () => {
@@ -537,15 +537,15 @@ test("BUG-123 回归：路径屏改为树形大纲 + 详情面板（版本 B）�
   assert.ok(client.includes('className: "cl-path-b"'), "路径屏要有版本 B 双栏容器");
   assert.ok(client.includes('className: "cl-path-outline"') && client.includes('className: "cl-path-stage"'), "左侧要有可折叠阶段大纲");
   assert.ok(client.includes('className: "cl-path-row"') && client.includes('className: "cl-path-detail"'), "左侧为紧凑节点行，右侧为详情面板");
-  assert.ok(client.includes('t("阶段 {0}", [stageIndex + 1])') && client.includes('t("单元 {0}", [selectedLabel])'), "详情要标明阶段与单元编号");
+  assert.ok(client.includes('t("阶段 {0}", [(selectedMeta?.stageIndex ?? 0) + 1])') && client.includes('t(selectedMeta?.depth >= 2 ? "节 {0}" : "章 {0}", [selectedLabel])'), "详情要标明阶段层级与编号（三级用节）");
   assert.ok(client.includes('t(allOpen ? "全部收起" : "全部展开")') && client.includes('t("恢复默认顺序")'), "顶部要有全部展开/收起与恢复默认顺序");
   assert.ok(client.includes("if (firstRoot) initialOpen.add(firstRoot.id);"), "默认只展开第一个阶段");
   assert.ok(client.includes('onClick: () => toggleStage(root.id)') && client.includes('"aria-expanded": isOpen'), "点击阶段标题可展开/收起");
   assert.ok(client.includes('onClick: () => setSelectedId(node.id)'), "点击节点选中并更新详情");
   assert.ok(client.includes('selected.summary ? h("div"') && client.includes('selectedTags.map') && client.includes('selectedDeps.map'), "详情面板展示摘要、标签与依赖");
-  assert.ok(client.includes('t("先学这一单元")') && client.includes('moveWithin(selected.id, -1)'), "详情面板提供先学与上下移");
+  assert.ok(client.includes('t("先学这一章")') && client.includes('moveWithin(selected.id, -1)'), "详情面板提供先学与上下移");
   assert.ok(client.includes("@container (max-width: 640px)") && client.includes(".cl-wf-wrap .cl-path-b { grid-template-columns: 1fr; }"), "窄版要转为单列");
-  assert.ok(client.includes('"路径大纲": "Path outline"') && client.includes('"全部展开": "Expand all"') && client.includes('"全部收起": "Collapse all"') && client.includes('"单元 {0}": "Unit {0}"'), "版本 B 新增文案要有英文翻译");
+  assert.ok(client.includes('"路径大纲": "Path outline"') && client.includes('"全部展开": "Expand all"') && client.includes('"全部收起": "Collapse all"') && client.includes('"章 {0}": "Chapter {0}"'), "版本 B 新增文案要有英文翻译");
 });
 
 
@@ -661,12 +661,13 @@ test("BUG-128 回归：路径屏父子解析支持字母后接数字、归档不
   const pathEnd = client.indexOf("function ScreenHint(", pathStart);
   const block = client.slice(pathStart, pathEnd);
   assert.ok(block.includes('const activeNodes = nodes.filter((node) => node.status !== "archived")'), "路径树只含非归档节点");
-  assert.ok(block.includes("t(\"{0} 个单元\", [activeNodes.length])"), "单元总数不含归档节点");
+  assert.ok(block.includes("t(\"{0} 章\", [progress.total])"), "章总数使用叶子总数且不含归档节点");
   assert.ok(block.includes("const fullIds = [...ids, ...archivedIds.filter((id) => !ids.includes(id))]"), "保存排序时补回归档节点 id 以满足全量校验");
   assert.ok(block.includes("if (!currentlyOpen && stageOfNode(selected?.id ?? \"\") !== stageId)"), "展开其他阶段且选中不在该阶段时切换选中");
   const planSrc = fs.readFileSync(path.join(here, "..", "src/core/plan.mjs"), "utf8");
   assert.ok(planSrc.includes('const activeNodes = nodes.filter((node) => node.status !== "archived")'), "planViewOf 进度应排除归档节点");
-  assert.ok(planSrc.includes("percent: activeNodes.length === 0 ? 0 : Math.round((done / activeNodes.length) * 100)"), "完成度分母用活跃节点数");
+  assert.ok(planSrc.includes("const leafNodes = planLeafNodes(activeNodes)"), "planViewOf 进度只统计叶子节点");
+  assert.ok(planSrc.includes("percent: leafNodes.length === 0 ? 0 : Math.round((done / leafNodes.length) * 100)"), "完成度分母用叶子节点数");
 });
 
 

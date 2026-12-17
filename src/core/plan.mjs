@@ -232,14 +232,50 @@ export function reorderPlan(store, ids) {
 export function planViewOf(plan) {
   const nodes = orderPlanNodes(plan.nodes);
   const activeNodes = nodes.filter((node) => node.status !== "archived");
-  const done = activeNodes.filter((node) => node.status === "done").length;
+  // 完成度只统计可执行的叶子节点：阶段/章节等容器节点只用于分组，不进入分母，
+  // 否则「阶段本身」会被当成单元计入（如 3 阶段 + 8 单元显示成 11 个单元）。
+  const leafNodes = planLeafNodes(activeNodes);
+  const done = leafNodes.filter((node) => node.status === "done").length;
   const active = activeNodes.find((node) => node.status === "active") ?? null;
   return {
     ...plan,
     nodes,
-    progress: { done, total: activeNodes.length, percent: activeNodes.length === 0 ? 0 : Math.round((done / activeNodes.length) * 100) },
+    progress: { done, total: leafNodes.length, percent: leafNodes.length === 0 ? 0 : Math.round((done / leafNodes.length) * 100) },
     activeNode: active,
   };
+}
+
+/**
+ * 活跃节点的叶子集合：父子关系与面板路径树一致（最长 id 前缀优先，回退 dependsOn）。
+ * 有子节点的容器（阶段/单元）不计入完成度；全部有子节点时兜底返回全部节点。
+ */
+export function planLeafNodes(nodes) {
+  const list = Array.isArray(nodes) ? nodes.filter((node) => node && node.id != null) : [];
+  const ids = list.map((node) => String(node.id));
+  const idSet = new Set(ids);
+  const hasChild = new Set();
+  for (const node of list) {
+    const id = String(node.id);
+    let parent = null;
+    for (const pid of ids) {
+      if (!pid || pid === id || !id.startsWith(pid)) continue;
+      const rest = id.slice(pid.length);
+      const valid =
+        /^\.[A-Za-z0-9_-]+$/.test(rest)
+        || /^[A-Za-z]\d*$/.test(rest)
+        || (/^\d+$/.test(rest) && /[A-Za-z]$/.test(pid));
+      if (valid && (!parent || pid.length > parent.length)) parent = pid;
+    }
+    if (!parent) {
+      for (const dep of Array.isArray(node.dependsOn) ? node.dependsOn : []) {
+        const depId = String(dep);
+        if (idSet.has(depId) && depId !== id) { parent = depId; break; }
+      }
+    }
+    if (parent) hasChild.add(parent);
+  }
+  const leaves = list.filter((node) => !hasChild.has(String(node.id)));
+  return leaves.length ? leaves : list;
 }
 
 export function planView(store) {

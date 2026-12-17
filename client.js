@@ -56,9 +56,9 @@ let LANG = detectLang();
 const TOOL_COUNT = 42;
 
 const EN = {
-  "{0} 个单元": "{0} units",
+  "{0} 章": "{0} chapters",
   "列一下我的学习路径": "List my learning path",
-  "全部单元": "All units",
+  "全部章节": "All chapters",
   "完成度": "Completion",
   "路径": "Path",
   "学习路径图": "Learning path map",
@@ -69,12 +69,14 @@ const EN = {
   "{0} 项": "{0} items",
   "全部展开": "Expand all",
   "全部收起": "Collapse all",
-  "单元 {0}": "Unit {0}",
+  "章 {0}": "Chapter {0}",
+  "节 {0}": "Section {0}",
   "标签与依赖": "Tags and dependencies",
-  "点击阶段标题展开或收起，点击单元查看详情": "Click a stage title to expand or collapse it; click a unit for details",
+  "点击阶段标题展开或收起，点击章节查看详情": "Click a stage title to expand or collapse it; click a chapter for details",
+  "点击阶段标题展开或收起，点击节点查看详情": "Click a stage title to expand or collapse it; click a node for details",
   "进度随学习与复习自动更新；排序只影响展示顺序。": "Progress updates with learning and reviews; ordering only affects display.",
-  "选择左侧任一单元查看详情": "Select a unit on the left to see details",
-  "先学这一单元": "Learn this unit first",
+  "选择左侧任一章查看详情": "Select a chapter on the left to see details",
+  "先学这一章": "Learn this chapter first",
   "阶段 {0}": "Stage {0}",
   "待开始": "Not started",
   "{0}/{1} 完成": "{0}/{1} done",
@@ -315,7 +317,7 @@ const EN = {
   "{0} 次调用 · 错误 {1} · 错误率 {2}% · p50 {3}ms · p95 {4}ms": "{0} calls · {1} errors · {2}% error rate · p50 {3}ms · p95 {4}ms",
   "{0} 页 · {1} 条链接 · {2} 个孤页": "{0} pages · {1} links · {2} orphan pages",
   "{0} 页 · {1} 条链接 · {2} 个孤页 · {3} 条未解析": "{0} pages · {1} links · {2} orphan pages · {3} unresolved",
-  "{0}/{1} 单元": "{0}/{1} units",
+  "{0}/{1} 章": "{0}/{1} chapters",
   "{0}。我想学：": "{0}. I want to learn:",
   "×{0} · 上次 {1}": "×{0} · last {1}",
   "「只读」是敏感项：打开需要再点一次确认。数字框回车或失焦即保存；其余设置也可继续用对话修改。": "“Read-only” is a sensitive setting: turning it on asks for one more confirmation. Number fields save on Enter or blur; other settings can also be changed through chat.",
@@ -470,14 +472,14 @@ const EN = {
   "开始": "Start",
   "开始学习，今天过 5 张": "Start learning; 5 cards today is enough",
   "开始学习，今天过几张你定": "Start learning — you decide how many today",
-  "开始学习，先学「{0}」这一单元": "Start learning with the unit “{0}”",
+  "开始学习，先学「{0}」这一章": "Start learning with the chapter “{0}”",
   "开始这一张": "Start this card",
   "开课向导": "Kickoff guide",
   "开（任何工具都不写盘）": "On (no tool writes to disk)",
   "弱项集中在": "Weak spots cluster in",
   "当前写入：": "Currently writing to: ",
   "当前是只读模式": "Read-only mode",
-  "当前没有进行中的单元": "No unit in progress",
+  "当前没有进行中的章": "No chapter in progress",
   "待学": "To learn",
   "已复习": "Reviewed",
   "待学习": "To learn",
@@ -621,9 +623,9 @@ const EN = {
   "超出数量限制": "Limit exceeded",
   "跟随会话所属工作区": "Following the conversation's workspace",
   "跟随当前目录": "Following current directory",
-  "路径由 cl_plan 维护；单元完成度会随复习自动更新。": "Path is maintained by cl_plan; unit completion updates automatically with reviews.",
-  "展开其余 {0} 个单元": "Show remaining {0} units",
-  "收起单元列表": "Collapse unit list",
+  "路径由 cl_plan 维护；章节完成度会随复习自动更新。": "Path is maintained by cl_plan; chapter completion updates automatically with reviews.",
+  "展开其余 {0} 章": "Show remaining {0} chapters",
+  "收起章列表": "Collapse chapter list",
   "跳过这张": "Skip this card",
   "跳过这张，下一张": "Skip this card, next one",
   "输入框还没就绪，已复制到剪贴板，粘贴后发送": "The input box isn't ready; copied to clipboard — paste and send",
@@ -678,7 +680,7 @@ const EN = {
   "测起点": "Check starting point",
   "从零 / 有点基础 / 直接验证": "From zero / some basics / verify directly",
   "排路径": "Plan the path",
-  "拆成可完成的单元和验收标准": "Break into finishable units with acceptance criteria",
+  "拆成可完成的章和验收标准": "Break into finishable chapters with acceptance criteria",
   "先学": "Learn first",
   "导读：背景→是什么/为什么→核心概念→例子→易错点→来源": "Guide: background → what/why → core concepts → example → pitfalls → sources",
   "示范": "Demonstrate",
@@ -700,7 +702,7 @@ const EN = {
   "帮我做一次起点诊断": "Help me check my starting point",
   "排学习路径": "Plan a path",
   "帮我排一条学习路径": "Help me plan a learning path",
-  "先学这一单元": "Learn this unit first",
+  "先学这一章": "Learn this chapter first",
   "先学一张新内容": "Learn one new item first",
   "先学一张新内容，讲懂再出题": "Learn one new item first; explain it well before quizzing",
   "开始复习": "Start reviewing",
@@ -740,7 +742,7 @@ const EN = {
   "有 {0} 张旧卡逾期，不催，回来就好。旧卡先回忆，新内容先学再测。": "{0} old cards are overdue — no pressure, welcome back. Recall old cards first; learn new material before quizzing.",
   "旧卡先回忆再看判据；新内容先学懂再出题，按自己的节奏来。": "Recall old cards before checking criteria; understand new material before quizzing — take your own pace.",
   "新内容先导读、再示范，确认懂了再出题；旧卡到时间会回到待复习。": "New material starts with a guide and demo, then quizzes once understood; old cards return when due.",
-  "今天没有该复习的卡。可以回顾旧知识、记一条笔记，或去路径看看下一单元。": "No cards due today. Review old knowledge, write a note, or check the next unit on the path.",
+  "今天没有该复习的卡。可以回顾旧知识、记一条笔记，或去路径看看下一章。": "No cards due today. Review old knowledge, write a note, or check the next chapter on the path.",
   "旧卡先回忆": "Recall old cards first",
   "新内容先学再测": "Learn new material before quizzing",
   "旧卡复习 · {0} 张": "Old-card review · {0}",
@@ -758,7 +760,7 @@ const EN = {
   "最近 28 天 · 颜色越深，当天过的卡越多": "Last 28 days · darker means more cards reviewed that day",
   "{0} 张 · {1} 分钟": "{0} cards · {1} min",
   "今天还没有学习内容": "No learning material yet today",
-  "去「路径」看看下一单元，或直接在对话里说「开始学习」。": "Check the next unit on the Path screen, or just say “start learning” in the chat.",
+  "去「路径」看看下一章，或直接在对话里说「开始学习」。": "Check the next chapter on the Path screen, or just say “start learning” in the chat.",
   "查看学习路径": "View learning path",
   "还没有学过的旧卡。": "No old cards yet.",
   "把今天的理解收个尾": "Wrap up today's understanding",
@@ -1926,7 +1928,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
     const FLOW_STEPS = [
       { id: "goal", label: "定目标", hint: "想学什么、学完能做什么、周期与学习时段" },
       { id: "diagnose", label: "测起点", hint: "从零 / 有点基础 / 直接验证" },
-      { id: "plan", label: "排路径", hint: "拆成可完成的单元和验收标准" },
+      { id: "plan", label: "排路径", hint: "拆成可完成的章和验收标准" },
       { id: "learn", label: "先学", hint: "导读：背景→是什么/为什么→核心概念→例子→易错点→来源" },
       { id: "demo", label: "示范", hint: "用例子或新旧对照走一遍，展示思路与判据" },
       { id: "check", label: "理解确认", hint: "1–2 个轻问题或让用户复述；懂了再出题，没懂就补讲" },
@@ -1964,7 +1966,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
         if (id === "goal") return "帮我设定学习目标";
         if (id === "diagnose") return "帮我做一次起点诊断";
         if (id === "plan") return "帮我排一条学习路径";
-        if (id === "learn") return activeNode ? "开始学习，先学「" + activeNode.title + "」这一单元" : "先学一张新内容，讲懂再出题";
+        if (id === "learn") return activeNode ? "开始学习，先学「" + activeNode.title + "」这一章" : "先学一张新内容，讲懂再出题";
         if (id === "demo") return "先示范一遍：用例子或新旧对照走一遍，让我确认理解";
         if (id === "check") return "先问我 1–2 个理解问题，确认我听懂了再出题";
         if (id === "quiz") return "出一道题检验我：我先闭卷回忆，再对照判据给理由";
@@ -1987,7 +1989,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
         action = h(Btn, { size: "sm", variant: "primary", onClick: () => onFill(t("开始学习，先复习 {0} 张", [dueTotal])) }, t("复习 {0} 张旧卡", [dueTotal]));
       } else if (activeNode) {
         current = "learn";
-        action = h(Btn, { size: "sm", variant: "primary", onClick: () => onFill(t("开始学习，先学「{0}」这一单元", [activeNode.title])) }, t("先学这一单元"));
+        action = h(Btn, { size: "sm", variant: "primary", onClick: () => onFill(t("开始学习，先学「{0}」这一章", [activeNode.title])) }, t("先学这一章"));
       } else if (newLearnable > 0) {
         current = "learn";
         action = h(Btn, { size: "sm", variant: "primary", onClick: () => onFill(t("先学一张新内容，讲懂再出题")) }, t("先学一张新内容"));
@@ -2140,7 +2142,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
           ? t("旧卡先回忆再看判据；新内容先学懂再出题，按自己的节奏来。")
           : newLearnable > 0
             ? t("新内容先导读、再示范，确认懂了再出题；旧卡到时间会回到待复习。")
-            : t("今天没有该复习的卡。可以回顾旧知识、记一条笔记，或去路径看看下一单元。");
+            : t("今天没有该复习的卡。可以回顾旧知识、记一条笔记，或去路径看看下一章。");
       const totalToday = doneToday + due.total;
       return h("div", null,
         h("div", { className: "cl-hero" },
@@ -2207,7 +2209,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
         (!dueCards.length && !newCards.length && !done.length)
           ? h(Card, { quiet: true },
               h("div", { className: "cl-h2", style: { marginTop: 0, fontSize: 15 } }, t("今天还没有学习内容")),
-              h("div", { className: "cl-muted", style: { marginTop: 4, fontSize: 12.5 } }, t("去「路径」看看下一单元，或直接在对话里说「开始学习」。")),
+              h("div", { className: "cl-muted", style: { marginTop: 4, fontSize: 12.5 } }, t("去「路径」看看下一章，或直接在对话里说「开始学习」。")),
               h("div", { style: { display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 } },
                 h(Btn, { variant: "primary", icon: "tree", onClick: () => go("path") }, t("查看学习路径"))))
           : null);
@@ -2261,11 +2263,11 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
         ? h("div", { style: { marginTop: 12, paddingTop: 10, borderTop: "1px solid var(--cl-border)" } },
             h("div", { className: "cl-kicker" },
               h("span", null, t("下一步")),
-              h("span", null, t("{0}/{1} 单元", [plan.progress.done, plan.progress.total]))),
+              h("span", null, t("{0}/{1} 章", [plan.progress.done, plan.progress.total]))),
             h("div", { style: { display: "flex", justifyContent: "space-between", gap: 8, alignItems: "center", marginTop: 4, flexWrap: "wrap" } },
               h("div", { style: { flex: "1 1 160px", minWidth: 0, fontSize: 13, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, node.title),
               h("div", { style: { display: "flex", gap: 6, flexWrap: "wrap" } },
-                node.status !== "done" ? h(Btn, { size: "sm", onClick: () => onFill(t("开始学习，先学「{0}」这一单元", [node.title])) }, t("先学")) : null,
+                node.status !== "done" ? h(Btn, { size: "sm", onClick: () => onFill(t("开始学习，先学「{0}」这一章", [node.title])) }, t("先学")) : null,
                 h(Btn, { size: "sm", variant: "ghost", icon: "tree", onClick: () => go?.("path") }, t("查看路径图")))))
         : null;
       const summary = goal
@@ -2615,20 +2617,21 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
       };
 
       const subtreeStats = (root) => {
-        let done = root.status === "done" ? 1 : 0;
-        let total = 1;
-        const seen = new Set([root.id]);
+        // 阶段进度只统计叶子学习项（单元/小节）；阶段本身和章节容器不计入分母。
+        const leaves = [];
+        const seen = new Set();
         const walk = (node) => {
-          for (const child of tree.childrenOf.get(node.id) ?? []) {
-            if (seen.has(child.id)) continue;
-            seen.add(child.id);
-            total += 1;
-            if (child.status === "done") done += 1;
-            walk(child);
-          }
+          if (seen.has(node.id)) return;
+          seen.add(node.id);
+          const children = (tree.childrenOf.get(node.id) ?? []).filter((child) => !seen.has(child.id));
+          if (!children.length) { leaves.push(node); return; }
+          for (const child of children) walk(child);
         };
         walk(root);
-        return { done, total };
+        return {
+          done: leaves.filter((node) => node.status === "done").length,
+          total: leaves.length,
+        };
       };
 
       const dragFromEvent = (event) => {
@@ -2770,17 +2773,29 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
         : [];
       const selectedTags = selected && Array.isArray(selected.tags) ? selected.tags : [];
 
-      const activeDone = activeNodes.filter((node) => node.status === "done").length;
+      const allLeaves = [];
+      {
+        const seen = new Set();
+        const walk = (node) => {
+          if (seen.has(node.id)) return;
+          seen.add(node.id);
+          const children = (tree.childrenOf.get(node.id) ?? []).filter((child) => !seen.has(child.id));
+          if (!children.length) { allLeaves.push(node); return; }
+          for (const child of children) walk(child);
+        };
+        for (const root of tree.roots) walk(root);
+      }
+      const activeDone = allLeaves.filter((node) => node.status === "done").length;
       const progress = plan.progress ?? {
         done: activeDone,
-        total: activeNodes.length,
-        percent: activeNodes.length === 0 ? 0 : Math.round((activeDone / activeNodes.length) * 100),
+        total: allLeaves.length,
+        percent: allLeaves.length === 0 ? 0 : Math.round((activeDone / allLeaves.length) * 100),
       };
       return h(
         "div",
         null,
         h(Hero, {
-          kicker: t("学习路径") + " · " + t("{0} 个单元", [activeNodes.length]),
+          kicker: t("学习路径") + " · " + t("{0} 章", [progress.total]),
           title: activeNode ? activeNode.title : t("从全局看清阶段、分支与下一步"),
           sub: t("拖动节点可调整同一分支内的顺序；完成度会随复习自动更新。"),
           actions: [
@@ -2789,7 +2804,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
           ],
           stats: [
             [t("已完成"), progress.done],
-            [t("全部单元"), progress.total],
+            [t("全部章节"), progress.total],
             [t("完成度"), progress.percent + "%"],
           ],
         }),
@@ -2803,7 +2818,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
                 h("span", { className: "cl-wf-legend-item" }, h("i", { "aria-hidden": true }), t("待开始")),
                 h("span", { className: "cl-wf-legend-item" }, h("i", { className: "is-active", "aria-hidden": true }), t("进行中")),
                 h("span", { className: "cl-wf-legend-item" }, h("i", { className: "is-done", "aria-hidden": true }), t("已完成")),
-                h("span", { className: "cl-wf-legend-hint" }, t("点击阶段标题展开或收起，点击单元查看详情")))),
+                h("span", { className: "cl-wf-legend-hint" }, t("点击阶段标题展开或收起，点击节点查看详情")))),
             h("div", { style: { display: "flex", gap: 6, flexWrap: "wrap" } },
               h(Btn, { size: "sm", variant: "ghost", disabled: saving, onClick: toggleAllStages }, t(allOpen ? "全部收起" : "全部展开")),
               h(Btn, { size: "sm", variant: "ghost", icon: "refresh", disabled: saving, onClick: resetOrder }, t("恢复默认顺序")))),
@@ -2814,7 +2829,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
                 selected
                   ? [
                       h("div", { key: "kicker", className: "cl-path-detail-kicker" },
-                        t("阶段 {0}", [(selectedMeta?.stageIndex ?? 0) + 1]) + " · " + t("单元 {0}", [selectedLabel])),
+                        t("阶段 {0}", [(selectedMeta?.stageIndex ?? 0) + 1]) + " · " + t(selectedMeta?.depth >= 2 ? "节 {0}" : "章 {0}", [selectedLabel])),
                       h("div", { key: "title", className: "cl-path-detail-title" }, selected.title),
                       h("div", { key: "chips", className: "cl-path-detail-chips" },
                         h(Chip, { tone: "muted" }, selectedKind),
@@ -2833,17 +2848,17 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
                         : null,
                       h("div", { key: "actions", className: "cl-path-detail-actions" },
                         !selectedDone
-                          ? h(Btn, { variant: selectedActive ? "primary" : "primary", icon: "play", onClick: () => onFill(t("开始学习，先学「{0}」这一单元", [selected.title])) }, t("先学这一单元"))
+                          ? h(Btn, { variant: selectedActive ? "primary" : "primary", icon: "play", onClick: () => onFill(t("开始学习，先学「{0}」这一章", [selected.title])) }, t("先学这一章"))
                           : null,
                         h("button", { type: "button", className: "cl-path-move", disabled: saving, onClick: () => moveWithin(selected.id, -1) }, "↑ " + t("上移")),
                         h("button", { type: "button", className: "cl-path-move", disabled: saving, onClick: () => moveWithin(selected.id, 1) }, "↓ " + t("下移"))),
                       h("div", { key: "hint", className: "cl-path-detail-hint" }, t("进度随学习与复习自动更新；排序只影响展示顺序。")),
                     ]
-                  : h("div", { className: "cl-path-detail-hint" }, t("选择左侧任一单元查看详情"))),
+                  : h("div", { className: "cl-path-detail-hint" }, t("选择左侧任一章查看详情"))),
             ),
           ),
           h("div", { className: "cl-faint", style: { marginTop: 10, fontSize: 11.5 } },
-            t("路径由 cl_plan 维护；单元完成度会随复习自动更新。")),
+            t("路径由 cl_plan 维护；章节完成度会随复习自动更新。")),
         ),
       );
     }

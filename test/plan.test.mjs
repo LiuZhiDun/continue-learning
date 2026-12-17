@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readPlan, updatePlan, planView, planViewOf, nodeTagFilter, reorderPlan } from "../src/core/plan.mjs";
+import { readPlan, updatePlan, planView, planViewOf, planLeafNodes, nodeTagFilter, reorderPlan } from "../src/core/plan.mjs";
 import { addCards } from "../src/core/cards.mjs";
 import { buildQueue } from "../src/core/queue.mjs";
 import { tempStore } from "./helpers.mjs";
@@ -11,7 +11,7 @@ test("plan：节点 upsert、状态与完成度", async () => {
     goal: { title: "Agent 入门" },
     nodes: [
       { id: "u1", title: "基础概念", kind: "concept", tags: ["agent"] },
-      { id: "u2", title: "调用链", kind: "practice", dependsOn: ["u1"] },
+      { id: "u2", title: "调用链", kind: "practice" },
     ],
   });
   updatePlan(store, { nodeId: "u1", status: "done" });
@@ -135,12 +135,45 @@ test("plan：归档节点不计入完成度（BUG-128 回归）", async () => {
   const { store } = await tempStore();
   updatePlan(store, {
     nodes: [
-      { id: "n1", title: "阶段一", kind: "concept", status: "todo" },
-      { id: "n1.1", title: "单元", kind: "concept", status: "done", parentId: "n1" },
-      { id: "n1.2", title: "归档项", kind: "concept", status: "archived", parentId: "n1" },
+      { id: "base", title: "阶段一", kind: "concept", status: "todo" },
+      { id: "unit", title: "单元", kind: "concept", status: "done" },
+      { id: "old", title: "归档项", kind: "concept", status: "archived", parentId: "base" },
     ],
   });
   const view = planView(store);
   assert.deepEqual(view.progress, { done: 1, total: 2, percent: 50 }, "归档节点不进入总数与完成度");
   assert.equal(view.nodes.length, 3, "归档节点仍保留在节点列表中供状态保存与排序");
+});
+
+test("plan：阶段/章节容器不计入完成度，三级树只统计叶子（BUG-147 回归）", async () => {
+  const { store } = await tempStore();
+  updatePlan(store, {
+    nodes: [
+      { id: "s1", title: "阶段一", kind: "concept", status: "done" },
+      { id: "u1", title: "单元一", kind: "concept", status: "done", dependsOn: ["s1"] },
+      { id: "u1.1", title: "小节一", kind: "concept", status: "done", dependsOn: ["u1"] },
+      { id: "u1.2", title: "小节二", kind: "concept", status: "todo", dependsOn: ["u1"] },
+      { id: "u2", title: "单元二", kind: "practice", status: "todo", dependsOn: ["s1"] },
+    ],
+  });
+  const view = planView(store);
+  assert.deepEqual(view.progress, { done: 1, total: 3, percent: 33 }, "只统计叶子小节/单元，阶段与含子节点的单元不计入分母");
+  assert.deepEqual(
+    planLeafNodes(view.nodes.filter((node) => node.status !== "archived")).map((node) => node.id),
+    ["u1.1", "u1.2", "u2"],
+  );
+
+  // 归档叶子排除、只剩容器时兜底；面板路径树与核心口径一致
+  updatePlan(store, {
+    nodes: [{ id: "u3", title: "归档单元", kind: "practice", status: "archived", dependsOn: ["s1"] }],
+  });
+  const view2 = planView(store);
+  assert.deepEqual(view2.progress, { done: 1, total: 3, percent: 33 }, "归档叶子不进入分母");
+  const client = (await import("node:fs")).readFileSync(new URL("../client.js", import.meta.url), "utf8");
+  const pathStart = client.indexOf("function ScreenPath(");
+  const pathEnd = client.indexOf("function ScreenHint(", pathStart);
+  const block = client.slice(pathStart, pathEnd);
+  assert.ok(block.includes("total: leaves.length") && block.includes("done: leaves.filter((node) => node.status === \"done\").length"), "面板阶段/全局进度同样只统计叶子");
+  assert.ok(block.includes("t(\"{0} 章\", [progress.total])"), "顶部章数使用叶子总数");
+  assert.ok(block.includes("节 {0}"), "第三级节点详情使用节标签");
 });
