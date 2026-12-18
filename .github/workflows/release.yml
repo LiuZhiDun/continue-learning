@@ -4,6 +4,12 @@ on:
   push:
     tags:
       - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Existing release tag (e.g. v0.5.4)'
+        required: true
+        type: string
 
 permissions:
   contents: write
@@ -16,6 +22,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
@@ -23,7 +31,7 @@ jobs:
           cache: npm
       - name: Verify tag matches package.json
         env:
-          TAG_NAME: ${{ github.ref_name }}
+          TAG_NAME: ${{ inputs.tag || github.ref_name }}
         run: |
           node -e "const p=require('./package.json'); const tag=process.env.TAG_NAME; if ('v'+p.version !== tag) { console.error('tag ' + tag + ' does not match package.json version ' + p.version); process.exit(1); }"
       - name: Install dependencies
@@ -43,7 +51,7 @@ jobs:
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG_NAME: ${{ github.ref_name }}
+          TAG_NAME: ${{ inputs.tag || github.ref_name }}
         run: |
           if gh release view "$TAG_NAME" >/dev/null 2>&1; then
             gh release upload "$TAG_NAME" dist/*.tgz --clobber
