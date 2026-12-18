@@ -1,6 +1,6 @@
 # continue-learning · 方案设计
 
-> 版本 0.5.4 · 2026-12-17 · 状态：生效
+> 版本 0.5.5 · 2026-12-18 · 状态：生效
 > 版本约定：文档与项目**共用同一个版本号**（npm semver：`MAJOR.MINOR.PATCH`）；发布时同步更新全部文档头，文档不单独递增。0.x 阶段 minor 视为不兼容变更，patch 为修订；进入 1.0.0 表示公开契约与数据格式稳定，破坏性变更须升 major。详见 §17.3。
 > 界面级设计见 [ui-design.md](ui-design.md)；定位与边界见 [POSITIONING.md](POSITIONING.md)。本文是唯一设计主文档，其他文档以本文为准。
 > 对外叙事的设计哲学（会话延续 / 判据式回忆 / 本地优先 / 少而持续 / 沉淀资产）见 [POSITIONING §1.1](POSITIONING.md#11-设计哲学与用户价值对外统一口径) 与 [README](../README.md)；P1–P10 是实现约束，两者冲突时以硬边界 B1–B8 为准。
