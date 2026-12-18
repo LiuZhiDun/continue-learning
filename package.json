@@ -1,6 +1,6 @@
 {
   "name": "continue-learning",
-  "version": "0.5.5",
+  "version": "0.5.6",
   "description": "Agent plugin: a persistent learning layer for agents. Local JSONL state, FSRS-4.5 scheduling, agent-graded reviews.",
   "type": "module",
   "main": "src/hosts/dsh/index.mjs",
@@ -9,7 +9,6 @@
     ".": "./src/hosts/dsh/index.mjs",
     "./locale/*.json": "./locale/*.json",
     "./icon": "./icon.svg",
-    "./docs/*": "./docs/*",
     "./package.json": "./package.json",
     "./client": "./client.js"
   },
@@ -19,20 +18,9 @@
     "cordis.patch.yml",
     "locale/*.json",
     "icon.svg",
-    "icon-180.png",
     "README.md",
     "LICENSE",
-    "CHANGELOG.md",
-    "THIRD-PARTY-NOTICES.md",
-    "docs/DESIGN.md",
-    "docs/FEATURES.md",
-    "docs/ui-design.md",
-    "docs/POSITIONING.md",
-    "docs/LEARNING-LOOP.md",
-    "docs/METHODOLOGY.md",
-    "docs/SOP.md",
-    "docs/KNOWLEDGE-SYSTEM.md",
-    "docs/screenshots/*.jpg"
+    "THIRD-PARTY-NOTICES.md"
   ],
   "scripts": {
     "test": "node --test test/*.test.mjs",

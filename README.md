@@ -4,13 +4,13 @@
 
 [![CI](https://github.com/LiuZhiDun/continue-learning/actions/workflows/ci.yml/badge.svg)](https://github.com/LiuZhiDun/continue-learning/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/LiuZhiDun/continue-learning)](https://github.com/LiuZhiDun/continue-learning/releases/latest)
-[![License](https://img.shields.io/github/license/LiuZhiDun/continue-learning)](LICENSE)
+[![License](https://img.shields.io/github/license/LiuZhiDun/continue-learning)](https://github.com/LiuZhiDun/continue-learning/blob/main/LICENSE)
 
 对话里聊懂了，三周后还能答得出来。不是再开一个学习网站，而是让「此刻的理解」在 Agent 的工作区里留下来、到期再回来。
 
-> 状态：`0.5.5`（正式发布版）。42 个工具 · 10 个屏 + 全局设置 · 2 个入口 · 383 条单元回归 + 66 条验收用例 · MIT · 本地优先 · 不联网。
+> 状态：`0.5.6`（正式发布版）。42 个工具 · 10 个屏 + 全局设置 · 2 个入口 · 383 条单元回归 + 66 条验收用例 · MIT · 本地优先 · 不联网。
 
-![启动](docs/screenshots/01-start-dark.jpg)
+![启动](https://raw.githubusercontent.com/LiuZhiDun/continue-learning/main/docs/screenshots/01-start-dark.jpg)
 
 <p align="center"><sub>启动屏：今天先学再测——该复习多少、本周期目标到哪了、下一步从哪开始。</sub></p>
 
@@ -179,17 +179,17 @@ flowchart LR
 | 想法与备份 | `cl_ideas` `cl_export` `cl_import` `cl_import_obsidian` |
 | 设置与环境 | `cl_settings_set` `cl_learning_home` `cl_code_map` `cl_check_sources` |
 
-完整清单与输入输出契约见 [docs/FEATURES.md](docs/FEATURES.md)。
+完整清单与输入输出契约见 [docs/FEATURES.md](https://github.com/LiuZhiDun/continue-learning/blob/main/docs/FEATURES.md)。
 
 ---
 
 ## 界面
 
-演示工作区 `demo-project` 的真机截图（深/浅主题各一组；不含设置页与真实学习数据，完整截图见 [docs/screenshots/](docs/screenshots/)）：
+演示工作区 `demo-project` 的真机截图（深/浅主题各一组；不含设置页与真实学习数据，完整截图见 [docs/screenshots/](https://github.com/LiuZhiDun/continue-learning/tree/main/docs/screenshots/)）：
 
 ### 右侧面板（与对话并排）
 
-![右侧面板](docs/screenshots/00-side-panel-dark.jpg)
+![右侧面板](https://raw.githubusercontent.com/LiuZhiDun/continue-learning/main/docs/screenshots/00-side-panel-dark.jpg)
 
 <p align="center"><sub>挂在右侧的持续学习面板：对话里学完，抬头就能看今天、路径与目标进度。</sub></p>
 
@@ -197,43 +197,43 @@ flowchart LR
 
 | 路径 | 知识库 |
 |---|---|
-| ![路径](docs/screenshots/02-path-dark.jpg) | ![知识库](docs/screenshots/07-knowledge-pages-dark.jpg) |
+| ![路径](https://raw.githubusercontent.com/LiuZhiDun/continue-learning/main/docs/screenshots/02-path-dark.jpg) | ![知识库](https://raw.githubusercontent.com/LiuZhiDun/continue-learning/main/docs/screenshots/07-knowledge-pages-dark.jpg) |
 | **今天** | **待复习 / 错题** |
-| ![今天](docs/screenshots/03-today-dark.jpg) | ![错题](docs/screenshots/05-errors-dark.jpg) |
+| ![今天](https://raw.githubusercontent.com/LiuZhiDun/continue-learning/main/docs/screenshots/03-today-dark.jpg) | ![错题](https://raw.githubusercontent.com/LiuZhiDun/continue-learning/main/docs/screenshots/05-errors-dark.jpg) |
 
 ### 深色主题全览
 
-![启动](docs/screenshots/01-start-dark.jpg)
+![启动](https://raw.githubusercontent.com/LiuZhiDun/continue-learning/main/docs/screenshots/01-start-dark.jpg)
 
-![路径](docs/screenshots/02-path-dark.jpg)
+![路径](https://raw.githubusercontent.com/LiuZhiDun/continue-learning/main/docs/screenshots/02-path-dark.jpg)
 
-![今天](docs/screenshots/03-today-dark.jpg)
+![今天](https://raw.githubusercontent.com/LiuZhiDun/continue-learning/main/docs/screenshots/03-today-dark.jpg)
 
-![待复习](docs/screenshots/04-review-dark.jpg)
+![待复习](https://raw.githubusercontent.com/LiuZhiDun/continue-learning/main/docs/screenshots/04-review-dark.jpg)
 
-![错题](docs/screenshots/05-errors-dark.jpg)
+![错题](https://raw.githubusercontent.com/LiuZhiDun/continue-learning/main/docs/screenshots/05-errors-dark.jpg)
 
-![趋势](docs/screenshots/06-trends-dark.jpg)
+![趋势](https://raw.githubusercontent.com/LiuZhiDun/continue-learning/main/docs/screenshots/06-trends-dark.jpg)
 
-![知识库](docs/screenshots/07-knowledge-pages-dark.jpg)
+![知识库](https://raw.githubusercontent.com/LiuZhiDun/continue-learning/main/docs/screenshots/07-knowledge-pages-dark.jpg)
 
-![知识页详情](docs/screenshots/08-knowledge-page-detail-dark.jpg)
+![知识页详情](https://raw.githubusercontent.com/LiuZhiDun/continue-learning/main/docs/screenshots/08-knowledge-page-detail-dark.jpg)
 
-![想法](docs/screenshots/12-ideas-dark.jpg)
+![想法](https://raw.githubusercontent.com/LiuZhiDun/continue-learning/main/docs/screenshots/12-ideas-dark.jpg)
 
-![收尾](docs/screenshots/13-finish-dark.jpg)
+![收尾](https://raw.githubusercontent.com/LiuZhiDun/continue-learning/main/docs/screenshots/13-finish-dark.jpg)
 
 ### 浅色主题
 
-![浅色启动](docs/screenshots/01-start-light.jpg)
+![浅色启动](https://raw.githubusercontent.com/LiuZhiDun/continue-learning/main/docs/screenshots/01-start-light.jpg)
 
-![浅色路径](docs/screenshots/02-path-light.jpg)
+![浅色路径](https://raw.githubusercontent.com/LiuZhiDun/continue-learning/main/docs/screenshots/02-path-light.jpg)
 
-![浅色今天](docs/screenshots/03-today-light.jpg)
+![浅色今天](https://raw.githubusercontent.com/LiuZhiDun/continue-learning/main/docs/screenshots/03-today-light.jpg)
 
-![浅色知识库](docs/screenshots/07-knowledge-pages-light.jpg)
+![浅色知识库](https://raw.githubusercontent.com/LiuZhiDun/continue-learning/main/docs/screenshots/07-knowledge-pages-light.jpg)
 
-![浅色收尾](docs/screenshots/13-finish-light.jpg)
+![浅色收尾](https://raw.githubusercontent.com/LiuZhiDun/continue-learning/main/docs/screenshots/13-finish-light.jpg)
 
 ---
 
@@ -295,30 +295,30 @@ flowchart LR
 
 ## 文档
 
-- [功能全景](docs/FEATURES.md) —— A–J 分层清单 + 架构与流程图
-- [方案设计](docs/DESIGN.md) —— 唯一设计事实来源
-- [UI 设计](docs/ui-design.md) —— 界面与交互
-- [定位与边界](docs/POSITIONING.md) —— 设计哲学、核心循环、硬边界 B1–B8、准入三问
-- [方法论](docs/METHODOLOGY.md) —— 吸纳了什么、明确不做什么、方法论如何落到产品
-- [学习闭环](docs/LEARNING-LOOP.md) —— 学习闭环与轻游戏化设计
-- [知识系统](docs/KNOWLEDGE-SYSTEM.md) —— 知识页目录结构、OKF 契约与维护规则
-- [操作 SOP](docs/SOP.md) —— 九阶段操作手册
-- [变更日志](CHANGELOG.md)
+- [功能全景](https://github.com/LiuZhiDun/continue-learning/blob/main/docs/FEATURES.md) —— A–J 分层清单 + 架构与流程图
+- [方案设计](https://github.com/LiuZhiDun/continue-learning/blob/main/docs/DESIGN.md) —— 唯一设计事实来源
+- [UI 设计](https://github.com/LiuZhiDun/continue-learning/blob/main/docs/ui-design.md) —— 界面与交互
+- [定位与边界](https://github.com/LiuZhiDun/continue-learning/blob/main/docs/POSITIONING.md) —— 设计哲学、核心循环、硬边界 B1–B8、准入三问
+- [方法论](https://github.com/LiuZhiDun/continue-learning/blob/main/docs/METHODOLOGY.md) —— 吸纳了什么、明确不做什么、方法论如何落到产品
+- [学习闭环](https://github.com/LiuZhiDun/continue-learning/blob/main/docs/LEARNING-LOOP.md) —— 学习闭环与轻游戏化设计
+- [知识系统](https://github.com/LiuZhiDun/continue-learning/blob/main/docs/KNOWLEDGE-SYSTEM.md) —— 知识页目录结构、OKF 契约与维护规则
+- [操作 SOP](https://github.com/LiuZhiDun/continue-learning/blob/main/docs/SOP.md) —— 九阶段操作手册
+- [变更日志](https://github.com/LiuZhiDun/continue-learning/blob/main/CHANGELOG.md)
 
 ## 参与贡献
 
-- 参与贡献前请阅读 [CONTRIBUTING.md](CONTRIBUTING.md) 与 [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)；
-- 开 issue 前先看 [docs/POSITIONING.md](docs/POSITIONING.md)（边界 B1–B8）与 [docs/FEATURES.md](docs/FEATURES.md) 附录 K（已决：不做）；
+- 参与贡献前请阅读 [CONTRIBUTING.md](https://github.com/LiuZhiDun/continue-learning/blob/main/CONTRIBUTING.md) 与 [CODE_OF_CONDUCT.md](https://github.com/LiuZhiDun/continue-learning/blob/main/CODE_OF_CONDUCT.md)；
+- 开 issue 前先看 [docs/POSITIONING.md](https://github.com/LiuZhiDun/continue-learning/blob/main/docs/POSITIONING.md)（边界 B1–B8）与 [docs/FEATURES.md](https://github.com/LiuZhiDun/continue-learning/blob/main/docs/FEATURES.md) 附录 K（已决：不做）；
 - 改代码：`npm test`、`npm run lint`、`npm run acceptance` 全绿；修 bug 带回归用例（提交钩子：`bash scripts/install-hooks.sh`，改了运行时代码却没改测试会被拦）；
 - 只提交产品必需内容：状态目录、日志、临时文件、内部流程记录、测试截图不入库；
-- 第三方依赖须确认许可并在 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) 登记；
+- 第三方依赖须确认许可并在 [THIRD-PARTY-NOTICES.md](https://github.com/LiuZhiDun/continue-learning/blob/main/THIRD-PARTY-NOTICES.md) 登记；
 - 提交信息用 Conventional Commits（`feat(scope): ...`）。
 
 ## 安全与隐私
 
 - 运行时不发网络请求、不上传任何数据；检索与向量都在本地完成。
 - 数据目录：`<工作区>/.continue-learning/`；全局偏好：`~/.continue-learning/global.json`（不含学习数据）。
-- 发现安全问题请通过 [SECURITY.md](SECURITY.md) 的私下渠道报告，不要公开披露细节。
+- 发现安全问题请通过 [SECURITY.md](https://github.com/LiuZhiDun/continue-learning/blob/main/SECURITY.md) 的私下渠道报告，不要公开披露细节。
 
 ## 开发
 
@@ -331,4 +331,4 @@ npm run loop      # 九步闭环自检
 
 项目管理：开发过程中使用 [my-ai-pm](https://github.com/LiuZhiDun/my-ai-pm) 技能套件进行项目管理。
 
-MIT License · [LICENSE](LICENSE) · 第三方许可见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)
+MIT License · [LICENSE](https://github.com/LiuZhiDun/continue-learning/blob/main/LICENSE) · 第三方许可见 [THIRD-PARTY-NOTICES.md](https://github.com/LiuZhiDun/continue-learning/blob/main/THIRD-PARTY-NOTICES.md)
