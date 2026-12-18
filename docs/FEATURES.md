@@ -287,7 +287,7 @@ quadrantChart
 ### K.5 知识体系标准化（2026-12-13 已采纳）
 
 - 采纳 [OKF](https://okf.md/spec/) v0.3：`type`/`sources`/`index.md`/`log.md`/`# Citations`（[KNOWLEDGE-SYSTEM.md](KNOWLEDGE-SYSTEM.md)）。
-- 采纳 LLM Wiki 结构：`00-raw/` 原始层 + 编译页 + 索引/日志 + `AGENTS.md` 目录宪法。
+- 采纳 [LLM Wiki](https://gist.github.com/karpathy/442a6bf555914893e9891c11519de94f) 结构：`00-raw/` 原始层 + 编译页 + 索引/日志 + `AGENTS.md` 目录宪法。
 - 新增 `cl_page_upsert.template`（concept/project/problem/review/source 骨架）与 `cl_graph.dir`（OKF mindmap）。
 - 卡片导出 `cards/<id前8位>-<标题短名>.md` 带 `sources` / `verified`（`external-verified` 才写）。
 
