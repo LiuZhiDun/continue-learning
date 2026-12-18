@@ -78,7 +78,7 @@
 |---|---|---|---|---|
 | 间隔重复 | [Anki](https://apps.ankiweb.net/)、[RemNote](https://www.remnote.com/)、[Mochi](https://mochi.cards/)、[Knowt](https://knowt.com/) | 卡库管理、共享牌组、FSRS 调度 | FSRS 已覆盖；卡库/牌组/导入导出刻意不做 | 不替代 [Anki](https://apps.ankiweb.net/)；牌组与共享一律不做 |
 | AI 学习工具 | [Mnemo](https://mnemoapp.me/)、[Feynman AI](https://feynman-ai.com/ai-active-recall-app/)、Recite | PDF/视频自动生成闪卡、语音陪练、刷题 | 不生成内容（B4），只服务会话里已发生的理解 | 不做"上传资料自动出卡" |
-| 知识库 | [Obsidian](https://obsidian.md/)、[Logseq](https://logseq.com/)、[OKF v0.3](https://okf.md/spec/) | 本地笔记、双链、标准格式 | 已采纳 OKF/LLM Wiki 结构；vault 操作交给 dsh-obsidian | 不做笔记软件；只做"学习产物"这一子集 |
+| 知识库 | [Obsidian](https://obsidian.md/)、[Logseq](https://logseq.com/)、[OKF v0.3](https://okf.md/spec/) | 本地笔记、双链、标准格式 | 已采纳 OKF/LLM Wiki 结构；vault 操作交给 [dsh-obsidian](https://github.com/mingzeng21/dsh-obsidian) | 不做笔记软件；只做"学习产物"这一子集 |
 | Agent 记忆 | mem0、Letta、Zep | 长期记忆抽取/召回、向量库 | 我们不抽事实、不做语义检索；记忆=卡片+复习记录 | 不做记忆框架/向量检索 |
 | 学习科学 | FSRS、检索练习、费曼 | 调度算法与练习方法 | 已内化：FSRS 调度 + 判据回忆 + 三步提问 | 作为判据来源，不单独成功能 |
 | Agent 插件生态 | 插件市场内学习/知识类插件 | 各自单点能力 | 我们是"学习层"，不抢宿主或其他插件的职责 | 不重复宿主已有能力（输入框、视图、计划任务） |
@@ -102,7 +102,7 @@
 |---|---|
 | 题库 / 课程 / 牌组市场 | 内容不在仓内（P4）；我们是"会话理解"的存储器 |
 | 上传资料自动生成闪卡 | 生成内容属于 B4；且把用户变成"内容消费者"而非"学习者" |
-| 笔记软件 / vault 操作工具集 | 那是 dsh-obsidian / [Obsidian](https://obsidian.md/) 的职责 |
+| 笔记软件 / vault 操作工具集 | 那是 [dsh-obsidian](https://github.com/mingzeng21/dsh-obsidian) / [Obsidian](https://obsidian.md/) 的职责 |
 | 云同步 / 多端 | 与 B1 冲突 |
 | 排行榜 / 金币 / 社交 | 与 B3、P9 冲突 |
 | 判对错 / 自动评分答案 | 与 B3 冲突；判分只对"回忆程度" |

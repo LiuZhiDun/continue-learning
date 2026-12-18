@@ -266,7 +266,7 @@ quadrantChart
 
 | 项目 | 状态 | 说明 |
 |---|---|---|
-| 真实个人学习会话验证 | 未验证 | 演示工作区已用 15 天模拟数据跑通完整流程；真实个人学习会话尚待验证 |
+| 真实个人学习会话验证 | 已验证 | 已在真实学习工作区连续跨会话使用（目标与路径、建卡/复习/错题复盘、知识页沉淀与导出），并据此发现、修复多批真实使用问题；演示工作区另用 15 天模拟数据补齐完整演示 |
 | skill / preset 来源联调 | 未做 | 卡片来源分级已支持本地与外部来源标记；宿主 skill / preset 的完整联调尚未进行 |
 | 后台定时提醒 | 依赖 agent 调用 | 每日提醒由 agent 调用 `cl_reminder` 触发；独立后台推送未做 |
 | 排行榜 / 金币 / 庆祝 | 刻意不做 | 保持非惩罚、不制造比较 |
@@ -274,10 +274,10 @@ quadrantChart
 | 项目模式的模块级诊断 / 计划模板 | 未做 | 当前按通用诊断与计划流程组织；模块级模板尚未提供 |
 | 分节扩写 | 未做 | 整页扩写已要求配图、Python 伪代码、对比表/分步示意与记忆钩子；按小节单独扩写尚无独立入口 |
 | 图片附件 / PDF / Word 导入导出 | 未做 | 当前仅支持 Markdown 导入导出 |
-| 页面图片管理 | 未做 | 页面正文可引用工作区图片（只读 `asset` 路由），暂无上传与清理入口 |
+| 页面图片管理 | 面板无上传/清理入口（可经对话完成） | 页面正文可引用工作区图片（只读 `asset` 路由）；新增、替换、清理可在对话里让 agent 将图片放入 `.continue-learning/assets/`、用 `cl_page_upsert` 修改正文并经 `cl_page_review` 发布，或删除不再引用的图片文件；面板本身只读，暂无独立上传/删除界面或自动孤儿源图清理（`cl_page_health` 可检查导出投影一致性） |
 | 交叉验证（≥2 独立来源才算 verified） | 未做 | 当前来源分级基于单条证据；多来源交叉与冲突标记尚未提供 |
 | 外部来源失效巡检 | 未做 | `cl_check_sources` 当前只检查本地文件存在性与 sha256；Web 链接过期/改版需 agent 重抓并更新 `evidence` |
-| 富文本编辑（WYSIWYG） | 不做 | 面板已改为只读，不内置 Markdown 编辑/分屏/预览，编辑与排版请使用专业 Markdown 工具（如 Obsidian、VS Code）；起草与发布经对话 `cl_page_*` 完成 |
+| 富文本编辑（WYSIWYG） | 不做 | 面板已改为只读，不内置 Markdown 编辑/分屏/预览，编辑与排版请使用专业 Markdown 工具（如 [Obsidian](https://obsidian.md/)、[VS Code](https://code.visualstudio.com/)）；起草与发布经对话 `cl_page_*` 完成 |
 | 「继续上次」入口 | 未做 | 启动屏暂无独立恢复按钮，可由 `cl_today` / `cl_loop_check` 组合完成 |
 | 子 Agent 交接工具 `cl_handoff` | 未做 | 协议级交接卡模板已支持（项目/当前章节/sessionId/当前题/要点/判分口径/下一步）；独立生成工具尚未提供 |
 | 代码来源影响面（符号/行号漂移） | 未做 | `cl_check_sources` 目前只检查本地文件；按符号绑定与漂移检查尚未做 |
@@ -293,9 +293,9 @@ quadrantChart
 
 ### K.6 明确不做（2026-12-13）
 
-- 不做 vault 操作工具集（读/改 [Obsidian](https://obsidian.md/) 笔记）：那是 dsh-obsidian 的职责。
-- 不做个人工作台/任务管理（Apex Dashboard、FLO.W 的路线）。
-- 不做本体/知识推理（open-ontologies 的路线）。
+- 不做 vault 操作工具集（读/改 [Obsidian](https://obsidian.md/) 笔记）：那是 [dsh-obsidian](https://github.com/mingzeng21/dsh-obsidian) 的职责。
+- 不做个人工作台/任务管理（[Apex Dashboard](https://github.com/pandorareads/apex-dashboard)、[FLO.W](https://21obsidian.com/) 的路线）。
+- 不做本体/知识推理（[open-ontologies](https://github.com/fabio-rovai/open-ontologies) 的路线）。
 - 不做云同步/多端（与「本地磁盘、单写者」冲突）。
 
 ## 附录 L. 发布与分发
