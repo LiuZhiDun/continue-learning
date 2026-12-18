@@ -74,7 +74,7 @@ cl_graph({ dir: "<目录>", by: "tag" })               # OKF mindmap（graph.md�
 - 单页投影与导出包共用同一渲染与 manifest；显式单页导出 `cl_page_export({ slug, view? })` 与面板页面详情「导出」属于知识库导出的子集：写同一份 manifest、冲突备份、根 `index.md`/`log.md`/`graph.md`/`assets/`/`.cards/`，只写目标页且不 prune 其他投影；后续整包导出按 manifest 跳过未变页面，`log.md` 不重复记录；面板导出默认按已发布修订，显式草稿视图才导出草稿；导出不回写页面状态。
 - 健康检查投影项：缺失（应有未写）、过期/被改（未登记或哈希不一致）、残留（无对应页面的旧 md 或桶目录内旧图片副本）、根脚手架缺失（index.md/log.md/graph.md/.cards/）。
 
-## 6. 不做清单（见 `docs/FEATURES.md` 附录 K）
+## 6. 不做清单（见 [FEATURES.md 附录 K](FEATURES.md#附录-k-已知限制与后续方向)）
 
 不做 vault 操作工具集、不做个人工作台、不做本体推理、不做云同步。
 

@@ -12,7 +12,7 @@ assignees: ""
 
 ## 边界自查
 
-- 是否涉及 docs/POSITIONING.md 边界 B1–B8 或 docs/FEATURES.md 附录 K：
+- 是否涉及 [docs/POSITIONING.md](../../docs/POSITIONING.md) 边界 B1–B8 或 [docs/FEATURES.md](../../docs/FEATURES.md) 附录 K：
 - 去掉它损失什么：
 
 ## 备选方案

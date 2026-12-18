@@ -3,6 +3,7 @@
 > 版本 0.5.4 · 2026-12-17
 > 目的：把「开始学习 = 直接指定卡片」的突兀感，改成「从目标到收获」的完整闭环；同时决定游戏化做到哪一级。
 > 调研来源：Agent 插件市场同类插件（GitHub README 为主要依据）、[多邻国](https://www.duolingo.com/)公开机制文章。竞品事实以实际抓取内容为准，抓取失败的条目标注为「未验证」。
+> 说明：本文是项目早期的调研与设计记录，用于保留当时的判断依据；其中阶段目标已在后续版本落地，当前功能与工具清单以 [FEATURES.md](FEATURES.md) 为准。
 
 ## 0. 调研方法
 
@@ -20,14 +21,14 @@
 | [OpenMAIC](https://github.com/THU-MAIC/dsh-openmaic) | 云端课堂接进 Agent | 无 | 无 | 无 | 无 | 会话内卡片 + 外链课堂 | 交互 widget 强 | 零学习闭环、强依赖外部服务 |
 | [dsh-life-planner](https://github.com/Ralirael/dsh-life-planner) | 任务计划 + 学习模式 | 每日目标拆新学/复习两段 | 任务树/日历/看板 | 自研熟练度 0–10 | 无 | 独立页 + 预设 | 任务与学习一体 | 熟练度太粗、绑 Desktop |
 | [dsh-study-desk](https://github.com/slow-stack/dsh-study-desk) | 零依赖的专注+复习桌面 | 今日建议带理由、按科目轮换 | 无阶段计划 | 简化 SM-2 三档 + 记忆曲线 | 无 | 常驻迷你条 + 面板 | 单 JSON 可审计、热力图按专注分钟 | 无目标/诊断/计划结构 |
-| [dsh-plugin-lookatstudy](https://github.com/Kaiji-Z/dsh-plugin-lookatstudy) | 课程+笔记+复习+考试 | lesson 有目标与毕业线（≥50% 解锁、≥90% 毕业） | 课程/lesson 结构 | SM-2 | **最重**：XP、streak、Lv、星级结算、粒子庆祝 | 三栏面板 + 34 工具 + 3 秒轮询 | 游戏化完整、BKT 最弱概念定关卡 | 考试化语言（星级结算）、面板重 |
+| [dsh-plugin-lookatstudy](https://github.com/Kaiji-Z/dsh-plugin-lookatstudy) | 课程+笔记+复习+测验 | lesson 有目标与毕业线（≥50% 解锁、≥90% 毕业） | 课程/lesson 结构 | SM-2 | **最重**：XP、streak、Lv、星级结算、粒子庆祝 | 三栏面板 + 34 工具 + 3 秒轮询 | 游戏化完整、BKT 最弱概念定关卡 | 考试化语言（星级结算）、面板重 |
 | [dsh-deeptutor](https://github.com/TecFancy/dsh-deeptutor) | 把 DeepTutor 服务接成 MCP 工具 | `mastery_path` 有路径规划 | 服务端生成 | 无 | 无 | 会话内工具 | 教学能力外包、工具丰富 | 必须有服务端、无进度模型 |
 
 **共同缺口**：没有一款同时做到「目标 → 诊断 → 计划单元 → 每日安排 → FSRS 复习 → 收尾复盘 → 阶段回顾」。多数要么只有内容（[OpenMAIC](https://github.com/THU-MAIC/dsh-openmaic)/[Study-Mate](https://github.com/Miaotofu01/Study-Mate)/[deeptutor](https://github.com/TecFancy/dsh-deeptutor)），要么只有调度（[StudyHub](https://github.com/EricWang1358/dsh-web-studyhub)/[study-desk](https://github.com/slow-stack/dsh-study-desk)/[lookatstudy](https://github.com/Kaiji-Z/dsh-plugin-lookatstudy)/[life-planner](https://github.com/Ralirael/dsh-life-planner)）。
 
 ## 2. 我们现状 vs 目标闭环
 
-撰写本调研时已有 34 个 `cl_*` 工具；后续版本已补齐至 42 个（本文件保留当初的调研与缺口记录，当前实现以 FEATURES.md 为准），当时的覆盖如下：
+撰写本调研时已有 34 个 `cl_*` 工具；后续版本已补齐至 42 个（本文件保留当初的调研与缺口记录，当前实现以 [FEATURES.md](FEATURES.md) 为准），当时的覆盖如下：
 
 | 阶段 | 现状 | 缺口 |
 |---|---|---|
@@ -43,7 +44,7 @@
 
 1. **开课仪式**：诊断即 onboarding（5 题定起点 + 3 题定目标），把最稀缺的「目标 → 诊断」两块补上；Aha 有诊断却没复习、[StudyHub](https://github.com/EricWang1358/dsh-web-studyhub) 有复习却没目标。
 2. **三层绑定**：计划节点 ↔ 卡片 ↔ 到期队列。我们已有 FSRS + 强制溯源 + 页面层，天然能把竞品分裂的两半缝合。
-3. **非惩罚游戏化**：竞品要么零游戏化，要么像 [lookatstudy](https://github.com/Kaiji-Z/dsh-plugin-lookatstudy) 绑「考试星级」。我们做「宽限 streak + 单元通关 + 掌握度」，明确不做 hearts、排行榜、时长压力。
+3. **非惩罚游戏化**：竞品要么零游戏化，要么像 [lookatstudy](https://github.com/Kaiji-Z/dsh-plugin-lookatstudy) 绑「应试星级」。我们做「宽限 streak + 单元通关 + 掌握度」，明确不做 hearts、排行榜、时长压力。
 4. **极薄 UI**：竞品越做越重（[StudyHub](https://github.com/EricWang1358/dsh-web-studyhub) 7 组件、[lookatstudy](https://github.com/Kaiji-Z/dsh-plugin-lookatstudy) 三栏）。我们坚持「对话内闭环，侧栏只做节奏灯」。
 5. **可审计数据**：JSONL 追加 + 导出/导入 + 强制来源。竞品里只有 [study-desk](https://github.com/slow-stack/dsh-study-desk)（单 JSON）与 [StudyHub](https://github.com/EricWang1358/dsh-web-studyhub)（分片库）做到可迁移。
 6. **首启引导**：只有 [StudyHub](https://github.com/EricWang1358/dsh-web-studyhub) 有 7 步 tour。我们把「诊断即引导」做成默认开场。
@@ -105,12 +106,14 @@
 | 级别 | 内容 | 建议 | 理由 |
 |---|---|---|---|
 | 轻 | streak（宽限）、每日目标（完成一次会话即算）、连续天数 | **做** | [多邻国](https://www.duolingo.com/)公开数据：streak ≥7 天完成课程概率 3.6×；但刚性规则不如留余地（Freeze 让日活 +0.38%） |
-| 中 | 单元/关卡、掌握度、最弱概念、XP | **只做结构，不做分数结算** | 借 [lookatstudy](https://github.com/Kaiji-Z/dsh-plugin-lookatstudy) 的「最弱概念定关卡」，避开「考试星级」这类考试语言 |
+| 中 | 单元/关卡、掌握度、最弱概念、XP | **只做结构，不做分数结算** | 借 [lookatstudy](https://github.com/Kaiji-Z/dsh-plugin-lookatstudy) 的「最弱概念定关卡」，避开「应试星级」这类应试化语言 |
 | 重 | 排行榜、对战、联赛、hearts、时长任务 | **不做** | 与「非应试、非惩罚」冲突；插件不联网，排行榜无处落地 |
 
 一句话原则：**用结构和连续性推动回来，不用惩罚和比较推动留下。**
 
-## 6. 分阶段落地
+## 6. 分阶段落地（历史记录，已落地）
+
+以下为当初的分期计划；相关能力已在后续版本中实现，当前状态以 [FEATURES.md](FEATURES.md) 为准。
 
 - **P0（1 轮）**：本文档 + 开课协议文案 + `cl_goal` / `cl_today` 设计评审。
 - **P1（1–2 轮）**：`cl_goal`、`cl_today`（含 streak 推导与 7 天预报）、今日屏改造。

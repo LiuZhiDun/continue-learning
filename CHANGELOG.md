@@ -9,7 +9,8 @@
 
 ### Changed
 
-- 清理公开文档中的过时状态与内部信息：更新功能全景入口/十屏/附录 K 已知限制与附录 L 发布说明，修正 README 屏数口径，移除定位文档中的内部消息编号、批准原话、旧候选状态与内部发布运营记录（迁至本地发布文档）。
+- 清理公开文档中的过时状态与内部流程信息：更新功能全景入口/十屏/附录 K 已知限制与附录 L 发布说明，修正 README 屏数口径；移除定位文档中过时的内部流程与审批记录；文档名补充相对链接并修正错误相对路径。
+- 公开文档按最新项目口径校对：移除对不存在的内部文档的引用，历史调研文档标注当前功能以 [FEATURES.md](docs/FEATURES.md) 为准；补充 eslint 的版权与 MIT 许可全文；修正设计文档中默认状态目录/知识库目录位置说明，更新 §15–19 与附录内容。
 
 ## [0.5.4] - 2026-12-17
 
@@ -41,7 +42,7 @@
 
 ### Added
 
-- 公开文档升级（设计哲学与亮点）：`README.md` 重组为价值导向首页，新增设计哲学五原则、亮点速览、适合人群、与常见学习形态的差异对照、九屏与 42 工具导览、常见问题与可直接复制的对话示例，保留完整真机截图与隐私/限制说明；`docs/POSITIONING.md` 新增 §1.1 设计哲学与用户价值、§5.1 对外差异化口径；`docs/METHODOLOGY.md` 新增 §7 方法论到产品原则映射；`docs/RELEASING.md` 升级市场文案与发布清单；对应文档头版本同步 0.5.3。
+- 公开文档升级（设计哲学与亮点）：`README.md` 重组为价值导向首页，新增设计哲学五原则、亮点速览、适合人群、与常见学习形态的差异对照、十个屏与 42 工具导览、常见问题与可直接复制的对话示例，保留完整真机截图与隐私/限制说明；`docs/POSITIONING.md` 新增 §1.1 设计哲学与用户价值、§5.1 对外差异化口径；`docs/METHODOLOGY.md` 新增 §7 方法论到产品原则映射；对应文档头版本同步 0.5.3。
 
 ### Changed
 
@@ -91,7 +92,7 @@
 
 - 学习协议再补三条：落库前自检（记卡片/页面/目标后回读关键字段）、两段式复习（先让用户答要点再对照判据）、子代理并行（可把「提取要点出处」交给 subagent）、代码执行交宿主（评分/动作由宿主工具执行）。
 
-- 流程级效率指标（记 / 判 / 调 / 沉淀）纳入内部性能记录，按真实会话 `tool-trace.jsonl` 统计。
+- 流程级效率指标（记 / 判 / 调 / 沉淀）写入本地工具 trace 统计（`tool-trace.jsonl`），用于性能观测。
 
 - 判据分级：`cl_add_cards` / 页面判据支持「必答：」「加分：」前缀（中英文），`parseCriteria` 拆成必答/加分两组，`ruleJudge` 先去前缀再匹配；既有不带前缀的判据按必答处理。
 
@@ -217,8 +218,8 @@
 
 ### Changed
 - 导出统一为 OKF 知识包：`cl_page_export` 去掉 `format` 参数与 md/okf 两套逻辑；面板按钮改为「导出」与「导出知识包」；导出一律写设置里的知识库目录并按桶落文件（含根 `index.md`/`log.md`），不再进 `pages/` 子目录。
-- **重新冻结（2026-12-14，ACTIVE）**：`POSITIONING.md` §8 定义冻结白名单（bug/perf/安全/可用性微调/文档测试）、禁止项与例外流程（三问→书面批准→两处记录→只做一件）；`feat:` 前必须走例外。
-- 产品定位与边界成文：新增 `docs/POSITIONING.md`（核心循环、硬边界 B1–B8、明确不做、准入三问）；`AGENTS.md` 新增硬规则 10，`CONVENTIONS.md` 新增 §13，附录 K 入库判定改为先过三问。
+- **功能迭代收束（2026-12-14）**：暂停大功能迭代，转入 bug 修复、性能与稳定性优化、安全与数据正确性修复、可用性微调与文档测试更新；新增工具/命令/页面/服务、数据文件或格式变更需单独评估。
+- 产品定位与边界成文：新增 `docs/POSITIONING.md`（核心循环、硬边界 B1–B8、明确不做、准入三问）；附录 K 入库判定改为先过三问。
 - 投影目录统一到「知识库目录」（`project.artifactsDir`）：废弃 `pages.exportDir`，旧配置读取时自动迁移并提示。
 - 术语统一：设置项与文档里的「学习目录 / 学习产物」改为「知识库目录 / 知识库产物」（只改文案，配置键 `project.artifactsDir` 与目录布局不变）。
 - 用户可见文案统一：界面与对话里的「到期」改为「该复习」（数字卡改为「该复习的卡 · 排期在今天或更早」，待复习屏加口径说明），并加守卫测试防止旧词回流。
@@ -349,7 +350,7 @@
 - 会话视图占满时收起输入框与底部留白（BUG-20）。
 
 ### 文档
-- `docs/DESIGN.md` §10、§6.1、§12 回写「面板只读 + 页面自动投影」；`docs/ui-design.md` 同步；`docs/VERIFICATION.md` 新增 BUG-32 并关闭 BUG-21/BUG-23/BUG-24。
+- `docs/DESIGN.md` §10、§6.1、§12 回写「面板只读 + 页面自动投影」；`docs/ui-design.md` 同步；验证清单登记本次发现、修复的渲染器缺陷（BUG-32、BUG-21/BUG-23/BUG-24）。
 
 ## [0.4.3] - 2026-12-11
 
@@ -388,7 +389,7 @@
 
 ### Docs
 
-- 验证清单开始记录结果：`docs/VERIFICATION.md` 的工程项（M01–M12）与工具契约项（T01–T42）按 2026-12-11 实测补齐，并登记本次发现、修复的渲染器缺陷。
+- 验证清单开始记录结果：工程项（M01–M12）与工具契约项（T01–T42）按 2026-12-11 实测补齐，并登记本次发现、修复的渲染器缺陷。
 
 ## [0.4.3-rc.79] - 2026-12-11
 
@@ -614,7 +615,7 @@
 ## [0.4.3-rc.1] - 2026-12-10
 
 ### Changed
-- 功能冻结：自本版起暂停大功能迭代，转入「使用与优化」阶段；冻结规则见 `docs/CONVENTIONS.md` §1.6（允许 bug 修复、协议话术、小 UI 调整、性能与文档；新增工具/存储/来源/调度需先由用户解除冻结）。
+- 功能冻结：自本版起暂停大功能迭代，转入「使用与优化」阶段；允许 bug 修复、协议话术、小 UI 调整、性能与文档，新增工具/存储/来源/调度需单独评估。
 
 ## [0.4.2-rc.1] - 2026-12-10
 
@@ -673,15 +674,15 @@
 - M4 提醒落地：`cl_reminder`（每天至多一次、可静音、空库不打扰；投递日志 `reminders.jsonl`）+ 协议提醒行；`source.kind` 增 `skill`/`preset`（M5 复习路径），协议补「引用→批判→应用」提问方式；新增 `test/reminder.test.mjs`。
 - UI 定稿：一个 `Workbench` 组件挂在三个入口——左侧栏「学习」（`sidebar.panellist` + root `main`）、会话顶部「学习」视图（`conversation.view`）、右侧栏「学习」tab（`sidebarRightTabs` + `sidebar.right.pane.tab`）；七屏（今日/待复习/知识页/错题/趋势/设置/收尾），右栏窄宽变体用顶部横向导航；主题跟随宿主 token，深色经 `body[data-ds-dark-theme]`；`/continue-learning` 命令直达；插件路由 `POST /api/continue-learning/state`（只读快照、60s 轮询、项目切换）；增加 `window.error`/`unhandledrejection` 探针写 `ui-log.jsonl`。
 - M0 实现落地：核心层（`contracts`/`time`/`config`/`store`/`fsrs`/`queue`/`cards`/`sessions`/`status`）与 Agent 宿主层（`apply(ctx, config)` + 8 个 `cl_*` 工具），全部 ESM + JSDoc，运行时依赖仅 `ts-fsrs@^4.7.1`。
-- `locale/{en,zh}.json`、`docs/DETAIL.md`、`icon.svg`；`scripts/acceptance.sh` 与 `eslint.config.mjs`；7 个测试文件 22 例。
+- `locale/{en,zh}.json`、`icon.svg`；`scripts/acceptance.sh` 与 `eslint.config.mjs`；7 个测试文件 22 例。
 - 本机联调：bundle 装入 Windows 桌面 profile，建卡 → 复习 → 收尾 → 教练状态全链路通过；状态 JSONL 可重放。
-- 规格回写：`docs/M0-SPEC.md` §8 记录实现偏差（ts-fsrs 步进语义、schema `additionalProperties`、状态目录回退、显式测试文件列表）。
-- M1 实现落地：systemPrompt 注入学习协议（`continue-learning:protocol`，`getSectionOrder("TOOLS_SDK")+1`，失败降级不阻断）；`cl_settings_set`（`readOnly`/`dayStartHour`/`dailyCap`/`newPerDay`/`requestRetention`/`project.default`/`reminder.enabled`/`goals`，JSON 字符串值，敏感项 confirm）；`cl_review_queue` 增 `recentProjects` 与 `goal` 进度；`store.listProjects` 与 `goalStatus` 派生；新增 `docs/M1-SPEC.md`；`test/settings.test.mjs` 5 例。
+- 规格回写：记录实现偏差（ts-fsrs 步进语义、schema `additionalProperties`、状态目录回退、显式测试文件列表）。
+- M1 实现落地：systemPrompt 注入学习协议（`continue-learning:protocol`，`getSectionOrder("TOOLS_SDK")+1`，失败降级不阻断）；`cl_settings_set`（`readOnly`/`dayStartHour`/`dailyCap`/`newPerDay`/`requestRetention`/`project.default`/`reminder.enabled`/`goals`，JSON 字符串值，敏感项 confirm）；`cl_review_queue` 增 `recentProjects` 与 `goal` 进度；`store.listProjects` 与 `goalStatus` 派生；`test/settings.test.mjs` 5 例。
 
-- M2 实现落地：`cl_optimize`（stability 缩放拟合，≥20 条样本，网格 log-loss）、`cl_check_sources`（显式来源的 hash/存在性检测）、`cl_export`/`cl_import`（manifest + 预览/确认/备份 + updatedAt 合并）、`cl_list_cards`/`cl_search_cards`/`cl_reschedule`；`scripts/eval.mjs` 评估脚本；`ReviewLog.stabilityBefore`/`elapsedDaysBefore`；`scheduler.scale` 调度缩放；新增 `docs/M2-SPEC.md`；`test/transfer.test.mjs`、`test/optimize.test.mjs`（共 32 例）。
-- M4 实现落地：`cl_weekly`（近 7 天周摘要）、`cl_errors`（错题视图，按错因/标签分组）、`cl_merge_candidates`（标题相似合并候选）、`cl_page_export`（页面导出到空目录，frontmatter + 关联卡）；提示词补周报/错题/合并/导出协议；新增 `docs/M4-SPEC.md`。
-- M5 实现落地：`cl_graph`（页面链接派生 Mermaid）、`cl_import_obsidian`（`::`/`#flashcard` 候选卡，只读）；提示词补图谱/导入协议；新增 `docs/M5-SPEC.md`；`test/m45.test.mjs` 5 例（共 43 例）。
-- M3 实现落地：页面层 `src/core/pages.mjs`（起草/发布/驳回/合并/墓碑，`pages.jsonl` 重放）；5 个页面工具；`[[slug]]` 解析、反向链接、关联卡变化提示；`cl_review_queue`/`cl_next_card`/`cl_finish_session` 的会话内卡片渲染（轻 UI）；新增 `docs/M3-SPEC.md`；`test/pages.test.mjs` 6 例（共 38 例）。
+- M2 实现落地：`cl_optimize`（stability 缩放拟合，≥20 条样本，网格 log-loss）、`cl_check_sources`（显式来源的 hash/存在性检测）、`cl_export`/`cl_import`（manifest + 预览/确认/备份 + updatedAt 合并）、`cl_list_cards`/`cl_search_cards`/`cl_reschedule`；`scripts/eval.mjs` 评估脚本；`ReviewLog.stabilityBefore`/`elapsedDaysBefore`；`scheduler.scale` 调度缩放；`test/transfer.test.mjs`、`test/optimize.test.mjs`（共 32 例）。
+- M4 实现落地：`cl_weekly`（近 7 天周摘要）、`cl_errors`（错题视图，按错因/标签分组）、`cl_merge_candidates`（标题相似合并候选）、`cl_page_export`（页面导出到空目录，frontmatter + 关联卡）；提示词补周报/错题/合并/导出协议。
+- M5 实现落地：`cl_graph`（页面链接派生 Mermaid）、`cl_import_obsidian`（`::`/`#flashcard` 候选卡，只读）；提示词补图谱/导入协议；`test/m45.test.mjs` 5 例（共 43 例）。
+- M3 实现落地：页面层 `src/core/pages.mjs`（起草/发布/驳回/合并/墓碑，`pages.jsonl` 重放）；5 个页面工具；`[[slug]]` 解析、反向链接、关联卡变化提示；`cl_review_queue`/`cl_next_card`/`cl_finish_session` 的会话内卡片渲染（轻 UI）；`test/pages.test.mjs` 6 例（共 38 例）。
 
 ### Changed
 
@@ -691,7 +692,7 @@
 
 ### Added
 
-- 首版完整设计（18 节）：`docs/DESIGN.md`、`docs/CONVENTIONS.md`、`docs/ui-design.md`、`AGENTS.md`、`.gitignore`。
+- 首版完整设计（18 节）：`docs/DESIGN.md`、`docs/ui-design.md`、`.gitignore` 与开发规范文档。
 - 页面层（LLM-wiki）：`Page` 模型与追加式 `pages.jsonl`（草稿/发布/驳回/合并/下架）；5 个页面工具（`cl_page_get`/`cl_page_list`/`cl_page_upsert`/`cl_page_review`/`cl_page_merge`）；页面维护循环（起草 → 审阅 → 发布 → 反哺卡片）；页面原子性与 `kind`（concept/moc/index）；`[[slug]]` 反链与未链接提及派生索引；`Card.source.anchor`。
 - 学习策略层（§6.7）、心理学补充（§8.4）、思维方法论（§8.7）；`ReviewLog.method` 用于方法效果对比。
 - §18 功能边界决议：四键与 0–5、项目上下文、改/删卡、跳过/重出/稍后、三种模式矩阵、逾期口径、导出/导入/只读/删除、首次使用。

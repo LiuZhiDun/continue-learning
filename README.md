@@ -150,7 +150,7 @@ flowchart LR
 
 ---
 
-## 九个屏，一眼看懂
+## 十个屏，一眼看懂
 
 | 屏 | 它解决什么问题 | 你会看到什么 |
 |---|---|---|
@@ -163,6 +163,7 @@ flowchart LR
 | 知识库 | 我沉淀了什么？ | 页面树（按引用关系分层）、正文渲染（图示/代码/双链/反链）、修订历史与草稿切换、图谱数据视图、健康检查与导出 |
 | 想法 | 有什么待验证的假设？ | 待验证/已验证/已证伪/已归档四列看板，拖拽改状态，悬停或聚焦看完整内容 |
 | 收尾 | 怎么把今天收个尾？ | 今日已过/今天串起/连续/待复习、阶段回顾、今日串起的问题、对话内收尾与沉淀入口 |
+| 设置 | 怎么按我的节奏学？ | 工作区设置（每日上限、新卡数、提示模式、知识库目录等）与全局设置入口 |
 
 另有一个**全局设置**：主题/语言/提示模式/知识库目录/只读/提醒等，按全局与工作区分别归属。
 
@@ -184,7 +185,7 @@ flowchart LR
 
 ## 界面
 
-演示工作区 `demo-project` 的真机截图（深/浅主题各一组；不含设置页与真实学习数据，完整截图见 `docs/screenshots/`）：
+演示工作区 `demo-project` 的真机截图（深/浅主题各一组；不含设置页与真实学习数据，完整截图见 [docs/screenshots/](docs/screenshots/)）：
 
 ### 右侧面板（与对话并排）
 
@@ -309,7 +310,7 @@ flowchart LR
 - 参与贡献前请阅读 [CONTRIBUTING.md](CONTRIBUTING.md) 与 [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)；
 - 开 issue 前先看 [docs/POSITIONING.md](docs/POSITIONING.md)（边界 B1–B8）与 [docs/FEATURES.md](docs/FEATURES.md) 附录 K（已决：不做）；
 - 改代码：`npm test`、`npm run lint`、`npm run acceptance` 全绿；修 bug 带回归用例（提交钩子：`bash scripts/install-hooks.sh`，改了运行时代码却没改测试会被拦）；
-- 只提交产品必需内容：状态目录、日志、个人与内部流程文档、测试截图不入库；
+- 只提交产品必需内容：状态目录、日志、临时文件、内部流程记录、测试截图不入库；
 - 第三方依赖须确认许可并在 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) 登记；
 - 提交信息用 Conventional Commits（`feat(scope): ...`）。
 

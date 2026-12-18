@@ -7,11 +7,11 @@
 - **重要度**：基本（不用就转不起来）/ 普通（常用增强）/ 重要（体验骨架）/ 特色（区别于同类）
 - **复杂度**：初级（配置/文案级）/ 中级（多模块协作）/ 高级（数据格式、并发、迁移级）
 
-统计口径：42 个 `cl_*` 工具、10 个工作台屏 + 全局设置、2 个入口、4 类自动化（协议注入 / 提示策略 / 提醒 / 每日预算）。设计哲学与亮点见 README 与 POSITIONING §1.1；本文件是功能清单与契约索引。
+统计口径：42 个 `cl_*` 工具、10 个工作台屏 + 全局设置、2 个入口、4 类自动化（协议注入 / 提示策略 / 提醒 / 每日预算）。设计哲学与亮点见 [README](../README.md) 与 [POSITIONING §1.1](POSITIONING.md#11-设计哲学与用户价值对外统一口径)；本文件是功能清单与契约索引。
 
 ## 两种学习模式（同一闭环，两套模板）
 
-学习内容主要分两大块；闭环、判分、[FSRS](https://github.com/open-spaced-repetition/free-spaced-repetition-scheduler)、收尾、沉淀完全复用，差别只在**诊断与计划这两步的模板**。目前没有 `kind` 开关，靠 agent 按内容判断；冻结期后若立项，优先加 `cl_goal.kind`。
+学习内容主要分两大块；闭环、判分、[FSRS](https://github.com/open-spaced-repetition/free-spaced-repetition-scheduler)、收尾、沉淀完全复用，差别只在**诊断与计划这两步的模板**。目前没有 `kind` 开关，靠 agent 按内容判断；后续若扩展，优先加 `cl_goal.kind`。
 
 | | 知识学习（Knowledge） | 项目梳理掌握（Project） |
 |---|---|---|
@@ -193,10 +193,10 @@ flowchart LR
 
 | # | 功能 | 工具 / 位置 | 说明 | 重要度 | 复杂度 |
 |---|---|---|---|---|---|
-| I1 | 协议注入 | systemPrompt | 九步 SOP、幂等、叫停、不读宿主内容 | 重要 | 高级 |
+| I1 | 协议注入 | systemPrompt | [九步 SOP](SOP.md)、幂等、叫停、不读宿主内容 | 重要 | 高级 |
 | I2 | 提示策略 | `guidance` | 安静/标准/主动；每次会话最多一条 | 特色 | 中级 |
 | I3 | 每日预算 | `budget` | 省电/标准/推进 + 时间预算 | 普通 | 初级 |
-| I4 | 导评触发表 | SOP §2 | 什么时候复习/建卡/沉淀/收尾 | 特色 | 中级 |
+| I4 | 导评触发表 | [SOP §2](SOP.md#九个阶段) | 什么时候复习/建卡/沉淀/收尾 | 特色 | 中级 |
 | I5 | 幂等 | `cl_add_cards` `cl_note` `cl_capture` | sessionId+内容去重 | 重要 | 中级 |
 | I6 | 不打扰 | 协议 | 不追问断签、不打断、要 URL 不逼写路径 | 特色 | 初级 |
 | I7 | MCP 协同 | codegraph 等 | 代码结构梳理互补 | 普通 | 中级 |
@@ -286,7 +286,7 @@ quadrantChart
 
 ### K.5 知识体系标准化（2026-12-13 已采纳）
 
-- 采纳 [OKF](https://okf.md/spec/) v0.3：`type`/`sources`/`index.md`/`log.md`/`# Citations`（`docs/KNOWLEDGE-SYSTEM.md`）。
+- 采纳 [OKF](https://okf.md/spec/) v0.3：`type`/`sources`/`index.md`/`log.md`/`# Citations`（[KNOWLEDGE-SYSTEM.md](KNOWLEDGE-SYSTEM.md)）。
 - 采纳 LLM Wiki 结构：`00-raw/` 原始层 + 编译页 + 索引/日志 + `AGENTS.md` 目录宪法。
 - 新增 `cl_page_upsert.template`（concept/project/problem/review/source 骨架）与 `cl_graph.dir`（OKF mindmap）。
 - 卡片导出 `cards/<id前8位>-<标题短名>.md` 带 `sources` / `verified`（`external-verified` 才写）。
@@ -303,6 +303,6 @@ quadrantChart
 - 许可：MIT（见 [LICENSE](../LICENSE)）。
 - 版本与变更：[CHANGELOG.md](../CHANGELOG.md)；版本遵循 SemVer，发布标签为 `vX.Y.Z`。
 - 安装与使用：见 [README.md](../README.md)（含安装方式、兼容范围、安全声明与卸载说明）。
-- 兼容范围：以 `package.json` 的 `engines`（Node.js 版本与宿主兼容区间）及 README 为准。
+- 兼容范围：以 `package.json` 的 `engines`（Node.js 版本与宿主兼容区间）及 [README](../README.md) 为准。
 - 真机截图：[docs/screenshots/](screenshots/)（`demo-project` 演示数据，深/浅主题各一组）。
 - 参与贡献与安全报告：[CONTRIBUTING.md](../CONTRIBUTING.md)、[CODE_OF_CONDUCT.md](../CODE_OF_CONDUCT.md)、[SECURITY.md](../SECURITY.md)。

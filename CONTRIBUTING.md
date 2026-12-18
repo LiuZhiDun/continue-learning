@@ -34,15 +34,15 @@ npm run loop              # 九步自学闭环自检
 - 文案：用户可见文案中英双语保持一致，不使用「考试 / 得分 / 正确率 / 及格 / 排名」等措辞；全局设置与工作区设置需明确标注。
 - 数据格式变更：必须增加 `schemaVersion` 与迁移，迁移失败时保持原数据可用；同时补充迁移/兼容测试。
 - 修复 bug：必须附带能复现该问题的回归测试（`test/*.test.mjs`）；不要删除或弱化既有断言来让测试变绿。
-- 版本号：只在发版时修改 `package.json` 并同步 `CHANGELOG.md` 与文档头；普通 PR 不升版本。
+- 版本号：只在发版时修改 `package.json` 并同步 [CHANGELOG.md](CHANGELOG.md) 与文档头；普通 PR 不升版本。
 - 提交信息：使用 Conventional Commits，例如 `fix(cards): ...`、`feat(panel): ...`、`docs: ...`。
 
 ## 文档同步
 
-- 用户可见行为变化：更新 `CHANGELOG.md` 的 `Unreleased`。
-- 契约/数据结构变化：更新 `docs/DESIGN.md`。
-- 界面变化：更新 `docs/ui-design.md`，附深色 / 浅色截图（仅截插件界面，不要露出真实项目名或私人内容）。
-- 新依赖：更新 `THIRD-PARTY-NOTICES.md`。
+- 用户可见行为变化：更新 [CHANGELOG.md](CHANGELOG.md) 的 `Unreleased`。
+- 契约/数据结构变化：更新 [docs/DESIGN.md](docs/DESIGN.md)。
+- 界面变化：更新 [docs/ui-design.md](docs/ui-design.md)，附深色 / 浅色截图（仅截插件界面，不要露出真实项目名或私人内容）。
+- 新依赖：更新 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。
 
 ## 提交 Pull Request
 
