@@ -7,10 +7,13 @@
 
 ## [Unreleased]
 
+## [0.5.5] - 2026-12-18
+
 ### Changed
 
 - 清理公开文档中的过时状态与内部流程信息：更新功能全景入口/十屏/附录 K 已知限制与附录 L 发布说明，修正 README 屏数口径；移除定位文档中过时的内部流程与审批记录；文档名补充相对链接并修正错误相对路径。
 - 公开文档按最新项目口径校对：移除对不存在的内部文档的引用，历史调研文档标注当前功能以 [FEATURES.md](docs/FEATURES.md) 为准；补充 eslint 的版权与 MIT 许可全文；修正设计文档中默认状态目录/知识库目录位置说明，更新 §15–19 与附录内容。
+- Release 工作流改用 npm Trusted Publishing（OIDC）自动发布：增加 `id-token: write` 与 `registry-url`，升级 npm CLI 后执行 `npm publish --provenance --access public`，不再依赖长期 npm token；同步版本号与文档头到 0.5.5。
 
 ## [0.5.4] - 2026-12-17
 
