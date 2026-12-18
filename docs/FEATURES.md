@@ -132,8 +132,8 @@ flowchart LR
 | BUG-8 | 增量阅读 | `cl_reading_add` | 阅读进度记录 | 普通 | 初级 |
 | BUG-9 | 页面导出 | `cl_page_export` / 知识页导出按钮 | 只导出 Markdown（[Obsidian](https://obsidian.md/) frontmatter），同时落 `learning/pages/` | 普通 | 初级 |
 | BUG-11 | 文档导入 | 知识页「导入文档」 | 只接受 `.md`/`.markdown`，导入为草稿 | 普通 | 初级 |
-| BUG-12 | 查看/编辑/扩写 | 知识页详情 | Markdown 阅读、纯文本编辑（编辑/分屏/预览三档）保存为草稿、「扩写」把指令放进输入框 | 重要 | 中级 |
-| BUG-10 | [Obsidian](https://obsidian.md/) 导入 | `cl_import_obsidian` | 指定 vault 导入 | 普通 | 中级 |
+| BUG-12 | ~~查看/编辑/扩写~~ 查看/扩写 | 知识页详情 | ~~Markdown 阅读、纯文本编辑（编辑/分屏/预览三档）保存为草稿、「扩写」把指令放进输入框~~ **已收敛（只读）**：面板仅提供 Markdown 阅读、修订历史、导出与「扩写」提示（把指令放进输入框）；不再内置编辑/分屏/预览/保存草稿，编辑与预览请使用专业 Markdown 工具（如 [Obsidian](https://obsidian.md/)、[VS Code](https://code.visualstudio.com/)），起草与发布仍经对话里的 `cl_page_*` 完成 | 重要 | 中级 |
+| BUG-10 | [Obsidian](https://obsidian.md/) 导入 | `cl_import_obsidian` | 显式指定目录下的闪卡候选解析（仅 `.md`、不扫子目录；识别 `问题::答案` 与 `#flashcard`，确认后用 `cl_add_cards` 写入；不导入知识页） | 普通 | 中级 |
 
 ## E. 沉淀与想法
 
@@ -277,7 +277,7 @@ quadrantChart
 | 页面图片管理 | 未做 | 页面正文可引用工作区图片（只读 `asset` 路由），暂无上传与清理入口 |
 | 交叉验证（≥2 独立来源才算 verified） | 未做 | 当前来源分级基于单条证据；多来源交叉与冲突标记尚未提供 |
 | 外部来源失效巡检 | 未做 | `cl_check_sources` 当前只检查本地文件存在性与 sha256；Web 链接过期/改版需 agent 重抓并更新 `evidence` |
-| 富文本编辑（WYSIWYG） | 推迟 | 保持 Markdown 原文编辑、分屏与预览；富文本编辑暂不做 |
+| 富文本编辑（WYSIWYG） | 不做 | 面板已改为只读，不内置 Markdown 编辑/分屏/预览，编辑与排版请使用专业 Markdown 工具（如 Obsidian、VS Code）；起草与发布经对话 `cl_page_*` 完成 |
 | 「继续上次」入口 | 未做 | 启动屏暂无独立恢复按钮，可由 `cl_today` / `cl_loop_check` 组合完成 |
 | 子 Agent 交接工具 `cl_handoff` | 未做 | 协议级交接卡模板已支持（项目/当前章节/sessionId/当前题/要点/判分口径/下一步）；独立生成工具尚未提供 |
 | 代码来源影响面（符号/行号漂移） | 未做 | `cl_check_sources` 目前只检查本地文件；按符号绑定与漂移检查尚未做 |
