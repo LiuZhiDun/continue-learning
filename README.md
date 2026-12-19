@@ -243,15 +243,22 @@ flowchart LR
 - **插件市场（推荐）**：Agent → 插件市场 → 搜索「持续学习 / continue-learning」→ 安装 → 重载插件。
 - **本地包**：`npm pack` 后在 Agent 插件页选择本地包安装；也可把本仓库按 Agent 插件开发文档接入本地插件目录。
 - **npm 包页面**：[continue-learning](https://www.npmjs.com/package/continue-learning)。
-- **npm 源安装（已安装 DSH CLI）**：在终端执行，从 npm 安装当前 `latest` 正式版，装完重载插件：
-  ```bash
-  dsh plugin --profile web add continue-learning@latest
-  ```
-  查看 npm 当前最新版本：
+- **npm 源安装（已安装 DSH CLI）**：根据你使用的客户端选择对应 profile，在终端执行命令，装完重启或重载插件：
+  - **DSH Desktop（桌面客户端）**：使用 `desktop` profile：
+    ```bash
+    dsh plugin --profile desktop add continue-learning@latest
+    ```
+  - **DSH Web（浏览器界面 / 独立 CLI）**：使用 `web` profile：
+    ```bash
+    dsh plugin --profile web add continue-learning@latest
+    ```
+  两条命令分别安装到对应 profile；如果你实际使用的 profile 不叫 `desktop` 或 `web`，换成实际名称即可。装完重启后仍看不到插件时，先确认刚才安装的 profile 与当前客户端使用的是同一个。
+
+  以上从 npm 安装当前 `latest` 正式版。查看 npm 当前最新版本：
   ```bash
   npm view continue-learning version
   ```
-  刚发版不久若仍解析到旧版，可把 `@latest` 换成具体版本号（如 `@0.5.8`）；`web` 换成你实际使用的 profile 名称。
+  刚发版不久若仍解析到旧版，可把命令里的 `@latest` 换成具体版本号（如 `@0.5.8`）。
 - **升级**：市场内更新或通过 npm 安装新版本后，重载插件即可；学习数据、目标与页面都在工作区 `.continue-learning/`，升级不迁移、不丢；跨 `schemaVersion` 时自动迁移并备份。
 - **卸载**：移除插件不会删除任何工作区的学习数据。
 

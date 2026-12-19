@@ -9,7 +9,7 @@
 
 ### Changed
 
-- 文档：README 新增 npm 徽章与 npm 包页面链接；「安装与升级」补充通过 npm 源安装正式版的命令、查看 npm 最新版本的 `npm view continue-learning version` 命令，以及通过 npm 更新后重载插件的说明。
+- 文档：README 新增 npm 徽章与 npm 包页面链接；「安装与升级」补充 DSH Desktop（`desktop` profile）和 DSH Web（`web` profile）各自的 npm 源安装命令、查看 npm 最新版本的 `npm view continue-learning version` 命令，以及通过 npm 更新后重载插件的说明。
 
 ## [0.5.8] - 2026-12-19
 
