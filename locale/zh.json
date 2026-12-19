@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "持续学习",
-    "description": "给 agent 加一个记得住的学习层：判分归 agent，调度归 FSRS，状态在本地。"
+    "description": "装在 AI Agent 里的本地学习层：Agent 当你的教练，在对话里按你的目标教你、示范，把理解收成带来源的卡片（外部来源还带判据），再带你回忆、逐条指出差距；FSRS 安排到期复习，理解沉淀成可带走的 Markdown 知识页。"
   }
 }

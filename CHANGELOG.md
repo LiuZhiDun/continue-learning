@@ -5,11 +5,12 @@
 格式基于 [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/)，
 版本号遵循 [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html)。
 
-## [Unreleased]
+## [0.5.9] - 2026-12-19
 
 ### Changed
 
 - 文档：README 新增 npm 徽章与 npm 包页面链接；「安装与升级」补充 DSH Desktop（`desktop` profile）和 DSH Web（`web` profile）各自的 npm 源安装命令、查看 npm 最新版本的 `npm view continue-learning version` 命令，以及通过 npm 更新后重载插件的说明。
+- 文案：对外定位改为「用户学习层」口径——学会并记住的是用户，AI Agent 当教练，按目标教懂、示范、带你主动回忆并对照来源、判据与参考要点指出差距，FSRS 只安排到期复习。README、POSITIONING、DESIGN、中英文 locale 简介与 npm description 同步更新，并明确来源强制、判据只对外部来源强制及缺省时的对照基准；npm keywords 以 `active-recall` 取代 `memory`。功能与运行时行为不变，本补丁仅同步文案、元数据与文档。
 
 ## [0.5.8] - 2026-12-19
 

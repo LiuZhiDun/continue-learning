@@ -1,7 +1,7 @@
 {
   "name": "continue-learning",
-  "version": "0.5.8",
-  "description": "Agent plugin: a persistent learning layer for agents. Local JSONL state, FSRS-4.5 scheduling, agent-graded reviews.",
+  "version": "0.5.9",
+  "description": "Agent plugin that turns your AI agent into your learning coach: the Agent teaches and demonstrates in conversation toward your goals, helps you capture understanding as source-backed cards with criteria for external material, then guides active recall and points out gaps; FSRS schedules reviews, and understanding is distilled into portable Markdown pages. All state stays local; no network access.",
   "type": "module",
   "main": "src/hosts/dsh/index.mjs",
   "icon": "icon.svg",
@@ -73,7 +73,7 @@
     "learning",
     "spaced-repetition",
     "fsrs",
-    "memory",
+    "active-recall",
     "knowledge-base",
     "flashcards",
     "agent"
