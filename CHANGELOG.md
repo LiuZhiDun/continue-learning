@@ -5,6 +5,12 @@
 格式基于 [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/)，
 版本号遵循 [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html)。
 
+## [Unreleased]
+
+### Changed
+
+- 文档：README 新增 npm 徽章与 npm 包页面链接；「安装与升级」补充通过 npm 源安装正式版的命令、查看 npm 最新版本的 `npm view continue-learning version` 命令，以及通过 npm 更新后重载插件的说明。
+
 ## [0.5.8] - 2026-12-19
 
 ### Fixed

@@ -4,6 +4,7 @@
 
 [![CI](https://github.com/LiuZhiDun/continue-learning/actions/workflows/ci.yml/badge.svg)](https://github.com/LiuZhiDun/continue-learning/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/LiuZhiDun/continue-learning)](https://github.com/LiuZhiDun/continue-learning/releases/latest)
+[![npm](https://img.shields.io/npm/v/continue-learning?label=npm)](https://www.npmjs.com/package/continue-learning)
 [![License](https://img.shields.io/github/license/LiuZhiDun/continue-learning)](https://github.com/LiuZhiDun/continue-learning/blob/main/LICENSE)
 
 对话里聊懂了，三周后还能答得出来。不是再开一个学习网站，而是让「此刻的理解」在 Agent 的工作区里留下来、到期再回来。
@@ -241,7 +242,17 @@ flowchart LR
 
 - **插件市场（推荐）**：Agent → 插件市场 → 搜索「持续学习 / continue-learning」→ 安装 → 重载插件。
 - **本地包**：`npm pack` 后在 Agent 插件页选择本地包安装；也可把本仓库按 Agent 插件开发文档接入本地插件目录。
-- **升级**：市场内更新后重载插件即可；学习数据、目标与页面都在工作区 `.continue-learning/`，升级不迁移、不丢；跨 `schemaVersion` 时自动迁移并备份。
+- **npm 包页面**：[continue-learning](https://www.npmjs.com/package/continue-learning)。
+- **npm 源安装（已安装 DSH CLI）**：在终端执行，从 npm 安装当前 `latest` 正式版，装完重载插件：
+  ```bash
+  dsh plugin --profile web add continue-learning@latest
+  ```
+  查看 npm 当前最新版本：
+  ```bash
+  npm view continue-learning version
+  ```
+  刚发版不久若仍解析到旧版，可把 `@latest` 换成具体版本号（如 `@0.5.8`）；`web` 换成你实际使用的 profile 名称。
+- **升级**：市场内更新或通过 npm 安装新版本后，重载插件即可；学习数据、目标与页面都在工作区 `.continue-learning/`，升级不迁移、不丢；跨 `schemaVersion` 时自动迁移并备份。
 - **卸载**：移除插件不会删除任何工作区的学习数据。
 
 ## 数据与隐私
