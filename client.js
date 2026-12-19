@@ -2560,12 +2560,13 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
         setSaving(true);
         try {
           const session = readSession();
+          const uiCwd = workspaceDirForUi(data, session);
           const archivedIds = nodes.filter((node) => node.status === "archived").map((node) => node.id);
           const fullIds = [...ids, ...archivedIds.filter((id) => !ids.includes(id))];
           const res = await fetch("/api/continue-learning/plan-order", {
             method: "POST",
             headers: { "content-type": "application/json" },
-            body: JSON.stringify({ cwd: session.cwd, sessionId: session.sessionId, ids: fullIds }),
+            body: JSON.stringify({ cwd: uiCwd, sessionId: session.sessionId, ids: fullIds }),
           });
           const payload = await res.json().catch(() => null);
           if (!res.ok || payload?.ok !== true) throw new Error(payload?.error?.message ?? t("顺序保存失败"));
@@ -3060,14 +3061,15 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
       const [armReadOnly, setArmReadOnly] = useState(false);
       const save = async (key, value, confirm = false) => {
         const session = readSession();
-        if (!session.cwd) { setError(t("这个会话还没有工作区目录，无法保存设置")); return; }
+        const uiCwd = workspaceDirForUi(data, session);
+        if (!uiCwd && !sessionId) { setError(t("这个会话还没有工作区目录，无法保存设置")); return; }
         setBusy(key);
         setError("");
         try {
           const res = await fetch("/api/continue-learning/settings-set", {
             method: "POST",
             headers: { "content-type": "application/json" },
-            body: JSON.stringify({ cwd: session.cwd, sessionId, key, value, confirm }),
+            body: JSON.stringify({ cwd: uiCwd, sessionId, key, value, confirm }),
           });
           const body = await res.json().catch(() => ({}));
           if (!body?.ok) setError(body?.error?.message ?? t("保存失败，可重试"));
@@ -3264,11 +3266,12 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
         const idea = ideas.find((entry) => entry.id === id);
         if (!idea || idea.status === status) return;
         const session = readSession();
+        const uiCwd = workspaceDirForUi(data, session);
         try {
           const res = await fetch("/api/continue-learning/idea-status", {
             method: "POST",
             headers: { "content-type": "application/json" },
-            body: JSON.stringify({ cwd: session.cwd, sessionId: session.sessionId, id, status }),
+            body: JSON.stringify({ cwd: uiCwd, sessionId: session.sessionId, id, status }),
           });
           const payload = await res.json().catch(() => null);
           if (!res.ok || payload?.ok !== true) throw new Error(payload?.error?.message ?? "想法状态更新失败");
@@ -3358,6 +3361,30 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
 
     function escapeHtml(text) {
       return String(text ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    }
+
+    // 面板展示的工作区目录：宿主 /state 已经按 sessionId 解析过会话工作区，
+    // 这是目录归属的权威来源；Desktop Next 的会话对象可能没有 cwd，旧宿主也兼容。
+    function workspaceDirForUi(data, session) {
+      const fromState = typeof data?.workspace?.dir === "string" ? data.workspace.dir.trim() : "";
+      if (fromState) return fromState;
+      return typeof session?.cwd === "string" ? session.cwd.trim() : "";
+    }
+
+    // 知识页默认展开最近更新的待审草稿。已发布旧页的新草稿要看草稿自身时间，
+    // 不能拿已发布版本的 updatedAt；旧宿主未给 draftUpdatedAt 时回退旧字段。
+    function latestDraftForUi(pages) {
+      let latest = null;
+      let latestAt = "";
+      for (const page of pages ?? []) {
+        if (page?.draft !== true && page?.hasDraft !== true) continue;
+        const at = String(page.draftUpdatedAt ?? page.updatedAt ?? "");
+        if (!latest || at > latestAt) {
+          latest = page;
+          latestAt = at;
+        }
+      }
+      return latest;
     }
 
     // 图片源要转成官方 MarkdownText 能接受的绝对地址。官方只认 http(s)/data/blob
@@ -3517,9 +3544,12 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
 
     function ScreenPages({ data, onCopy, onReload, onToast }) {
       const pages = data.pages ?? [];
+      const uiCwd = workspaceDirForUi(data, readSession());
       const health = data.health ?? null;
       const healthTotals = health?.totals ?? null;
-      const [expanded, setExpanded] = useState(null);
+      const [expanded, setExpanded] = useState(() => latestDraftForUi(pages)?.slug ?? null);
+      const [tab, setTab] = useState("pages");
+      const autoDraftRef = useRef(null);
       const [detail, setDetail] = useState({});
       const [pageView, setPageView] = useState({});
       const [picked, setPicked] = useState({});
@@ -3531,6 +3561,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
         page.draft === true ? 1 : 0,
         page.hasDraft === true ? 1 : 0,
         page.updatedAt ?? "",
+        page.draftUpdatedAt ?? "",
         (page.revisions ?? []).length,
       ].join(":")).join("|");
       const pagesSigRef = useRef(pagesSig);
@@ -3545,7 +3576,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
           const res = await fetch("/api/continue-learning/page-detail", {
             method: "POST",
             headers: { "content-type": "application/json" },
-            body: JSON.stringify({ cwd: session.cwd, sessionId: session.sessionId, slug, view }),
+            body: JSON.stringify({ cwd: uiCwd, sessionId: session.sessionId, slug, view }),
           });
           const payload = await res.json().catch(() => null);
           if (detailReq.current[slug] !== reqId) return;
@@ -3571,6 +3602,16 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
         const view = pageView[expanded] ?? pageDefaultView(page);
         loadDetail(expanded, view);
       }, [pagesSig, expanded]);
+      useEffect(() => {
+        const draft = latestDraftForUi(pages);
+        const draftKey = draft ? [draft.slug, draft.draftUpdatedAt ?? draft.updatedAt ?? ""].join("@") : "";
+        if (autoDraftRef.current === draftKey) return;
+        autoDraftRef.current = draftKey;
+        if (!draft) return;
+        setTab("pages");
+        setExpanded(draft.slug);
+        loadDetail(draft.slug, pageView[draft.slug] ?? pageDefaultView(draft));
+      }, [pagesSig]);
       const openPage = async (slug, defaultView = "published") => {
         if (expanded === slug) { setExpanded(null); return; }
         setExpanded(slug);
@@ -3616,7 +3657,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
             method: "POST",
             headers: { "content-type": "application/json" },
             body: JSON.stringify({
-              cwd: session.cwd,
+              cwd: uiCwd,
               sessionId: session.sessionId,
               id: info.page.id,
               view: info.view ?? "published",
@@ -3645,7 +3686,6 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
         }
       };
       const pageTotal = pages.filter((page) => page.draft !== true).length;
-      const [tab, setTab] = useState("pages");
       const graphStats = data.graphStats ?? null;
       const tree = pageTreeOf(pages, graphStats);
       const healthCount = healthTotals
@@ -3705,7 +3745,6 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
                         const diff = old ? diffLines(old.body, info?.page?.body ?? "") : [];
                         // 只把「真有增删」的对比画成差异；全是上下文行时说明两版一致。
                         const diffChanged = diff.some((line) => line.kind === "+" || line.kind === "-");
-                        const session = readSession();
                         const bodyNow = info?.page?.body ?? "";
                         const status = info?.page?.status ?? null;
                         const hasDraft = page.hasDraft === true || info?.page?.hasDraft === true;
@@ -3732,7 +3771,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
                                 ? h("div", { className: "cl-faint", style: { fontSize: 11.5, marginTop: 8 } },
                                     t("正文没加载出来，点「重试」再试一次。"), " ",
                                     h(Btn, { size: "sm", variant: "ghost", onClick: () => loadDetail(page.slug, info.view ?? "published") }, t("重试")))
-                                : h(MdBody, { text: bodyNow, cwd: session.cwd, title: page.title, style: { marginTop: 8 }, onOpenPage: (slug) => jumpPage(slug) }),
+                                : h(MdBody, { text: bodyNow, cwd: uiCwd, title: page.title, style: { marginTop: 8 }, onOpenPage: (slug) => jumpPage(slug) }),
                           (info?.page?.sources ?? []).length
                             ? h("div", { style: { marginTop: 8 } },
                                 h("div", { className: "cl-faint", style: { fontSize: 11 } }, t("来源")),

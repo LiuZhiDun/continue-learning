@@ -2529,11 +2529,11 @@ function registerUiRoute(sctx, service) {
       );
       const pages = listPages(store, { project, status: "published", limit: 20 });
       const drafts = listPages(store, { project, status: "draft", limit: 20 });
-      const draftIds = new Set(drafts.items.map((page) => page.id));
+      const draftById = new Map(drafts.items.map((page) => [page.id, page]));
       const publishedIds = new Set(pages.items.map((page) => page.id));
       const pageRows = [
-        ...pages.items.map((page) => ({ ...page, hasDraft: draftIds.has(page.id) })),
-        ...drafts.items.filter((page) => !publishedIds.has(page.id)).map((page) => ({ ...page, draft: true })),
+        ...pages.items.map((page) => { const draft = draftById.get(page.id); return { ...page, hasDraft: Boolean(draft), draftUpdatedAt: draft?.updatedAt ?? null }; }),
+        ...drafts.items.filter((page) => !publishedIds.has(page.id)).map((page) => ({ ...page, draft: true, draftUpdatedAt: page.updatedAt })),
       ];
       const scopedProject = project === "default" ? null : project;
       const health = pageHealth(store, { project: scopedProject, now, limit: 5 });
@@ -2704,6 +2704,7 @@ function registerUiRoute(sctx, service) {
             draft: page.draft === true,
             hasDraft: page.hasDraft === true,
             updatedAt: page.updatedAt,
+            draftUpdatedAt: page.draftUpdatedAt ?? null,
             revisions: (revisionMap.get(page.id) ?? []).map((entry) => ({ revision: entry.revision, at: entry.at, title: entry.title })),
           })),
           drafts: drafts.total,

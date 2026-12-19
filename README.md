@@ -8,7 +8,7 @@
 
 对话里聊懂了，三周后还能答得出来。不是再开一个学习网站，而是让「此刻的理解」在 Agent 的工作区里留下来、到期再回来。
 
-> 状态：`0.5.7`（正式发布版）。42 个工具 · 10 个屏 + 全局设置 · 2 个入口 · 387 条单元回归 + 66 条验收用例 · MIT · 本地优先 · 不联网。
+> 状态：`0.5.8`（正式发布版）。42 个工具 · 10 个屏 + 全局设置 · 2 个入口 · 393 条单元回归 + 66 条验收用例 · MIT · 本地优先 · 不联网。
 
 ![启动](https://raw.githubusercontent.com/LiuZhiDun/continue-learning/main/docs/screenshots/01-start-dark.jpg)
 
@@ -323,7 +323,7 @@ flowchart LR
 ## 开发
 
 ```bash
-node --test test/*.test.mjs   # 单元回归（387 条）
+node --test test/*.test.mjs   # 单元回归（393 条）
 node node_modules/eslint/bin/eslint.js .   # eslint
 bash scripts/acceptance.sh   # 冒烟验收（66 条）
 node scripts/selftest-loop.mjs   # 九步闭环自检

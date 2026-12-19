@@ -1,6 +1,6 @@
 # continue-learning · 方案设计
 
-> 版本 0.5.7 · 2026-12-19 · 状态：生效
+> 版本 0.5.8 · 2026-12-19 · 状态：生效
 > 版本约定：文档与项目**共用同一个版本号**（npm semver：`MAJOR.MINOR.PATCH`）；发布时同步更新全部文档头，文档不单独递增。0.x 阶段 minor 视为不兼容变更，patch 为修订；进入 1.0.0 表示公开契约与数据格式稳定，破坏性变更须升 major。详见 §17.3。
 > 界面级设计见 [ui-design.md](ui-design.md)；定位与边界见 [POSITIONING.md](POSITIONING.md)。本文是唯一设计主文档，其他文档以本文为准。
 > 对外叙事的设计哲学（会话延续 / 判据式回忆 / 本地优先 / 少而持续 / 沉淀资产）见 [POSITIONING §1.1](POSITIONING.md#11-设计哲学与用户价值对外统一口径) 与 [README](../README.md)；P1–P10 是实现约束，两者冲突时以硬边界 B1–B8 为准。
@@ -567,7 +567,7 @@ S' = S + (S'f - S)·(I/S) 或 S + (S'r - S)·(I/S)
 
 v1 实现前 8 个；M2 加设置/改期/列表/检索/导出/导入/拟合/来源检测；M3 加 5 个页面工具；M4/M5 加周摘要/错题视图/合并候选/页面导出/图谱/健康/阅读/代码地图/知识库目录/Obsidian 导入；M6 加闭环与沉淀 8 个（`cl_goal`/`cl_today`/`cl_diagnose`/`cl_plan`/`cl_stage_review`/`cl_capture`/`cl_ideas`/`cl_loop_check`），合计 42 个（M7 检索与快照 2 个）。
 
-项目解析（M3 起）：工具参数省略 `project` 时，按「显式参数 → 本会话绑定（`scope.jsonl`）→ 工作区目录名 → `config.project.default`」解析；`cl_start_session` / `cl_add_cards` / `cl_review_queue` 会把「当前会话 → 项目」「项目 → 工作区目录」写入绑定。侧栏/会话视图请求 `/api/continue-learning/state` 时携带 `sessionId` 与 `cwd`，展示解析同上；无会话信息时回退「最近绑定」。绑定记录里带工作区目录（`dir`），读取时按当前工作区过滤：换工作区后不沿用别的工作区的会话绑定；旧的无目录绑定视为失效（一次性重置，不再跨工作区冒充）。绑定只影响默认值与展示，不替代显式参数——传了 `project` 一律以参数为准。改卡与删卡不新增工具，复用 `cl_add_cards` 的 `mode`；页面删除复用 `cl_page_review` 的 `delete`（写 tombstone）。工具只经插件持久化，不直接读写文件。
+项目解析（M3 起）：工具参数省略 `project` 时，按「显式参数 → 本会话绑定（`scope.jsonl`）→ 工作区目录名 → `config.project.default`」解析；`cl_start_session` / `cl_add_cards` / `cl_review_queue` 会把「当前会话 → 项目」「项目 → 工作区目录」写入绑定。侧栏/会话视图请求 `/api/continue-learning/state` 时携带 `sessionId` 与 `cwd`，展示解析同上；无会话信息时回退「最近绑定」。绑定记录里带工作区目录（`dir`），读取时按当前工作区过滤：换工作区后不沿用别的工作区的会话绑定；旧的无目录绑定视为失效（一次性重置，不再跨工作区冒充）。绑定只影响默认值与展示，不替代显式参数——传了 `project` 一律以参数为准。改卡与删卡不新增工具，复用 `cl_add_cards` 的 `mode`；页面删除复用 `cl_page_review` 的 `delete`（写 tombstone）。工具只经插件持久化，不直接读写文件。面板展示与写回的工作区目录以宿主 `/state` 返回的 `workspace.dir` 为准（宿主已按 `sessionId` 解析并校验）；会话对象的 `cwd` 仅作旧宿主回退，不能假设 Desktop 总是提供它。
 
 ### 7.2 参数与返回（摘要）
 
@@ -911,6 +911,7 @@ M3 收敛时为"今日 + 复习 + 收尾 + 设置"四屏 + 知识页审阅最小
 - 页面投影（「自动投影」）：`draftPage`/`reviewPage(publish)`/`mergePages` 成功后把页面写成 `<知识库目录>/10-knowledge/<slug>.md`（`kind=index|moc` → `00-index/`；标签 `problem` → `30-problems/`；`kind=project` 或项目页 → `20-projects/`），文件 = frontmatter（`id/title/slug/kind/project/status/revision/created/updated/tags/source: continue-learning`）+ 正文；文件名即 slug，`[[slug]]` 在 [Obsidian](https://obsidian.md/) 里可直接跳转；单页投影与知识包导出共用 `renderObsidianPage` 渲染、同一份 manifest 与根 `assets/` 图片落点（源图来自状态目录 `assets/` 或项目工作区，导出复制为 `<知识库目录>/assets/<name>`，桶内 md 引用 `../assets/<name>`，单页导出引用 `assets/<name>`；面板按项目绑定目录 → 工作区根 → 状态目录 → 知识库目录多候选解析）（`.continue-learning-export.json`，记录 `files{path:{pageId,slug,kind,status,baseRevision,hash}}`）：未变化文件跳过、目标文件被手改或未登记时默认不覆盖并给出冲突提示与 `.trash-export/<时间>/` 备份（`force:true` 才覆盖）、merge 模式把已删除/改名/取消发布的旧投影移入 `.trash-export/<时间>/`（`prune:false` 保留）；工具 `cl_page_export` 不回写页面状态，写入失败只记 `W_SYNC` 警告，不阻断工具；外部手改不自动回读（state 仍是真相源）。知识库目录可整体用 [Obsidian](https://obsidian.md/) 打开（含 `00-index/10-knowledge/20-projects/30-problems/90-reviews` 分层，见 §12.0 知识库投影与增量导出）。
 - 知识页与用户自己的知识文档是两件事：知识页在插件状态目录、由插件管理；工作区里的文档仍归用户/agent，插件不读不写。
 - 页面身份与视图：页面以 `id` 为唯一键，同 id 的草稿与已发布视为同一页的两个视图（`hasDraft`），不同 id 即使 slug 相同也不串页；`cl_page_get({id})` 草稿优先、`cl_page_get({slug})` 已发布优先；知识库列表行、待审标记、修订历史与面板导出都按 id 取页；`cl_page_export` 默认在已发布修订上导出，显式 `slug` 单页导出或 `view: "draft"` 才导出该页/草稿快照。
+- 知识页面板的目录与草稿到达：知识页阅读、单页详情/导出、工作区设置保存、计划排序与想法流转都从 `/state.workspace.dir` 取当前工作区根，由宿主同源 `/api/file?path=<绝对路径>` 渲染相对图片；只有旧宿主缺少状态目录时才回退 `session.cwd`。`/state.pages[]` 除 `draft` / `hasDraft` / `updatedAt` 外还给出 `draftUpdatedAt`（纯草稿或有待审草稿的已发布页取草稿自身的更新时间，否则 `null`）；面板进入页面页签时自动展开并加载 `draftUpdatedAt` 最新的待审草稿，新草稿指纹变化时自动切换与加载，同一指纹的普通轮询不覆盖用户手动收起或切换。旧宿主不提供该字段时回退 `updatedAt`。
 - 笔记默认入知识库：`cl_note` 除写 `learning_notes.md` 外，默认把正文追加到当前项目的知识库页草稿《学习笔记》（稳定 id、按 `## YYYY-MM-DD HH:MM` 分段；只读拒绝；仍走 `cl_page_review` 发布）。
 
 ### 12.0 知识库投影与增量导出
@@ -1103,6 +1104,7 @@ M3 收敛时为"今日 + 复习 + 收尾 + 设置"四屏 + 知识页审阅最小
 
 | 版本 | 日期 | 变更 |
 |---|---|---|
+| 0.5.8 | 2026-12-19 | 修复知识页相对图片显示（统一取宿主 workspace.dir，兼容会话对象无 cwd，BUG-157）；最新待审草稿按真实更新时间自动展开与刷新，轮询不覆盖手动收起或切换（BUG-158） |
 | 0.5.7 | 2026-12-19 | 修复 npm 精简后的详情页声明与开发脚本失效；知识页导出改为同源字面量 fetch，消除市场静态扫描「联网访问」误报；开发命令改为直接调用 |
 | 0.5.6 | 2026-12-18 | npm 包精简为运行时必需文件：移除公开文档/截图与 `./docs/*` 导出，README 文档与截图链接改为 GitHub 绝对地址 |
 | 0.5.5 | 2026-12-18 | 面板状态与页面记忆修复、npm 可信发布（OIDC）、公开文档口径校对与发布体系完善 |

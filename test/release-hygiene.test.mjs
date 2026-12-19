@@ -54,7 +54,7 @@ test("exportPage 保留同源 POST、JSON 请求体与原有响应校验和状�
   assert.match(body, /const res = await fetch\("\/api\/continue-learning\/page-export", \{/);
   assert.match(body, /method: "POST"/);
   assert.match(body, /headers: \{ "content-type": "application\/json" \}/);
-  assert.match(body, /body: JSON\.stringify\(\{[\s\S]*cwd: session\.cwd,[\s\S]*sessionId: session\.sessionId,[\s\S]*id: info\.page\.id,[\s\S]*view: info\.view \?\? "published",/);
+  assert.match(body, /body: JSON\.stringify\(\{[\s\S]*cwd: uiCwd,[\s\S]*sessionId: session\.sessionId,[\s\S]*id: info\.page\.id,[\s\S]*view: info\.view \?\? "published",/);
   assert.match(body, /const payload = await res\.json\(\)\.catch\(\(\) => null\);/);
   assert.match(body, /if \(!res\.ok \|\| payload\?\.ok !== true\)/);
   assert.match(body, /throw new Error\(typeof reason === "string" \? reason : \(reason\?\.message \?\? \("HTTP " \+ res\.status\)\)\);/);

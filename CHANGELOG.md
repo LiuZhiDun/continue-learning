@@ -5,7 +5,12 @@
 格式基于 [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/)，
 版本号遵循 [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html)。
 
-## [Unreleased]
+## [0.5.8] - 2026-12-19
+
+### Fixed
+
+- 知识页（BUG-157）：面板统一使用宿主 `/state` 已解析的 `workspace.dir` 作为工作区目录，兼容 Desktop Next 会话对象没有 `cwd` 的情况；知识页相对路径图片恢复显示，单页详情、导出、工作区设置保存、计划排序与想法流转不再因 `session.cwd=null` 失败或缺少目录。
+- 知识页（BUG-158）：`/state` 为页面行提供真实的待审草稿更新时间 `draftUpdatedAt`；打开或停留在「知识库 → 页面」时自动切到页面页签、展开并加载最近更新的待审草稿（包括已发布旧页上的新草稿），新草稿到达时自动刷新，普通轮询不再覆盖手动收起或切换。
 
 ## [0.5.7] - 2026-12-19
 
@@ -729,4 +734,3 @@
 - §17.4「讨论结论与章节对照」：逐条列出讨论主题落在哪一节、未落的原因。
 
 ### Changed
-

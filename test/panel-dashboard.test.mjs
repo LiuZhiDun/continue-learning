@@ -461,8 +461,8 @@ test("回归：新卡可学 = min(额度, 库存)，各入口不虚报额度", (
 
 test("回归：页面数据口径（草稿标记按 id、详情/导出按视图、状态修订用 id）", () => {
   const host = fs.readFileSync(path.join(here, "..", "src", "hosts", "dsh", "index.mjs"), "utf8");
-  assert.ok(host.includes("const draftIds = new Set(drafts.items.map((page) => page.id));"), "待审草稿标记要按 id 匹配");
-  assert.ok(host.includes("hasDraft: draftIds.has(page.id)"), "已发布页的待审标记按 id 判定");
+  assert.ok(host.includes("const draftById = new Map(drafts.items.map((page) => [page.id, page]));"), "待审草稿要按 id 索引，才能同时取标记与草稿更新时间（BUG-158）");
+  assert.ok(host.includes("const draft = draftById.get(page.id); return { ...page, hasDraft: Boolean(draft), draftUpdatedAt: draft?.updatedAt ?? null };"), "已发布页的待审标记与真实草稿时间按 id 判定");
   assert.ok(host.includes("const revisionMap = pageRevisionsMap(store, pageRows.map((page) => page.id), 4);"), "状态接口一次按 page.id 批量取修订（不是 slug、不逐页读文件）");
   assert.ok(host.includes("revisions: (revisionMap.get(page.id) ?? []).map((entry) => ({ revision: entry.revision, at: entry.at, title: entry.title })),"), "状态接口按 page.id 从修订映射取每条页面的修订");
   assert.ok(host.includes('hasDraft: Boolean(draftView && entry.store.publishedPages.get(page.id))'), "纯草稿页不应再标 hasDraft，避免已发布/草稿切换残留");
