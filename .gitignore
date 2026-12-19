@@ -37,3 +37,5 @@ Thumbs.db
 # ---- 本地产出（用户学习数据） ----
 mastery-cl/
 
+# ---- 本地使用发现问题 ----
+local_issues/
