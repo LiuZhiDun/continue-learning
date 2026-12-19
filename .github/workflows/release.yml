@@ -41,13 +41,13 @@ jobs:
       - name: Upgrade npm for trusted publishing
         run: npm install -g npm@^11.5.1
       - name: Unit tests
-        run: npm test
+        run: node --test test/*.test.mjs
       - name: Lint
-        run: npm run lint
+        run: node node_modules/eslint/bin/eslint.js .
       - name: Acceptance tests
         run: bash scripts/acceptance.sh
       - name: Self-test loop
-        run: npm run loop
+        run: node scripts/selftest-loop.mjs
       - name: Build package
         run: |
           mkdir -p dist

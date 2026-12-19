@@ -178,10 +178,10 @@ test("会话视图占满时收起输入框座位（BUG-20）", () => {
   assert.match(src, /variant: "view"/);
 });
 
-test("面板脚本用到 postJson 时必须有定义（BUG-19）", () => {
+test("面板脚本不再用变量 URL 调 fetch，原 postJson 助手已移除（BUG-19 → BUG-156）", () => {
   const src = fs.readFileSync(path.join(here, "..", "client.js"), "utf8");
-  if (!src.includes("postJson(")) return;
-  assert.match(src, /const postJson = async \(url, body\) => \{/);
+  assert.ok(!src.includes("postJson("), "postJson 变量 URL 助手应已移除");
+  assert.doesNotMatch(src, /\bfetch\(\s*url\b/, "fetch 首参不能是变量 URL");
 });
 
 test("工作台视图先声明 state 再使用（BUG-41）", () => {

@@ -1,6 +1,6 @@
 # 持续学习 · 功能全景（A–J）
 
-版本 0.5.6 · 2026-12-18
+版本 0.5.7 · 2026-12-19
 
 本文件把插件现有功能按领域列全，并给出两档评级：
 
@@ -91,7 +91,7 @@ flowchart LR
 | A10 | 收尾 | `cl_finish_session` | 数据、串起什么、seed、下次时间 | 重要 | 初级 |
 | A11 | 阶段回顾 | `cl_stage_review` | 近 14 天节奏、两个最弱点、下一步 | 特色 | 中级 |
 | A12 | 九步自检 | `cl_loop_check` | 回读九步，指出缺哪步 | 特色 | 中级 |
-| A13 | 闭环回归脚本 | `npm run loop` | 临时目录九步全跑一遍 | 特色 | 中级 |
+| A13 | 闭环回归脚本 | `node scripts/selftest-loop.mjs` | 临时目录九步全跑一遍 | 特色 | 中级 |
 
 ## B. 卡片与调度
 
@@ -232,7 +232,7 @@ sequenceDiagram
 | J2 | 错误码 | contracts.mjs | `E_*`，文案写是什么/为什么/怎么办 | 重要 | 初级 |
 | J3 | 迁移与备份 | migrate + backups/ | schemaVersion 升级，失败 fail-closed | 重要 | 高级 |
 | J4 | 运行日志 | `log.jsonl` | 512KB 轮转、7 天、可导出 | 普通 | 中级 |
-| J5 | 测试与验收 | 112 测试 / eslint / acceptance / loop | CI 口径 | 重要 | 中级 |
+| J5 | 测试与验收 | 387 测试 / eslint / acceptance / loop | CI 口径 | 重要 | 中级 |
 | J6 | 只读约束 | `readOnly` | 全工具禁写；页面只经工具写 | 重要 | 中级 |
 | J7 | 部署同步 | rsync + bundle 重载 | 仓库 → 部署副本 | 普通 | 初级 |
 

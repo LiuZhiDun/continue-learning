@@ -1,6 +1,6 @@
 {
   "name": "continue-learning",
-  "version": "0.5.6",
+  "version": "0.5.7",
   "description": "Agent plugin: a persistent learning layer for agents. Local JSONL state, FSRS-4.5 scheduling, agent-graded reviews.",
   "type": "module",
   "main": "src/hosts/dsh/index.mjs",
@@ -22,13 +22,6 @@
     "LICENSE",
     "THIRD-PARTY-NOTICES.md"
   ],
-  "scripts": {
-    "test": "node --test test/*.test.mjs",
-    "lint": "node node_modules/eslint/bin/eslint.js .",
-    "acceptance": "bash scripts/acceptance.sh",
-    "icon:gen": "node scripts/gen-icon.mjs && node scripts/sync-icon.mjs",
-    "loop": "node scripts/selftest-loop.mjs"
-  },
   "engines": {
     "node": ">=22",
     "dsh": ">=0.2.1-rc.2 <0.4.0-0"

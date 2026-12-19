@@ -7,6 +7,17 @@
 
 ## [Unreleased]
 
+## [0.5.7] - 2026-12-19
+
+### Fixed
+
+- 插件详情页：移除 `locale/zh.json` 与 `locale/en.json` 中指向未打包文件的 `meta.detail` 声明，由宿主回退到包内已有的 README，详情页不再提示「插件声明的详细介绍文件无效」。
+- 面板：知识页的「导出」改为直接调用同源字面量路径 `/api/continue-learning/page-export`，并移除变量 URL 的 `postJson` 助手；请求方法、请求体、响应校验与导出状态保持不变，避免市场静态能力扫描将同源本地请求误标为「联网访问」。
+
+### Changed
+
+- npm 包不再携带 `test` / `lint` / `acceptance` / `icon:gen` / `loop` 开发脚本（包内本就不含 `test/`、`scripts/`）；CI、Release、贡献指南与公开文档改用仓库内直接可执行的 `node --test test/*.test.mjs`、`node node_modules/eslint/bin/eslint.js .`、`bash scripts/acceptance.sh`、`node scripts/selftest-loop.mjs` 等命令，`npm test` 等别名不再提供。
+
 ## [0.5.6] - 2026-12-18
 
 ### Changed
@@ -718,5 +729,4 @@
 - §17.4「讨论结论与章节对照」：逐条列出讨论主题落在哪一节、未落的原因。
 
 ### Changed
-
 

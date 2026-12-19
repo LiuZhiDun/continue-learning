@@ -3597,19 +3597,6 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
       const [note, setNote] = useState({});
       const mark = (slug, text) => { setNote((prev) => ({ ...prev, [slug]: text })); if (onToast) onToast(text); setTimeout(() => setNote((prev) => ({ ...prev, [slug]: "" })), 3000); };
       const patchDetail = (slug, changes) => setDetail((prev) => ({ ...prev, [slug]: { ...(prev[slug] ?? {}), page: { ...(prev[slug]?.page ?? {}), ...changes } } }));
-      const postJson = async (url, body) => {
-        const res = await fetch(url, {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify(body),
-        });
-        const payload = await res.json().catch(() => null);
-        if (!res.ok || payload?.ok !== true) {
-          const reason = payload?.error;
-          throw new Error(typeof reason === "string" ? reason : (reason?.message ?? ("HTTP " + res.status)));
-        }
-        return payload.value;
-      };
       const expandPage = (page) => {
         const prompt = t(
           "把知识页《{0}》（slug：{1}，id：{2}）扩写成图文并茂、更好懂也更好记的一页：保留现有结构与观点，补充定义、关键机制、一个具体例子或生活化类比、适用边界与常见误区；每个小点尽可能配一张小图示（优先手写 SVG，存到状态目录的 assets/ 如 .continue-learning/assets/<slug>-图示.svg，正文用相对工作区路径 ![](路径.svg) 引用；也可用 PNG；必要时可加 GIF 动图）；必要时，例如软件类的知识可以加上 Python 伪代码（用 Python 代码块写清输入、步骤与判定，不混用其他语言；纯定义/清单类小点可用表格或分步示意），再加一张对比表或分步示意和一句「记忆钩子」（口诀 / 画面 / 锚点）；图要准确清晰、不堆装饰，不用 mermaid。写回时用 cl_page_upsert 传 id={2}（只写草稿，等我确认再发布），完成前先说明改动分成哪几块。",
@@ -3624,12 +3611,23 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
         const session = readSession();
         setBusy((prev) => ({ ...prev, [slug]: "export" }));
         try {
-          const value = await postJson("/api/continue-learning/page-export", {
-            cwd: session.cwd,
-            sessionId: session.sessionId,
-            id: info.page.id,
-            view: info.view ?? "published",
+          // 同源本地接口：直接用字面量路径，静态能力扫描才能确认不联网（0.5.7）。
+          const res = await fetch("/api/continue-learning/page-export", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({
+              cwd: session.cwd,
+              sessionId: session.sessionId,
+              id: info.page.id,
+              view: info.view ?? "published",
+            }),
           });
+          const payload = await res.json().catch(() => null);
+          if (!res.ok || payload?.ok !== true) {
+            const reason = payload?.error;
+            throw new Error(typeof reason === "string" ? reason : (reason?.message ?? ("HTTP " + res.status)));
+          }
+          const value = payload.value;
           // 直接写到知识库目录，不触发浏览器下载、不弹文件资源管理器（用户要求 2026-12-13）。
           const target = value.path ?? value.filename;
           setDetail((prev) => {

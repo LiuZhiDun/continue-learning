@@ -25,12 +25,12 @@ jobs:
       - name: Install dependencies
         run: npm ci
       - name: Unit tests
-        run: npm test
+        run: node --test test/*.test.mjs
       - name: Lint
-        run: npm run lint
+        run: node node_modules/eslint/bin/eslint.js .
       - name: Acceptance tests
         run: bash scripts/acceptance.sh
       - name: Self-test loop
-        run: npm run loop
+        run: node scripts/selftest-loop.mjs
       - name: Package dry run
         run: npm pack --dry-run

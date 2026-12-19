@@ -8,7 +8,7 @@
 
 对话里聊懂了，三周后还能答得出来。不是再开一个学习网站，而是让「此刻的理解」在 Agent 的工作区里留下来、到期再回来。
 
-> 状态：`0.5.6`（正式发布版）。42 个工具 · 10 个屏 + 全局设置 · 2 个入口 · 383 条单元回归 + 66 条验收用例 · MIT · 本地优先 · 不联网。
+> 状态：`0.5.7`（正式发布版）。42 个工具 · 10 个屏 + 全局设置 · 2 个入口 · 387 条单元回归 + 66 条验收用例 · MIT · 本地优先 · 不联网。
 
 ![启动](https://raw.githubusercontent.com/LiuZhiDun/continue-learning/main/docs/screenshots/01-start-dark.jpg)
 
@@ -309,7 +309,7 @@ flowchart LR
 
 - 参与贡献前请阅读 [CONTRIBUTING.md](https://github.com/LiuZhiDun/continue-learning/blob/main/CONTRIBUTING.md) 与 [CODE_OF_CONDUCT.md](https://github.com/LiuZhiDun/continue-learning/blob/main/CODE_OF_CONDUCT.md)；
 - 开 issue 前先看 [docs/POSITIONING.md](https://github.com/LiuZhiDun/continue-learning/blob/main/docs/POSITIONING.md)（边界 B1–B8）与 [docs/FEATURES.md](https://github.com/LiuZhiDun/continue-learning/blob/main/docs/FEATURES.md) 附录 K（已决：不做）；
-- 改代码：`npm test`、`npm run lint`、`npm run acceptance` 全绿；修 bug 带回归用例（提交钩子：`bash scripts/install-hooks.sh`，改了运行时代码却没改测试会被拦）；
+- 改代码：`node --test test/*.test.mjs`、`node node_modules/eslint/bin/eslint.js .`、`bash scripts/acceptance.sh` 全绿；修 bug 带回归用例（提交钩子：`bash scripts/install-hooks.sh`，改了运行时代码却没改测试会被拦）；
 - 只提交产品必需内容：状态目录、日志、临时文件、内部流程记录、测试截图不入库；
 - 第三方依赖须确认许可并在 [THIRD-PARTY-NOTICES.md](https://github.com/LiuZhiDun/continue-learning/blob/main/THIRD-PARTY-NOTICES.md) 登记；
 - 提交信息用 Conventional Commits（`feat(scope): ...`）。
@@ -323,10 +323,10 @@ flowchart LR
 ## 开发
 
 ```bash
-npm test          # node --test（383 条）
-npm run lint      # eslint
+node --test test/*.test.mjs   # 单元回归（387 条）
+node node_modules/eslint/bin/eslint.js .   # eslint
 bash scripts/acceptance.sh   # 冒烟验收（66 条）
-npm run loop      # 九步闭环自检
+node scripts/selftest-loop.mjs   # 九步闭环自检
 ```
 
 项目管理：开发过程中使用 [my-ai-pm](https://github.com/LiuZhiDun/my-ai-pm) 技能套件进行项目管理。
