@@ -3,6 +3,10 @@
 // 右侧栏「学习」页 + 全屏「学习工作台」；数据来自宿主只读路由
 // POST /api/continue-learning/state（见 src/hosts/dsh/index.mjs）。
 
+function panelExportToast(value, target, t) {
+  if (value?.export?.noop === true) return t("无需导出：没有需要写入的变化（{0}）", [target]);
+  return t("已导出到 {0}", [target]);
+}
 function uiLog(event, detail, level) {
   try {
     fetch("/api/continue-learning/ui-log", {
@@ -299,6 +303,8 @@ const EN = {
   "导出运行日志": "Export runtime log",
   "开启后会把插件活动写入 log.jsonl，用于排障；不影响学习数据。": "When on, plugin activity is written to log.jsonl for troubleshooting; learning data is untouched.",
   "已导出到 {0}": "Exported to {0}",
+  "无需导出：没有需要写入的变化（{0}）": "Nothing to export: no changes to write ({0})",
+  "导出中…": "Exporting…",
   "写到 ~/.continue-learning/log.jsonl，只用于排障，不含对话原文。": "Writes to ~/.continue-learning/log.jsonl for troubleshooting only; never conversation text.",
   "最近项目记忆": "Last project memory",
   "清除": "Clear",
@@ -3679,6 +3685,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
               [slug]: { ...current, export: { path: target, at: new Date().toISOString(), bytes: null }, exportPath: target },
             };
           });
+          onToast?.(panelExportToast(value, target, t));
         } catch (error) {
           mark(slug, String(error?.message ?? error));
         } finally {
@@ -3782,7 +3789,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
                                         src?.title ?? src?.ref ?? src?.url ?? t("来源"))))))
                             : null,
                           h("div", { className: "cl-row", style: { gap: 6, marginTop: 8, flexWrap: "wrap" } },
-                            h(Btn, { size: "sm", variant: "ghost", onClick: () => exportPage(page.slug), disabled: busy[page.slug] === "export" }, t("导出")),
+                            h(Btn, { size: "sm", variant: "ghost", onClick: () => exportPage(page.slug), disabled: busy[page.slug] === "export" }, busy[page.slug] === "export" ? t("导出中…") : t("导出")),
                             h(Btn, { size: "sm", variant: "ghost", onClick: () => expandPage(page) }, t("扩写")),
                             h("span", { className: "cl-faint", style: { fontSize: 11, overflowWrap: "anywhere" } },
                               info?.export?.path

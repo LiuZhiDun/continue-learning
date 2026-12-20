@@ -17,7 +17,7 @@ import { exportState, importState } from "../../core/transfer.mjs";
 import { fitStabilityScale } from "../../core/optimize.mjs";
 import { buildQueue, reviewsOnDay, reviewStatus } from "../../core/queue.mjs";
 import { buildToday } from "../../core/today.mjs";
-import { queueSummary } from "../../core/tool-view.mjs";
+import { queueSummary, formatExportHint, isExportNoop } from "../../core/tool-view.mjs";
 import { buildStageReview, stageSentence } from "../../core/stage.mjs";
 import { loopProgress, loopSentence } from "../../core/sop.mjs";
 import { patchConfig } from "../../core/config.mjs";
@@ -372,14 +372,6 @@ function toolError(error) {
     return new Error(hint && !error.message.includes("怎么办") ? `${error.message}（${hint}）` : error.message);
   }
   return error;
-}
-
-function formatExportHint(result) {
-  const parts = [`写出 ${result.pages} 页`];
-  if (result.skipped?.length) parts.push(`跳过 ${result.skipped.length} 页`);
-  if (result.conflicts?.length) parts.push(`冲突 ${result.conflicts.length} 处（已备份，未覆盖）`);
-  if (result.removed?.length) parts.push(`回收旧投影 ${result.removed.length} 个`);
-  return `导出完成：${parts.join("，")}；面板「知识库 → 页面/健康」会自动刷新。`;
 }
 
 /** @param {object|undefined} config */
@@ -2984,7 +2976,7 @@ function registerUiRoute(sctx, service) {
       const filename = path.basename(file);
       const content = fs.readFileSync(file, "utf8");
       appendRuntimeLog({ ts: new Date().toISOString(), level: "info", scope: "route", event: "page-export", detail: `${filename} ${content.length}B status=${result.status}` });
-      return json({ ok: true, value: { filename, path: file, content, data: null, mime: "text/markdown", export: { dir: result.dir, status: result.status, graph: result.graph, manifest: result.manifest } } });
+      return json({ ok: true, value: { filename, path: file, content, data: null, mime: "text/markdown", export: { dir: result.dir, status: result.status, graph: result.graph, manifest: result.manifest, noop: isExportNoop(result) } } });
     } catch (error) {
       return json({ ok: false, error: { code: error?.code ?? "E_INTERNAL", message: error?.message ?? "页面导出失败" } });
     }

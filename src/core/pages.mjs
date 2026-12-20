@@ -417,7 +417,7 @@ const LOCAL_IMAGE = /!\[([^\]]*)\]\(\s*(<[^>\n]*>|[^)\s]+)(\s+"[^"\n]*")?\s*\)/g
  * 复制到 targetDir 并按 linkPrefix 改写相对链接，远程/内联地址原样保留（BUG-86）。
  * 图片集中放根 assets/，桶目录只留 md，Obsidian 图谱/文件树里不再散落 SVG 副本。
  */
-export function localizePageImages(markdown, { root, roots, targetDir, linkPrefix = "" } = {}) {
+export function localizePageImages(markdown, { root, roots, targetDir, linkPrefix = "", onAssetWrite = null } = {}) {
   const baseRoots = (Array.isArray(roots) && roots.length ? roots : root ? [root] : [])
     .filter(Boolean)
     .map((item) => path.resolve(item));
@@ -448,15 +448,28 @@ export function localizePageImages(markdown, { root, roots, targetDir, linkPrefi
     if (!stat) return whole;
     const base = path.basename(absolute);
     const out = path.join(targetDir, base);
+    let copied = false;
     try {
       if (!prepared) {
         fs.mkdirSync(targetDir, { recursive: true, mode: 0o700 });
         prepared = true;
       }
-      if (path.resolve(out) !== path.resolve(absolute)) fs.copyFileSync(absolute, out);
+      if (path.resolve(out) !== path.resolve(absolute)) {
+        // 目标图片内容一致时不重复覆盖：导出空跑才能真的零写入，也避免无谓刷新文件时间。
+        const existing = fs.existsSync(out) ? fs.statSync(out) : null;
+        const unchanged =
+          existing?.isFile() &&
+          existing.size === stat.size &&
+          fs.readFileSync(out).equals(fs.readFileSync(absolute));
+        if (!unchanged) {
+          fs.copyFileSync(absolute, out);
+          copied = true;
+        }
+      }
     } catch {
       return whole;
     }
+    if (copied) onAssetWrite?.(out);
     const encoded = base.replace(/ /g, "%20");
     const href = prefix ? `${prefix}/${encoded}` : encoded;
     return `![${alt}](${href}${title ?? ""})`;
@@ -518,14 +531,14 @@ function manifestEntry(page, hash) {
 }
 
 /** 统一页面渲染：投影、单页导出与知识包导出共用（frontmatter + 正文 + 关联卡 + 本地图落地）。 */
-export function renderObsidianPage(store, page, { targetDir = null, linkPrefix = "" } = {}) {
+export function renderObsidianPage(store, page, { targetDir = null, linkPrefix = "", onAssetWrite = null } = {}) {
   const related = (page.cardIds ?? [])
     .map((id) => store.getCard(id))
     .filter(Boolean)
     .map((card) => `- ${card.front}`);
   const raw = `${obsidianMarkdown(page)}${related.length ? `\n## 关联卡\n\n${related.join("\n")}\n` : ""}`;
   return targetDir
-    ? localizePageImages(raw, { roots: pageRoots(store, page), root: pageRoot(store, page), targetDir, linkPrefix })
+    ? localizePageImages(raw, { roots: pageRoots(store, page), root: pageRoot(store, page), targetDir, linkPrefix, onAssetWrite })
     : raw;
 }
 
@@ -1392,9 +1405,9 @@ export function addReading(store, input = {}) {
   };
 }
 
-/** 把写出的页面追加进知识库根 log.md（只追加，不覆盖）。 */
+/** 把写出的页面追加进知识库根 log.md（只追加，不覆盖）；返回写出的相对路径。 */
 function appendExportLog(target, written) {
-  if (!written.length) return;
+  if (!written.length) return null;
   const logFile = path.join(target, "log.md");
   let prefix = "";
   if (!fs.existsSync(logFile)) prefix = "# Log\n\n";
@@ -1405,6 +1418,7 @@ function appendExportLog(target, written) {
   const nowIso = new Date().toISOString();
   const lines = written.map((item) => `- ${nowIso} · export · [[${item.slug}]] · r${item.revision ?? 0}`).join("\n");
   fs.appendFileSync(logFile, `${prefix}${lines}\n`, { mode: 0o600 });
+  return "log.md";
 }
 
 /** 根 index 的项目范围按根目录页面集合推导：单项目目录下迁移、单页与整包口径一致。 */
@@ -1439,7 +1453,9 @@ function writeBundleIndex(target, manifest, project, pages) {
     ].join("\n");
     fs.writeFileSync(indexFile, index, { mode: 0o600 });
     manifest.indexSig = indexSig;
+    return "index.md";
   }
+  return null;
 }
 
 /** 知识库根 graph.md：按当前项目范围与分组粒度重算，内容不变不重写。 */
@@ -1448,20 +1464,25 @@ function writeBundleGraph(store, { target, project, by }) {
   const graphText = graphMindmap(store, { project, by });
   if (!fs.existsSync(graphFile) || fs.readFileSync(graphFile, "utf8") !== graphText) {
     fs.writeFileSync(graphFile, graphText, { mode: 0o600 });
+    return "graph.md";
   }
+  return null;
 }
 
-/** 知识库隐藏 .cards/：与整包导出同一套卡片证据格式；隐藏目录避免进 Obsidian 图谱。 */
+/** 知识库隐藏 .cards/：与整包导出同一套卡片证据格式；隐藏目录避免进 Obsidian 图谱。返回本次写出的文件。 */
 function writeBundleCards(store, { target, project }) {
   const cardDir = path.join(target, ".cards");
   fs.mkdirSync(cardDir, { recursive: true, mode: 0o700 });
+  const writtenFiles = [];
   for (const card of store.cards?.values?.() ?? []) {
     if (project !== undefined && (card.project ?? null) !== (project ?? null)) continue;
     const file = path.join(cardDir, cardExportFileName(card));
     const content = cardExportMarkdown(card);
     if (fs.existsSync(file) && fs.readFileSync(file, "utf8") === content) continue;
     fs.writeFileSync(file, content, { mode: 0o600 });
+    writtenFiles.push(path.relative(target, file).split(path.sep).join("/"));
   }
+  return writtenFiles;
 }
 
 /**
@@ -1487,6 +1508,12 @@ function exportBundle(store, { dir, project, pages, rootPages, split = true, mer
   const conflicts = [];
   const removed = [];
   const expected = new Set();
+  // 附属文件的真实写盘记录（根 index/log/graph、assets 图片、.cards 与 manifest）：
+  // 页面全部跳过时仍可能有这些写入，panelHint 不能只凭 pages/conflicts/removed 判断空跑。
+  const bundleFiles = new Set();
+  const trackBundleFile = (rel) => {
+    if (rel) bundleFiles.add(rel);
+  };
   for (const page of pages) {
     // 统一知识包结构：页面按桶分文件（目录即结构），与单页投影/导出同一套口径与渲染。
     const bucket = split ? syncBucket(page) : null;
@@ -1497,6 +1524,7 @@ function exportBundle(store, { dir, project, pages, rootPages, split = true, mer
     const content = renderObsidianPage(store, page, {
       targetDir: path.join(target, "assets"),
       linkPrefix: bucket ? "../assets" : "assets",
+      onAssetWrite: (file) => trackBundleFile(path.relative(target, file).split(path.sep).join("/")),
     });
     const result = writeManagedPage({ target, rel, content, page, manifest, force, stamp });
     if (result.status === "skipped") {
@@ -1551,11 +1579,14 @@ function exportBundle(store, { dir, project, pages, rootPages, split = true, mer
       try { fs.rmSync(legacyCardsDir, { recursive: true, force: true }); } catch { /* 保留现场，下次再清 */ }
     }
   }
-  writeBundleIndex(target, manifest, project, rootPages);
-  appendExportLog(target, written);
-  writeBundleGraph(store, { target, project, by });
-  writeBundleCards(store, { target, project });
-  if (!hadManifest || manifestState() !== beforeManifest) saveExportManifest(target, manifest);
+  trackBundleFile(writeBundleIndex(target, manifest, project, rootPages));
+  trackBundleFile(appendExportLog(target, written));
+  trackBundleFile(writeBundleGraph(store, { target, project, by }));
+  for (const file of writeBundleCards(store, { target, project })) trackBundleFile(file);
+  if (!hadManifest || manifestState() !== beforeManifest) {
+    saveExportManifest(target, manifest);
+    trackBundleFile(EXPORT_MANIFEST);
+  }
   return {
     dir: target,
     pages: written.length,
@@ -1563,6 +1594,7 @@ function exportBundle(store, { dir, project, pages, rootPages, split = true, mer
     skipped,
     conflicts,
     removed,
+    bundleFiles: [...bundleFiles],
     graph: "graph.md",
     manifest: EXPORT_MANIFEST,
   };

@@ -1,6 +1,6 @@
 # continue-learning · 方案设计
 
-> 版本 0.5.9 · 2026-12-19 · 状态：生效
+> 版本 0.5.10 · 2026-12-21 · 状态：生效
 > 版本约定：文档与项目**共用同一个版本号**（npm semver：`MAJOR.MINOR.PATCH`）；发布时同步更新全部文档头，文档不单独递增。0.x 阶段 minor 视为不兼容变更，patch 为修订；进入 1.0.0 表示公开契约与数据格式稳定，破坏性变更须升 major。详见 §17.3。
 > 界面级设计见 [ui-design.md](ui-design.md)；定位与边界见 [POSITIONING.md](POSITIONING.md)。本文是唯一设计主文档，其他文档以本文为准。
 > 对外叙事的设计哲学（会话延续 / 判据式回忆 / 本地优先 / 少而持续 / 沉淀资产）见 [POSITIONING §1.1](POSITIONING.md#11-设计哲学与用户价值对外统一口径) 与 [README](../README.md)；P1–P10 是实现约束，两者冲突时以硬边界 B1–B8 为准。
@@ -916,7 +916,7 @@ M3 收敛时为"今日 + 复习 + 收尾 + 设置"四屏 + 知识页审阅最小
 
 ### 12.0 知识库投影与增量导出
 
-- 渲染统一：单页同步 `syncPageFile`、单页导出 `exportPage` 与知识包导出 `exportPages` 都调用 `renderObsidianPage`（frontmatter + 正文 + `# Citations` + 本地图片复制到根 `assets/` 并重写相对链接），按桶目录落盘（`00-index` / `10-knowledge` / `20-projects` / `30-problems` / `90-reviews`，桶目录只留 md）。单页导出是知识库导出的子集：`exportPage` 与 `exportPages` 共用 `exportBundle`，维护同一 manifest、冲突备份、根 `index.md`（按当前项目全部已发布页生成）、`log.md`（只追加本次写入页）、`graph.md` 与 `.cards/`，但只写该页且不 prune；未变化单页按 manifest 跳过，后续整包导出跳过未变页面且不重复写 log；活跃草稿投影不属于旧投影残留，merge 不回收。单页导出默认按 manifest 判断，手改冲突返回 `E_VALIDATE` 并提示用 `force:true` 覆盖（先备份到 `.trash-export/`）。
+- 渲染统一：单页同步 `syncPageFile`、单页导出 `exportPage` 与知识包导出 `exportPages` 都调用 `renderObsidianPage`（frontmatter + 正文 + `# Citations` + 本地图片复制到根 `assets/` 并重写相对链接），按桶目录落盘（`00-index` / `10-knowledge` / `20-projects` / `30-problems` / `90-reviews`，桶目录只留 md）。单页导出是知识库导出的子集：`exportPage` 与 `exportPages` 共用 `exportBundle`，维护同一 manifest、冲突备份、根 `index.md`（按当前项目全部已发布页生成）、`log.md`（只追加本次写入页）、`graph.md` 与 `.cards/`，但只写该页且不 prune；未变化单页按 manifest 跳过，后续整包导出跳过未变页面且不重复写 log；活跃草稿投影不属于旧投影残留，merge 不回收。单页导出默认按 manifest 判断，手改冲突返回 `E_VALIDATE` 并提示用 `force:true` 覆盖（先备份到 `.trash-export/`）。导出结果同时返回 `bundleFiles`（本次真实写入的相对路径清单：根 `index.md`/`log.md`/`graph.md`、`.cards/` 卡片投影、`assets/` 本地图片、manifest，仅写出文件时计入；创建目录、字节相同的图片跳过、冲突备份与回收不计入而由各自计数提示）；`formatExportHint` 仅在页面全跳过、无冲突无回收且 `bundleFiles` 为空时提示「无需导出…未写入任何文件」，附属文件非空时报告「导出完成：写出 0 页…更新附属文件 N 个（前 4 个…等）」，缺少清单时不作未写入承诺。面板单页导出路由的成功响应在 `value.export` 保留 `dir/status/graph/manifest`，并追加由同一 `isExportNoop(result)` 计算的 `noop`（真实写盘清单为空且无页写入/冲突/回收才为 `true`）；面板 `panelExportToast` 仅在 `noop === true` 时弹「无需导出：没有需要写入的变化（{路径}）」（英文 `Nothing to export: no changes to write ({path})`），确有写入或旧宿主缺少该字段时仍弹「已导出到 {路径}」；冲突与失败保持原错误提示，请求中仍显示「导出中…」并禁用。该布尔值只影响提示，不改变导出写盘、manifest 或工具返回。
 - manifest 与增量：导出目录根 `.continue-learning-export.json` 记录 `schemaVersion` / `project` / `exportedAt` / `files`（每文件 `pageId`、`slug`、`kind`、`status`、`baseRevision`、`hash`）。内容哈希与 manifest 一致则跳过（`skipped`）；哈希不一致（用户手改）或未登记文件默认保留并备份为冲突（`conflicts`），`force:true` 才覆盖（`files`）；merge 模式回收已不存在于已发布集合的旧投影到 `.trash-export/<时间>/`（`removed`，`prune:false` 可保留）。
 - 根文件：`index.md` 按页面清单/哈希增量更新（不重复追加链接），`log.md` 只追加导出事件，`graph.md` 按 `by` 生成 `type: mindmap` 图谱；`.cards/` 导出关联卡；merge+prune 时旧桶内图片与旧 `cards/` 一并移入 `.trash-export/`。显式非空 `dir` 在非 merge 模式仍抛 `E_VALIDATE`。
 - 磁盘投影健康：`pageHealth` / 面板健康页比较知识库目录与已发布页面集合及 manifest，报告 `projectionMissing`（应有文件缺失）、`projectionOutdated`（未登记或哈希不一致）、`projectionStale`（无对应页面的残留 md/旧投影）与 `projectionRootMissing`（根 `index.md`/`log.md`/`graph.md`/`.cards/` 缺失）；桶目录内遗留图片记入残留。
@@ -1104,6 +1104,7 @@ M3 收敛时为"今日 + 复习 + 收尾 + 设置"四屏 + 知识页审阅最小
 
 | 版本 | 日期 | 变更 |
 |---|---|---|
+| 0.5.10 | 2026-12-21 | 导出反馈补丁：修复 `cl_page_export` 零写入误报「导出完成」并按真实写盘清单报告（BUG-161 关联 ⑫）；面板导出按钮增加「导出中…」状态与结果 toast，零写入提示「无需导出」、有写入仍提示「已导出到」；新增 15 条回归；无依赖/数据格式变更 |
 | 0.5.9 | 2026-12-19 | 对外定位文案校准为用户学习层、Agent 当教练；同步 README、中英文 locale、包描述与关键词；来源/判据口径与实现精确对齐；补 README npm 安装说明；无运行时逻辑变更 |
 | 0.5.8 | 2026-12-19 | 修复知识页相对图片显示（统一取宿主 workspace.dir，兼容会话对象无 cwd，BUG-157）；最新待审草稿按真实更新时间自动展开与刷新，轮询不覆盖手动收起或切换（BUG-158） |
 | 0.5.7 | 2026-12-19 | 修复 npm 精简后的详情页声明与开发脚本失效；知识页导出改为同源字面量 fetch，消除市场静态扫描「联网访问」误报；开发命令改为直接调用 |
