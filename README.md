@@ -1,5 +1,7 @@
 # continue-learning（持续学习）
 
+简体中文 | [English](https://github.com/LiuZhiDun/continue-learning/blob/main/README.en.md)
+
 **让 AI 在对话里把你教懂，也帮你在三周后还记得。**
 
 [![CI](https://github.com/LiuZhiDun/continue-learning/actions/workflows/ci.yml/badge.svg)](https://github.com/LiuZhiDun/continue-learning/actions/workflows/ci.yml)
