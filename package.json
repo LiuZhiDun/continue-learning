@@ -1,6 +1,6 @@
 {
   "name": "continue-learning",
-  "version": "0.5.10",
+  "version": "0.5.11",
   "description": "Agent plugin that turns your AI agent into your learning coach: the Agent teaches and demonstrates in conversation toward your goals, helps you capture understanding as source-backed cards with criteria for external material, then guides active recall and points out gaps; FSRS schedules reviews, and understanding is distilled into portable Markdown pages. All state stays local; no network access.",
   "type": "module",
   "main": "src/hosts/dsh/index.mjs",

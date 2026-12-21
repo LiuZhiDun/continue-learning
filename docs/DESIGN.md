@@ -1,6 +1,6 @@
 # continue-learning · 方案设计
 
-> 版本 0.5.10 · 2026-12-21 · 状态：生效
+> 版本 0.5.11 · 2026-12-21 · 状态：生效
 > 版本约定：文档与项目**共用同一个版本号**（npm semver：`MAJOR.MINOR.PATCH`）；发布时同步更新全部文档头，文档不单独递增。0.x 阶段 minor 视为不兼容变更，patch 为修订；进入 1.0.0 表示公开契约与数据格式稳定，破坏性变更须升 major。详见 §17.3。
 > 界面级设计见 [ui-design.md](ui-design.md)；定位与边界见 [POSITIONING.md](POSITIONING.md)。本文是唯一设计主文档，其他文档以本文为准。
 > 对外叙事的设计哲学（会话延续 / 判据式回忆 / 本地优先 / 少而持续 / 沉淀资产）见 [POSITIONING §1.1](POSITIONING.md#11-设计哲学与用户价值对外统一口径) 与 [README](../README.md)；P1–P10 是实现约束，两者冲突时以硬边界 B1–B8 为准。
@@ -537,7 +537,7 @@ S' = S + (S'f - S)·(I/S) 或 S + (S'r - S)·(I/S)
 | `cl_page_upsert` | M3 | 起草或修订页面（只存草稿；中文标题需显式 slug） | `id?` `title` `slug?` `kind?` `body` `project?` `tags?` `cardIds?` `sources?` |
 | `cl_page_review` | M3 | 审阅：发布/驳回/墓碑删除（三者都需确认） | `id` `action(publish/reject/delete)` `confirm` |
 | `cl_page_merge` | M3 | 合并：把 from 正文并入 into 并发布，原页保留 | `fromId` `intoId` `confirm` |
-| `cl_goal` | M6 | 目标三问（学什么/怎么算学完/每周分钟/截止/何时学），写 `config.goals` | `title?` `outcome?` `whenBy?` `weeklyMinutes?` `when?` `scope?` `kind?` `confirm?` |
+| `cl_goal` | M6 | 目标三问（学什么/怎么算学完/每周分钟/截止/何时学），写 `config.goals`；无目标且省略参数时返回 `ask.fields/instruction` 供 onboarding，已有目标时省略参数为只读查看：返回并渲染完整当前目标（不附提问引导、不改目标配置、不更新活动记录与最近项目；空字段显示「未设置」，字段内换行与 Markdown 转义；查看今日用 `cl_today`；宿主统一的工具调用轨迹仍由宿主记录）；`target` 省略=保留原截止日期，显式 `null` 或空串=清除，非法日期报 `E_VALIDATE` 且不改旧值；无 `target` 时各视图统一显示「未设截止时间」 | `title?` `outcome?` `whenBy?` `weeklyMinutes?` `graceDays?` `when?` `target?` `scope?` `kind?` `confirm?` |
 | `cl_today` | M6 | 今日计划：该复习/新卡额度与可学新卡/建议张数/约几分钟/理由/连续天数/未来 7 天 | `project?` |
 | `cl_diagnose` | M6 | 起点诊断：从零/有点基础/直接验证 → 阶段与建议路径，写 `diagnose.json` | `level?` `goals?` `source?` `project?` |
 | `cl_plan` | M6 | 单元/关卡路径写 `plan.json`，`activeNode` 串起每日学习 | `nodes?` `activeNode?` `goal?` `project?` |
@@ -1104,6 +1104,7 @@ M3 收敛时为"今日 + 复习 + 收尾 + 设置"四屏 + 知识页审阅最小
 
 | 版本 | 日期 | 变更 |
 |---|---|---|
+| 0.5.11 | 2026-12-21 | 目标补丁：`cl_goal` 支持显式清除已有截止日期（省略保留、非法日期拒绝、统一「未设截止时间」文案，BUG-162）；已有目标时 `cl_goal({})` 改为只读查看完整目标，返回 `readOnly:true` 且无建目标引导，不改写目标配置/活动/最近项目（宿主统一 trace 除外），字段空值安全渲染并展示本周复习统计（BUG-164）；新增 `goal-clear` 与 `goal-readonly` 回归；无依赖/数据格式变更 |
 | 0.5.10 | 2026-12-21 | 导出反馈补丁：修复 `cl_page_export` 零写入误报「导出完成」并按真实写盘清单报告（BUG-161 关联 ⑫）；面板导出按钮增加「导出中…」状态与结果 toast，零写入提示「无需导出」、有写入仍提示「已导出到」；新增 15 条回归；无依赖/数据格式变更 |
 | 0.5.9 | 2026-12-19 | 对外定位文案校准为用户学习层、Agent 当教练；同步 README、中英文 locale、包描述与关键词；来源/判据口径与实现精确对齐；补 README npm 安装说明；无运行时逻辑变更 |
 | 0.5.8 | 2026-12-19 | 修复知识页相对图片显示（统一取宿主 workspace.dir，兼容会话对象无 cwd，BUG-157）；最新待审草稿按真实更新时间自动展开与刷新，轮询不覆盖手动收起或切换（BUG-158） |

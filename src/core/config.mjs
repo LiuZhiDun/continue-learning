@@ -6,6 +6,16 @@ import os from "node:os";
 import path from "node:path";
 import { ERROR_CODES, ClError, fail } from "../contracts.mjs";
 
+/** YYYY-MM-DD 必须是真实存在的日历日期（拒绝 02-31、13 月、平年 02-29）。 */
+function isCalendarDate(iso) {
+  const year = Number(iso.slice(0, 4));
+  const month = Number(iso.slice(5, 7));
+  const day = Number(iso.slice(8, 10));
+  const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+  const days = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+  return month >= 1 && month <= 12 && day >= 1 && day <= days[month - 1];
+}
+
 export const DEFAULT_CONFIG = Object.freeze({
   schemaVersion: 1,
   dayStartHour: 4,
@@ -333,8 +343,14 @@ function validateSetting(key, value, spec) {
       const goal = { title };
       if (value.target != null) {
         const target = String(value.target);
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(target)) throw invalid("target 必须是 YYYY-MM-DD 或省略");
-        goal.target = target;
+        // 仅显式空串等价于未设置：用于清除已有截止日期（BUG-162）；
+        // 纯空白和日历上不存在的日期都按非法值拒绝，避免静默清除或日期回卷。
+        if (target !== "") {
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(target) || !isCalendarDate(target)) {
+            throw invalid("target 必须是 YYYY-MM-DD；null 或空串表示清除截止日期");
+          }
+          goal.target = target;
+        }
       }
       if (value.scope != null) {
         const scope = String(value.scope).trim();

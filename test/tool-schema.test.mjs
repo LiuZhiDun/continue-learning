@@ -144,13 +144,17 @@ test("面板正文走官方 MarkdownText，不再自带渲染器（BUG-28）", (
   assert.ok(!src.includes("markdown-it"), "不再随包 markdown-it");
 });
 
-test("renderQueue 只用在对得上的工具上", () => {
+test("renderQueue / renderGoal 只用在对得上的工具上", () => {
   const chunks = source.split(/name:\s*"(cl_[a-z_]+)"/);
-  const users = [];
-  for (let i = 1; i < chunks.length; i += 2) {
-    if (/render:\s*renderQueue/.test(chunks[i + 1] ?? "")) users.push(chunks[i]);
-  }
-  assert.deepEqual(users.sort(), ["cl_goal", "cl_review_queue", "cl_today"]);
+  const usersOf = (renderer) => {
+    const users = [];
+    for (let i = 1; i < chunks.length; i += 2) {
+      if (new RegExp(`render:\\s*${renderer}`).test(chunks[i + 1] ?? "")) users.push(chunks[i]);
+    }
+    return users.sort();
+  };
+  assert.deepEqual(usersOf("renderQueue"), ["cl_review_queue", "cl_today"]);
+  assert.deepEqual(usersOf("renderGoal"), ["cl_goal"]);
 });
 
 test("修订对比只在真有增删时画差异，一致时给提示", () => {
@@ -319,7 +323,8 @@ test("知识页面板只读且侧栏可收起（BUG-22）", () => {
 
 test("图谱卡片围栏完整、提醒没截止时不显示问号（BUG-43/BUG-44）", () => {
   assert.match(source, /const fence = "```";/);
-  assert.match(source, /未设截止/);
+  assert.match(source, /未设截止时间/);
+  assert.match(fs.readFileSync(new URL("../client.js", import.meta.url), "utf8"), /未设截止时间/);
   assert.ok(!/还剩 \$\{value\.goal\.daysLeft \?\? "\?"\} 天/.test(source));
 });
 

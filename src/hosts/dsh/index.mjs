@@ -133,8 +133,14 @@ function sessionCwd(exec) {
   return null;
 }
 
-/** 项目解析：显式参数 → 本会话绑定 → 工作区目录名 → 配置默认。都不命中返回 null（通用区）。 */
-function resolveProjectFor(store, exec, explicit) {
+/**
+ * 项目解析：显式参数 → 本会话绑定 → 工作区目录名 → 配置默认。都不命中返回 null（通用区）。
+ * @param {object} store
+ * @param {object} exec
+ * @param {string} [explicit]
+ * @param {{track?: boolean}} [options] track=false 用于只读查看，不写活动记录与最近项目。
+ */
+function resolveProjectFor(store, exec, explicit, { track = true } = {}) {
   let project = null;
   if (typeof explicit === "string" && explicit.trim() !== "") project = normalizeProject(explicit);
   const sessionId = exec?.agent?.session?.id;
@@ -153,7 +159,7 @@ function resolveProjectFor(store, exec, explicit) {
     const fallback = store.config?.project?.default;
     if (typeof fallback === "string" && fallback.trim() !== "") project = normalizeProject(fallback);
   }
-  if (project) {
+  if (project && track) {
     store.recordActivity?.(project);
     if (store.config?.readOnly !== true) rememberLastProject(project);
   }
@@ -203,7 +209,7 @@ function renderQueue(args, value) {
   const summary = queueSummary(value);
   const due = summary.due;
   const goal = summary.goal?.title
-    ? `\n目标：**${summary.goal.title}**${summary.goal.daysLeft != null ? ` · 还剩 ${summary.goal.daysLeft} 天` : " · 未设截止"}${summary.goal.doneThisWeek != null ? ` · 本周 ${summary.goal.doneThisWeek} 张` : ""}`
+    ? `\n目标：**${summary.goal.title}**${summary.goal.daysLeft != null ? ` · 还剩 ${summary.goal.daysLeft} 天` : " · 未设截止时间"}${summary.goal.doneThisWeek != null ? ` · 本周 ${summary.goal.doneThisWeek} 张` : ""}`
     : "";
   const freshQuota = summary.freshQuota;
   const streak = summary.streakDays ? `\n连续 ${summary.streakDays} 天` : "";
@@ -231,6 +237,40 @@ function renderQueue(args, value) {
   );
 }
 
+/** 只读回执里的单行文本：折叠换行并转义 Markdown 结构字符，空串按未设置显示。 */
+function goalInlineText(value, fallback = "未设置") {
+  const raw = value == null ? "" : String(value).replace(/[\r\n\t]+/g, " ").trim();
+  if (raw === "") return fallback;
+  return raw
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/([\\`*_{}[\]()#+!|~])/g, "\\$1");
+}
+
+function renderGoal(args, value) {
+  if (!(value?.readOnly && value?.goal)) return renderQueue(args, value);
+  const goal = value.goal;
+  const deadline = goal.target
+    ? `${goal.target}${goal.daysLeft != null ? ` · 还剩 ${goal.daysLeft} 天` : ""}`
+    : "未设截止时间";
+  return text(
+    [
+      "## 当前目标（只读）",
+      `- 标题：**${goalInlineText(goal.title)}**`,
+      `- 预期成果：${goalInlineText(goal.outcome)}`,
+      `- 截止日期：${deadline}`,
+      `- 每周可用：${goal.weeklyMinutes != null ? `${goal.weeklyMinutes} 分钟` : "未设置"}`,
+      `- 断签宽限：${goal.graceDays != null ? `${goal.graceDays} 天` : "未设置"}`,
+      `- 学习时间：${goalInlineText(goal.when)}`,
+      `- 目标项目：${goalInlineText(goal.scope)}`,
+      `- 本周已复习：${goal.doneThisWeek ?? 0} 张（${goal.doneWeekReviews ?? 0} 次）`,
+      "",
+      "> 只读查看，未修改目标。要调整目标请带 title/outcome/target/weeklyMinutes/graceDays/when 再次调用 cl_goal；查看今日安排请用 cl_today。",
+    ].join("\n"),
+  );
+}
+
 /** 会话内卡片：出题面板；不展示 back/criteria（留给回忆之后）。 */
 function renderCard(args, value) {
   if (value.done) return text(`本轮结束：${value.reason ?? "没有可取的卡"}`);
@@ -253,7 +293,7 @@ function renderReminder(_args, value) {
   const newLearnable = value.newLearnable ?? value.newQuotaLeft ?? 0;
   if (newLearnable > 0) parts.push(`新卡还能学 ${newLearnable} 张。`);
   if (value.goal) {
-    parts.push(value.goal.daysLeft != null ? `目标「${value.goal.title}」还剩 ${value.goal.daysLeft} 天。` : `目标「${value.goal.title}」未设截止。`);
+    parts.push(value.goal.daysLeft != null ? `目标「${value.goal.title}」还剩 ${value.goal.daysLeft} 天。` : `目标「${value.goal.title}」未设截止时间。`);
   }
   return [{ type: "text", text: parts.join(" ") }];
 }
@@ -324,7 +364,7 @@ function renderStage(args, value) {
   lines.push(`- 复习 ${value.reviewed ?? 0} 张 · 连续 ${streak} 天`);
   if (value.units?.total) lines.push(`- 章节进度 ${value.units.done ?? 0}/${value.units.total}`);
   if (value.goal?.title) {
-    const left = value.goal.daysLeft != null ? `还剩 ${value.goal.daysLeft} 天` : "未设截止";
+    const left = value.goal.daysLeft != null ? `还剩 ${value.goal.daysLeft} 天` : "未设截止时间";
     lines.push(`- 目标：**${value.goal.title}** · ${left}`);
   }
   if (value.weakest?.length) {
@@ -982,29 +1022,44 @@ function registerTools(sctx, service) {
     register({
       name: "cl_goal",
       description:
-        "设定或查看学习目标：学什么、想拿到什么结果、截止时间、每周可用分钟、断签宽限。用户说「我想学 X」时先不带参数调用拿到 ask.fields/ask.instruction，再结合当前项目与用户诉求自行拟题问清，然后把 title/outcome/target/weeklyMinutes/when 传进来落库；只是查看时省略参数。",
+        "设定或查看学习目标：学什么、想拿到什么结果、截止时间、每周可用分钟、断签宽限。用户说「我想学 X」时先不带参数调用：当前没有目标会返回 ask.fields/ask.instruction 供你结合当前项目与用户诉求自行拟题问清，再把 title/outcome/target/weeklyMinutes/when 传进来落库；已有目标时不带参数调用只读返回完整当前目标，不返回建目标提问引导、不修改配置（查看今日安排请用 cl_today）。更新时省略 target 保留原截止日期；用户要清除截止日期时显式传 target:null（空串也可）。",
       parameters: {
         title: { type: "string", description: "目标标题，如「Agent 入门」，1–80 字。" },
         outcome: { type: "string", description: "想达到的效果，一句话（≤200 字）。" },
-        target: { type: "string", description: "截止日期 YYYY-MM-DD，可省略。" },
+        target: {
+          description: "截止日期 YYYY-MM-DD。可省略：更新时省略=保留原截止日期；显式传 null 或空串=清除截止日期（变回未设截止时间）。",
+          oneOf: [
+            { type: "string", description: "YYYY-MM-DD；空串表示清除" },
+            { type: "null", description: "清除已有截止日期" },
+          ],
+        },
         weeklyMinutes: { type: "number", description: "每周可用分钟（15–1400），决定每日预算，可省略。" },
         graceDays: { type: "number", description: "断签宽限天数 0–7，默认 1。" },
         when: { type: "string", description: "实施意图：一般什么时候学，例如「工作日晚 8 点」，≤40 字。" },
         project: { type: "string", description: "项目名；省略时按会话/工作区解析。" },
       },
-      output: { schema: { type: "object", additionalProperties: true }, render: renderQueue },
+      output: { schema: { type: "object", additionalProperties: true }, render: renderGoal },
       async execute(args, exec) {
         try {
           const { store } = await service.ready(exec);
-          const project = resolveProjectFor(store, exec, args.project);
           const current = store.config.goals ?? null;
           const now = new Date();
+          const readOnlyView = current != null && args.title === undefined && args.outcome === undefined && args.target === undefined;
+          const project = resolveProjectFor(store, exec, args.project, { track: !readOnlyView });
           if (args.title === undefined && args.outcome === undefined && args.target === undefined) {
             const status = goalStatus(store, { now });
+            if (current) {
+              return {
+                ok: true,
+                readOnly: true,
+                goal: { ...current, daysLeft: status?.daysLeft ?? null, doneThisWeek: status?.doneThisWeek ?? null, doneWeekReviews: status?.doneWeekReviews ?? null },
+                today: buildToday(store, { project, now }),
+              };
+            }
             return {
               ok: true,
               ask: { fields: GOAL_ASK_FIELDS, instruction: GOAL_ASK_INSTRUCTION },
-              goal: current ? { ...current, daysLeft: status?.daysLeft ?? null, doneThisWeek: status?.doneThisWeek ?? null, doneWeekReviews: status?.doneWeekReviews ?? null } : null,
+              goal: null,
               today: buildToday(store, { project, now }),
             };
           }
@@ -1013,17 +1068,21 @@ function registerTools(sctx, service) {
             ...(current ?? {}),
             title: args.title ?? current?.title,
             ...(args.outcome !== undefined ? { outcome: args.outcome } : {}),
-            ...(args.target !== undefined ? { target: args.target } : {}),
             ...(args.weeklyMinutes !== undefined ? { weeklyMinutes: args.weeklyMinutes } : {}),
             ...(args.graceDays !== undefined ? { graceDays: args.graceDays } : {}),
             ...(args.when !== undefined ? { when: args.when } : {}),
             ...(project ? { scope: project } : {}),
           };
+          if (args.target !== undefined) {
+            if (args.target === null || args.target === "") delete next.target;
+            else next.target = args.target;
+          }
           setConfigValue(store, { key: "goals", value: next });
           const status = goalStatus(store, { now });
+          const saved = store.config.goals ?? {};
           return {
             ok: true,
-            goal: { ...next, daysLeft: status?.daysLeft ?? null, doneThisWeek: status?.doneThisWeek ?? null, doneWeekReviews: status?.doneWeekReviews ?? null },
+            goal: { ...saved, daysLeft: status?.daysLeft ?? null, doneThisWeek: status?.doneThisWeek ?? null, doneWeekReviews: status?.doneWeekReviews ?? null },
             today: buildToday(store, { project, now }),
           };
         } catch (error) {
