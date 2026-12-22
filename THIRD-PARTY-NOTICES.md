@@ -7,7 +7,7 @@
 ### ts-fsrs
 
 - 版本：`^4.7.1`
-- 用途：FSRS-4.5 间隔重复调度
+- 用途：FSRS-5.0 间隔重复调度（当前 lock/安装解析为 4.7.1）
 - 仓库：https://github.com/open-spaced-repetition/ts-fsrs
 - 许可：MIT
 

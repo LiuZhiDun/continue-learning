@@ -1,4 +1,4 @@
-// FSRS-4.5 封装（ts-fsrs@4.x，17 参数默认值）。
+// FSRS-5.0 封装（当前 lock/安装解析为 ts-fsrs@4.7.1，默认 19 项权重；实际算法版本以依赖实测为准）。
 // 内部卡用 camelCase 与 ISO 字符串；只在调用调度器时转换为 ts-fsrs 的 Card。
 
 import { fsrs, createEmptyCard, State } from "ts-fsrs";
