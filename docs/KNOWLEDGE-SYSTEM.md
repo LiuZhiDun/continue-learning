@@ -1,4 +1,4 @@
-# 知识体系（[OKF](https://okf.md/spec/) v0.3 + [LLM Wiki](https://gist.github.com/karpathy/442a6bf555914893e9891c11519de94f)）（0.5.12）
+# 知识体系（[OKF](https://okf.md/spec/) v0.3 + [LLM Wiki](https://gist.github.com/karpathy/442a6bf555914893e9891c11519de94f)）（0.5.13）
 
 > 本文记录 **当前实现**，不是理想目标；产品方向与边界见 [POSITIONING.md](POSITIONING.md)。面板、知识库目录与 Obsidian 之间的已知差异在 §4 逐项注明。
 
