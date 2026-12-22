@@ -4,6 +4,7 @@
 import { dayKey, startOfDay, toDate } from "./time.mjs";
 import { cardInProject, introducedToday, reviewsOnDay } from "./queue.mjs";
 import { daysLeftFor } from "./goal-days.mjs";
+import { goalWeekProgress } from "./goal-progress.mjs";
 
 const DAY_MS = 86_400_000;
 
@@ -105,6 +106,7 @@ export function buildToday(store, opts = {}) {
   const reason = parts.length ? parts.join(" · ") : "今天没有该复习的卡，按自己的节奏来";
 
   const daysLeft = daysLeftFor(goal?.target, now);
+  const weekProgress = goal ? goalWeekProgress(store, goal, { now }) : null;
 
   return {
     due: { total: dueCards.length, overdue },
@@ -122,7 +124,16 @@ export function buildToday(store, opts = {}) {
     streak: computeStreak(store.reviews, { now, dayStartHour, graceDays: goal?.graceDays ?? 0 }),
     forecast: forecastDue(store, { now, project, dayStartHour, cards }),
     goal: goal
-      ? { title: goal.title, target: goal.target ?? null, outcome: goal.outcome ?? null, weeklyMinutes, graceDays: goal.graceDays ?? 0, daysLeft }
+      ? {
+          title: goal.title,
+          target: goal.target ?? null,
+          outcome: goal.outcome ?? null,
+          weeklyMinutes,
+          graceDays: goal.graceDays ?? 0,
+          daysLeft,
+          doneThisWeek: weekProgress.doneThisWeek,
+          doneWeekReviews: weekProgress.doneWeekReviews,
+        }
       : null,
     project,
   };

@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { computeStreak, forecastDue, buildToday } from "../src/core/today.mjs";
+import { goalStatus } from "../src/core/status.mjs";
+import { goalWeekProgress } from "../src/core/goal-progress.mjs";
 import { addCards } from "../src/core/cards.mjs";
 import { tempStore } from "./helpers.mjs";
 
@@ -105,4 +107,47 @@ test("buildToday：可学新卡 = min(额度, 库存)，空库不虚报", async 
   assert.equal(today.newLearnable, 2);
   assert.equal(today.planned, 2);
   assert.match(today.reason, /新卡还能学 2 张/);
+});
+
+test("BUG-163：今日目标摘要与目标查看共用同一份本周复习进度（张数/次数/范围/7 天边界）", async () => {
+  const { store } = await tempStore();
+  const now = new Date("2026-12-22T12:00:00.000Z");
+  const since = now.getTime() - 7 * 86400000;
+  store.config.goals = { title: "演示目标", weeklyMinutes: 300, scope: "p" };
+  await addCards(store, {
+    project: "p",
+    cards: [
+      { front: "同卡两次", source: { kind: "self" } },
+      { front: "另一张", source: { kind: "self" } },
+    ],
+  });
+  store.appendReview({ id: "r-boundary-in", cardId: "card-a", project: "p", reviewedAt: new Date(since).toISOString(), rating: 3 });
+  store.appendReview({ id: "r-same-card", cardId: "card-a", project: "p", reviewedAt: new Date(now.getTime() - 1000).toISOString(), rating: 4 });
+  store.appendReview({ id: "r-second-card", cardId: "card-b", project: "p", reviewedAt: new Date(now.getTime() - 2000).toISOString(), rating: 3 });
+  store.appendReview({ id: "r-other-project", cardId: "card-q", project: "q", reviewedAt: new Date(now.getTime() - 3000).toISOString(), rating: 3 });
+  store.appendReview({ id: "r-expired", cardId: "card-c", project: "p", reviewedAt: new Date(since - 1).toISOString(), rating: 3 });
+
+  const status = goalStatus(store, { now });
+  const today = buildToday(store, { now, project: "p" });
+  const otherDay = buildToday(store, { now, project: "q" });
+  assert.equal(today.goal.doneThisWeek, 2, "同一张卡多次复习只算一张，其他项目与刚好超过 7 天的记录不计");
+  assert.equal(today.goal.doneWeekReviews, 3, "次数应按目标范围内的复习事件计");
+  assert.equal(otherDay.goal.doneThisWeek, 2, "目标周进度按目标 scope 统计，不随今日的 project 参数裁剪");
+  assert.equal(otherDay.goal.doneWeekReviews, 3, "切换今日项目也仍显示同一目标的周进度");
+  assert.equal(today.goal.doneThisWeek, status.doneThisWeek);
+  assert.equal(today.goal.doneWeekReviews, status.doneWeekReviews);
+  assert.equal(today.goal.daysLeft, status.daysLeft);
+});
+
+test("BUG-163：目标本周没有复习时两个字段仍为 0", async () => {
+  const { store } = await tempStore();
+  const now = new Date("2026-12-22T12:00:00.000Z");
+  store.config.goals = { title: "空进度目标", weeklyMinutes: 60 };
+  const status = goalStatus(store, { now });
+  const today = buildToday(store, { now, project: "p" });
+  assert.equal(status.doneThisWeek, 0);
+  assert.equal(status.doneWeekReviews, 0);
+  assert.equal(today.goal.doneThisWeek, 0);
+  assert.equal(today.goal.doneWeekReviews, 0);
+  assert.deepEqual(goalWeekProgress(store, null, { now }), { cards: [], weekReviews: [], doneThisWeek: 0, doneWeekReviews: 0 });
 });

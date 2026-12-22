@@ -538,7 +538,7 @@ S' = S + (S'f - S)·(I/S) 或 S + (S'r - S)·(I/S)
 | `cl_page_review` | M3 | 审阅：发布/驳回/墓碑删除（三者都需确认） | `id` `action(publish/reject/delete)` `confirm` |
 | `cl_page_merge` | M3 | 合并：把 from 正文并入 into 并发布，原页保留 | `fromId` `intoId` `confirm` |
 | `cl_goal` | M6 | 目标三问（学什么/怎么算学完/每周分钟/截止/何时学），写 `config.goals`；无目标且省略参数时返回 `ask.fields/instruction` 供 onboarding，已有目标时省略参数为只读查看：返回并渲染完整当前目标（不附提问引导、不改目标配置、不更新活动记录与最近项目；空字段显示「未设置」，字段内换行与 Markdown 转义；查看今日用 `cl_today`；宿主统一的工具调用轨迹仍由宿主记录）；`target` 省略=保留原截止日期，显式 `null` 或空串=清除，非法日期报 `E_VALIDATE` 且不改旧值；无 `target` 时各视图统一显示「未设截止时间」 | `title?` `outcome?` `whenBy?` `weeklyMinutes?` `graceDays?` `when?` `target?` `scope?` `kind?` `confirm?` |
-| `cl_today` | M6 | 今日计划：该复习/新卡额度与可学新卡/建议张数/约几分钟/理由/连续天数/未来 7 天 | `project?` |
+| `cl_today` | M6 | 今日计划：该复习/新卡额度与可学新卡/建议张数/约几分钟/理由/连续天数/未来 7 天；有目标时 `goal` 含 `doneThisWeek`/`doneWeekReviews`（与 `cl_goal` 的 `goalStatus` 共用目标 scope、滚动 7×24 小时的进度口径：张数去重、次数按复习事件），回执在剩余天数后附本周张数（0 也显示）；周进度按目标范围统计，不随 `project` 参数裁剪 | `project?` |
 | `cl_diagnose` | M6 | 起点诊断：从零/有点基础/直接验证 → 阶段与建议路径，写 `diagnose.json` | `level?` `goals?` `source?` `project?` |
 | `cl_plan` | M6 | 单元/关卡路径写 `plan.json`，`activeNode` 串起每日学习 | `nodes?` `activeNode?` `goal?` `project?` |
 | `cl_stage_review` | M6 | 阶段回顾：近 14 天节奏、两个最卡的点、下一步（写 `lastStageAt`） | `project?` |
@@ -772,7 +772,7 @@ v1 实现前 8 个；M2 加设置/改期/列表/检索/导出/导入/拟合/来�
 | 目标 | `cl_goal` | 三问：学什么、怎么算学完、每周几分钟；写 `config.goals[].when` |
 | 诊断 | `cl_diagnose` | 从零/有点基础/直接验证 → 阶段、场景、目标、建议路径，写 `diagnose.json` |
 | 计划 | `cl_plan` | 单元/关卡路径写 `plan.json`，`activeNode` 串起每日学习 |
-| 今日 | `cl_today` + 路由 `todayPlan` | 该复习/新卡可学（`newLearnable` = min(当日额度, 库内新卡)）/建议张数/约几分钟/一句理由（省电/标准/推进）；今日进展（`createdToday` 今日新收卡 / `reviewedToday` 今日复习 / `notesToday` 今日 `cl_note` 笔记落账，按项目统计；面板今天屏与启动屏用独立三格区块展示） |
+| 今日 | `cl_today` + 路由 `todayPlan` | 该复习/新卡可学（`newLearnable` = min(当日额度, 库内新卡)）/建议张数/约几分钟/一句理由（省电/标准/推进）；有目标时目标摘要含本周复习进度（`doneThisWeek` 去重张数、`doneWeekReviews` 次数，与 `cl_goal` 的 `goalStatus` 共用目标 scope、滚动 7×24 小时的统计），回执在目标剩余天数后显示「本周 N 张」，没有复习时为 0；今日进展（`createdToday` 今日新收卡 / `reviewedToday` 今日复习 / `notesToday` 今日 `cl_note` 笔记落账，按项目统计；面板今天屏与启动屏用独立三格区块展示） |
 | 一轮 | `cl_start_session`（可带 `nodeId`/tags） | 四模式（light/standard/deep/new） + 每日上限 + 新卡额度；`new` 只出新卡（`state=new`），用于「再来一张新的 / 先学一张」 |
 | 复习 | `cl_next_card` 跳过须显式 `skip` | 四键判分、错因、seed |
 | 收尾 | `cl_finish_session` | 串起什么 + 弱项 + 下次时间 + 今日九步 |

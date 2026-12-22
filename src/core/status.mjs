@@ -6,6 +6,7 @@ import { pageHealth } from "./pages.mjs";
 import { cardInProject } from "./queue.mjs";
 import { dayKey, localIso, startOfToday, toDate } from "./time.mjs";
 import { daysLeftFor } from "./goal-days.mjs";
+import { goalWeekProgress } from "./goal-progress.mjs";
 
 const MASTERY = { unstable: "不稳", growing: "在长", stable: "已稳" };
 
@@ -250,14 +251,7 @@ export function goalStatus(store, opts = {}) {
   const goal = store.config.goals ?? null;
   if (!goal) return null;
   const now = opts.now ?? new Date();
-  const scope = goal.scope ?? null;
-  const cards = store.listCards().filter((card) => (card.project ?? null) === scope);
-  const since = now.getTime() - 7 * 86400000;
-  const weekReviews = store.reviews.filter(
-    (log) => (log.project ?? null) === scope && toDate(log.reviewedAt).getTime() >= since,
-  );
-  const doneThisWeek = new Set(weekReviews.map((log) => log.cardId)).size;
-  const doneWeekReviews = weekReviews.length;
+  const { cards, doneThisWeek, doneWeekReviews } = goalWeekProgress(store, goal, { now });
   const dueInScope = cards.filter((card) => card.state !== "new" && toDate(card.due) <= now).length;
   const daysLeft = daysLeftFor(goal.target, now);
   return {
