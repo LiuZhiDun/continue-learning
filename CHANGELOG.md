@@ -5,6 +5,12 @@
 格式基于 [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/)，
 版本号遵循 [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html)。
 
+## [Unreleased]
+
+### Changed
+
+- 定位与对外文案：从「AI 把你教懂、三周后还记得」的效率叙事转为人本主义的学习教练定位，以温柔陪伴为语气——中文主标语为 **「慢慢来，我陪你学。」**，英文主标语为 **「Take your time. I'll stay with you while you learn.」** README 中英文首屏与「五条约定」（在对话里学 / 先自己想再看差距 / 数据留在你手里 / 节奏由你定 / 不止记住，更要让理解成为你能带走的资产）、产品定位与设计/发版口径、locale 和 npm description 同步更新，插件注册清单的说明改为「本地学习教练插件」；中文市场短描述强调对话里的主动回忆、Agent 指出差距、FSRS 排期与可带走知识页，本地运行、不做名次比较、不靠焦虑留人。功能、版本与运行时行为不变。
+
 ## [0.5.11] - 2026-12-21
 
 ### Fixed

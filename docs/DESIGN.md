@@ -3,7 +3,7 @@
 > 版本 0.5.11 · 2026-12-21 · 状态：生效
 > 版本约定：文档与项目**共用同一个版本号**（npm semver：`MAJOR.MINOR.PATCH`）；发布时同步更新全部文档头，文档不单独递增。0.x 阶段 minor 视为不兼容变更，patch 为修订；进入 1.0.0 表示公开契约与数据格式稳定，破坏性变更须升 major。详见 §17.3。
 > 界面级设计见 [ui-design.md](ui-design.md)；定位与边界见 [POSITIONING.md](POSITIONING.md)。本文是唯一设计主文档，其他文档以本文为准。
-> 对外叙事的设计哲学（会话延续 / 判据式回忆 / 本地优先 / 少而持续 / 沉淀资产）见 [POSITIONING §1.1](POSITIONING.md#11-设计哲学与用户价值对外统一口径) 与 [README](../README.md)；P1–P10 是实现约束，两者冲突时以硬边界 B1–B8 为准。
+> 对外叙事的人本主义约定（在对话里学 / 先自己想再看差距 / 数据留在你手里 / 节奏由你定 / 理解成为可带走的资产）见 [POSITIONING §1.1](POSITIONING.md#11-人本主义定位与用户价值对外统一口径) 与 [README](../README.md)；P1–P10 是实现约束，两者冲突时以硬边界 B1–B8 为准。
 
 ---
 
@@ -13,7 +13,7 @@
 
 ### 1.1 一句话
 
-**continue-learning（中文名：持续学习）是装在 AI Agent 里的本地学习层：它让 AI Agent 当你的教练，按你的目标在对话里教懂、示范，再把理解收成带来源的卡片（外部来源还带判据）；Agent 带你主动回忆、逐条指出差距，[FSRS](https://github.com/open-spaced-repetition/free-spaced-repetition-scheduler) 安排到期复习，最后沉淀成可带走的 Markdown 知识页。状态只落在本地。**
+**continue-learning（中文名：持续学习）是 DSH 里的本地学习教练插件：慢慢来，我陪你学。** 它按你的目标在对话里讲清、示范，陪你把理解收成带来源的卡片（外部来源还带判据）；你先自己回忆，Agent 再复述你的意思、对照来源与判据逐条指出差距。[FSRS](https://github.com/open-spaced-repetition/free-spaced-repetition-scheduler) 只负责把卡约在该回来的时候，学懂的理解沉淀成可带走的 Markdown 知识页；状态只落在本地。
 
 学习大多发生在对话里：读一个概念、踩一个坑、把两件事连起来。这些理解在会话里成立，会话一结束就散了。下一次可以从头再讲一遍，也可以什么都不讲。continue-learning 要做的是第三种选择——**让理解留下来、按时回访、并且越用越准**。
 

@@ -2,14 +2,14 @@
 
 English | [简体中文](https://github.com/LiuZhiDun/continue-learning/blob/main/README.md)
 
-**Let AI teach you through conversation — and help you still remember it three weeks later.**
+**Take your time. I'll stay with you while you learn.**
 
 [![CI](https://github.com/LiuZhiDun/continue-learning/actions/workflows/ci.yml/badge.svg)](https://github.com/LiuZhiDun/continue-learning/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/LiuZhiDun/continue-learning)](https://github.com/LiuZhiDun/continue-learning/releases/latest)
 [![npm](https://img.shields.io/npm/v/continue-learning?label=npm)](https://www.npmjs.com/package/continue-learning)
 [![License](https://img.shields.io/github/license/LiuZhiDun/continue-learning)](https://github.com/LiuZhiDun/continue-learning/blob/main/LICENSE)
 
-Understand something in conversation, and still be able to explain it three weeks later. This is not another learning website: it lets the understanding you have right now stay in the agent's workspace and come back when it is due.
+A learning coach who gives you room to think for yourself: it explains and demonstrates, then asks you to try to recall first and helps you see your gaps against sources. FSRS brings cards back when they are due, and what you understand takes shape as Markdown knowledge pages you can open, keep, and carry with you. Take your time — the pace is yours, and if today is not the day, that is okay too.
 
 > Status: `0.5.11` (stable release). 42 tools · 10 screens + global settings · 2 entry points · 415 unit regression tests + 66 acceptance cases · MIT · local-only data · no network access.
 
@@ -23,45 +23,45 @@ Understand something in conversation, and still be able to explain it three week
 - **"Saved it, but never opened it again"**: Articles, courses, and notes keep piling up, while what you can actually retrieve keeps shrinking.
 - **"Finished the cards — now what?"**: You remember a few isolated points, but cannot explain a complete page of understanding or carry it into your next project.
 
-`continue-learning` solves just one thing: **turning the understanding from a conversation into memory you can retrieve next time, and distilling it into knowledge you can take with you.**
+`continue-learning` solves just one thing: **helping what you understood in a conversation stay with you — so you can recall it next time and take it with you.**
 
 ---
 
 ## What it is
 
-- **A learning layer built for you — not a content platform or an agent memory plugin**: You are the one who actually learns and remembers. The agent explains, demonstrates, and gives feedback; it does not extract facts into a vector database. No course sales, no built-in question bank, and no uploads required — the material comes from the work you are doing and the conversation.
+- **A coach who takes the time to help you learn — and to wait for your own answer — not a content platform or an agent memory plugin**: You are the one who actually learns and remembers. The agent explains, demonstrates, and gives feedback; it does not extract facts into a vector database. No course sales, no built-in question bank, and no uploads required — the material comes from the work you are doing and the conversation.
 - **The agent coaches you through a learning loop**: Set goals → diagnose your starting point → build a staged path → read an introduction, see a demonstration, and confirm understanding → then recall from memory and turn it into cards → wrap up with a walkthrough → review the stage. Learn before you test, and only ask questions once you understand. The Today plan suggests how much to review and what to learn next; the decision is always yours.
 - **Points out gaps against criteria, and leaves scheduling to [FSRS](https://github.com/open-spaced-repetition/free-spaced-repetition-scheduler)**: Every card requires a source, and external sources require criteria. For other sources that lack criteria, the plugin prompts you to add them and uses the reference points and source summary as the basis for comparison. The agent first restates your meaning, then explains point by point which criteria you covered and which layer you missed. FSRS only decides when a card should appear next; it neither writes cards nor judges answers.
 - **State lives only on your local disk**: Cards, reviews, pages, and plans are JSONL files in your workspace. Knowledge pages are readable Markdown that can be exported as OKF. There is no cloud sync, and the plugin makes no network requests at runtime.
 
-## Design philosophy: why it works this way
+## Five promises we make to you
 
-A good learning tool does not pile content in front of you; it connects understanding, retrieval, and reuse into one line. These are five principles we do not compromise on:
+Being human-centered is not a slogan. It is five things we hold ourselves to in the product — and five things you can hold us to.
 
-### 1. Learning happens in conversation, without leaving it first
+### 1. Learn in the conversation, without leaving what you are doing
 
 You are already reading code, looking things up, breaking down a design, or solving a concrete problem with an agent. When something is worth remembering, just say "turn this into a card" and learning happens right then. We do not build a fragmented workflow of "go to another app to create a deck, then come back to work."
 
-### 2. Retrieve it yourself first, then see the gap — it is not an interrogation
+### 2. Think it through yourself first, then look at the gap together
 
 When a card appears, you first try to recall the answer yourself. After you answer, the agent restates your meaning, then compares your answer point by point against the **criteria** (or the reference points when there are none) and the **source**, explaining which points you covered and which layer you missed. If something is missing, the agent explains it again and checks that you understand before moving on. The four buttons only record "did you recall this?" They do not judge right from wrong, keep score, rank you, or make you feel watched.
 
-### 3. Local-first, auditable data you can take with you
+### 3. Your learning data stays in your hands
 
 - Learning state is stored as **append-only JSONL** under `<workspace>/.continue-learning/`. One workspace is one world; switching workspaces does not mix data.
 - Every card requires a **source** (conversation, code, page, article, or self-assessment). External sources are encouraged to include quotes and links, so every piece of feedback is traceable.
 - The plugin does not access the network, read conversation transcripts, or read the contents of your editor or project files. It writes to disk only when you call a learning tool.
 - One-click export/import, read-only mode, and [OKF](https://okf.md/spec/) knowledge-package export mean your knowledge is never locked into a cloud service.
 
-### 4. Little and often, without punishment to manufacture a streak
+### 4. You set the pace — we won't use anxiety to keep you coming back
 
-Each day's budget tells you "how many cards, about how many minutes, and why." You can adjust it, reschedule, or decide that today is enough. Streaks allow grace days, and a break does not trigger a lecture — the first thing you hear when you come back is "good to have you back." No energy bars, no leaderboards, and no trading anxiety for engagement. We would rather have one moment of genuine understanding be the reason you return.
+How much to learn each day is a suggestion — "how many cards, about how many minutes, and why" — not an assignment. You can adjust it, reschedule, or decide that today is enough. Streaks allow grace days, and a break does not trigger a lecture — the first thing you hear when you come back is "good to have you back." We do not trade your attention for leaderboards, energy bars, or anxiety; we would rather have one moment of genuine understanding be the reason you choose to return.
 
-### 5. Understanding should become reusable assets
+### 5. Go beyond remembering: let understanding become something you can carry
 
 Cards remember individual points; knowledge pages remember the bigger picture. After a module or a review round, the agent first checks for duplicates, then proactively drafts a knowledge page with diagrams, examples, common pitfalls, and memory hooks (you see the draft first; publishing and merging always need your confirmation). Pages support `[[slug]]` links and backlinks, line-level revision diffs, and health checks, and can be exported in OKF structure to [Obsidian](https://obsidian.md/) for long-term use.
 
-### Engineering approach: thin plugin, strong protocol; explainable and reversible
+### How we build it: thin plugin, strong protocol; explainable and reversible
 
 The plugin provides only 42 single-purpose tools and a readable protocol. The actual teaching judgment happens in conversation with the agent. Data formats are simple, diffable, and easy to back up. Every new feature has to answer three questions first: which part of the core loop it serves, whether it crosses a hard boundary, and what we would lose without it. We would rather do less than let complexity take over.
 
@@ -318,7 +318,7 @@ The interface switches instantly between Chinese and English. There are nine bui
 - [Feature overview](https://github.com/LiuZhiDun/continue-learning/blob/main/docs/FEATURES.md) — A–J layered checklist + architecture and flowcharts
 - [Design](https://github.com/LiuZhiDun/continue-learning/blob/main/docs/DESIGN.md) — the single source of design truth
 - [UI design](https://github.com/LiuZhiDun/continue-learning/blob/main/docs/ui-design.md) — interface and interactions
-- [Positioning and boundaries](https://github.com/LiuZhiDun/continue-learning/blob/main/docs/POSITIONING.md) — design philosophy, core loop, hard boundaries B1–B8, and the three admission questions
+- [Positioning and boundaries](https://github.com/LiuZhiDun/continue-learning/blob/main/docs/POSITIONING.md) — human-centered positioning, core loop, hard boundaries B1–B8, and the three admission questions
 - [Methodology](https://github.com/LiuZhiDun/continue-learning/blob/main/docs/METHODOLOGY.md) — what we adopted, what we deliberately do not do, and how methodology reaches the product
 - [Learning loop](https://github.com/LiuZhiDun/continue-learning/blob/main/docs/LEARNING-LOOP.md) — the learning loop and light gamification design
 - [Knowledge system](https://github.com/LiuZhiDun/continue-learning/blob/main/docs/KNOWLEDGE-SYSTEM.md) — knowledge-page directory structure, OKF contract, and maintenance rules

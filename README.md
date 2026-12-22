@@ -2,14 +2,14 @@
 
 简体中文 | [English](https://github.com/LiuZhiDun/continue-learning/blob/main/README.en.md)
 
-**让 AI 在对话里把你教懂，也帮你在三周后还记得。**
+**慢慢来，我陪你学。**
 
 [![CI](https://github.com/LiuZhiDun/continue-learning/actions/workflows/ci.yml/badge.svg)](https://github.com/LiuZhiDun/continue-learning/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/LiuZhiDun/continue-learning)](https://github.com/LiuZhiDun/continue-learning/releases/latest)
 [![npm](https://img.shields.io/npm/v/continue-learning?label=npm)](https://www.npmjs.com/package/continue-learning)
 [![License](https://img.shields.io/github/license/LiuZhiDun/continue-learning)](https://github.com/LiuZhiDun/continue-learning/blob/main/LICENSE)
 
-对话里聊懂了，三周后还能答得出来。不是再开一个学习网站，而是让「此刻的理解」在 Agent 的工作区里留下来、到期再回来。
+一个愿意等你自己想明白的学习教练：讲清、示范，然后等你先回忆，再对照来源陪你看清差距。该复习的时候，FSRS 会把卡带回来；学懂的理解，会沉淀成你能打开、能带走的知识页。慢慢来，节奏由你定——今天不想继续，也可以。
 
 > 状态：`0.5.11`（正式发布版）。42 个工具 · 10 个屏 + 全局设置 · 2 个入口 · 415 条单元回归 + 66 条验收用例 · MIT · 数据只存本地 · 不联网。
 
@@ -23,45 +23,45 @@
 - **「收藏了，但再没打开」**：资料、课程、笔记越存越多，真正能被取回来的却越来越少。
 - **「刷完卡，不知道然后呢」**：记住了几个孤立的点，却讲不成一页完整理解，也带不到下一个项目里。
 
-`continue-learning` 只解决这一件事：**把对话里的理解，变成下一次还能取回来的记忆，并沉淀成拿得走的知识。**
+`continue-learning` 只解决这一件事：**让对话里的理解留得下来，下一次你能自己想起来，也带得走。**
 
 ---
 
 ## 它是什么
 
-- **一个面向你的学习层，而不是内容平台或 Agent 记忆插件**：真正学会、记住的人是你；Agent 负责讲解、示范与反馈，不把事实抽进向量库。不卖课、不内置题库、不要求你上传资料；学习内容来自你正在做的事和对话。
+- **一个陪你慢慢学、也等你先想的学习教练，而不是内容平台或 Agent 记忆插件**：真正学会、记住的人是你；Agent 负责讲清、示范与反馈，不把事实抽进向量库。不卖课、不内置题库、不要求你上传资料；学习内容来自你正在做的事和对话。
 - **Agent 像教练一样带你走闭环**：设定目标 → 起点诊断 → 阶段路径 → 先导读、示范并确认理解 → 再闭卷回忆、收成卡 → 收尾串讲 → 阶段回顾。先学后测，听懂再出题；每天该复习多少、新学什么，今日安排会给出建议，决定权在你。
 - **对照判据指出差距，把到期交给 [FSRS](https://github.com/open-spaced-repetition/free-spaced-repetition-scheduler)**：每张卡强制带来源，外部来源必须带判据；其余来源缺判据时会给出提示，以参考要点与来源摘要为对照基准。Agent 先复述你的意思，再逐条说明你覆盖了哪几条、缺了哪一层。FSRS 只负责决定下次什么时候出现，不负责生成卡片，也不评判对错。
 - **状态只在你的本地磁盘**：卡片、复习、页面、计划都是工作区里的 JSONL；知识页是可直接阅读、可导出 OKF 的 Markdown。没有云同步，插件运行时不发网络请求。
 
-## 设计哲学：为什么它长这样
+## 我们和你的五条约定
 
-好的学习工具不是把内容堆到你面前，而是帮你把「理解—取回—再用」连成一条线。这里有五条我们不妥协的原则：
+以人为本不是一句口号，而是下面五件我们在产品里坚持、也请你随时核对的事。
 
-### 1. 学习发生在对话里，不必先离开它
+### 1. 在对话里学，不必先离开手头的事
 
 你本来就在 Agent 里读代码、查资料、拆方案、解决一个具体问题。遇到值得记住的东西，直接说一句「把这个做成卡」，学习就发生在当下。我们不做「先去另一个 App 建牌组、再回来工作」的割裂流程。
 
-### 2. 先自己取回，再看差距——不是被审问
+### 2. 你先自己想，再一起看差距
 
 一张卡出现时，先让你自己回忆；回答后，Agent 会先复述你的意思，再逐条对照**判据**（criteria；没有时用参考要点）和**来源**说清楚「覆盖了哪几条、缺了哪一层」，缺了就先补讲、确认懂了再继续。四键只记录「这次回忆起来了吗」，不评判对错、不计分、不做名次比较，也不制造被监视的感觉。
 
-### 3. 本地优先，数据可审计、可带走
+### 3. 你的学习数据，始终留在你手里
 
 - 学习状态用**追加式 JSONL** 存在 `<工作区>/.continue-learning/`，一个工作区一个世界，切换工作区不串数据；
 - 每张卡强制带**来源**（对话、代码、页面、文章或自评），外部来源鼓励带引文与链接，每次反馈有据可查；
 - 插件不联网、不读会话转录、不读编辑器或项目文件内容；只有你调用学习工具时才会写盘；
 - 一键导出/导入、只读模式、知识包 [OKF](https://okf.md/spec/) 导出——你的知识不会被锁在某个云服务里。
 
-### 4. 少而持续，不靠惩罚制造连续
+### 4. 节奏由你定，不用焦虑留人
 
-每天的预算是「几张、约几分钟、为什么」，可以由你调整、可以改期、可以今天就这样。连续天数带宽限，断档不训话，回来第一句是「回来就好」。没有体力值、没有排行榜、没有用焦虑换打开率；我们更愿意让一次真正想明白了的回忆成为你回来的理由。
+每天该学多少，是一份「几张、约几分钟、为什么」的建议，不是任务。你可以调整、可以改期、可以今天就这样。连续天数带宽限，断档不训话，回来第一句是「回来就好」。不拿排行榜、体力值或焦虑换你的打开率；我们更愿意让一次真正想明白了的回忆，成为你愿意回来的理由。
 
-### 5. 理解最终要沉淀成复用的资产
+### 5. 不止记住，更要让理解成为你能带走的资产
 
 卡片记住的是「点」，知识页记住的是「面」。学完一个模块或一轮验收，agent 会先查重，再主动起草一页带图示、例子、误区与记忆钩子的知识页（草稿先给你看，发布/合并始终由你确认）。页面支持 `[[slug]]` 双链与反链、修订历史行级 diff、健康检查，并能按 OKF 结构导出到 [Obsidian](https://obsidian.md/) 长期沉淀。
 
-### 工程思路：薄插件，强协议；可解释，可回退
+### 工程上的约定：薄插件，强协议；可解释，可回退
 
 插件只提供 42 个单一职责的工具和一份可读协议，真正的教学判断由 agent 在对话中完成；数据格式简单、可 diff、可备份；每个新功能先过「服务核心循环哪一环、是否触碰边界、去掉会损失什么」三问。我们宁愿少做，也不让复杂度反客为主。
 
@@ -318,7 +318,7 @@ flowchart LR
 - [功能全景](https://github.com/LiuZhiDun/continue-learning/blob/main/docs/FEATURES.md) —— A–J 分层清单 + 架构与流程图
 - [方案设计](https://github.com/LiuZhiDun/continue-learning/blob/main/docs/DESIGN.md) —— 唯一设计事实来源
 - [UI 设计](https://github.com/LiuZhiDun/continue-learning/blob/main/docs/ui-design.md) —— 界面与交互
-- [定位与边界](https://github.com/LiuZhiDun/continue-learning/blob/main/docs/POSITIONING.md) —— 设计哲学、核心循环、硬边界 B1–B8、准入三问
+- [定位与边界](https://github.com/LiuZhiDun/continue-learning/blob/main/docs/POSITIONING.md) —— 人本主义定位、核心循环、硬边界 B1–B8、准入三问
 - [方法论](https://github.com/LiuZhiDun/continue-learning/blob/main/docs/METHODOLOGY.md) —— 吸纳了什么、明确不做什么、方法论如何落到产品
 - [学习闭环](https://github.com/LiuZhiDun/continue-learning/blob/main/docs/LEARNING-LOOP.md) —— 学习闭环与轻游戏化设计
 - [知识系统](https://github.com/LiuZhiDun/continue-learning/blob/main/docs/KNOWLEDGE-SYSTEM.md) —— 知识页目录结构、OKF 契约与维护规则
