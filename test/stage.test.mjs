@@ -59,9 +59,10 @@ test("阶段回顾：容器 active 时下一步指向活跃叶子章，并用「
   updatePlan(store, {
     nodes: [
       { id: "s1", title: "阶段一", kind: "concept", status: "done" },
-      { id: "u1", title: "章一", kind: "concept", status: "active", dependsOn: ["s1"] },
-      { id: "u1.1", title: "节一", kind: "concept", status: "done", dependsOn: ["u1"] },
-      { id: "u1.2", title: "节二", kind: "concept", status: "active", dependsOn: ["u1"] },
+      // BUG-159：改用自洽的 id 前缀表达阶段→章→节，dependsOn 仅作前置条件。
+      { id: "s1.1", title: "章一", kind: "concept", status: "active", dependsOn: ["s1"] },
+      { id: "s1.1.1", title: "节一", kind: "concept", status: "done", dependsOn: ["s1.1"] },
+      { id: "s1.1.2", title: "节二", kind: "concept", status: "active", dependsOn: ["s1.1"] },
     ],
   });
   const review = buildStageReview(store, { project: "p", now: NOW });

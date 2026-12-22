@@ -150,27 +150,28 @@ test("plan：阶段/章节容器不计入完成度，三级树只统计叶子（
   updatePlan(store, {
     nodes: [
       { id: "s1", title: "阶段一", kind: "concept", status: "done" },
-      { id: "u1", title: "单元一", kind: "concept", status: "done", dependsOn: ["s1"] },
-      { id: "u1.1", title: "小节一", kind: "concept", status: "done", dependsOn: ["u1"] },
-      { id: "u1.2", title: "小节二", kind: "concept", status: "todo", dependsOn: ["u1"] },
-      { id: "u2", title: "单元二", kind: "practice", status: "todo", dependsOn: ["s1"] },
+      // BUG-159：fixture 改为纯前缀可推导的三层 id；s1.2 依赖前一小节叶子，但不改变层级。
+      { id: "s1.1", title: "单元一", kind: "concept", status: "done", dependsOn: ["s1"] },
+      { id: "s1.1.1", title: "小节一", kind: "concept", status: "done", dependsOn: ["s1.1"] },
+      { id: "s1.1.2", title: "小节二", kind: "concept", status: "todo", dependsOn: ["s1.1"] },
+      { id: "s1.2", title: "单元二", kind: "practice", status: "todo", dependsOn: ["s1.1.1"] },
     ],
   });
   const view = planView(store);
   assert.deepEqual(view.progress, { done: 1, total: 3, percent: 33 }, "只统计叶子小节/单元，阶段与含子节点的单元不计入分母");
   assert.deepEqual(
     planLeafNodes(view.nodes.filter((node) => node.status !== "archived")).map((node) => node.id),
-    ["u1.1", "u1.2", "u2"],
+    ["s1.1.1", "s1.1.2", "s1.2"],
   );
-  updatePlan(store, { nodeId: "u1", status: "active" });
-  updatePlan(store, { nodeId: "u1.2", status: "active" });
-  assert.equal(planView(store).activeNode?.id, "u1.2", "当前节点优先取活跃叶子，容器节点不抢占当前标题（BUG-148）");
-  updatePlan(store, { nodeId: "u1", status: "done" });
-  updatePlan(store, { nodeId: "u1.2", status: "todo" });
+  updatePlan(store, { nodeId: "s1.1", status: "active" });
+  updatePlan(store, { nodeId: "s1.1.2", status: "active" });
+  assert.equal(planView(store).activeNode?.id, "s1.1.2", "当前节点优先取活跃叶子，容器节点不抢占当前标题（BUG-148）");
+  updatePlan(store, { nodeId: "s1.1", status: "done" });
+  updatePlan(store, { nodeId: "s1.1.2", status: "todo" });
 
   // 归档叶子排除、只剩容器时兜底；面板路径树与核心口径一致
   updatePlan(store, {
-    nodes: [{ id: "u3", title: "归档单元", kind: "practice", status: "archived", dependsOn: ["s1"] }],
+    nodes: [{ id: "s1.3", title: "归档单元", kind: "practice", status: "archived", dependsOn: ["s1"] }],
   });
   const view2 = planView(store);
   assert.deepEqual(view2.progress, { done: 1, total: 3, percent: 33 }, "归档叶子不进入分母");

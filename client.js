@@ -2391,7 +2391,8 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
       for (const node of list) {
         const id = String(node.id ?? "");
         let parent = null;
-        // 最长前缀匹配：n1 -> n1.1 -> n1.1a -> n1.1a1；同级无中间节点时挂到最近祖先（n2.1a1 -> n2.1）
+        // 只有最长合法 id 前缀决定父子：n1 -> n1.1 -> n1.1a -> n1.1a1；
+        // 同级无中间节点时挂到最近祖先（n2.1a1 -> n2.1）。dependsOn 只是学习前置条件，不是父节点。
         for (const candidate of byId.keys()) {
           const pid = String(candidate ?? "");
           if (!pid || pid === id || !id.startsWith(pid)) continue;
@@ -2401,11 +2402,6 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
             || /^[A-Za-z]\d*$/.test(rest)
             || (/^\d+$/.test(rest) && /[A-Za-z]$/.test(pid));
           if (valid && (!parent || pid.length > parent.length)) parent = pid;
-        }
-        if (!parent) {
-          for (const dep of Array.isArray(node.dependsOn) ? node.dependsOn : []) {
-            if (byId.has(dep) && dep !== node.id) { parent = dep; break; }
-          }
         }
         if (parent) {
           parentOf.set(node.id, parent);

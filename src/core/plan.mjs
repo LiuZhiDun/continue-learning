@@ -249,13 +249,13 @@ export function planViewOf(plan) {
 }
 
 /**
- * 活跃节点的叶子集合：父子关系与面板路径树一致（最长 id 前缀优先，回退 dependsOn）。
- * 有子节点的容器（阶段/单元）不计入完成度；全部有子节点时兜底返回全部节点。
+ * 活跃节点的叶子集合：父子关系与面板路径树一致，只按最长合法 id 前缀判定；
+ * dependsOn 只是学习前置条件，不参与层级。有子节点的容器不计入完成度；
+ * 全部有子节点时兜底返回全部节点。
  */
 export function planLeafNodes(nodes) {
   const list = Array.isArray(nodes) ? nodes.filter((node) => node && node.id != null) : [];
   const ids = list.map((node) => String(node.id));
-  const idSet = new Set(ids);
   const hasChild = new Set();
   for (const node of list) {
     const id = String(node.id);
@@ -268,12 +268,6 @@ export function planLeafNodes(nodes) {
         || /^[A-Za-z]\d*$/.test(rest)
         || (/^\d+$/.test(rest) && /[A-Za-z]$/.test(pid));
       if (valid && (!parent || pid.length > parent.length)) parent = pid;
-    }
-    if (!parent) {
-      for (const dep of Array.isArray(node.dependsOn) ? node.dependsOn : []) {
-        const depId = String(dep);
-        if (idSet.has(depId) && depId !== id) { parent = depId; break; }
-      }
     }
     if (parent) hasChild.add(parent);
   }

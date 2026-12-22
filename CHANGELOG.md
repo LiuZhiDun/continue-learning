@@ -5,6 +5,12 @@
 格式基于 [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/)，
 版本号遵循 [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html)。
 
+## [Unreleased]
+
+### Fixed
+
+- 学习路径（BUG-159）：阶段、章节与下一步现在只由节点 id 的合法前缀决定层级，`dependsOn` 仅表示学习前置条件，不再把后章/后节误挂为前一个节点的子节点。修正实际章数、完成度与「下一步」落到可执行叶子的口径；未改节点命名、依赖、排序或任何既有学习数据。
+
 ## [0.5.12] - 2026-12-22
 
 ### Fixed
