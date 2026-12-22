@@ -233,7 +233,7 @@ function renderQueue(args, value) {
           .join("\n")}\n），选项须贴合当前主题并允许自填。${value.ask.instruction ? `\n${value.ask.instruction}` : ""}`
       : "";
   return text(
-    `## 今天\n该复习 **${due.total ?? 0}** 张${due.overdue ? `（其中逾 ${due.overdue}）` : ""} · 还可学 **${freshQuota}** 张新卡\n今天已复习 ${summary.reviewedToday} 张${streak}${goal}${progress}${pending}${ask}`,
+    `## 今天\n该复习 **${due.total ?? 0}** 张${due.overdue ? `（其中逾期 ${due.overdue} 张）` : ""} · 还可学 **${freshQuota}** 张新卡\n今天已复习 ${summary.reviewedToday} 张${streak}${goal}${progress}${pending}${ask}`,
   );
 }
 
