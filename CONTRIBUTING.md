@@ -19,7 +19,7 @@
 提交前请保证以下命令全绿（不联网，测试使用临时 HOME 与注入时钟）：
 
 ```bash
-node --test test/*.test.mjs   # 单元回归（415 条）
+node --test test/*.test.mjs   # 单元回归（421 条）
 node node_modules/eslint/bin/eslint.js .   # eslint
 bash scripts/acceptance.sh
 node scripts/selftest-loop.mjs   # 九步自学闭环自检

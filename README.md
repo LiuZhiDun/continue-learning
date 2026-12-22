@@ -11,7 +11,7 @@
 
 一个愿意等你自己想明白的学习教练：讲清、示范，然后等你先回忆，再对照来源陪你看清差距。该复习的时候，FSRS 会把卡带回来；学懂的理解，会沉淀成你能打开、能带走的知识页。慢慢来，节奏由你定——今天不想继续，也可以。
 
-> 状态：`0.5.11`（正式发布版）。42 个工具 · 10 个屏 + 全局设置 · 2 个入口 · 415 条单元回归 + 66 条验收用例 · MIT · 数据只存本地 · 不联网。
+> 状态：`0.5.12`（正式发布版）。42 个工具 · 10 个屏 + 全局设置 · 2 个入口 · 421 条单元回归 + 68 条验收用例 · MIT · 数据只存本地 · 不联网。
 
 ![启动](https://raw.githubusercontent.com/LiuZhiDun/continue-learning/main/docs/screenshots/01-start-dark.jpg)
 
@@ -260,7 +260,7 @@ flowchart LR
   ```bash
   npm view continue-learning version
   ```
-  刚发版不久若仍解析到旧版，可把命令里的 `@latest` 换成具体版本号（如 `@0.5.11`）。
+  刚发版不久若仍解析到旧版，可把命令里的 `@latest` 换成具体版本号（如 `@0.5.12`）。
 - **升级**：市场内更新或通过 npm 安装新版本后，重载插件即可；学习数据、目标与页面都在工作区 `.continue-learning/`，升级不迁移、不丢；跨 `schemaVersion` 时自动迁移并备份。
 - **卸载**：移除插件不会删除任何工作区的学习数据。
 
@@ -343,9 +343,9 @@ flowchart LR
 ## 开发
 
 ```bash
-node --test test/*.test.mjs   # 单元回归（415 条）
+node --test test/*.test.mjs   # 单元回归（421 条）
 node node_modules/eslint/bin/eslint.js .   # eslint
-bash scripts/acceptance.sh   # 冒烟验收（66 条）
+bash scripts/acceptance.sh   # 冒烟验收（68 条）
 node scripts/selftest-loop.mjs   # 九步闭环自检
 ```
 
