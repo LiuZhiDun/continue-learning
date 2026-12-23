@@ -862,7 +862,7 @@ M3 收敛时为"今日 + 复习 + 收尾 + 设置"四屏 + 知识页审阅最小
 
 - 内置：`auto`（跟随 Agent 深浅）、`dsh`、`glass`、`nightgold`、`paper`、`bluehour`、`snow`、`autumn`，各含浅/深两套；
 - 自定义：`ui.custom` 存 `{bg, surface, text, accent}` 四个 `#rrggbb`，自动推导强调色上的文字色；
-- 背景图：由工作台「外观」页上传（PNG/JPEG/WebP，≤4MB），存全局 `~/.continue-learning/background.bin`（外观是全局设置），不进 config、不进工作区、不进仓库；渲染时叠一层压暗层保证文字可读；未启用/未初始化的工作区同样生效。
+- 背景图：由工作台「外观」页上传（PNG/JPEG/WebP，≤4MB），存全局 `~/.continue-learning/background.bin`（外观是全局设置），不进 config、不进工作区、不进仓库；渲染时叠一层压暗层保证文字可读；未启用/未初始化的工作区同样生效。工作台背景 effect 只在背景加载成功，或关闭背景且确实撤销了旧底图时安排一次重绘；`ui.background` 为 false 且没有旧底图时不得调用 `setBgTick`（它是 effect 依赖，无条件自增会触发 React #185 更新循环并导致侧栏槽位中止）。
 - 持久化：`ui.theme` / `ui.mode` / `ui.custom` 走 `config.json`；切主题立即生效、不重启；
 - 接口：`POST /api/continue-learning/theme`（保存）、`GET /api/continue-learning/background`（读图）；主题不是工具，不做成 `cl_*` 工具。
 

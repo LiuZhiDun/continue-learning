@@ -4750,8 +4750,10 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
         const savedAt = Number(data?.ui?.backgroundSavedAt ?? 0);
         const fresh = want && bgBlobUrl && bgKey === savedAt;
         if (fresh) return;
+        const hadBlob = Boolean(bgBlobUrl);
         if (bgBlobUrl) { URL.revokeObjectURL(bgBlobUrl); bgBlobUrl = null; bgKey = 0; }
-        if (!want) { setBgTick((v) => v + 1); return; }
+        // 只在确实撤销了已加载的底图时刷新一次；本来就没有底图时刷新会再次进入本 effect，形成无限更新。
+        if (!want) { if (hadBlob) setBgTick((v) => v + 1); return; }
         fetch("/api/continue-learning/background", {
           method: "POST",
           headers: { "content-type": "application/json" },
