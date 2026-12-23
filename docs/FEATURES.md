@@ -232,7 +232,7 @@ sequenceDiagram
 | J2 | 错误码 | contracts.mjs | `E_*`，文案写是什么/为什么/怎么办 | 重要 | 初级 |
 | J3 | 迁移与备份 | migrate + backups/ | schemaVersion 升级，失败 fail-closed | 重要 | 高级 |
 | J4 | 运行日志 | `log.jsonl` | 512KB 轮转、7 天、可导出 | 普通 | 中级 |
-| J5 | 测试与验收 | 437 单元 + 68 验收 / eslint / loop | CI 口径 | 重要 | 中级 |
+| J5 | 测试与验收 | 458 单元 + 68 验收 / eslint / loop | CI 口径 | 重要 | 中级 |
 | J6 | 只读约束 | `readOnly` | 全工具禁写；页面只经工具写 | 重要 | 中级 |
 | J7 | 部署同步 | rsync + bundle 重载 | 仓库 → 部署副本 | 普通 | 初级 |
 
