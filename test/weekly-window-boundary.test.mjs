@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { weeklySummary } from "../src/core/status.mjs";
+import { localIso } from "../src/core/time.mjs";
 import { cardFixture, tempStore } from "./helpers.mjs";
 
 function log(id, cardId, reviewedAt, reviewKind = "review") {
@@ -10,8 +11,9 @@ function log(id, cardId, reviewedAt, reviewKind = "review") {
 test("周摘要边界：按 dayStartHour 的 7 个日历天，新卡按有效 createdAt，两端都含但不含未来", async () => {
   const { store } = await tempStore();
   store.config.dayStartHour = 8;
-  const now = new Date("2026-12-23T10:00:00+08:00");
-  const since = new Date("2026-12-17T08:00:00+08:00");
+  // dayStartHour 是进程本地时区的时钟；用本地构造的同一时刻计算期望，CI 的 UTC 也能运行。
+  const now = new Date(2026, 11, 23, 10, 0, 0);
+  const since = new Date(2026, 11, 17, 8, 0, 0);
   const beforeSince = new Date(since.getTime() - 1).toISOString();
   const afterNow = new Date(now.getTime() + 1).toISOString();
 
@@ -29,7 +31,7 @@ test("周摘要边界：按 dayStartHour 的 7 个日历天，新卡按有效 cr
   }
 
   const summary = weeklySummary(store, { project: "p1", now });
-  assert.equal(summary.since, "2026-12-17T08:00:00+08:00");
+  assert.equal(summary.since, localIso(since));
   assert.deepEqual(summary.days.map((day) => day.date), [
     "2026-12-17", "2026-12-18", "2026-12-19", "2026-12-20", "2026-12-21", "2026-12-22", "2026-12-23",
   ], "7 根日柱从同一 dayStartHour 起点到当天");
