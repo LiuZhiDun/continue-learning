@@ -1332,7 +1332,7 @@ function registerTools(sctx, service) {
               return { ...proposePlanChange(store, { nodeId: args.nodeId, status: args.status, nodes: args.nodes, goal: args.goal }), project };
             }
             const updated = updatePlan(store, { nodeId: args.nodeId, status: args.status, nodes: args.nodes, goal: args.goal });
-            view = planViewOf(updated);
+            view = planViewOf(updated, store.config.goals ?? null);
           } else {
             view = planView(store);
           }

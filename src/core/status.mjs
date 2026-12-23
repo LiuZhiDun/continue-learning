@@ -291,7 +291,7 @@ export function weeklySummary(store, opts = {}) {
   for (const log of store.reviews ?? []) {
     if (!inProject(log.project)) continue;
     const atMs = toDate(log.reviewedAt).getTime();
-    if (!(atMs >= since)) continue;
+    if (!(atMs >= since) || atMs > now.getTime()) continue;
     allCards.add(log.cardId);
     const key = dayKey(new Date(atMs), dayStartHour);
     let day = byDay.get(key);

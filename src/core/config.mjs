@@ -5,6 +5,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { ERROR_CODES, ClError, fail } from "../contracts.mjs";
+import { readPlan, updatePlan } from "./plan.mjs";
 
 /** YYYY-MM-DD 必须是真实存在的日历日期（拒绝 02-31、13 月、平年 02-29）。 */
 function isCalendarDate(iso) {
@@ -413,6 +414,7 @@ export function setConfigValue(store, { key, value, confirm = false }) {
   if (store.config.readOnly && key !== "readOnly") {
     throw new ClError(ERROR_CODES.READ_ONLY, "当前是只读模式，只能把 readOnly 关掉");
   }
+  const previousGoal = store.config.goals ?? null;
   const parsed = validateSetting(key, value, spec);
   if (spec.sensitive && parsed === true && confirm !== true) {
     throw new ClError(ERROR_CODES.VALIDATE, `${key}=true 是敏感项，需要 confirm: true`);
@@ -460,5 +462,13 @@ export function setConfigValue(store, { key, value, confirm = false }) {
   saveConfig(store.dir, next);
   store.config = next;
   store.artifactsDir = defaultArtifactsDir(store.dir, next);
+  // 目标是学习主旨的身份边界：换标题/成果（或清除目标）后，旧目标的诊断不能再与
+  // 新目标并排显示。只调期限、预算、宽限等不丢诊断；首次从无目标创建也保留。
+  if (key === "goals" && previousGoal) {
+    const identityChanged = parsed === null
+      || parsed.title !== previousGoal.title
+      || String(parsed.outcome ?? "") !== String(previousGoal.outcome ?? "");
+    if (identityChanged && readPlan(store).diagnosis != null) updatePlan(store, { diagnosis: null });
+  }
   return { ok: true, key, value: parsed };
 }

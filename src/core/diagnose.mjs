@@ -2,7 +2,7 @@
 // 结果写进工作区 plan.json 的 diagnosis，路径建议由 suggestPath() 给出（是否采纳交给 cl_plan）。
 
 import { ClError, ERROR_CODES } from "../contracts.mjs";
-import { readPlan, updatePlan } from "./plan.mjs";
+import { diagnosisForGoal, readPlan, updatePlan } from "./plan.mjs";
 import { localIso } from "./time.mjs";
 
 export const PHASES = Object.freeze(["beginner", "some", "solid"]);
@@ -32,6 +32,11 @@ export function validateDiagnosis(input = {}) {
  */
 export function buildDiagnosis(store, input) {
   const diagnosis = validateDiagnosis(input);
+  const goal = store.config.goals ?? null;
+  if (goal) {
+    diagnosis.goalTitle = String(goal.title ?? "");
+    diagnosis.goalOutcome = String(goal.outcome ?? "");
+  }
   updatePlan(store, { diagnosis });
   const topic = diagnosis.focus ?? "";
   return {
@@ -67,5 +72,5 @@ export function suggestPath(phase, topic = "") {
 }
 
 export function readDiagnosis(store) {
-  return readPlan(store).diagnosis ?? null;
+  return diagnosisForGoal(readPlan(store).diagnosis ?? null, store.config.goals ?? null);
 }

@@ -59,7 +59,7 @@ test("协议与宿主：断点恢复 / 交接卡 / 反思建议 / 发布合并�
   assert.match(source, /沉淀知识页按图文并茂要求：.*至少一张自解释图示.*对比表.*记忆钩子/s, "cl_page_upsert 说明要包含图文并茂要求");
   assert.doesNotMatch(prompt, /只在用户明确要求整理时/, "旧限制应移除");
   assert.match(source, /unfinishedSessions: sessions\.unfinished\(project\)/, "cl_today 要返回未完成轮次");
-  assert.match(source, /planViewOf\(updated\)/, "cl_plan 写后不应二次读盘");
+  assert.match(source, /planViewOf\(updated, store\.config\.goals \?\? null\)/, "cl_plan 写后直接用内存 goals 过滤回执，不应二次读盘");
   assert.ok(
     source.includes("const note = project ? `[project:${project}] ${value}` : value;"),
     "cl_note 要按解析出的项目打标，便于今日笔记落账按项目统计",

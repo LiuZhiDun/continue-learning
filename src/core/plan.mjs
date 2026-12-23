@@ -225,11 +225,24 @@ export function reorderPlan(store, ids) {
   const byId = new Map(plan.nodes.map((node) => [node.id, node]));
   plan.nodes = order.map((id, index) => ({ ...byId.get(id), order: index }));
   const written = writePlan(store, plan);
-  return planViewOf(written);
+  return planViewOf(written, store.config.goals ?? null);
+}
+
+/**
+ * 当前目标能展示的诊断：新诊断带 goalTitle/goalOutcome，旧记录没有绑定信息。
+ * 没有目标时保持原行为；有目标时只认与当前目标标题、成果一致的快照，避免旧主题串台。
+ * 读取不销毁原记录，只影响对外视图。
+ */
+export function diagnosisForGoal(diagnosis, goal) {
+  if (diagnosis == null) return null;
+  if (!goal) return diagnosis;
+  const bound = diagnosis.goalTitle === String(goal.title ?? "")
+    && String(diagnosis.goalOutcome ?? "") === String(goal.outcome ?? "");
+  return bound ? diagnosis : null;
 }
 
 /** 视图：节点完成度、当前节点、下一节点；nodes 按用户/自然顺序排列。 */
-export function planViewOf(plan) {
+export function planViewOf(plan, goal = null) {
   const nodes = orderPlanNodes(plan.nodes);
   const activeNodes = nodes.filter((node) => node.status !== "archived");
   // 完成度只统计可执行的叶子节点：阶段/章节等容器节点只用于分组，不进入分母，
@@ -242,6 +255,7 @@ export function planViewOf(plan) {
     ?? null;
   return {
     ...plan,
+    diagnosis: diagnosisForGoal(plan.diagnosis ?? null, goal),
     nodes,
     progress: { done, total: leafNodes.length, percent: leafNodes.length === 0 ? 0 : Math.round((done / leafNodes.length) * 100) },
     activeNode: active,
@@ -276,7 +290,7 @@ export function planLeafNodes(nodes) {
 }
 
 export function planView(store) {
-  return planViewOf(readPlan(store));
+  return planViewOf(readPlan(store), store.config.goals ?? null);
 }
 
 /** 按节点 id 取标签过滤（节点 tags + 节点 id），供会话出卡用。 */

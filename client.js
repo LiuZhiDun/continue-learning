@@ -78,7 +78,7 @@ const EN = {
   "标签与依赖": "Tags and dependencies",
   "点击阶段标题展开或收起，点击章节查看详情": "Click a stage title to expand or collapse it; click a chapter for details",
   "点击阶段标题展开或收起，点击节点查看详情": "Click a stage title to expand or collapse it; click a node for details",
-  "进度随学习与复习自动更新；排序只影响展示顺序。": "Progress updates with learning and reviews; ordering only affects display.",
+  "完成状态由 cl_plan 更新，复习不会自动标记完成；排序只影响展示顺序。": "Completion status is updated by cl_plan; reviews do not mark nodes complete automatically, and ordering only affects display.",
   "选择左侧任一章查看详情": "Select a chapter on the left to see details",
   "先学这一章": "Learn this chapter first",
   "先学这一节": "Learn this section first",
@@ -88,7 +88,7 @@ const EN = {
   "阶段按工作流从左到右推进；同一分支内可拖动或上下移节点调整顺序。": "Stages flow left to right; drag or move nodes up and down within a branch to reorder.",
   "从全局看清阶段、分支与下一步": "See the whole route: stages, branches and the next step",
   "查看路径图": "View path map",
-  "拖动节点可调整同一分支内的顺序；完成度会随复习自动更新。": "Drag nodes to reorder within a branch; progress updates as you review.",
+  "拖动节点可调整同一分支内的顺序；完成状态由对话里的 cl_plan 更新。": "Drag nodes to reorder within a branch; completion status is updated by cl_plan in chat.",
   "拖动节点可调整同一分支内的顺序": "Drag nodes to reorder within a branch",
   "只能在同一个分支内调整顺序": "Nodes can only be reordered within the same branch",
   "恢复默认顺序": "Restore default order",
@@ -376,6 +376,9 @@ const EN = {
   "你在哪个阶段？起点不同，路径不同": "Where are you now? Different starts, different paths",
   "保存失败，可重试": "Save failed; you can try again",
   "保存失败，请检查连接后重试": "Save failed; check your connection and try again",
+  "{0}不能为空，请输入 {1}–{2} 的整数。": "{0} cannot be empty. Enter a whole number from {1} to {2}.",
+  "{0}必须是整数，请输入 {1}–{2} 的整数。": "{0} must be a whole number from {1} to {2}.",
+  "{0}超出范围，请输入 {1}–{2} 的整数。": "{0} is out of range. Enter a whole number from {1} to {2}.",
   "先帮我诊断一下：我已经会一些，想直接测": "Diagnose me first: I know some of it and want to test directly",
   "先帮我诊断一下：我想从零开始学": "Diagnose me first: I'm starting from scratch",
   "先帮我诊断一下：我有点基础，跳过入门": "Diagnose me first: I have some basics and can skip the intro",
@@ -632,7 +635,7 @@ const EN = {
   "超出数量限制": "Limit exceeded",
   "跟随会话所属工作区": "Following the conversation's workspace",
   "跟随当前目录": "Following current directory",
-  "路径由 cl_plan 维护；章节完成度会随复习自动更新。": "Path is maintained by cl_plan; chapter completion updates automatically with reviews.",
+  "路径由 cl_plan 维护；完成状态只在 cl_plan 显式更新时变化。": "The path is maintained by cl_plan; completion changes only when cl_plan explicitly updates it.",
   "展开其余 {0} 章": "Show remaining {0} chapters",
   "收起章列表": "Collapse chapter list",
   "跳过这张": "Skip this card",
@@ -829,6 +832,17 @@ function t(key, vars) {
     vars.forEach((value, index) => { text = text.split("{" + index + "}").join(String(value)); });
   }
   return text;
+}
+// 设置页数字框的共享前端校验：空值、小数与越界都不得被静默转换后提交。
+function integerSettingInput(raw, label, min, max) {
+  const text = String(raw ?? "").trim();
+  if (!text) return { ok: false, error: t("{0}不能为空，请输入 {1}–{2} 的整数。", [label, min, max]) };
+  if (!/^[+-]?\d+$/.test(text)) return { ok: false, error: t("{0}必须是整数，请输入 {1}–{2} 的整数。", [label, min, max]) };
+  const value = Number(text);
+  if (!Number.isSafeInteger(value) || value < min || value > max) {
+    return { ok: false, error: t("{0}超出范围，请输入 {1}–{2} 的整数。", [label, min, max]) };
+  }
+  return { ok: true, value };
 }
 function loc() { return LANG === "en" ? "en-US" : "zh-CN"; }
 function setLang(next, opts = {}) {
@@ -2834,7 +2848,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
         h(Hero, {
           kicker: t("学习路径") + " · " + t("{0} 章", [progress.total]),
           title: activeNode ? activeNode.title : t("从全局看清阶段、分支与下一步"),
-          sub: t("拖动节点可调整同一分支内的顺序；完成度会随复习自动更新。"),
+          sub: t("拖动节点可调整同一分支内的顺序；完成状态由对话里的 cl_plan 更新。"),
           actions: [
             h(Btn, { key: "start", variant: "primary", onClick: () => onFill(t("开始学习")) }, t("开始学习")),
             h(Btn, { key: "replan", variant: "ghost", onClick: () => onFill(t("帮我重新排一下学习路径")) }, t("重新排路径")),
@@ -2889,13 +2903,13 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
                           : null,
                         h("button", { type: "button", className: "cl-path-move", disabled: saving, onClick: () => moveWithin(selected.id, -1) }, "↑ " + t("上移")),
                         h("button", { type: "button", className: "cl-path-move", disabled: saving, onClick: () => moveWithin(selected.id, 1) }, "↓ " + t("下移"))),
-                      h("div", { key: "hint", className: "cl-path-detail-hint" }, t("进度随学习与复习自动更新；排序只影响展示顺序。")),
+                      h("div", { key: "hint", className: "cl-path-detail-hint" }, t("完成状态由 cl_plan 更新，复习不会自动标记完成；排序只影响展示顺序。")),
                     ]
                   : h("div", { className: "cl-path-detail-hint" }, t("选择左侧任一章查看详情"))),
             ),
           ),
           h("div", { className: "cl-faint", style: { marginTop: 10, fontSize: 11.5 } },
-            t("路径由 cl_plan 维护；章节完成度会随复习自动更新。")),
+            t("路径由 cl_plan 维护；完成状态只在 cl_plan 显式更新时变化。")),
         ),
       );
     }
@@ -3090,6 +3104,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
       const config = data.config ?? {};
       const [busy, setBusy] = useState("");
       const [error, setError] = useState("");
+      const [numberErrors, setNumberErrors] = useState({});
       const [armReadOnly, setArmReadOnly] = useState(false);
       const save = async (key, value, confirm = false) => {
         const session = readSession();
@@ -3118,20 +3133,39 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
       };
       const help = (text) => h("span", { className: "cl-help", title: text, "aria-label": text }, "?");
       const lbl = (text, tip) => h("span", { className: "cl-muted" }, text, tip ? help(tip) : null);
-      const numberRow = (label, key, value, min, max, tip) => h("div", { className: "cl-row" },
-        lbl(label, tip),
-        h("input", {
-          type: "number", min, max, defaultValue: String(value ?? ""), key: `${key}-${value}`,
-          className: "cl-num", disabled: config.readOnly === true || busy === key,
-          onChange: () => { setError((prev) => (prev ? "" : prev)); },
-          onBlur: (event) => {
-            const next = Number(event.target.value);
-            if (!Number.isFinite(next)) return;
-            if (next === value) { setError(""); return; }
-            save(key, Math.trunc(next));
-          },
-          onKeyDown: (event) => { if (event.key === "Enter") event.currentTarget.blur(); },
-        }));
+      const clearNumberError = (key) => setNumberErrors((prev) => {
+        if (!prev[key]) return prev;
+        const next = { ...prev };
+        delete next[key];
+        return next;
+      });
+      const numberRow = (label, key, value, min, max, tip) => {
+        const fieldError = numberErrors[key];
+        const errorId = `cl-num-error-${key}`;
+        return h("div", { className: "cl-row", key },
+          lbl(label, tip),
+          h("div", { style: { display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 4, minWidth: 0 } },
+            h("input", {
+              type: "number", min, max, step: 1, defaultValue: String(value ?? ""), key: `${key}-${value}`,
+              className: "cl-num", disabled: config.readOnly === true || busy === key,
+              "aria-invalid": fieldError ? "true" : undefined,
+              "aria-describedby": fieldError ? errorId : undefined,
+              onChange: () => { clearNumberError(key); setError((prev) => (prev ? "" : prev)); },
+              onBlur: (event) => {
+                const checked = integerSettingInput(event.target.value, label, min, max);
+                if (!checked.ok) {
+                  setNumberErrors((prev) => ({ ...prev, [key]: checked.error }));
+                  setError("");
+                  return;
+                }
+                clearNumberError(key);
+                if (checked.value === value) { setError(""); return; }
+                save(key, checked.value);
+              },
+              onKeyDown: (event) => { if (event.key === "Enter") event.currentTarget.blur(); },
+            }),
+            fieldError ? h("div", { id: errorId, role: "alert", style: { color: "var(--cl-danger)", fontSize: 11.5, lineHeight: 1.5, textAlign: "right" } }, fieldError) : null));
+      };
       const switchRow = (label, key, on, hint, tip) => h("div", { className: "cl-row" },
         lbl(label, tip),
         h("button", {

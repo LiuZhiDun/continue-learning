@@ -319,7 +319,8 @@ test("BUG-102 回归：报错统一危险红色，输入改动或改回原值都
   assert.ok((src.match(/setError\(\(prev\) => \(prev \? "" : prev\)\)/g) ?? []).length >= 2, "输入 onChange 应清错");
   assert.ok(src.includes('onChange: () => { setError((prev) => (prev ? "" : prev)); },'), "缺少 onChange 清错绑定");
   assert.ok(src.includes('if (next === String(config.artifactsDir ?? "")) { setError(""); return; }'), "改回原值应清错");
-  assert.ok(src.includes('if (next === value) { setError(""); return; }'), "数字框改回原值应清错");
+  assert.ok(src.includes('if (checked.value === value) { setError(""); return; }'), "数字框通过整数校验并改回原值时应清错");
+  assert.ok(src.includes('onChange: () => { clearNumberError(key); setError((prev) => (prev ? "" : prev)); },'), "数字框改动时应清掉全局与本字段的旧错误");
   assert.match(src, /setError\(""\);\s*onToast\?\.\(t\("已保存"\)\)/, "保存成功应先清错再提示已保存");
 });
 

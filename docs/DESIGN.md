@@ -537,7 +537,7 @@ R(t,S) = (1 + FACTOR · t / S) ^ DECAY
 | `cl_page_merge` | M3 | 合并：把 from 正文并入 into 并发布，原页保留 | `fromId` `intoId` `confirm` |
 | `cl_goal` | M6 | 目标三问（学什么/怎么算学完/每周分钟/截止/何时学），写 `config.goals`；无目标且省略参数时返回 `ask.fields/instruction` 供 onboarding，已有目标时省略参数为只读查看：返回并渲染完整当前目标（不附提问引导、不改目标配置、不更新活动记录与最近项目；空字段显示「未设置」，字段内换行与 Markdown 转义；查看今日用 `cl_today`；宿主统一的工具调用轨迹仍由宿主记录）；`target` 省略=保留原截止日期，显式 `null` 或空串=清除，非法日期报 `E_VALIDATE` 且不改旧值；无 `target` 时各视图统一显示「未设截止时间」 | `title?` `outcome?` `whenBy?` `weeklyMinutes?` `graceDays?` `when?` `target?` `scope?` `kind?` `confirm?` |
 | `cl_today` | M6 | 今日计划：该复习/新卡额度与可学新卡/建议张数/约几分钟/理由/连续天数/未来 7 天；有目标时 `goal` 含 `doneThisWeek`/`doneWeekReviews`（与 `cl_goal` 的 `goalStatus` 共用目标 scope、滚动 7×24 小时的进度口径：张数去重、次数按复习事件），回执在剩余天数后附本周张数（0 也显示）；周进度按目标范围统计，不随 `project` 参数裁剪 | `project?` |
-| `cl_diagnose` | M6 | 起点诊断：从零/有点基础/直接验证 → 阶段与建议路径，写 `diagnose.json` | `level?` `goals?` `source?` `project?` |
+| `cl_diagnose` | M6 | 起点诊断：从零/有点基础/直接验证 → 阶段与建议路径，写工作区 `plan.json` 的 `diagnosis`（有当前目标时附 `goalTitle` / `goalOutcome` 绑定） | `phase` `focus?` `target?` `project?` |
 | `cl_plan` | M6 | 单元/关卡路径写 `plan.json`，`activeNode` 串起每日学习 | `nodes?` `activeNode?` `goal?` `project?` |
 | `cl_stage_review` | M6 | 阶段回顾：近 14 天节奏、两个最卡的点、下一步（写 `lastStageAt`） | `project?` |
 | `cl_capture` | M6 | 沉淀：页面草稿（带修订）或想法，来源可选；页面修订保留 diff | `kind?(page/idea)` `title` `body` `tags?` `source?` `id?` `slug?` `project?` |
@@ -768,7 +768,7 @@ v1 实现前 8 个；M2 加设置/改期/列表/检索/导出/导入/拟合/来�
 | 环节 | 工具 | 落地 |
 |---|---|---|
 | 目标 | `cl_goal` | 三问：学什么、怎么算学完、每周几分钟；写 `config.goals[].when` |
-| 诊断 | `cl_diagnose` | 从零/有点基础/直接验证 → 阶段、场景、目标、建议路径，写 `diagnose.json` |
+| 诊断 | `cl_diagnose` | 从零/有点基础/直接验证 → 阶段、场景、目标、建议路径，写工作区 `plan.json` 的 `diagnosis` |
 | 计划 | `cl_plan` | 单元/关卡路径写 `plan.json`，`activeNode` 串起每日学习 |
 | 今日 | `cl_today` + 路由 `todayPlan` | 该复习/今日可学（`newLearnable` = min(当日额度, 库内新卡)）与待学总数（`newAvailable` = 库内尚未学的新卡数）/建议张数/约几分钟/一句理由（省电/标准/推进）；有目标时目标摘要含本周复习进度（`doneThisWeek` 去重张数、`doneWeekReviews` 次数，与 `cl_goal` 的 `goalStatus` 共用目标 scope、滚动 7×24 小时的统计），回执在目标剩余天数后显示「本周 N 张」，没有复习时为 0；今日进展（`createdToday` 今日新收卡 / `reviewedToday` 今日复习 / `notesToday` 今日 `cl_note` 笔记落账，按项目统计；面板今天屏与启动屏用独立三格区块展示） |
 | 一轮 | `cl_start_session`（可带 `nodeId`/tags） | 四模式（light/standard/deep/new） + 每日上限 + 新卡额度；`new` 只出新卡（`state=new`），用于「再来一张新的 / 先学一张」 |
@@ -806,7 +806,11 @@ v1 实现前 8 个；M2 加设置/改期/列表/检索/导出/导入/拟合/来�
 
 新卡与阶段口径：`buildQueue` 输出 `new.quotaLeft`（当日剩余额度）、`new.available`（库内可用新卡）、`new.learnable = min(quotaLeft, available)`；用户可见的「还能学 N 张新卡」、面板启动/今天屏、`cl_context_brief` 与 `cl_review_queue` 统一取可学数。待复习阶段分组优先按排期是否已到：`learning` 但 `due <= now` 的卡进「今天该过」，与队列该复习同口径；导航徽标取 `todayPlan.due.total` / `queue.due.total` / 已发布页数。
 
-路径屏归档与层次：`planTreeOf` 对 `n1.1a1` 等混合后缀按逐段最长合法前缀解析父节点，递归渲染任意深度；父子关系只看 id 前缀，`dependsOn` 仅作学习前置条件；归档节点不参与进度统计与阶段分母，仍可在保存排序时保留；展开/切换阶段将选中集合更新到该阶段首节点。进度口径：阶段/含子节点的单元只作分组容器，核心 `planLeafNodes` 与面板 `subtreeStats`/全局完成度都只统计叶子学习项；面板用户可见术语：阶段下的可执行叶子称为「章」（如 1.1），再下一级叶子称为「节」（如 1.1.1），树形结构支持任意深度。
+路径屏归档与层次：`planTreeOf` 对 `n1.1a1` 等混合后缀按逐段最长合法前缀解析父节点，递归渲染任意深度；父子关系只看 id 前缀，`dependsOn` 仅作学习前置条件；归档节点不参与进度统计与阶段分母，仍可在保存排序时保留；展开/切换阶段将选中集合更新到该阶段首节点。进度口径：阶段/含子节点的单元只作分组容器，核心 `planLeafNodes` 与面板 `subtreeStats`/全局完成度都只统计叶子学习项；节点 `status` 只由 `cl_plan` 显式写入，复习不会自动推进完成度，面板不得承诺「随复习自动更新」。面板用户可见术语：阶段下的可执行叶子称为「章」（如 1.1），再下一级叶子称为「节」（如 1.1.1），树形结构支持任意深度。
+
+目标与诊断绑定：诊断属于记录它时的学习目标上下文。`cl_diagnose`（及设置页保存诊断）在有 `config.goals` 时把 `goalTitle` / `goalOutcome` 一并写入 `plan.json` 的 `diagnosis`；`planView(store)`、读取诊断、状态接口、`cl_plan` 写入回执与保存路径顺序的回执都只投影与当前目标标题/成果一致的快照。`setConfigValue` 写入 `goals` 时，若已有旧目标且标题或预期成果变化、或清除目标，就把 `plan.diagnosis` 清空；仅调期限/预算/宽限等同目标字段保留诊断，首次从无目标创建也不物理清除旧快照。升级前没有绑定字段的旧诊断在有目标时视为过期、不展示（保留原记录），无目标时仍照旧可见；重新诊断会写回当前绑定。目标切换不自动删除 `plan.nodes`。
+
+周摘要口径：`weeklySummary(store,{now,project})` 的 `since` 是 `now` 所在 `dayStartHour` 自然日起点向前 6 天，7 根日柱与顶部汇总均统计 `[since, now]` 内的当前项目复习日志（两端包含、未来记录排除）；`totals.reviews` 是其中 `reviewKind!=="learn"` 的日志次数，`totals.cards` 是这些日志去重卡数，`learnedReviews`/`learnedCards` 单列首学；`newCards` 统计有效 `createdAt` 落在同一闭区间的当前项目卡。`cl_weekly` 的摘要与建议读同一份结果。
 
 待复习页与今天页口径：待复习屏行内相对日期按 dayStartHour 日历天计算（逾期 N 天/今天/明天/N 天后/日期，title 显示精确时间）；scheduled 未到期标「已排期」不再混用「已复习」；顶部「未来 6 天」为 future7 去掉今天桶，柱图标题「今天起 7 天 · 含逾期」；排序改为分段控件「按阶段 / 按时间」；构成条仅多类别显示；今天页引导按 queue.newQuotaLeft / newAvailable 区分「额度用完」与「卡库暂无新卡」，今日可学仍取 newLearnable，待学总数为 newAvailable。面板启动屏与今天屏不再把今日可学单独叫作可学总数：第二格写作「今日可学 / 待学总数」，格式为 `newLearnable / newAvailable`（`newAvailable` 是库内 state=new 的库存，不是每日上限，也不等于今天全都能学）；今天屏标题与引导按钮同样并列两数，额度用完与库存为零仍分别走原有提示。两屏第二格的标签旁均复用 `.cl-help` 圆形「?」图标，以原生 `title` 与 `aria-label` 给出同一份口径：今日可学 = 每天新卡上限减去今天已开始学的新卡数，且不超过待学总数；待学总数 = 当前项目里尚未开始学的新卡总数；实际学习还受每日总上限影响。该帮助沿用既有鼠标悬停模式，不新增点击或键盘交互。只改展示，不改 newLearnable 的 min 公式、计划步数、调度或工具回执。先学后测信息架构：今天屏按双轨展示旧卡待复习（到期旧卡）与今日可学新内容（新卡额度及待学库存）并提供两条可点的学习路径卡片；待复习屏只列旧卡（不混入新卡），没有旧卡时引导去今天先学；收尾屏补今日进展与收尾说明；导航按学习/知识/收尾分组。启动与路径屏保留各自专注职责，其余页面保持单主操作与数据可视化优先。
 
@@ -837,7 +841,7 @@ v1 实现前 8 个；M2 加设置/改期/列表/检索/导出/导入/拟合/来�
 
 ## 10. 体验层
 
-范围：工作台十屏——启动 / 路径 / 今天 / 待复习 / 知识库 / 想法 / 错题 / 趋势 / 收尾 / 设置；**全局设置**不占左栏，放工作台右上角（外观/主题/背景/语言/运行日志），与工作区无关。启动屏放目标卡、学习主旨、学习路径、开课向导与开始一轮（自今日屏拆出）；今日屏保留今日数字、今天先过这些、今天已经过了、提醒卡与「今日建议」一行；知识页含列表、Markdown 阅读（官方 `MarkdownText` 渲染 GFM 与图片；内容要求图文并茂：一图看懂 + 每个小点尽量配图示 + 必要时（例如软件类的知识）的 Python 伪代码 + 对比表/例子/类比 + 记忆钩子；图示用工作区内的 SVG/PNG 图片（必要时可加 GIF 动图），面板显示原图、导出/投影自动复制到知识库目录，不渲染 [Mermaid](https://mermaid.js.org/)）、只读修订历史行级 diff、导出 MD、一键扩写；**面板不写盘**：起草/发布只在对话里经 `cl_page_*`（见 §12 与 [CHANGELOG](../CHANGELOG.md)）；收尾屏含阶段回顾。设置屏可直接修改（数字输入/开关/提示模式，全部走 `/api/continue-learning/settings-set` → `setConfigValue`，只读需二次确认），与 `cl_settings_set` 共用同一校验。模式选择/收件箱/盲区没有独立屏。
+范围：工作台十屏——启动 / 路径 / 今天 / 待复习 / 知识库 / 想法 / 错题 / 趋势 / 收尾 / 设置；**全局设置**不占左栏，放工作台右上角（外观/主题/背景/语言/运行日志），与工作区无关。启动屏放目标卡、学习主旨、学习路径、开课向导与开始一轮（自今日屏拆出）；今日屏保留今日数字、今天先过这些、今天已经过了、提醒卡与「今日建议」一行；知识页含列表、Markdown 阅读（官方 `MarkdownText` 渲染 GFM 与图片；内容要求图文并茂：一图看懂 + 每个小点尽量配图示 + 必要时（例如软件类的知识）的 Python 伪代码 + 对比表/例子/类比 + 记忆钩子；图示用工作区内的 SVG/PNG 图片（必要时可加 GIF 动图），面板显示原图、导出/投影自动复制到知识库目录，不渲染 [Mermaid](https://mermaid.js.org/)）、只读修订历史行级 diff、导出 MD、一键扩写；**面板不写盘**：起草/发布只在对话里经 `cl_page_*`（见 §12 与 [CHANGELOG](../CHANGELOG.md)）；收尾屏含阶段回顾。设置屏可直接修改（数字输入/开关/提示模式，全部走 `/api/continue-learning/settings-set` → `setConfigValue`，只读需二次确认）；三个数字输入在失焦时先由客户端校验为对应范围内的整数字面量，空值、小数、非整数与越界就地拒绝并提示，不发送保存请求，不静默把空值转 0 或截断小数；通过后再走与 `cl_settings_set` 共用的后端校验。模式选择/收件箱/盲区没有独立屏。
 
 界面级设计（屏幕地图、线框、四键界面、视觉规范）见 [ui-design.md](ui-design.md)。本文只约束原则：
 
