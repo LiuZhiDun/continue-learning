@@ -5,6 +5,12 @@
 格式基于 [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/)，
 版本号遵循 [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html)。
 
+## [Unreleased]
+
+### Changed
+
+- 搜卡提示：`cl_search_cards` 没有匹配结果时，保留原有的 `query`、`total`、`items` 并新增 `hint`。关键词非空时提示可以换个关键词、检查项目范围，或改用 `cl_list_cards` 查看已有卡后重试；关键词为空时明确指出需要填写关键词。有命中时原回执不变，搜索的匹配字段、范围、排序和数量限制也不变。
+
 ## [0.5.14] - 2026-12-23
 
 ### Changed

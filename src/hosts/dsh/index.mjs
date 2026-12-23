@@ -1489,11 +1489,17 @@ function registerTools(sctx, service) {
           const { store } = await service.ready(exec);
           const project = args.project === undefined ? undefined : args.project || null;
           const items = store.searchCards(args.query, { project, limit: Math.min(50, args.limit ?? 20) });
-          return {
+          const result = {
             query: args.query,
             total: items.length,
             items: items.map((card) => ({ id: card.id, front: card.front, tags: card.tags, state: card.state, project: card.project ?? "default" })),
           };
+          if (items.length === 0) {
+            result.hint = String(args.query ?? "").trim() === ""
+              ? "关键词为空；请填写要搜索的关键词，或改用 cl_list_cards 查看已有卡。"
+              : "没有匹配的卡；可以换个关键词、检查项目范围，或改用 cl_list_cards 查看已有卡后重试。";
+          }
+          return result;
         } catch (error) {
           throw toolError(error);
         }

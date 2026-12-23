@@ -557,7 +557,7 @@ R(t,S) = (1 + FACTOR · t / S) ^ DECAY
 | `cl_reschedule` | M2 | 改期 | `cardIds[]` `due?` `skipLearning?` |
 | `cl_settings_set` | M1 | 写配置的唯一入口：`goals`/`readOnly`/`dayStartHour`/模式默认 | `key` `value` `confirm?`（敏感项需确认） |
 | `cl_list_cards` | M2 | 列卡（分页、项目/状态过滤） | `project?` `state?` `limit?` `offset?` |
-| `cl_search_cards` | M2 | 搜卡（front/back/tags/criteria） | `query` `project?` `limit?` |
+| `cl_search_cards` | M2 | 搜卡（front/back/tags/criteria）；零命中保留 `query/total/items` 并附 `hint`（关键词为空，或可换关键词、检查项目范围、改用 `cl_list_cards` 后重试），有命中不附 `hint` | `query` `project?` `limit?` |
 | `cl_export` | M2 | 导出状态到空目录 | `dir` |
 | `cl_import` | M2 | 导入（默认预览，确认后先备份） | `dir` `dryRun?` `confirm?` |
 | `cl_optimize` | M2 | 拟合 stability 缩放系数并写回配置 | — |
