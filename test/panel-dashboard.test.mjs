@@ -434,7 +434,7 @@ test("面板回归：今天屏与启动屏把今日进展做成显著区块（�
   assert.ok(src.includes('.cl-progress-grid b {') && src.includes('font-size: 23px'), "进展区块要用与复习同等视觉权重的大数字");
   assert.ok(src.includes('createdToday ?? 0') && src.includes('reviewedToday ?? 0') && src.includes('notesToday ?? 0'), "进展区块要读 todayPlan 的新建 / 复习 / 笔记数字");
   assert.ok(src.includes('className: "cl-help", title: helpText'), "进展三格每项要带 ? 说明（helpText）");
-  assert.ok(src.includes('编码固化 · 建卡') && src.includes('间隔提取 · 复习') && src.includes('笔记落账 · 记录'), "? 说明要写清对应学习方法阶段");
+  assert.ok(src.includes('编码固化 · 建卡') && src.includes('间隔提取 · 回忆') && src.includes('笔记落账 · 记录'), "? 说明要写清对应学习方法阶段");
   assert.ok(src.includes('t("新建 {0} · 复习 {1} · 笔记 {2}"') && !src.includes("验收 {2}"), "进展区块右上角摘要文案也要用「笔记」而不是旧称");
 });
 
@@ -477,7 +477,7 @@ test("学习内容完整可见：卡片行可展开完整内容（题面/答案/
   assert.ok(src.includes("function ExpandableFlatRow(") && src.includes("function ExpandableListRow("), "学习行需要可点击/键盘展开");
   assert.ok(src.includes('role: "button"') && src.includes('"aria-expanded": open'), "展开行要可访问（role=button + aria-expanded）");
   assert.ok(src.includes("onKeyDown: (event) =>") && src.includes('event.key === "Enter"'), "支持键盘 Enter/Space 展开");
-  assert.ok(src.includes('t("参考答案")') && src.includes('t("判据（{0} 条）"') && src.includes('t("判分理由")') && src.includes('t("来源信息")') && src.includes('t("引文")') && src.includes('t("标签")'), "展开区要展示完整学习内容");
+  assert.ok(src.includes('t("参考答案")') && src.includes('t("判据（{0} 条）"') && src.includes('t("对照说明")') && src.includes('t("来源信息")') && src.includes('t("引文")') && src.includes('t("标签")'), "展开区要展示完整学习内容");
   assert.ok(src.includes('t("点一行看完整内容")'), "今天已过区块文案要说明可点开看完整内容");
   assert.ok(src.includes('"参考答案": "Reference answer"') && src.includes('"点一行看完整内容": "Click a row to see full content"'), "新增文案要有英文翻译");
   assert.ok(host.includes("const cardDetail = (card) => ({"), "宿主状态接口需要统一卡片详情投影");

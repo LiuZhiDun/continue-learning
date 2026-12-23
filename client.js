@@ -358,7 +358,7 @@ const EN = {
   "今天已复习": "Reviewed today",
   "笔记落账": "Notes logged",
   "编码固化 · 建卡：今天新收进卡库的卡片张数（含从验收要点整理出的卡），还没学也算。": "Encoding · cards: cards newly added to the library today (including cards built from acceptance points), even before first study.",
-  "间隔提取 · 复习：今天完成判分并记入复习的次数，不含只看不评。": "Spaced retrieval · review: reviews graded and recorded today, excluding ungraded browsing.",
+  "间隔提取 · 回忆：今天对照来源、判据与参考要点指出差距并记录回忆程度的次数，不含只看不评。": "Spaced retrieval · recall: times today when you compared your answer with the sources, criteria, and reference points, pointed out gaps, and recorded a recall level; looking without recording doesn't count.",
   "笔记落账 · 记录：今天用 cl_note 记下的笔记条数（含模块验收、阅读与调研记录），不进入复习排期；笔记会默认追加到知识库页草稿《学习笔记》。": "Notes log · notes: notes recorded with cl_note today (module acceptance, reading, research), not scheduled for review; notes are appended to the knowledge page draft \"学习笔记\" by default.",
   "今天想学点新的也行，新卡额度在下面。": "Feel like something new? New-card allowance is below.",
   "今天该过": "Due today",
@@ -399,7 +399,7 @@ const EN = {
   "题面": "Prompt",
   "参考答案": "Reference answer",
   "判据（{0} 条）": "Criteria ({0})",
-  "判分理由": "Grading note",
+  "对照说明": "Comparison notes",
   "来源信息": "Source",
   "引文": "Quote",
   "链接": "Link",
@@ -498,7 +498,7 @@ const EN = {
   "想法状态更新失败": "Failed to update idea status",
   "想起来了": "Got it",
   "我总在哪些地方卡住": "Where do I usually get stuck?",
-  "我按你的回答判，你也可以直接定档": "I grade from your answer; you can also pick a rating yourself",
+  "对照来源、判据与参考要点指出差距；你也可以自己记下回忆程度": "Point out gaps against the sources, criteria, and reference points; you can also record your own recall level.",
   "打开后所有工具都不写盘：不建卡、不记复习、不改页面；只能再把它关掉。": "When on, no tool writes to disk: no new cards, no reviews, no page edits; you can only turn it off again.",
   "扩写": "Expand",
   "把 3–5 张卡串成一条线再复述": "Connect 3–5 cards into one thread, then retell",
@@ -622,9 +622,8 @@ const EN = {
   "被引用最多：": "Most referenced: ",
   "记一条想法": "Capture an idea",
   "记一段阅读摘录": "Capture a reading excerpt",
-  "记判定": "Record a rating",
+  "记回忆程度": "Record recall level",
   "设目标 / 开课诊断 / 学习路径": "Set a goal / Diagnose / Learning path",
-  "评分由 agent 按你的回答判定；想自己定档，直接说「没想起来 / 有点卡 / 想起来了 / 太熟了」。": "The agent grades from your answer; to rate it yourself, just say “forgot / shaky / got it / second nature”.",
   "该复习": "To review",
   "谁引用了我": "Referenced by",
   "调整": "Adjust",
@@ -655,7 +654,7 @@ const EN = {
   "这周过得怎么样": "How was this week?",
   "这周还没复习": "No reviews yet this week",
   "这张重出一次": "Redraw this card once",
-  "这次判分覆盖的判据条数": "Number of criteria covered by this rating",
+  "这次对照覆盖的判据条数": "Number of criteria covered by this comparison",
   "这次按「有点卡」记": "Record this as “shaky”",
   "这阵子学得怎么样": "How has learning been lately?",
   "连续": "Streak",
@@ -698,7 +697,7 @@ const EN = {
   "理解确认": "Check understanding",
   "1–2 个轻问题或让用户复述；懂了再出题，没懂就补讲": "1–2 light questions or let the learner restate; quiz once understood, re-explain if not",
   "出题反馈": "Quiz & feedback",
-  "闭卷回忆→作答→复述意思→逐条对照判据→判分理由": "Closed-book recall → answer → restate meaning → check each criterion → explain the rating",
+  "闭卷回忆→作答→复述意思→逐条对照来源、判据与参考要点→指出差距": "Closed-book recall → answer → restate in your own words → compare each source, criterion, and reference point → point out gaps",
   "间隔复习": "Spaced review",
   "按 FSRS 该复习时回忆；答错或遗忘先补讲再确认": "Recall when due by FSRS; after a miss, re-explain and confirm first",
   "反思沉淀": "Reflect & sediment",
@@ -725,7 +724,7 @@ const EN = {
   "两条路：旧卡先回忆，新内容先学再测": "Two paths: recall old cards first; learn new material before quizzing",
   "旧卡复习": "Old-card review",
   "先回忆再看判据": "Recall first, then check criteria",
-  "闭卷回想 → 作答 → 对照判据 → 判分理由；答错或忘了，再补讲并确认。": "Closed-book recall → answer → check criteria → explain the rating; after a miss, re-explain and confirm.",
+  "闭卷回想 → 作答 → 对照来源、判据与参考要点 → 指出差距；答错或忘了，再补讲并确认。": "Closed-book recall → answer → compare with sources, criteria, and reference points → point out gaps; after a miss, re-explain and confirm.",
   "今天没有该复习的旧卡，先学新内容也行。": "No old cards due today; learning something new is fine.",
   "新内容": "New material",
   "先学再测": "Learn first, then quiz",
@@ -1935,7 +1934,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
           h("span", null, t("新建 {0} · 复习 {1} · 笔记 {2}", [newCards, reviewed, notes]))),
         h("div", { className: "cl-progress-grid" },
           cell(newCards, t("新建卡"), t("编码固化 · 建卡：今天新收进卡库的卡片张数（含从验收要点整理出的卡），还没学也算。")),
-          cell(reviewed, t("今天已复习"), t("间隔提取 · 复习：今天完成判分并记入复习的次数，不含只看不评。")),
+          cell(reviewed, t("今天已复习"), t("间隔提取 · 回忆：今天对照来源、判据与参考要点指出差距并记录回忆程度的次数，不含只看不评。")),
           cell(notes, t("笔记落账"), t("笔记落账 · 记录：今天用 cl_note 记下的笔记条数（含模块验收、阅读与调研记录），不进入复习排期；笔记会默认追加到知识库页草稿《学习笔记》。"))));
     }
 
@@ -1946,7 +1945,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
       { id: "learn", label: "先学", hint: "导读：背景→是什么/为什么→核心概念→例子→易错点→来源" },
       { id: "demo", label: "示范", hint: "用例子或新旧对照走一遍，展示思路与判据" },
       { id: "check", label: "理解确认", hint: "1–2 个轻问题或让用户复述；懂了再出题，没懂就补讲" },
-      { id: "quiz", label: "出题反馈", hint: "闭卷回忆→作答→复述意思→逐条对照判据→判分理由" },
+      { id: "quiz", label: "出题反馈", hint: "闭卷回忆→作答→复述意思→逐条对照来源、判据与参考要点→指出差距" },
       { id: "review", label: "间隔复习", hint: "按 FSRS 该复习时回忆；答错或遗忘先补讲再确认" },
       { id: "reflect", label: "反思沉淀", hint: "收尾串讲 + seed、笔记/知识页、趋势下一步" },
     ];
@@ -1983,7 +1982,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
         if (id === "learn") return activeNode ? "开始学习，先学「" + activeNode.title + "」这一章" : "先学一张新内容，讲懂再出题";
         if (id === "demo") return "先示范一遍：用例子或新旧对照走一遍，让我确认理解";
         if (id === "check") return "先问我 1–2 个理解问题，确认我听懂了再出题";
-        if (id === "quiz") return "出一道题检验我：我先闭卷回忆，再对照判据给理由";
+        if (id === "quiz") return "出一道题检验我：我先闭卷回忆，再对照来源、判据与参考要点指出差距";
         if (id === "review") return dueTotal > 0 ? "开始学习，先复习 " + dueTotal + " 张" : "开始复习该复习的卡";
         return "今天先到这里，帮我收个尾";
       };
@@ -2053,7 +2052,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
           title: dueTotal > 0 ? t("点一下把这一步交给对话") : undefined,
         },
           h("div", { className: "cl-flow-branch-head" }, h(Chip, { tone: "warm" }, t("旧卡复习")), h("b", null, t("先回忆再看判据"))),
-          h("div", { className: "cl-flow-hint" }, t("闭卷回想 → 作答 → 对照判据 → 判分理由；答错或忘了，再补讲并确认。")),
+          h("div", { className: "cl-flow-hint" }, t("闭卷回想 → 作答 → 对照来源、判据与参考要点 → 指出差距；答错或忘了，再补讲并确认。")),
           dueTotal > 0
             ? h("span", { className: "cl-btn sm ghost" }, t("复习 {0} 张旧卡", [dueTotal]))
             : h("span", { className: "cl-faint" }, t("今天没有该复习的旧卡，先学新内容也行。"))),
@@ -2091,7 +2090,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
           h("ol", { className: "cl-detail-list" }, criteria.map((criterion, i) => h("li", { key: i },
             h("span", { className: "cl-detail-v" }, criterion),
             hit && hit.includes(i) ? h(Chip, { tone: "good" }, t("已命中")) : null)))) : null,
-        item.answerSummary ? h("div", null, h("div", { className: "cl-detail-k" }, t("判分理由")), h("div", { className: "cl-detail-v" }, item.answerSummary)) : null,
+        item.answerSummary ? h("div", null, h("div", { className: "cl-detail-k" }, t("对照说明")), h("div", { className: "cl-detail-v" }, item.answerSummary)) : null,
         sourceBits.length ? h("div", null, h("div", { className: "cl-detail-k" }, t("来源信息")), h("div", { className: "cl-detail-src" }, sourceBits.join(" · "))) : null,
         evidence?.quote ? h("div", null, h("div", { className: "cl-detail-k" }, t("引文")), h("div", { className: "cl-detail-v" }, evidence.quote)) : null,
         evidence?.url ? h("div", null, h("div", { className: "cl-detail-k" }, t("链接")), h("div", { className: "cl-detail-src" }, evidence.url)) : null,
@@ -2233,7 +2232,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
     const CAP_ITEMS = [
       ["core", "今日安排", "每天开场先看该复习和额度", "看一下今天的安排"],
       ["core", "开一轮", "按模式出卡（轻 3 / 标准 8 / 深聊 1 / 新卡 1）", "开始学习，今天过 5 张"],
-      ["core", "记判定", "我按你的回答判，你也可以直接定档", "这次按「有点卡」记"],
+      ["core", "记回忆程度", "对照来源、判据与参考要点指出差距；你也可以自己记下回忆程度", "这次按「有点卡」记"],
       ["core", "收尾", "一天结束，留下次的第一件事", "今天先到这里，帮我收个尾"],
       ["core", "沉淀成页", "把一段理解变成知识页草稿", "把刚才这段沉淀成知识页"],
       ["core", "建卡", "把容易忘的点做成可复习的卡", "把刚才这段整理成 3 张卡"],
@@ -2940,7 +2939,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
                 h(Chip, { tone: rs.tone }, rs.label)),
               h("span", { className: "cl-faint", style: { display: "inline-flex", gap: 6, alignItems: "center", flexWrap: "wrap", fontSize: 10.5 } },
                 TIER_LABEL[item.sourceTier ?? "self"] ? h("span", { title: item.quote || item.sourceTitle || undefined }, t(TIER_LABEL[item.sourceTier ?? "self"])) : null,
-                item.criteriaTotal > 0 ? h("span", { title: t("这次判分覆盖的判据条数") }, t("判据 {0} 条", [item.criteriaTotal])) : null,
+                item.criteriaTotal > 0 ? h("span", { title: t("这次对照覆盖的判据条数") }, t("判据 {0} 条", [item.criteriaTotal])) : null,
                 item.tier === "fragile" ? h("span", null, t("易忘")) : null,
                 item.tier === "stable" ? h("span", null, t("稳了")) : null)),
             h("span", { className: "cl-faint", style: { fontSize: 10.5, flex: "none", whiteSpace: "nowrap", marginLeft: "auto", paddingTop: 1 }, title: formatDueTime(item.due) }, dueLabel(item))));
