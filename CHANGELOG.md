@@ -5,7 +5,7 @@
 格式基于 [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/)，
 版本号遵循 [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html)。
 
-## [Unreleased]
+## [0.5.14] - 2026-12-23
 
 ### Changed
 
