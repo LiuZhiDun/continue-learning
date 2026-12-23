@@ -125,6 +125,8 @@ const EN = {
   "全部经由对话修改": "All changes go through chat",
   "关": "Off",
   "其中 {0} 张逾期，不催，回来就好。": "{0} overdue — no rush; just come back when you can.",
+  "该复习 · 其中 {0} 张逾期": "{0} of these to review are overdue",
+  "逾期：按你设置的一天开始时间算，复习排期早于今天、还没复习的旧卡；不是答错，也不用赶。": "Overdue: a review scheduled before today (counted from your configured day-start time) that has not been reviewed yet. It does not mean you answered incorrectly, and there is no need to rush.",
   "该复习的卡": "To review",
   "排期在今天或更早": "Scheduled today or earlier",
   "该复习 = 排期时间到了的卡（含逾期）；新卡在下面单独列，不算该复习。": "Due means its scheduled review time has arrived (overdue included). New cards are listed separately and are not due.",
@@ -1565,7 +1567,9 @@ window.__ModuleLoader__.load({
       .cl-statflat > div { padding: 10px 10px 9px; border-left: 1px solid var(--cl-border); min-width: 0; }
       .cl-statflat > div:first-child { border-left: 0; padding-left: 0; }
       .cl-statflat b { display: block; font-size: 21px; font-weight: 600; letter-spacing: -.02em; line-height: 1.1; font-variant-numeric: tabular-nums; }
-      .cl-statflat span { display: block; font-size: 10.5px; color: var(--cl-muted); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .cl-statflat span:not(.cl-help) { display: block; font-size: 10.5px; color: var(--cl-muted); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .cl-statflat > div.cl-statwrap span:not(.cl-help) { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; line-height: 1.35; }
+      .cl-statflat .cl-help { display: inline-flex; vertical-align: middle; }
       .cl-progress { margin-top: 14px; padding: 12px 14px; border: 1px solid var(--cl-border); border-radius: 10px; background: color-mix(in srgb, var(--cl-accent) 5%, var(--cl-surface)); }
       .cl-progress .cl-kicker { margin-bottom: 8px; }
       .cl-progress-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
@@ -1913,7 +1917,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
         (actions ?? []).length > 0 ? h("div", { className: "cl-actions" }, actions) : null,
         (stats ?? []).length > 0
           ? h("div", { className: "cl-statflat" },
-              stats.map(([label, value], index) => h("div", { key: index }, h("b", null, String(value)), h("span", null, label))))
+              stats.map(([label, value, wrap, help], index) => h("div", { key: index, className: wrap ? "cl-statwrap" : undefined }, h("b", null, String(value)), h("span", null, label, help ? h("span", { className: "cl-help", title: help, "aria-label": help }, "?") : null))))
           : null);
     }
 
@@ -2258,11 +2262,23 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
       settings: [["导出数据", "把学习数据导出"]],
     };
 
+    function startDueDisplay(due, t) {
+      const total = due?.total ?? 0;
+      const overdue = due?.overdue ?? 0;
+      return {
+        total,
+        wrap: overdue > 0,
+        label: overdue > 0 ? t("该复习 · 其中 {0} 张逾期", [overdue]) : t("该复习"),
+        help: overdue > 0 ? t("逾期：按你设置的一天开始时间算，复习排期早于今天、还没复习的旧卡；不是答错，也不用赶。") : null,
+      };
+    }
+
     function ScreenStart({ data, onCopy, onFill, onChat, go }) {
       const goal = data.goal;
       const plan = data.plan;
       const planNodes = plan?.nodes ?? [];
       const node = nextPlanNode(plan);
+      const dueDisplay = startDueDisplay(data.queue?.due, t);
       const progress = goal
         ? Math.min(1, (goal.doneThisWeek ?? 0) / Math.max(1, (goal.doneThisWeek ?? 0) + (goal.dueInScope ?? 0)))
         : 0;
@@ -2321,7 +2337,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
             cardCanAdjust ? null : h(Btn, { key: "goal", variant: "ghost", onClick: () => onFill(t("帮我调整学习目标")) }, t("调整目标")),
           ],
           stats: [
-            [t("该复习"), data.queue?.due?.total ?? 0],
+            [dueDisplay.label, dueDisplay.total, dueDisplay.wrap, dueDisplay.help],
             [t("新卡可学"), data.queue?.newLearnable ?? 0],
             [t("连续"), t("{0} 天", [data.todayPlan?.streak?.current ?? 0])],
             [t("近 7 天复习"), data.weekly?.totals?.reviews ?? data.goal?.doneWeekReviews ?? 0],
