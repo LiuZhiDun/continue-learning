@@ -6,6 +6,7 @@ import { computeStreak } from "./today.mjs";
 import { daysLeftFor } from "./goal-days.mjs";
 import { planView } from "./plan.mjs";
 import { startOfDay, dayKey, toDate } from "./time.mjs";
+import { reviewInProject } from "./queue.mjs";
 
 const WINDOW_DAYS = 14;
 
@@ -14,7 +15,7 @@ export function buildStageReview(store, { now = new Date(), project = null, dayS
   const scope = normalizeProject(project);
   const goal = goalRaw && (goalRaw.scope ?? null) === scope ? goalRaw : null;
   const plan = preloadedPlan ?? planView(store);
-  const reviews = (store.reviews ?? []).filter((review) => review.project === normalizeProject(project));
+  const reviews = (store.reviews ?? []).filter((review) => reviewInProject(review, normalizeProject(project)));
   const cutoff = startOfDay(dayKey(now, dayStartHour), dayStartHour);
   cutoff.setUTCDate(cutoff.getUTCDate() - WINDOW_DAYS);
   const windowReviews = reviews.filter((review) => {
@@ -43,13 +44,13 @@ export function buildStageReview(store, { now = new Date(), project = null, dayS
 
   const streak = computeStreak(reviews, { now, dayStartHour, graceDays: goal?.graceDays ?? 0 });
   const units = plan.progress;
-  const past = reviews.filter((review) => review.rating >= 3).length;
+  const passedInWindow = windowReviews.filter((review) => review.rating >= 3).length;
 
   let next;
   if (units.total > 0 && units.done < units.total) {
     next = plan.activeNode
-      ? `先把「${plan.activeNode.title}」这一章收掉`
-      : "先把当前章收掉，再开下一关";
+      ? `先把「${plan.activeNode.title}」这一项收掉`
+      : "先把当前学习项收掉，再开下一关";
   } else if (streak.current >= 3) {
     next = `保持每天 ${goal?.weeklyMinutes ? Math.max(5, Math.round(goal.weeklyMinutes / 7)) : 10} 分钟，下周过一遍最常卡住的点`;
   } else if (weakest.length > 0) {
@@ -60,8 +61,9 @@ export function buildStageReview(store, { now = new Date(), project = null, dayS
 
   return {
     windowDays: WINDOW_DAYS,
-    reviewed: windowReviews.length,
-    passed: past,
+    reviewed: new Set(windowReviews.map((review) => review.cardId)).size,
+    reviewedEvents: windowReviews.length,
+    passed: passedInWindow,
     streak,
     units,
     weakest,
@@ -75,7 +77,7 @@ export function stageSentence(review) {
   if (!review) throw new ClError(ERROR_CODES.STATE, "还没有可回顾的学习记录");
   const parts = [];
   if (review.streak.current > 0) parts.push(`连续 ${review.streak.current} 天`);
-  if (review.units.total > 0) parts.push(`${review.units.done}/${review.units.total} 章`);
-  if (review.reviewed > 0) parts.push(`近 ${review.windowDays} 天过了 ${review.reviewed} 张`);
+  if (review.units.total > 0) parts.push(`已完成 ${review.units.done}/${review.units.total} 个学习项`);
+  if (review.reviewed > 0) parts.push(`近 ${review.windowDays} 天回忆过 ${review.reviewed} 张（${review.reviewedEvents ?? review.reviewed} 次）`);
   return `${parts.join(" · ") || "还没开始"}；下一步：${review.next}`;
 }

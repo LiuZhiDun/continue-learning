@@ -12,6 +12,12 @@ export function cardInProject(card, project) {
   return (card.project ?? null) === (project ?? null);
 }
 
+/** 复习日志的项目口径：通用区与 default 是同一个范围，避免统计漏记或串项目。 */
+export function reviewInProject(log, project) {
+  const scope = (value) => (value === undefined || value === null || value === "default" ? null : value);
+  return scope(log?.project) === scope(project);
+}
+
 /** 当日（按 dayStartHour）的复习记录。 */
 export function reviewsOnDay(store, now, dayStartHour) {
   const key = dayKey(now, dayStartHour);
@@ -20,7 +26,7 @@ export function reviewsOnDay(store, now, dayStartHour) {
 
 /** 今日已引入的新卡数（首次复习在今天）。 */
 export function introducedToday(store, now, dayStartHour, project = undefined) {
-  const inScope = (log) => project === undefined || (log.project ?? null) === (project ?? null);
+  const inScope = (log) => project === undefined || reviewInProject(log, project);
   const todayKey = dayKey(now, dayStartHour);
   const firstAt = new Map();
   for (const log of store.reviews) {
@@ -88,7 +94,7 @@ export function buildQueue(store, opts) {
     .filter((card) => card.state === "new")
     .sort((a, b) => toDate(a.createdAt) - toDate(b.createdAt));
 
-  const todayCount = reviewsOnDay(store, now, dayStartHour).length;
+  const todayCount = reviewsOnDay(store, now, dayStartHour).filter((log) => reviewInProject(log, opts.project)).length;
   const remainingCap = Math.max(0, dailyCap - todayCount);
   // 新卡额度按项目算：别的项目今天已引入的新卡不能吃掉本项目的额度（与 cl_today 同口径，BUG-77）。
   const newQuota = Math.max(0, newPerDay - introducedToday(store, now, dayStartHour, opts.project));
@@ -140,9 +146,9 @@ export function reviewStatus(store, opts = {}) {
     .map((card) => toDate(card.due).getTime())
     .sort((a, b) => a - b)[0];
 
-  const today = reviewsOnDay(store, now, dayStartHour);
+  const today = reviewsOnDay(store, now, dayStartHour).filter((log) => reviewInProject(log, project));
   // 与 cl_today 共用同一实现：今天没复习不清零，断签在 graceDays 内只丢宽限。
-  const streak = computeStreak(store.reviews, {
+  const streak = computeStreak(store.reviews.filter((log) => reviewInProject(log, project)), {
     now,
     dayStartHour,
     graceDays: store.config.goals?.graceDays ?? 0,

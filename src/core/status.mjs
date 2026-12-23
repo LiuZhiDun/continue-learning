@@ -276,7 +276,9 @@ export function weeklySummary(store, opts = {}) {
   const now = opts.now ?? new Date();
   const project = opts.project === undefined ? undefined : opts.project ?? null;
   const dayStartHour = store.config.dayStartHour ?? 4;
-  const since = now.getTime() - 7 * 86400000;
+  // 与下方 7 根日柱使用同一组 dayStartHour 日历天，避免标题/柱状图是「今天起向前 6 天」、
+  // 汇总却是滚动的 7×24 小时，导致顶部次数和柱状图相加对不上。
+  const since = startOfToday(now, dayStartHour).getTime() - 6 * 86400000;
   const inProject = (value) => project === undefined || (value ?? null) === project;
   const allCards = new Set();
   const learnCardSet = new Set();
@@ -332,8 +334,12 @@ export function weeklySummary(store, opts = {}) {
   }
   const newCards = store
     .listCards()
-    .filter((card) => inProject(card.project) && toDate(card.createdAt ?? card.due).getTime() >= since).length;
-  // 近 7 天收尾的会话轮数：按 finishedAt 落在窗口内、且属于当前项目计数（进行中的会话不计）。
+    .filter((card) => {
+      if (!inProject(card.project) || !card.createdAt) return false;
+      const createdMs = toDate(card.createdAt).getTime();
+      return Number.isFinite(createdMs) && createdMs >= since && createdMs <= now.getTime();
+    }).length;
+  // 近 7 个日历天内收尾的会话轮数：进行中的会话不计。
   let sessionCount = 0;
   for (const session of store.sessionSnapshots?.() ?? []) {
     if (!inProject(session.project)) continue;

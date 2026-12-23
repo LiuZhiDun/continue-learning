@@ -449,11 +449,12 @@ test("回归：待复习屏柱图不重叠、导航徽标与阶段计数口径�
   assert.ok(host.includes("else if (card.state === \"learning\" && dueDate > now) learning.push(card);"), "学习中只放未到期的学习中卡");
 });
 
-test("回归：新卡可学 = min(额度, 库存)，各入口不虚报额度", () => {
+test("回归：今日可学 = min(额度, 库存)，面板同时展示今日额度与待学总数", () => {
   const host = fs.readFileSync(path.join(here, "..", "src", "hosts", "dsh", "index.mjs"), "utf8");
-  assert.ok(src.includes('"新卡可学": "New cards to learn"'), "EN 缺「新卡可学」");
-  assert.ok(src.includes('[t("新卡可学"), data.queue?.newLearnable ?? 0]'), "启动屏统计格要显示可学新卡数");
+  assert.ok(src.includes('"今日可学 / 待学总数": "Available today / total waiting"'), "EN 缺「今日可学 / 待学总数」");
+  assert.ok(src.includes('[t("今日可学 / 待学总数"), newCardDisplay.value, true, newCardHelp()]'), "启动屏统计格并列显示今日可学与待学总数，并附口径说明");
   assert.ok(host.includes("newLearnable: queue.new.learnable"), "状态接口要下发 newLearnable");
+  assert.ok(host.includes("newAvailable: queue.new.available"), "状态接口要下发 newAvailable，供面板区分额度和库存");
   const toolView = fs.readFileSync(path.join(here, "..", "src", "core", "tool-view.mjs"), "utf8");
   assert.ok(host.includes("queueSummary(value)"), "renderQueue 应走统一的 queueSummary 归一");
   assert.ok(toolView.includes("const freshQuota = fresh.learnable ?? fresh.quotaLeft ?? today.newLearnable ?? today.newAvailable ?? today.newQuota ?? 0;"), "cl_today/cl_review_queue 渲染要优先用可学数并兼容三入口字段");
@@ -598,7 +599,7 @@ test("BUG-127 回归：其余页面按先学后测架构统一（今天双轨、
   const todayStart = client.indexOf("function ScreenToday(");
   const todayEnd = client.indexOf("function ScreenStart(", todayStart);
   const today = client.slice(todayStart, todayEnd);
-  assert.ok(today.includes('t("旧卡待复习")') && today.includes('t("新内容可学")') && today.includes('t("今日建议")'), "今天屏统计聚焦旧卡待复习/新内容可学/今日建议");
+  assert.ok(today.includes('t("旧卡待复习")') && today.includes('t("今日可学 / 待学总数")') && today.includes('t("今日建议")'), "今天屏统计聚焦旧卡待复习/今日可学与待学总数/今日建议");
   assert.ok(today.includes('onClick: () => onFill(t("开始学习"))') && today.includes('h(TodayProgress, { plan })'), "今天屏主按钮统一为开始学习并保留今日进展");
   const reviewStart = client.indexOf("function ScreenReview(");
   const reviewEnd = client.indexOf("function ScreenFinish(", reviewStart);
@@ -615,7 +616,7 @@ test("BUG-127 回归：其余页面按先学后测架构统一（今天双轨、
   assert.ok(client.includes('t("学习和复习发生在对话里；")') && client.includes('t("工作台负责看路径与节奏。")'), "侧栏底部说明同步为新架构");
   assert.ok(!client.includes('t("复习发生在对话里；")'), "旧侧栏说明已替换");
   assert.ok(client.includes('t("最近 28 天 · 颜色越深，当天过的卡越多")'), "趋势热力图说明用学习口径");
-  assert.ok(client.includes('"旧卡待复习": "Old cards due"') && client.includes('"新内容可学": "New items available"') && client.includes('"学习和复习发生在对话里；": "Learning and review happen in the conversation;"'), "新架构文案补齐英文翻译");
+  assert.ok(client.includes('"旧卡待复习": "Old cards due"') && client.includes('"今日可学 / 待学总数": "Available today / total waiting"') && client.includes('"学习和复习发生在对话里；": "Learning and review happen in the conversation;"'), "新架构文案补齐英文翻译");
 });
 
 

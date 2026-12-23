@@ -72,7 +72,7 @@ The plugin provides only 42 single-purpose tools and a readable protocol. The ac
 | Highlight | What it means for you |
 |---|---|
 | **Goals → diagnosis → path** | Instead of dumping a pile of cards on you, it first asks what you want to learn, what "done" looks like, and how much time you have each week. It then breaks the goal into stages, chapters, and sections based on your starting point, so progress and the next chapter are always clear. |
-| **A Today plan that teaches before it tests** | Open it each day to see how many cards to review, how many new ones are available, about how many minutes it will take, and why. Recall old cards first; for new material, learn before you test. |
+| **A Today plan that teaches before it tests** | Open it each day to see how many old cards to review, how many new items are available today, how many more are waiting in the library, about how many minutes it will take, and why. Recall old cards first; for new material, learn before you test. |
 | **Criteria-based recall with traceable sources** | Every card requires a source, and external sources also require criteria. No vague "I think you got it right" — just specific gaps found by comparing point by point. The Mistakes screen groups slips by cause and tells you what to practice next. |
 | **FSRS spaced scheduling** | Your 0–5 recall rating maps onto FSRS, and review intervals grow with how well you recalled the card. A seven-day workload chart warns you which days will be busier. |
 | **Knowledge pages and a knowledge base** | One page per concept, with text and visuals. Draft/published views, revision diffs, links and backlinks, health checks, and incremental OKF export. |

@@ -42,7 +42,7 @@ test("阶段回顾：近 14 天计数、最弱卡与下一步", async () => {
   assert.match(review.weakest[0].front, /Q/);
   assert.ok(review.weakest[0].passRate <= 50);
   const sentence = stageSentence(review);
-  assert.match(sentence, /近 14 天过了 2 张/);
+  assert.match(sentence, /近 14 天回忆过 2 张（2 次）/);
   assert.match(sentence, /下一步/);
 });
 
@@ -68,6 +68,6 @@ test("阶段回顾：容器 active 时下一步指向活跃叶子章，并用「
   const review = buildStageReview(store, { project: "p", now: NOW });
   assert.deepEqual(review.units, { done: 1, total: 2, percent: 50 }, "容器不计入完成度");
   assert.match(review.next, /节二/);
-  assert.match(review.next, /这一章收掉/, "下一步用章口径，不写单元");
-  assert.match(stageSentence(review), /1\/2 章/, "一句话回顾用章口径");
+  assert.match(review.next, /这一项收掉/, "下一步用学习项中性口径");
+  assert.match(stageSentence(review), /已完成 1\/2 个学习项/, "一句话回顾用学习项口径");
 });

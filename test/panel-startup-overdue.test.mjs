@@ -60,7 +60,7 @@ test("启动页逾期展示：说明通过 Hero 中可悬停的 ? 帮助图标�
   assert.ok(!src.includes("cl-statnote"), "不再保留旧的行内说明样式");
 });
 
-test("启动页逾期展示：只有首格允许换行，避免窄屏裁掉逾期数量", () => {
+test("启动页逾期展示：长标签允许换行，避免窄屏裁掉逾期数量", () => {
   const heroStart = src.indexOf("    function Hero(");
   const heroEnd = src.indexOf("\n    function ", heroStart + 1);
   const hero = src.slice(heroStart, heroEnd);

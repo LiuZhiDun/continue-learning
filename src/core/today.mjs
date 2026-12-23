@@ -2,7 +2,7 @@
 // 口径：streak 按「当天完成至少一次复习」计；graceDays 内断签不清零，只打宽限标记。
 
 import { dayKey, startOfDay, toDate } from "./time.mjs";
-import { cardInProject, introducedToday, reviewsOnDay } from "./queue.mjs";
+import { cardInProject, introducedToday, reviewInProject, reviewsOnDay } from "./queue.mjs";
 import { daysLeftFor } from "./goal-days.mjs";
 import { goalWeekProgress } from "./goal-progress.mjs";
 
@@ -81,7 +81,9 @@ export function buildToday(store, opts = {}) {
   const newQuota = Math.max(0, newPerDay - introducedToday(store, now, dayStartHour, project));
   const newAvailable = cards.filter((card) => card.state === "new").length;
   const newLearnable = Math.min(newQuota, newAvailable);
-  const reviewedToday = reviewsOnDay(store, now, dayStartHour).length;
+  const todayReviews = reviewsOnDay(store, now, dayStartHour).filter((log) => reviewInProject(log, project));
+  const reviewedToday = todayReviews.length;
+  const reviewedCardsToday = new Set(todayReviews.map((log) => log.cardId)).size;
   const todayKey = dayKey(now, dayStartHour);
   const createdToday = cards.filter((card) => {
     if (!card.createdAt) return false;
@@ -115,13 +117,14 @@ export function buildToday(store, opts = {}) {
     newLearnable,
     dailyCap,
     reviewedToday,
+    reviewedCardsToday,
     createdToday,
     notesToday,
     planned,
     budgetMinutes,
     minutes,
     reason,
-    streak: computeStreak(store.reviews, { now, dayStartHour, graceDays: goal?.graceDays ?? 0 }),
+    streak: computeStreak(store.reviews.filter((log) => reviewInProject(log, project)), { now, dayStartHour, graceDays: goal?.graceDays ?? 0 }),
     forecast: forecastDue(store, { now, project, dayStartHour, cards }),
     goal: goal
       ? {

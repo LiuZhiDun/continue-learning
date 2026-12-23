@@ -176,8 +176,8 @@ const EN = {
   "收尾": "Wrap up",
   "收尾时说清「今天串起了什么」，再留一个下次可以接着想的 seed。": "In the wrap-up, say what you connected today and leave a seed to pick up next time.",
   "新卡额度": "New-card allowance",
-  "新卡可学": "New cards to learn",
-  "今天想学点新的也行，新卡可学在下面。": "Feel like something new? New cards to learn are below.",
+  "今日可学 / 待学总数": "Available today / total waiting",
+  "今日可学：今天的新卡额度里还能开始学的数量（每天新卡上限减去今天已开始学的，且不超过待学总数）。待学总数：当前项目里还没开始学的新卡总数。实际学习还受每日总上限影响。": "Available today: new cards you can still start within today's new-card allowance (the daily new-card limit minus those already started today, capped by the total waiting). Total waiting: new cards in this project not started yet. Actual study is also limited by the overall daily cap.",
   "草稿在「知识库」里等你审": "Drafts are waiting for your review in Notes",
   "是（任何工具都不写盘）": "Yes (no tool writes to disk)",
   "最近 30 天有 {0} 次没答稳": "{0} shaky recalls in the last 30 days",
@@ -729,7 +729,7 @@ const EN = {
   "新内容": "New material",
   "先学再测": "Learn first, then quiz",
   "导读 → 示范 → 理解确认 → 再建卡出题；没听懂就先补讲，不急着出题。": "Guide → demonstrate → check understanding → make cards and quiz; re-explain first if it didn't land.",
-  "先学一张新内容（可学 {0} 张）": "Learn a new item first ({0} available)",
+  "先学一张新内容（今日可学 {0} / 待学总数 {1}）": "Learn a new item first ({0} available today / {1} waiting in total)",
   "新卡额度用完了；想学新内容可以直接说「先学一个新主题」，我会先讲解，确认懂了再按需收卡。": "The new-card quota is used up; to learn something new, just say “learn a new topic first” — I'll explain and only make cards once it's understood.",
   "卡库里暂时没有可学的新卡；想学新内容可以直接说「先学一个新主题」，我会先讲解，确认懂了再按需收卡。": "No new cards are available in the library right now; to learn something new, just say “learn a new topic first” — I'll explain and only make cards once it's understood.",
   "旧卡复习 · {0}": "Old-card review · {0}",
@@ -739,7 +739,7 @@ const EN = {
   "今天，先学再测": "Today: learn first, then quiz",
   "先学 → 示范 → 理解确认 → 出题反馈；答错或忘了先补讲再确认。": "Learn → demonstrate → check understanding → quiz & feedback; after a miss, re-explain and confirm first.",
   "旧卡待复习": "Old cards due",
-  "新内容可学": "New items available",
+  "今日可学 {0} 张新内容，待学总数 {1} 张": "{0} new items available today, {1} waiting in total",
   "今日建议": "Today's plan",
   "旧卡已过": "Old cards done",
   "旧卡在等你": "old cards waiting",
@@ -747,7 +747,7 @@ const EN = {
   "今天先不学": "Skip today",
   "今天先学新内容": "Learn something new today",
   "今天没有待办": "Nothing scheduled today",
-  "{0} 张旧卡待复习，{1} 张新内容可学": "{0} old cards due, {1} new items available",
+  "{0} 张旧卡待复习；今日可学 {1} 张新内容，待学总数 {2} 张": "{0} old cards due; {1} new items available today, {2} waiting in total",
   "{0} 张旧卡在等你": "{0} old cards waiting",
   "有 {0} 张旧卡逾期，不催，回来就好。旧卡先回忆，新内容先学再测。": "{0} old cards are overdue — no pressure, welcome back. Recall old cards first; learn new material before quizzing.",
   "旧卡先回忆再看判据；新内容先学懂再出题，按自己的节奏来。": "Recall old cards before checking criteria; understand new material before quizzing — take your own pace.",
@@ -1905,6 +1905,17 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
             h("b", null, String(value ?? 0)))));
     }
 
+    function newCardCounts(queue, fallbackLearnable) {
+      const learnable = queue?.newLearnable ?? fallbackLearnable ?? 0;
+      const available = queue?.newAvailable ?? 0;
+      return { learnable, available, value: String(learnable) + " / " + String(available) };
+    }
+
+    // 只解释统计口径；两处展示共用同一句，避免启动屏与今天屏的含义漂移。
+    function newCardHelp() {
+      return t("今日可学：今天的新卡额度里还能开始学的数量（每天新卡上限减去今天已开始学的，且不超过待学总数）。待学总数：当前项目里还没开始学的新卡总数。实际学习还受每日总上限影响。");
+    }
+
     function Hero({ kicker, title, sub, actions, stats, aside }) {
       return h("div", { className: "cl-hero" },
         h("div", { className: "cl-hero-top" },
@@ -2066,7 +2077,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
           h("div", { className: "cl-flow-branch-head" }, h(Chip, { tone: "good" }, t("新内容")), h("b", null, t("先学再测"))),
           h("div", { className: "cl-flow-hint" }, t("导读 → 示范 → 理解确认 → 再建卡出题；没听懂就先补讲，不急着出题。")),
           newLearnable > 0
-            ? h("span", { className: "cl-btn sm ghost" }, t("先学一张新内容（可学 {0} 张）", [newLearnable]))
+            ? h("span", { className: "cl-btn sm ghost" }, t("先学一张新内容（今日可学 {0} / 待学总数 {1}）", [newLearnable, newAvailable]))
             : h("span", { className: "cl-faint" },
                 newAvailable <= 0 && newQuotaLeft > 0
                   ? t("卡库里暂时没有可学的新卡；想学新内容可以直接说「先学一个新主题」，我会先讲解，确认懂了再按需收卡。")
@@ -2140,14 +2151,17 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
       const newCards = cards.filter((item) => item.state === "new");
       const done = data.today?.cards ?? [];
       const doneToday = data.today?.reviews ?? 0;
-      const newLearnable = data.queue?.newLearnable ?? plan?.newLearnable ?? 0;
+      const newCardDisplay = newCardCounts(data.queue, plan?.newLearnable);
+      const newLearnable = newCardDisplay.learnable;
+      const newAvailable = newCardDisplay.available;
+      const newCardHelpText = newCardHelp();
       const dateText = new Date().toLocaleDateString(loc(), { year: "numeric", month: "long", day: "numeric", weekday: "short" });
       const headline = due.total > 0 && newLearnable > 0
-        ? t("{0} 张旧卡待复习，{1} 张新内容可学", [due.total, newLearnable])
+        ? t("{0} 张旧卡待复习；今日可学 {1} 张新内容，待学总数 {2} 张", [due.total, newLearnable, newAvailable])
         : due.total > 0
           ? t("{0} 张旧卡在等你", [due.total])
           : newLearnable > 0
-            ? t("今天先学新内容")
+            ? t("今日可学 {0} 张新内容，待学总数 {1} 张", [newLearnable, newAvailable])
             : t("今天没有待办");
       const dueText = due.overdue > 0
         ? t("有 {0} 张旧卡逾期，不催，回来就好。旧卡先回忆，新内容先学再测。", [due.overdue])
@@ -2170,7 +2184,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
             h("button", { className: "cl-btn ghost", onClick: () => onFill(t("今天先不学")) }, t("今天先不学"))),
           h("div", { className: "cl-statflat" },
             h("div", null, h("b", null, String(due.total)), h("span", null, t("旧卡待复习"))),
-            h("div", null, h("b", null, String(newLearnable)), h("span", null, t("新内容可学"))),
+            h("div", { className: "cl-statwrap" }, h("b", null, newCardDisplay.value), h("span", null, t("今日可学 / 待学总数"), h("span", { className: "cl-help", title: newCardHelpText, "aria-label": newCardHelpText }, "?"))),
             h("div", null, h("b", null, plan?.planned > 0 ? t("{0} 张 · {1} 分钟", [plan.planned, plan.minutes]) : "—"), h("span", null, t("今日建议"))),
             h("div", null, h("b", null, t("{0} 天", [plan?.streak?.current ?? 0])), h("span", null, t("连续"))))),
         h(TodayProgress, { plan }),
@@ -2278,6 +2292,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
       const planNodes = plan?.nodes ?? [];
       const node = nextPlanNode(plan);
       const dueDisplay = startDueDisplay(data.queue?.due, t);
+      const newCardDisplay = newCardCounts(data.queue);
       const progress = goal
         ? Math.min(1, (goal.doneThisWeek ?? 0) / Math.max(1, (goal.doneThisWeek ?? 0) + (goal.dueInScope ?? 0)))
         : 0;
@@ -2337,7 +2352,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
           ],
           stats: [
             [dueDisplay.label, dueDisplay.total, dueDisplay.wrap, dueDisplay.help],
-            [t("新卡可学"), data.queue?.newLearnable ?? 0],
+            [t("今日可学 / 待学总数"), newCardDisplay.value, true, newCardHelp()],
             [t("连续"), t("{0} 天", [data.todayPlan?.streak?.current ?? 0])],
             [t("近 7 天复习"), data.weekly?.totals?.reviews ?? data.goal?.doneWeekReviews ?? 0],
           ],

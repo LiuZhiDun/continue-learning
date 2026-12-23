@@ -2707,6 +2707,7 @@ function registerUiRoute(sctx, service) {
           })(),
           today: {
             reviews: today.length,
+            cardCount: todayIds.size,
             cards: (() => {
               const seen = new Set();
               const rows = [];
@@ -2937,6 +2938,7 @@ function registerUiRoute(sctx, service) {
       if (!entry) return json({ ok: false, error: { code: ERROR_CODES.VALIDATE, message: MISSING_WORKSPACE_HINT } });
       // 学习主旨（起点/关注点）写在 plan.json 的 diagnosis，与 cl_diagnose 同一入口。
       if (key === "diagnosis") {
+        if (entry.store.config.readOnly === true) throw new ClError(ERROR_CODES.READ_ONLY, "为什么：当前工作区在只读模式。怎么办：先在设置里把 readOnly 设为 false 再重试。");
         const diagnosis = buildDiagnosis(entry.store, body?.value ?? {});
         appendRuntimeLog({ ts: new Date().toISOString(), level: "info", scope: "route", event: "settings-diagnosis", detail: JSON.stringify({ phase: diagnosis.phase, focus: diagnosis.focus ?? null }) });
         return json({ ok: true, value: { key, value: diagnosis, config: entry.store.config } });
