@@ -5,6 +5,12 @@
 格式基于 [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/)，
 版本号遵循 [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html)。
 
+## [0.5.16] - 2026-12-23
+
+### Fixed
+
+- 发布校正：周摘要边界回归改为按测试进程本地时区构造时刻并核对本地 ISO 时间，UTC 的 CI 环境不再误报；产品运行时行为与 0.5.15 候选完全一致。0.5.15 候选的发布工作流因该测试失败，未发布到 npm，请使用 0.5.16。
+
 ## [0.5.15] - 2026-12-23
 
 ### Changed
