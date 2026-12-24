@@ -10,8 +10,16 @@ export function queueSummary(value = {}) {
     ? { createdToday: value.createdToday ?? today.createdToday ?? 0, notesToday: value.notesToday ?? today.notesToday ?? 0 }
     : null;
   const reviewedToday = value.todayDone ?? value.reviewedToday ?? today.todayDone ?? today.reviewedToday ?? 0;
+  const reviewedCardsToday = value.reviewedCardsToday ?? today.reviewedCardsToday ?? null;
   const goal = value.goal ?? today.goal ?? null;
-  return { due, freshQuota, streakDays, progress, reviewedToday, goal };
+  return { due, freshQuota, streakDays, progress, reviewedToday, reviewedCardsToday, goal };
+}
+
+/** 今日回忆回执：次数与去重卡数分开写；旧载荷没有去重字段时只报次数，不推断卡数。 */
+export function formatReviewReceipt(summary = {}) {
+  const events = Number.isFinite(summary.reviewedToday) ? summary.reviewedToday : 0;
+  const cards = summary.reviewedCardsToday;
+  return cards == null ? `今天已复习 ${events} 次` : `今天已复习 ${events} 次（去重 ${cards} 张卡）`;
 }
 
 const EXPORT_FILE_PREVIEW_LIMIT = 4;

@@ -107,6 +107,8 @@ const EN = {
   " · {0} 草稿": " · {0} draft",
   "{0} · 已过 {1}/{2} 张": "{0} · {1}/{2} done",
   "{0} 张": "{0} cards",
+  "{0} 次": "{0} times",
+  "{0} 条": "{0} notes",
   "{0} 张该复习": "{0} to review",
   "{0} 点": "{0}:00",
   "{0} 逾期": "{0} overdue",
@@ -349,11 +351,11 @@ const EN = {
   "今天刚接触，短间隔内还会再见到": "Just introduced today; you'll see it again soon",
   "今天只复习，不加新卡": "Review only today, no new cards",
   "今天学不动，把卡推后不惩罚": "Can't study today? Pushing cards back carries no penalty",
-  "今天已经过了 · {0}": "Reviewed today · {0}",
+  "今天已经过了 · {0} 张": "Reviewed today · {0} cards",
   "今天已过": "Reviewed today",
   "今日进展：新收 {0} 张卡 · 笔记落账 {1} 条": "Today's progress: {0} new cards · {1} notes logged",
   "今日进展": "Today's progress",
-  "新建 {0} · 复习 {1} · 笔记 {2}": "Added {0} · Reviewed {1} · Notes {2}",
+  "新建 {0} 张 · 复习 {1} 次 · 笔记 {2} 条": "Added {0} cards · Reviewed {1} times · Notes {2}",
   "新建卡": "Cards added",
   "今天已复习": "Reviewed today",
   "笔记落账": "Notes logged",
@@ -1950,17 +1952,17 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
       const reviewed = plan?.reviewedToday ?? 0;
       const notes = plan?.notesToday ?? 0;
       if (newCards === 0 && reviewed === 0 && notes === 0) return null;
-      const cell = (value, label, helpText) => h("div", { className: value > 0 ? "is-on" : "" },
-        h("b", null, String(value)),
+      const cell = (value, label, helpText, unitKey) => h("div", { className: value > 0 ? "is-on" : "" },
+        h("b", null, t(unitKey, [value])),
         h("span", null, label, h("span", { className: "cl-help", title: helpText, "aria-label": helpText }, "?")));
       return h("div", { className: "cl-progress" },
         h("div", { className: "cl-kicker" },
           h("span", null, t("今日进展")),
-          h("span", null, t("新建 {0} · 复习 {1} · 笔记 {2}", [newCards, reviewed, notes]))),
+          h("span", null, t("新建 {0} 张 · 复习 {1} 次 · 笔记 {2} 条", [newCards, reviewed, notes]))),
         h("div", { className: "cl-progress-grid" },
-          cell(newCards, t("新建卡"), t("编码固化 · 建卡：今天新收进卡库的卡片张数（含从验收要点整理出的卡），还没学也算。")),
-          cell(reviewed, t("今天已复习"), t("间隔提取 · 回忆：今天对照来源、判据与参考要点指出差距并记录回忆程度的次数，不含只看不评。")),
-          cell(notes, t("笔记落账"), t("笔记落账 · 记录：今天用 cl_note 记下的笔记条数（含模块验收、阅读与调研记录），不进入复习排期；笔记会默认追加到知识库页草稿《学习笔记》。"))));
+          cell(newCards, t("新建卡"), t("编码固化 · 建卡：今天新收进卡库的卡片张数（含从验收要点整理出的卡），还没学也算。"), "{0} 张"),
+          cell(reviewed, t("今天已复习"), t("间隔提取 · 回忆：今天对照来源、判据与参考要点指出差距并记录回忆程度的次数，不含只看不评。"), "{0} 次"),
+          cell(notes, t("笔记落账"), t("笔记落账 · 记录：今天用 cl_note 记下的笔记条数（含模块验收、阅读与调研记录），不进入复习排期；笔记会默认追加到知识库页草稿《学习笔记》。"), "{0} 条")));
     }
 
     const FLOW_STEPS = [
@@ -2192,12 +2194,12 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
               h("div", { className: "cl-kicker" }, h("span", null, t("today · {0}", [dateText]))),
               h("div", { className: "cl-h1" }, headline),
               h("div", { className: "cl-sub" }, dueText)),
-            h(Ring, { value: totalToday > 0 ? doneToday / totalToday : 0, big: String(doneToday), small: t("旧卡已过") })),
+            h(Ring, { value: totalToday > 0 ? doneToday / totalToday : 0, big: t("{0} 次", [doneToday]), small: t("今天已复习") })),
           h("div", { className: "cl-actions" },
             h("button", { className: "cl-btn primary", onClick: () => onFill(t("开始学习")) }, t("开始今天的学习")),
             h("button", { className: "cl-btn ghost", onClick: () => onFill(t("今天先不学")) }, t("今天先不学"))),
           h("div", { className: "cl-statflat" },
-            h("div", null, h("b", null, String(due.total)), h("span", null, t("旧卡待复习"))),
+            h("div", null, h("b", null, t("{0} 张", [due.total])), h("span", null, t("旧卡待复习"))),
             h("div", { className: "cl-statwrap" }, h("b", null, newCardDisplay.value), h("span", null, t("今日可学 / 待学总数"), h("span", { className: "cl-help", title: newCardHelpText, "aria-label": newCardHelpText }, "?"))),
             h("div", null, h("b", null, plan?.planned > 0 ? t("{0} 张 · {1} 分钟", [plan.planned, plan.minutes]) : "—"), h("span", null, t("今日建议"))),
             h("div", null, h("b", null, t("{0} 天", [plan?.streak?.current ?? 0])), h("span", null, t("连续"))))),
@@ -2236,7 +2238,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
           : null,
         done.length > 0
           ? h("div", { className: "cl-sect" },
-              h("div", { className: "cl-kicker" }, h("span", null, t("今天已经过了 · {0}", [done.length])), h("span", null, t("点一行看完整内容"))),
+              h("div", { className: "cl-kicker" }, h("span", null, t("今天已经过了 · {0} 张", [done.length])), h("span", null, t("点一行看完整内容"))),
               h("div", null, done.map((item, index) => h(ExpandableFlatRow, {
                 key: item.cardId ?? index,
                 item,
@@ -2365,10 +2367,10 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
             cardCanAdjust ? null : h(Btn, { key: "goal", variant: "ghost", onClick: () => onFill(t("帮我调整学习目标")) }, t("调整目标")),
           ],
           stats: [
-            [dueDisplay.label, dueDisplay.total, dueDisplay.wrap, dueDisplay.help],
+            [dueDisplay.label, t("{0} 张", [dueDisplay.total]), dueDisplay.wrap, dueDisplay.help],
             [t("今日可学 / 待学总数"), newCardDisplay.value, true, newCardHelp()],
             [t("连续"), t("{0} 天", [data.todayPlan?.streak?.current ?? 0])],
-            [t("近 7 天复习"), data.weekly?.totals?.reviews ?? data.goal?.doneWeekReviews ?? 0],
+            [t("近 7 天复习"), t("{0} 次", [data.weekly?.totals?.reviews ?? data.goal?.doneWeekReviews ?? 0])],
           ],
         }),
         h(TodayProgress, { plan: data.todayPlan }),
@@ -3062,7 +3064,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
           kicker: t("收尾"),
           title: t("把今天的理解收个尾"),
           sub: t("说清「今天串起了什么」，再留一个下次可以接着想的 seed。学习内容留在知识库，明天从这里继续。"),
-          aside: h(Ring, { value: todayCards.length ? 1 : 0, big: String(todayCards.length), small: t("今天串起") }),
+          aside: h(Ring, { value: todayCards.length ? 1 : 0, big: t("{0} 张", [todayCards.length]), small: t("今天串起") }),
           actions: [
             h(Btn, { key: "wrap", variant: "primary", icon: "flag", onClick: () => onFill(t("帮我收尾：说清今天串起了什么，留一个 seed")) }, t("让 agent 带我收尾")),
             summary ? h(Btn, { key: "copy", icon: "copy", variant: "ghost", onClick: copySummary }, t(copied ? "已复制" : "复制收尾摘要")) : null,
@@ -3070,10 +3072,10 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
             h(Btn, { key: "week", icon: "chart", variant: "ghost", onClick: () => onFill(t("这周怎么样？帮我看看周报")) }, t("看看这一周")),
           ],
           stats: [
-            [t("今日已过"), reviewedToday],
-            [t("今天串起"), todayCards.length],
-            [t("连续天数"), streak],
-            [t("待复习"), dueLeft],
+            [t("今日已过"), t("{0} 次", [reviewedToday])],
+            [t("今天串起"), t("{0} 张", [todayCards.length])],
+            [t("连续天数"), t("{0} 天", [streak])],
+            [t("待复习"), t("{0} 张", [dueLeft])],
           ],
         }),
         h(TodayProgress, { plan: data.todayPlan }),

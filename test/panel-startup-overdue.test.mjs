@@ -50,7 +50,7 @@ test("启动页逾期展示：说明通过 Hero 中可悬停的 ? 帮助图标�
   const start = src.indexOf("    function ScreenStart(");
   const end = src.indexOf("\n    function Screen", start + 1);
   const screen = src.slice(start, end);
-  assert.match(screen, /\[dueDisplay\.label, dueDisplay\.total, dueDisplay\.wrap, dueDisplay\.help\]/);
+  assert.match(screen, /\[dueDisplay\.label, t\("\{0\} 张", \[dueDisplay\.total\]\), dueDisplay\.wrap, dueDisplay\.help\]/, "首格仍是去重旧卡数，但展示要带「张」");
   assert.ok(!screen.includes("cl-statnote") && !screen.includes("role: \"note\""), "说明不应再以可见正文行渲染");
   const heroStart = src.indexOf("    function Hero(");
   const heroEnd = src.indexOf("\n    function ", heroStart + 1);

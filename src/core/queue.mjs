@@ -24,6 +24,15 @@ export function reviewsOnDay(store, now, dayStartHour) {
   return store.reviews.filter((log) => dayKey(toDate(log.reviewedAt), dayStartHour) === key);
 }
 
+/** 回忆日志的去重卡数：缺失、空串或非字符串 cardId 仍算事件，但不算一张卡。 */
+export function distinctReviewedCards(logs) {
+  return new Set(
+    logs
+      .map((log) => log?.cardId)
+      .filter((id) => typeof id === "string" && id.trim().length > 0),
+  ).size;
+}
+
 /** 今日已引入的新卡数（首次复习在今天）。 */
 export function introducedToday(store, now, dayStartHour, project = undefined) {
   const inScope = (log) => project === undefined || reviewInProject(log, project);
@@ -167,6 +176,7 @@ export function reviewStatus(store, opts = {}) {
     nextDueAt: nextDueAt ? localIso(new Date(nextDueAt)) : null,
     lastReviewedAt: lastReview,
     todayDone: today.length,
+    reviewedCardsToday: distinctReviewedCards(today),
     streak: { days: streak.current, graceUsed: streak.graceUsed, graceDays: streak.graceDays },
   };
 }

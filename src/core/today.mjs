@@ -2,7 +2,7 @@
 // 口径：streak 按「当天完成至少一次复习」计；graceDays 内断签不清零，只打宽限标记。
 
 import { dayKey, startOfDay, toDate } from "./time.mjs";
-import { cardInProject, introducedToday, reviewInProject, reviewsOnDay } from "./queue.mjs";
+import { cardInProject, distinctReviewedCards, introducedToday, reviewInProject, reviewsOnDay } from "./queue.mjs";
 import { daysLeftFor } from "./goal-days.mjs";
 import { goalWeekProgress } from "./goal-progress.mjs";
 
@@ -83,7 +83,7 @@ export function buildToday(store, opts = {}) {
   const newLearnable = Math.min(newQuota, newAvailable);
   const todayReviews = reviewsOnDay(store, now, dayStartHour).filter((log) => reviewInProject(log, project));
   const reviewedToday = todayReviews.length;
-  const reviewedCardsToday = new Set(todayReviews.map((log) => log.cardId)).size;
+  const reviewedCardsToday = distinctReviewedCards(todayReviews);
   const todayKey = dayKey(now, dayStartHour);
   const createdToday = cards.filter((card) => {
     if (!card.createdAt) return false;
