@@ -8,6 +8,9 @@ import { fileURLToPath } from "node:url";
 import { registerHooks } from "node:module";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
+// 以进程本地时区构造边界（UTC 的 CI 与 +08 的桌面端必须得到同一个逻辑日）。
+const local = (month, day, hour, minute = 0, second = 0, ms = 0) =>
+  new Date(2026, month - 1, day, hour, minute, second, ms);
 const globalDir = fs.mkdtempSync(path.join(os.tmpdir(), "cl-d11-global-"));
 const demo = fs.mkdtempSync(path.join(os.tmpdir(), "cl-d11-demo-project-"));
 process.env.CONTINUE_LEARNING_GLOBAL_DIR = globalDir;
@@ -65,7 +68,7 @@ function logReview(store, { cardId, at, rating, project = "demo-project" }) {
 async function weakestFixture() {
   const { store } = await tempStore();
   store.config = { ...store.config, dayStartHour: 8 };
-  const now = new Date("2026-12-23T06:00:00+08:00");
+  const now = local(12, 23, 6);
   // 逻辑今天=12-22，窗口=[12-09 08:00, now]（含端点，排除未来）。
   for (const [id, front] of [
     ["old", "旧卡：只在窗口前卡过"],
@@ -78,25 +81,25 @@ async function weakestFixture() {
 
   // 全历史很弱（4 次中仅 1 次通过），但窗口内一条都没有 → 不能再当近 14 天薄弱点。
   for (const [at, rating] of [
-    ["2026-11-01T10:00:00+08:00", 1],
-    ["2026-11-02T10:00:00+08:00", 4],
-    ["2026-11-03T10:00:00+08:00", 1],
-    ["2026-11-04T10:00:00+08:00", 1],
+    [local(11, 1, 10), 1],
+    [local(11, 2, 10), 4],
+    [local(11, 3, 10), 1],
+    [local(11, 4, 10), 1],
   ]) logReview(store, { cardId: "old", at, rating });
   // 未来记录（now 之后 1ms / 下一个逻辑日）→ 必须排除。
   for (const [at, rating] of [
     [new Date(now.getTime() + 1), 1],
-    ["2026-12-24T10:00:00+08:00", 1],
+    [local(12, 24, 10), 1],
   ]) logReview(store, { cardId: "future", at, rating });
   // 窗口前 1ms 一条 + 窗口内 1 条：窗口内 tries=1，不到「反复」门槛。
   for (const [at, rating] of [
-    ["2026-12-09T07:59:59.999+08:00", 1],
-    ["2026-12-09T08:00:00.001+08:00", 1],
+    [local(12, 9, 7, 59, 59, 999), 1],
+    [local(12, 9, 8, 0, 0, 1), 1],
   ]) logReview(store, { cardId: "early", at, rating });
   logReview(store, { cardId: "single", at: new Date(now.getTime() - 60000), rating: 1 });
   // 起点与 now 均含；窗口内 2 次、其中 1 次通过（评分≥3）。第一条带旧 project 标签，
   // 仍须计入工作区薄弱点，不能被当成别的项目筛掉。
-  logReview(store, { cardId: "boundary", project: "other-project", at: "2026-12-09T08:00:00.000+08:00", rating: 4 });
+  logReview(store, { cardId: "boundary", project: "other-project", at: local(12, 9, 8), rating: 4 });
   logReview(store, { cardId: "boundary", at: now, rating: 1 });
   // 200 次里仅 3 次通过：passRate 四舍五入为 2%，旧回执按百分比反推会错报 4 次。
   for (let i = 0; i < 200; i += 1) {
@@ -151,7 +154,7 @@ test("D11：面板阶段回顾展示回忆次数与通过次数（回忆程度�
 
 test("D11：收尾 nextDueAt 取工作区非 new 卡的最早有效 due，旧标签也计入，忽略新卡/无效 due", async () => {
   const { store } = await tempStore();
-  const now = new Date("2026-12-23T12:00:00+08:00");
+  const now = local(12, 23, 12);
   addCard(store, { id: "same-future", front: "同项目有效未来到期", due: new Date(now.getTime() + 2 * 3600000).toISOString() });
   addCard(store, { id: "same-new", front: "同项目新卡", state: "new", due: new Date(now.getTime() - 30 * 86400000).toISOString() });
   addCard(store, { id: "same-invalid", front: "同项目坏排期", due: "not-a-date" });
@@ -165,7 +168,7 @@ test("D11：收尾 nextDueAt 取工作区非 new 卡的最早有效 due，旧标
 
 test("D11：收尾有无效 due 时仍取旧标签卡的最早有效 due", async () => {
   const { store } = await tempStore();
-  const now = new Date("2026-12-23T12:00:00+08:00");
+  const now = local(12, 23, 12);
   addCard(store, { id: "same-invalid", due: "not-a-date" });
   addCard(store, { id: "other-valid", project: "other-project", due: new Date(now.getTime() - 86400000).toISOString() });
   const sessions = new Sessions({ store, now: () => now });
@@ -176,7 +179,7 @@ test("D11：收尾有无效 due 时仍取旧标签卡的最早有效 due", async
 
 test("D11：收尾整个工作区只有无效 due 时 nextDueAt 为 null", async () => {
   const { store } = await tempStore();
-  const now = new Date("2026-12-23T12:00:00+08:00");
+  const now = local(12, 23, 12);
   addCard(store, { id: "same-invalid", due: "not-a-date" });
   const sessions = new Sessions({ store, now: () => now });
   const s = sessions.create({ mode: "deep", project: "demo-project" });
@@ -186,7 +189,7 @@ test("D11：收尾整个工作区只有无效 due 时 nextDueAt 为 null", async
 
 test("D11：weakPoints 仍只看本轮，文案改为「这轮想再听一遍的」，不把上一轮低分卡带入下一轮", async () => {
   const { store } = await tempStore();
-  const now = new Date("2026-12-23T12:00:00+08:00");
+  const now = local(12, 23, 12);
   addCard(store, { id: "p-old", front: "上一轮的低分卡", state: "review", tags: ["上轮标签"], due: new Date(now.getTime() - 3600000).toISOString() });
   addCard(store, { id: "p-new", front: "本轮新卡", state: "new", tags: ["本轮标签"], due: now.toISOString() });
   const sessions = new Sessions({ store, now: () => now });

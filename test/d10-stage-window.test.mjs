@@ -8,6 +8,9 @@ import { buildContextBrief } from "../src/core/context-brief.mjs";
 import { tempStore } from "./helpers.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
+// 以进程本地时区构造边界（UTC 的 CI 与 +08 的桌面端必须得到同一个逻辑日）。
+const local = (month, day, hour, minute = 0, second = 0, ms = 0) =>
+  new Date(2026, month - 1, day, hour, minute, second, ms);
 
 function addReview(store, at, id, rating = 4, project = null) {
   store.appendReview({
@@ -23,10 +26,10 @@ function addReview(store, at, id, rating = 4, project = null) {
 test("D10：阶段回顾读取配置的 dayStartHour（非默认8点），窗口为含今天的14个逻辑日桶，旧标签照常计入", async () => {
   const { store } = await tempStore();
   store.config = { ...store.config, dayStartHour: 8 };
-  const now = new Date("2026-12-23T06:00:00+08:00");
+  const now = local(12, 23, 6);
   // 逻辑今天=12-22，14桶从12-09 08:00起；旧默认4点的14天前缀从12-09 04:00起，会多算05:00那条。
-  addReview(store, "2026-12-09T05:00:00+08:00", "too-early");
-  addReview(store, "2026-12-09T09:00:00+08:00", "first-bucket", 4, "p2");
+  addReview(store, local(12, 9, 5), "too-early");
+  addReview(store, local(12, 9, 9), "first-bucket", 4, "p2");
   const review = buildStageReview(store, { project: "p1", now });
   assert.equal(review.windowDays, 14);
   assert.equal(review.reviewed, 1, "旧 project 标签 p2 的记录也计入工作区窗口");
@@ -37,15 +40,15 @@ test("D10：阶段回顾读取配置的 dayStartHour（非默认8点），窗口
 test("D10：14个逻辑日桶含今天，边界含起点与 now，排除 future 与第15桶", async () => {
   const { store } = await tempStore();
   store.config = { ...store.config, dayStartHour: 8 };
-  const now = new Date("2026-12-23T06:00:00+08:00");
-  addReview(store, "2026-12-09T07:59:59.999+08:00", "before-cutoff");
-  addReview(store, "2026-12-09T08:00:00.000+08:00", "at-cutoff");
-  addReview(store, "2026-12-22T07:59:59.999+08:00", "last-moment-previous-logical-day");
-  addReview(store, "2026-12-23T05:59:59.999+08:00", "today-before-now");
-  addReview(store, "2026-12-23T06:00:00.000+08:00", "at-now");
-  addReview(store, "2026-12-23T06:00:00.001+08:00", "one-ms-future");
-  addReview(store, "2026-12-23T09:00:00.000+08:00", "future-logical-day");
-  addReview(store, "2026-12-30T12:00:00+08:00", "far-future");
+  const now = local(12, 23, 6);
+  addReview(store, local(12, 9, 7, 59, 59, 999), "before-cutoff");
+  addReview(store, local(12, 9, 8), "at-cutoff");
+  addReview(store, local(12, 22, 7, 59, 59, 999), "last-moment-previous-logical-day");
+  addReview(store, local(12, 23, 5, 59, 59, 999), "today-before-now");
+  addReview(store, local(12, 23, 6), "at-now");
+  addReview(store, local(12, 23, 6, 0, 0, 1), "one-ms-future");
+  addReview(store, local(12, 23, 9), "future-logical-day");
+  addReview(store, local(12, 30, 12), "far-future");
   const review = buildStageReview(store, { project: null, now });
   assert.equal(review.reviewed, 4);
   assert.equal(review.reviewedEvents, 4);
@@ -55,14 +58,14 @@ test("D10：14个逻辑日桶含今天，边界含起点与 now，排除 future 
 test("D10：dayStartHour=6 跨日逻辑日窗口（now 在凌晨归属昨天逻辑日），计入旧标签并排除未来", async () => {
   const { store } = await tempStore();
   store.config = { ...store.config, dayStartHour: 6 };
-  const now = new Date("2026-12-10T02:00:00+08:00");
+  const now = local(12, 10, 2);
   // 逻辑今天=12-09；14桶为11-26..12-09，均从各自06:00起。
-  addReview(store, "2026-11-26T05:59:59.999+08:00", "before-cutoff");
-  addReview(store, "2026-11-26T06:00:00.000+08:00", "at-cutoff");
-  addReview(store, "2026-12-08T05:59:59.999+08:00", "pre-midnight-logical");
-  addReview(store, "2026-12-10T02:00:00.000+08:00", "at-now", 4, "p2");
-  addReview(store, "2026-12-10T02:00:00.001+08:00", "one-ms-future");
-  addReview(store, "2026-12-10T06:00:00.000+08:00", "future-logical-day");
+  addReview(store, local(11, 26, 5, 59, 59, 999), "before-cutoff");
+  addReview(store, local(11, 26, 6), "at-cutoff");
+  addReview(store, local(12, 8, 5, 59, 59, 999), "pre-midnight-logical");
+  addReview(store, local(12, 10, 2), "at-now", 4, "p2");
+  addReview(store, local(12, 10, 2, 0, 0, 1), "one-ms-future");
+  addReview(store, local(12, 10, 6), "future-logical-day");
   const review = buildStageReview(store, { project: "p1", now });
   assert.equal(review.reviewed, 3);
   assert.equal(review.reviewedEvents, 3);

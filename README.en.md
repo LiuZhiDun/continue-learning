@@ -11,7 +11,7 @@ English | [简体中文](https://github.com/LiuZhiDun/continue-learning/blob/mai
 
 A learning coach who gives you room to think for yourself: it explains and demonstrates, then asks you to try to recall first and looks at the source and key points with you. FSRS brings cards back when they are due, and what you understand takes shape as Markdown knowledge pages you can open, keep, and carry with you. Take your time — the pace is yours, and if today is not the day, that is okay too.
 
-> Status: `0.5.17` (stable release). 42 tools · 10 screens + global settings · 2 entry points · 577 unit regression tests + 68 acceptance cases · MIT · local-only data · no network access.
+> Status: `0.5.18` (stable release). 42 tools · 10 screens + global settings · 2 entry points · 577 unit regression tests + 68 acceptance cases · MIT · local-only data · no network access.
 
 ![Start](https://raw.githubusercontent.com/LiuZhiDun/continue-learning/main/docs/screenshots/01-start-dark.jpg)
 
@@ -260,7 +260,7 @@ Real screenshots from the `demo-project` demo workspace (one set each for dark/l
   ```bash
   npm view continue-learning version
   ```
-  If a release is very recent and the command still resolves to an older version, replace `@latest` with a specific version number (for example, `@0.5.17`).
+  If a release is very recent and the command still resolves to an older version, replace `@latest` with a specific version number (for example, `@0.5.18`).
 - **Upgrades**: Update from the marketplace or install the new version from npm, then reload the plugin. Learning data, goals, and pages live in the workspace's `.continue-learning/` directory, so upgrading neither migrates nor loses them. When `schemaVersion` changes, data is migrated automatically with a backup.
 - **Uninstall**: Removing the plugin does not delete learning data in any workspace.
 

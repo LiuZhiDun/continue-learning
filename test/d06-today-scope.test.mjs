@@ -13,6 +13,7 @@ import { reviewStatus, reviewInProject, buildQueue } from "../src/core/queue.mjs
 test("D06 core：今日屏/队列/连续天数/笔记统一覆盖整个工作区，旧标签与无标签都不隐藏", async () => {
   const { store } = await tempStore();
   const now = new Date("2026-12-24T12:00:00+08:00");
+  store.now = () => now; // 笔记时间戳也固定在同一个本地逻辑日，避免跨时区/跨午夜漂移
   const today = now.toISOString();
   for (const [project, id] of [["p1", "c-p1"], ["p2", "c-p2"], [null, "c-gen"]]) {
     store.appendCardEvent(cardFixture({ id, project, state: "review", due: new Date(now.getTime() - 3600000).toISOString(), createdAt: today, updatedAt: today }), "card_created");

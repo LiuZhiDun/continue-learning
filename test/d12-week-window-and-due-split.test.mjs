@@ -9,6 +9,11 @@ import { cardFixture, tempStore } from "./helpers.mjs";
 import { setConfigValue } from "../src/core/config.mjs";
 import { goalStatus, weeklySummary } from "../src/core/status.mjs";
 import { buildToday, forecastDue } from "../src/core/today.mjs";
+import { localIso } from "../src/core/time.mjs";
+
+// 以进程本地时区构造边界（UTC 的 CI 与 +08 的桌面端必须得到同一个逻辑日）。
+const local = (month, day, hour, minute = 0, second = 0, ms = 0) =>
+  new Date(2026, month - 1, day, hour, minute, second, ms);
 
 function addReview(store, at, id, options = {}) {
   store.appendReview({
@@ -45,20 +50,20 @@ test("D12 core：dayStartHour=8 时目标周进度与 weeklySummary 共用含今
   const { store } = await tempStore();
   setConfigValue(store, { key: "dayStartHour", value: 8 });
   addGoal(store, "p1");
-  const now = new Date("2026-12-23T10:00:00+08:00");
+  const now = local(12, 23, 10);
 
-  addReview(store, "2026-12-17T07:59:59.999+08:00", "before-window");
-  addReview(store, "2026-12-17T08:00:00.000+08:00", "at-start", { reviewKind: "learn", cardId: "learn-1" });
-  addReview(store, "2026-12-23T09:00:00.000+08:00", "before-now", { cardId: "review-1" });
-  addReview(store, "2026-12-23T10:00:00.000+08:00", "at-now", { cardId: "review-2" });
-  addReview(store, "2026-12-23T10:00:00.001+08:00", "one-ms-future");
-  addReview(store, "2026-12-17T09:00:00.000+08:00", "other-project", { project: "p2" });
+  addReview(store, local(12, 17, 7, 59, 59, 999), "before-window");
+  addReview(store, local(12, 17, 8), "at-start", { reviewKind: "learn", cardId: "learn-1" });
+  addReview(store, local(12, 23, 9), "before-now", { cardId: "review-1" });
+  addReview(store, local(12, 23, 10), "at-now", { cardId: "review-2" });
+  addReview(store, local(12, 23, 10, 0, 0, 1), "one-ms-future");
+  addReview(store, local(12, 17, 9), "other-project", { project: "p2" });
 
   const weekly = weeklySummary(store, { now, project: "p1" });
   const weeklyAll = weeklySummary(store, { now });
   assert.deepEqual(weekly, weeklyAll, "旧 project 标签只是来源标记：显式 p1 与全量周报同源");
   assert.equal(weekly.dayStartHour, 8);
-  assert.equal(weekly.since, "2026-12-17T08:00:00+08:00");
+  assert.equal(weekly.since, localIso(local(12, 17, 8)));
   assert.deepEqual(weekly.days.map((d) => d.date), [
     "2026-12-17", "2026-12-18", "2026-12-19", "2026-12-20", "2026-12-21", "2026-12-22", "2026-12-23",
   ]);
@@ -94,17 +99,17 @@ test("D12 core：dayStartHour=6 的凌晨跨日逻辑周，含起点与 now、�
   const { store } = await tempStore();
   setConfigValue(store, { key: "dayStartHour", value: 6 });
   addGoal(store, null);
-  const now = new Date("2026-12-23T02:00:00+08:00");
+  const now = local(12, 23, 2);
 
-  addReview(store, "2026-12-16T05:59:59.999+08:00", "before", { project: null });
-  addReview(store, "2026-12-16T06:00:00.000+08:00", "at-start", { project: null, reviewKind: "learn" });
-  addReview(store, "2026-12-23T01:59:59.999+08:00", "late-night", { project: null });
-  addReview(store, "2026-12-23T02:00:00.000+08:00", "at-now", { project: null });
-  addReview(store, "2026-12-23T02:00:00.001+08:00", "future", { project: null });
-  addReview(store, "2026-12-23T06:00:00.000+08:00", "future-logical-day", { project: null });
+  addReview(store, local(12, 16, 5, 59, 59, 999), "before", { project: null });
+  addReview(store, local(12, 16, 6), "at-start", { project: null, reviewKind: "learn" });
+  addReview(store, local(12, 23, 1, 59, 59, 999), "late-night", { project: null });
+  addReview(store, local(12, 23, 2), "at-now", { project: null });
+  addReview(store, local(12, 23, 2, 0, 0, 1), "future", { project: null });
+  addReview(store, local(12, 23, 6), "future-logical-day", { project: null });
 
   const weekly = weeklySummary(store, { now, project: null });
-  assert.equal(weekly.since, "2026-12-16T06:00:00+08:00");
+  assert.equal(weekly.since, localIso(local(12, 16, 6)));
   assert.deepEqual(weekly.days.map((d) => d.date), [
     "2026-12-16", "2026-12-17", "2026-12-18", "2026-12-19", "2026-12-20", "2026-12-21", "2026-12-22",
   ]);
@@ -122,15 +127,15 @@ test("D12 core：dayStartHour=6 的凌晨跨日逻辑周，含起点与 now、�
 
 test("D12 core：forecastDue 首柱区分逾期、今天已到期、今天稍后到期，旧标签计入并与 today.due 同源", async () => {
   const { store } = await tempStore();
-  const now = new Date("2026-12-10T10:00:00+08:00");
-  addDueCard(store, { id: "overdue", due: "2026-12-10T03:00:00+08:00" });
-  addDueCard(store, { id: "start-of-day", due: "2026-12-10T04:00:00+08:00" });
-  addDueCard(store, { id: "at-now", due: "2026-12-10T10:00:00+08:00" });
-  addDueCard(store, { id: "later", due: "2026-12-10T10:00:00.001+08:00" });
-  addDueCard(store, { id: "later-last-ms", due: "2026-12-11T03:59:59.999+08:00" });
-  addDueCard(store, { id: "tomorrow", due: "2026-12-11T04:00:00+08:00" });
-  addDueCard(store, { id: "other-project", due: "2026-12-10T03:00:00+08:00", project: "p2" });
-  addDueCard(store, { id: "new-card", due: "2026-12-10T03:00:00+08:00", state: "new" });
+  const now = local(12, 10, 10);
+  addDueCard(store, { id: "overdue", due: local(12, 10, 3) });
+  addDueCard(store, { id: "start-of-day", due: local(12, 10, 4) });
+  addDueCard(store, { id: "at-now", due: local(12, 10, 10) });
+  addDueCard(store, { id: "later", due: local(12, 10, 10, 0, 0, 1) });
+  addDueCard(store, { id: "later-last-ms", due: local(12, 11, 3, 59, 59, 999) });
+  addDueCard(store, { id: "tomorrow", due: local(12, 11, 4) });
+  addDueCard(store, { id: "other-project", due: local(12, 10, 3), project: "p2" });
+  addDueCard(store, { id: "new-card", due: local(12, 10, 3), state: "new" });
 
   const forecast = forecastDue(store, { now, project: "p1", dayStartHour: 4 });
   assert.equal(forecast.length, 7);

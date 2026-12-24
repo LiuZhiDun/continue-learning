@@ -13,6 +13,9 @@ import { buildContextBrief } from "../src/core/context-brief.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.dirname(here);
+// 以进程本地时区构造日期与事件（UTC 的 CI 与 +08 的桌面端口径一致）。
+const local = (month, day, hour, minute = 0, second = 0, ms = 0) =>
+  new Date(2026, month - 1, day, hour, minute, second, ms);
 
 const hostHome = fs.mkdtempSync(path.join(os.tmpdir(), "cl-d14-host-"));
 const hostGlobal = path.join(hostHome, "global");
@@ -45,16 +48,16 @@ function addCard(store, overrides) {
 
 test("D14 core：周报分开展示回忆事件、去重卡、新卡与已收尾轮次；主动结束不写成达标", async () => {
   const { store } = await tempStore();
-  const now = new Date("2026-12-23T10:00:00+08:00");
+  const now = local(12, 23, 10);
   addCard(store, { id: "d14-c1", tags: ["a", "b"], createdAt: new Date(now.getTime() - 86400000).toISOString() });
   const append = (id, rating, at, extra = {}) => store.appendReview({
-    id, cardId: "d14-c1", project: "p1", reviewedAt: at, rating,
+    id, cardId: "d14-c1", project: "p1", reviewedAt: new Date(at).toISOString(), rating,
     reviewKind: extra.reviewKind ?? "review", ...(extra.errorType ? { errorType: extra.errorType } : {}),
   });
   // 同一张卡同日先学后复习：两个互斥事件组各自去重，事件次数与卡数不能互读。
-  append("d14-r1", 2, "2026-12-23T09:00:00+08:00", { reviewKind: "learn" });
-  append("d14-r2", 4, "2026-12-23T09:10:00+08:00");
-  append("d14-r3", 1, "2026-12-23T09:20:00+08:00", { errorType: "concept" });
+  append("d14-r1", 2, local(12, 23, 9), { reviewKind: "learn" });
+  append("d14-r2", 4, local(12, 23, 9, 10));
+  append("d14-r3", 1, local(12, 23, 9, 20), { errorType: "concept" });
   store.appendSession({ id: "d14-done", project: "p1", state: "completed", finishedAt: new Date(now.getTime() - 7200000).toISOString() });
   store.appendSession({ id: "d14-abandoned", project: "p1", state: "abandoned", finishedAt: new Date(now.getTime() - 3600000).toISOString() });
   store.appendSession({ id: "d14-active", project: "p1", state: "active", startedAt: now.toISOString(), finishedAt: null });
@@ -84,14 +87,14 @@ test("D14 core：周报分开展示回忆事件、去重卡、新卡与已收尾
 
 test("D14 core + host：多标签命中率各按全部低分事件作分母、合计可>100%，缺 errorType 仍保留标签/趋势/下一步", async () => {
   const { store } = await tempStore();
-  const now = new Date("2026-12-23T10:00:00+08:00");
+  const now = local(12, 23, 10);
   addCard(store, { id: "d14-c1", front: "多标签卡", tags: ["a", "b"], createdAt: new Date(now.getTime() - 86400000).toISOString() });
   const append = (id, rating, at, extra = {}) => store.appendReview({
     id, cardId: "d14-c1", project: "p1", reviewedAt: at, rating, reviewKind: "review",
     ...(extra.errorType ? { errorType: extra.errorType } : {}),
   });
-  append("d14-r1", 2, "2026-12-23T09:00:00+08:00"); // 故意不标 errorType
-  append("d14-r3", 1, "2026-12-23T09:20:00+08:00", { errorType: "concept" });
+  append("d14-r1", 2, local(12, 23, 9)); // 故意不标 errorType
+  append("d14-r3", 1, local(12, 23, 9, 20), { errorType: "concept" });
 
   const view = errorView(store, { project: "p1", windowDays: 30, limit: 10, now });
   assert.equal(view.total, 2);
@@ -114,10 +117,10 @@ test("D14 core + host：多标签命中率各按全部低分事件作分母、�
 
 test("D14 core + host：低分事件全部缺 errorType 时管理视图不隐藏标签/趋势/建议，也不声称没有卡住", async () => {
   const { store } = await tempStore();
-  const now = new Date("2026-12-23T10:00:00+08:00");
+  const now = local(12, 23, 10);
   addCard(store, { id: "d14-mis", front: "只记得边界", tags: ["边界"], createdAt: new Date(now.getTime() - 86400000).toISOString() });
-  store.appendReview({ id: "d14-r1", cardId: "d14-mis", project: "p1", reviewedAt: "2026-12-23T09:00:00+08:00", rating: 2, reviewKind: "review" });
-  store.appendReview({ id: "d14-r2", cardId: "d14-mis", project: "p1", reviewedAt: "2026-12-23T09:10:00+08:00", rating: 2, reviewKind: "review" });
+  store.appendReview({ id: "d14-r1", cardId: "d14-mis", project: "p1", reviewedAt: local(12, 23, 9).toISOString(), rating: 2, reviewKind: "review" });
+  store.appendReview({ id: "d14-r2", cardId: "d14-mis", project: "p1", reviewedAt: local(12, 23, 9, 10).toISOString(), rating: 2, reviewKind: "review" });
   const view = errorView(store, { project: "p1", windowDays: 30, limit: 10, now });
   assert.equal(view.total, 2);
   assert.deepEqual(view.byType, {});
@@ -137,13 +140,13 @@ test("D14 core + host：低分事件全部缺 errorType 时管理视图不隐藏
 
 test("D14 host：coach_status 把历史首答达标与启发式复习状态明确称为非掌握", async () => {
   const { store } = await tempStore();
-  const now = new Date("2026-12-23T10:00:00+08:00");
+  const now = local(12, 23, 10);
   addCard(store, { id: "d14-first-a", state: "review", lapses: 0, createdAt: new Date(now.getTime() - 86400000).toISOString() });
   addCard(store, { id: "d14-first-b", state: "review", lapses: 1, createdAt: new Date(now.getTime() - 86400000).toISOString() });
-  store.appendReview({ id: "d14-a1", cardId: "d14-first-a", project: "p1", reviewedAt: "2026-12-22T09:00:00+08:00", rating: 4, reviewKind: "review" });
-  store.appendReview({ id: "d14-a2", cardId: "d14-first-a", project: "p1", reviewedAt: "2026-12-23T09:00:00+08:00", rating: 4, reviewKind: "review" });
-  store.appendReview({ id: "d14-b1", cardId: "d14-first-b", project: "p1", reviewedAt: "2026-12-22T09:00:00+08:00", rating: 1, reviewKind: "review" });
-  store.appendReview({ id: "d14-b2", cardId: "d14-first-b", project: "p1", reviewedAt: "2026-12-23T09:00:00+08:00", rating: 4, reviewKind: "review" });
+  store.appendReview({ id: "d14-a1", cardId: "d14-first-a", project: "p1", reviewedAt: local(12, 22, 9).toISOString(), rating: 4, reviewKind: "review" });
+  store.appendReview({ id: "d14-a2", cardId: "d14-first-a", project: "p1", reviewedAt: local(12, 23, 9).toISOString(), rating: 4, reviewKind: "review" });
+  store.appendReview({ id: "d14-b1", cardId: "d14-first-b", project: "p1", reviewedAt: local(12, 22, 9).toISOString(), rating: 1, reviewKind: "review" });
+  store.appendReview({ id: "d14-b2", cardId: "d14-first-b", project: "p1", reviewedAt: local(12, 23, 9).toISOString(), rating: 4, reviewKind: "review" });
   const value = coachStatus(store, { now, windowDays: 30, project: "p1" });
   assert.equal(value.firstReviewPassRate, 0.5, "只看每卡历史第一次复习，后续答对不改写历史首答");
   assert.deepEqual(value.mastery, { unstable: 0, growing: 1, stable: 1 });
@@ -182,10 +185,10 @@ test("D14 panel：趋势/热图与错题双语断言（事件、去重、命中�
 
 test("D14：阶段/上下文不再把近 14 天去重卡写成「本周已过」", async () => {
   const { store } = await tempStore();
-  const now = new Date("2026-12-23T10:00:00+08:00");
+  const now = local(12, 23, 10);
   addCard(store, { id: "d14-context", state: "review", createdAt: new Date(now.getTime() - 86400000).toISOString() });
   for (let i = 0; i < 3; i += 1) {
-    store.appendReview({ id: `d14-ctx-${i}`, cardId: "d14-context", project: "p1", reviewedAt: `2026-12-23T09:0${i}:00+08:00`, rating: 4, reviewKind: "review" });
+    store.appendReview({ id: `d14-ctx-${i}`, cardId: "d14-context", project: "p1", reviewedAt: local(12, 23, 9, i).toISOString(), rating: 4, reviewKind: "review" });
   }
   const brief = buildContextBrief(store, { project: "p1", now });
   assert.match(brief.text, /近 14 天回忆过 1 张（3 次）/);
