@@ -1,6 +1,6 @@
 # continue-learning · 方案设计
 
-> 版本 0.5.18 · 2026-12-24 · 状态：生效
+> 版本 0.5.19 · 2026-12-24 · 状态：生效
 > 版本约定：文档与项目**共用同一个版本号**（npm semver：`MAJOR.MINOR.PATCH`）；发布时同步更新全部文档头，文档不单独递增。0.x 阶段 minor 视为不兼容变更，patch 为修订；进入 1.0.0 表示公开契约与数据格式稳定，破坏性变更须升 major。详见 §17.3。
 > 界面级设计见 [ui-design.md](ui-design.md)；定位与边界见 [POSITIONING.md](POSITIONING.md)。本文是唯一设计主文档，其他文档以本文为准。
 > 文案边界（2026-12-24）：面向学习者的界面、工具说明、注入协议与回执统一用中性事实和自报感受，不贴评判性标签；界面词语以 [ui-design.md](ui-design.md) 为准。下文是技术方案，历史字段/算法/内部键（`rating`、`mastery`、`weakReviews`、`errorType`、`metStandard` 等）与 FSRS 参数名原样保留，提到内部计算时用中性技术表述，不直接当作界面文案。
@@ -132,10 +132,10 @@
 
 1. **注册**：`client.js` 注入 `conversation.input.overlay`；`apply()` 预先取 `sessions`、`workspaces` 两个服务。
 2. **props**：槽位只给 `sessionId` 与 `inputActions`（官方标准属性）；`inputActions` 由 `rememberComposerActions` 保存，供「预填提示词」使用。
-3. **身份解析**（最脆弱的一环）：`sessions.current` → `byId[id].cwd` → `header.cwd` → 工作区登记反查（按 `sessionIds` 找 workspace 的 `path`）。失败写 `session-cwd-missing`，成功写 `session-workspace-lookup`。
+3. **身份解析**（最脆弱的一环）：真实会话优先——宿主槽位给出 `sessionId` 时只认它（`useSessions` 快照或当前会话服务用来补 `cwd`），新会话不会退回浏览器存储的旧会话；三处槽位还按真实 `sessionId` 重挂载，状态种子只复用同一会话的缓存。旧宿主没有显式 `sessionId` 时才回退 `sessions.current` → 浏览器记录 → 工作区登记反查。宿主收到真实 `cwd` 后直接以它定位工作区（该工作区已登记且被关闭，或尚未启用时返回 `enabled:false`；同一工作区的显式关闭不被旧绑定覆盖），只有缺 `cwd` 时才用旧绑定目录。失败写 `session-cwd-missing`，成功写 `session-workspace-lookup`。输入框胶囊、工作台、以及启动/路径/设置/想法/知识页里的写动作使用同一份真实会话上下文，不用模块级旧会话或固定空依赖的缓存。
 4. **拉状态**：`POST /api/continue-learning/state` → `resolveContext()` → `resolveWorkspaceTarget()`（单一判定入口），返回 `enabled` / `project` / `learningDefault`（实际产物目录 `store.artifactsDir`）。状态接口按工作区目录与状态文件指纹缓存（5 秒短 TTL）（`cards/reviews/config/pages/plan/sessions/global.json/background.*` 等的 mtimeNs + size；任一文件变化立即失效），`scope.jsonl` 也按文件签名缓存解析结果；缓存命中时直接返回、不再执行队列/今日/页面等重派生。
 5. **渲染**：`data-on=enabled`；座位样式独立注入 `<head>`，面板关闭时不回退成宿主默认胶囊。
-6. **点击**：`POST /api/continue-learning/toggle` → `toggleHandler` 写全局 `global.json` 的 `workspaces[dir].enabled`，并落 `toggle-args` 日志；**工作区还没解析出来时（刚重启、会话未绑定）不报错**，先写 `global.json` 的 `sessionToggles[sessionId]` 并回 `{pending:true}`，等下一次状态请求解析出目录后落地到 `workspaces[dir].enabled` 再清掉会话开关（日志 `toggle-materialized`）。
+6. **点击**：`POST /api/continue-learning/toggle` → `toggleHandler` 写全局 `global.json` 的 `workspaces[dir].enabled`，并落 `toggle-args` 日志；**工作区还没解析出来时（刚重启、会话未绑定）不报错**，先写 `global.json` 的 `sessionToggles[sessionId]` 并回 `{pending:true}`，等下一次状态请求解析出目录后落地到 `workspaces[dir].enabled` 再清掉会话开关（日志 `toggle-materialized`）。客户端开关处理内用独立命名的 `activeSessionId` 保存解析结果，不遮蔽槽位入参 `sessionId`；请求优先带 `session.cwd`，旧宿主或快照未到时才用 effect 回填的 ref 兜底。开关状态没有会话级默认值：它读取当前工作区的 `enabled`，由用户在任一会话里显式切换。
 7. **回刷**：toggle 成功后立即重拉 state；另有 15s 轮询兜底。
 8. **视图联动**：`conversation.view` 注册给 `body` 打 `data-cl-view`，CSS 在页签态铺满并收起起草位；关闭后回默认布局。
 9. **生效/失效**：`runtimeGate` 按「是否有任一工作区开启」决定注册还是释放 42 个 `cl_*` 工具与协议段 `continue-learning:protocol`；释放时宿主提示「工具已更新」「协议不再适用」。
@@ -1105,6 +1105,7 @@ M3 收敛时为"今日 + 复习 + 收尾 + 设置"四屏 + 知识页审阅最小
 
 | 版本 | 日期 | 变更 |
 |---|---|---|
+| 0.5.19 | 2026-12-24 | 会话工作区跟随与开关修复：新会话优先读取宿主传入的真实会话与工作目录，不再被旧会话、旧工作区绑定遮住或闪现上一会话统计，旧版宿主保留兼容回退；输入框「持续学习」开关改用当前会话与真实工作区提交请求并更新状态，不再误用旧会话记录，开关仍按工作区持久记忆。新增对应回归；无新增依赖、数据格式或调度变更 |
 | 0.5.18 | 2026-12-24 | 发布校正：D06/D10/D11/D12/D14 回归改用进程本地时区构造边界并固定笔记时钟，覆盖 UTC 与负偏移时区；无运行时行为或数据格式变化，0.5.17 候选未发布到 npm |
 | 0.5.17 | 2026-12-24 | 工作区与回忆口径补丁：一个工作区就是一个学习项目，固定只读显示当前工作区；今日、排期、目标、周月趋势、阶段回顾与回执按当前工作区统一计数，次数与去重张数分开，收尾区分自报感受与真实 FSRS 排期；面板、宿主回执、帮助、模型协议与中英文词典统一为中性事实措辞并同步公开文档。新增对应回归；无新增依赖或数据格式变更 |
 | 0.5.15 | 2026-12-23 | 指引与数据口径补丁：路径完成度改为说明由 `cl_plan` 明确更新；设置页三个数字输入在失焦时校验并拒绝空值、非整数和越界值；调整目标时清理旧诊断，读取、写入、换序回执按当前目标绑定过滤，并补只读诊断路由回归；近 7 天汇总与日柱统一按 dayStartHour 划定日历窗口并排除未来记录；同步反馈及说明文案。新增对应回归，无新增依赖或数据格式变更 |
