@@ -25,9 +25,11 @@ export const DEFAULT_CONFIG = Object.freeze({
   requestRetention: 0.9,
   fsrsParams: null,
   readOnly: false,
-  project: { default: null, autoTag: "project/", artifactsDir: null },
+  // project 仅保留知识库输出目录（工作区产物设置），不再有项目切换默认值。
+  project: { autoTag: "project/", artifactsDir: null },
   reminder: { enabled: true, time: "09:00", maxPerDay: 1 },
   pages: { enabled: true, syncFiles: true },
+  guidance: "standard",
   goals: null,
   ui: { theme: "auto", mode: "auto", custom: null, veil: 45, backgroundFit: "cover" },
 });
@@ -197,9 +199,9 @@ export function loadConfig(dir) {
     }
   }
   // project 配置规范化：产物目录统一由 project.artifactsDir + 工作区推导，移除旧 artifacts 模式键与废弃键。
+  // 旧 project.default 原样留在磁盘但不再参与解析（单工作区单项目，不自动重写配置）。
   const rawProject = isPlainObject(config.project) ? config.project : {};
   config.project = {
-    default: rawProject.default ?? DEFAULT_CONFIG.project.default,
     autoTag: rawProject.autoTag ?? DEFAULT_CONFIG.project.autoTag,
     artifactsDir: rawProject.artifactsDir ?? DEFAULT_CONFIG.project.artifactsDir,
   };
@@ -262,7 +264,6 @@ export const SETTINGS_SPEC = Object.freeze({
   dailyCap: { kind: "int", min: 1, max: 500 },
   newPerDay: { kind: "int", min: 0, max: 100 },
   requestRetention: { kind: "number", min: 0.7, max: 0.97 },
-  "project.default": { kind: "project" },
   "project.artifactsDir": { kind: "path", min: 1, max: 400 },
   "pages.syncFiles": { kind: "boolean" },
   "reminder.enabled": { kind: "boolean" },
@@ -311,12 +312,6 @@ function validateSetting(key, value, spec) {
       if (textValue.split(/[\\/]+/).some((part) => part === "..")) throw invalid("不能包含 .. 这一段");
       return textValue;
     }
-    case "project":
-      if (value === null) return null;
-      if (typeof value !== "string" || !value.trim() || value.length > 64) {
-        throw invalid("必须是项目名（≤64 字符）或 null");
-      }
-      return value.trim();
     case "enum": {
       const textValue = String(value ?? "").trim();
       if (!spec.values.includes(textValue)) throw invalid(`必须是 ${spec.values.join(" / ")} 之一`);
@@ -426,9 +421,7 @@ export function setConfigValue(store, { key, value, confirm = false }) {
   }
   const next = structuredClone(store.config);
   delete next.ui;
-  if (key === "project.default") {
-    next.project = { ...next.project, default: parsed };
-  } else if (key === "project.artifactsDir") {
+  if (key === "project.artifactsDir") {
     const raw = parsed === null || parsed === "" ? null : String(parsed).trim();
     // 知识库目录必须是绝对路径：相对路径会落到进程 cwd，和面板显示的位置对不上。
     if (raw !== null && !path.isAbsolute(raw) && !path.win32.isAbsolute(raw)) {

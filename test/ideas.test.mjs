@@ -6,11 +6,11 @@ import { addIdea, deleteIdea, listIdeas, updateIdea } from "../src/core/ideas.mj
 import { draftPage, pageRevisions } from "../src/core/pages.mjs";
 import { tempStore } from "./helpers.mjs";
 
-test("ideas：追加、过滤、改状态", async () => {
+test("ideas：追加、工作区全量可见、改状态", async () => {
   const { store } = await tempStore();
   const a = addIdea(store, { title: "背景图应该整张铺底", body: "用 blob 会导致重复加载", project: "p", tags: ["ui"] });
   addIdea(store, { title: "另一个想法", project: "q" });
-  assert.equal(listIdeas(store, { project: "p" }).length, 1);
+  assert.equal(listIdeas(store, { project: "p" }).length, 2, "显式旧标签不隐藏其他来源");
   assert.equal(listIdeas(store).length, 2);
   const updated = updateIdea(store, { id: a.id, status: "verified" });
   assert.equal(updated.status, "verified");

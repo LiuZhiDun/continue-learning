@@ -1,9 +1,9 @@
 # continue-learning · 方案设计
 
-> 版本 0.5.16 · 2026-12-23 · 状态：生效
+> 版本 0.5.17 · 2026-12-24 · 状态：生效
 > 版本约定：文档与项目**共用同一个版本号**（npm semver：`MAJOR.MINOR.PATCH`）；发布时同步更新全部文档头，文档不单独递增。0.x 阶段 minor 视为不兼容变更，patch 为修订；进入 1.0.0 表示公开契约与数据格式稳定，破坏性变更须升 major。详见 §17.3。
 > 界面级设计见 [ui-design.md](ui-design.md)；定位与边界见 [POSITIONING.md](POSITIONING.md)。本文是唯一设计主文档，其他文档以本文为准。
-> 界面用词边界：面向学习者的界面统一用「对照说明」「回忆程度」与「对照来源、判据与参考要点指出差距」。下文描述工具协议、宿主提示词、FSRS 依赖接口、评测/审查或稳定 API 时保留技术词「判分」「评分」「定档」；`rating`、`answerSummary` 等字段与算法不变，技术引用不代表界面文案。
+> 文案边界（2026-12-24）：面向学习者的界面、工具说明、注入协议与回执统一用中性事实和自报感受，不贴评判性标签；界面词语以 [ui-design.md](ui-design.md) 为准。下文是技术方案，历史字段/算法/内部键（`rating`、`mastery`、`weakReviews`、`errorType`、`metStandard` 等）与 FSRS 参数名原样保留，提到内部计算时用中性技术表述，不直接当作界面文案。
 > 对外叙事的人本主义约定（在对话里学 / 先自己想再看差距 / 数据留在你手里 / 节奏由你定 / 理解成为可带走的资产）见 [POSITIONING §1.1](POSITIONING.md#11-人本主义定位与用户价值对外统一口径) 与 [README](../README.md)；P1–P10 是实现约束，两者冲突时以硬边界 B1–B8 为准。
 
 ---
@@ -26,7 +26,7 @@
 | 聊天机器人 | 对话由宿主 agent 负责，插件只提供工具和协议 |
 | 自动写作 / 知识生成器 | 页面内容由 agent 与用户共同写，插件只做存储、审阅、组织与溯源 |
 | [Anki](https://apps.ankiweb.net/) 的替代品 | 不追求卡库管理；只服务"会话中产生的理解" |
-| 判题器 / 课程系统 | 不判对错、不打分，只记录"这次回忆起来了吗" |
+| 判题器 / 课程系统 | 不判对错、不贴等级标签，只记录"这次回忆起来了吗" |
 
 ### 1.3 三个用户故事
 
@@ -49,12 +49,12 @@
 | 层级 | 指标 | 口径 | 目标 | 状态 |
 |---|---|---|---|---|
 | 北极星 | 每周有效复习卡次 | `reviewKind ∈ {learn,review,relearn}` 且 `durationMs ≥ 5s`，按自然周去重卡 | M0 起持续上升 | 规划中 |
-| 质量 | 首次复习通过率 | 新卡第一次复习 `rating ∈ {3,4,5}` 占比 | 60–90%（过高=太简单，过低=太难） | 规划中 |
-| 质量 | 盲区率 | `coach_status` 中低分卡占比 | 30 天内单调下降 | 规划中 |
+| 质量 | 历史首次回忆自报≥3 的比例（兼容字段 `firstReviewPassRate`，不代表记牢率） | 历史首次复习落在窗口内的卡中，当时 `rating ∈ {3,4,5}` 的占比；只描述那一次历史首答，不代表当前记牢程度 | 仅作观察参考，不设学习目标 | 规划中（兼容字段已计算、面板未展示） |
+| 质量 | 想再确认的卡占比 | `coach_status` 中想再确认的卡占比 | 30 天内单调下降 | 规划中 |
 | 体验 | 一次会话完成率 | `completed / started` | ≥ 70% | 规划中 |
 | 体验 | 断档回归率 | 断档 ≥ 7 天后 30 天内回归的用户占比 | 不强制，观察即可 | 规划中 |
 
-状态按面板是否已呈现判定：后端已有部分原始数据与首轮通过率计算，但尚未在面板展示，统一计为「规划中」。度量只进 `coach_status` 与周报，不进复习界面（见原则 P9）。
+状态按面板是否已呈现判定：后端已有部分原始数据与 `firstReviewPassRate` 兼容字段计算（只描述窗口内历史首答的回忆记录，不代表记牢率），但尚未在面板展示，统一计为「规划中」。度量只进 `coach_status` 与周报，不进复习界面（见原则 P9）。
 
 ---
 
@@ -69,8 +69,8 @@
 | P5 | 结构化教材优先，模型增强 | 模型是增强，不是事实来源；来源可为空但必须显式标注 | 判据里含可追溯来源 |
 | P6 | 单状态写者 | 状态只由插件持久化，agent 不直接写文件 | 写操作只经 JSONL API |
 | P7 | 信任凭证 | 每张卡可追溯到对话里的哪句话或哪个文件 | `source.kind` 必填 |
-| P8 | 工具要窄 | 工具少、参数少、一次一事；复杂能力允许用可选参数扩展，但默认路径保持简单；错误讲人话 | 常用工具主路径参数 ≤ 6；复杂工具（如记录评分、页面写入/导出、想法管理）可多于 6 个参数，但须有清晰说明与默认值，错误可读 |
-| P9 | 非应试 | 不排名、不打分、不制造焦虑；用"过一遍/聊一轮" | 措辞审查通过 |
+| P8 | 工具要窄 | 工具少、参数少、一次一事；复杂能力允许用可选参数扩展，但默认路径保持简单；错误讲人话 | 常用工具主路径参数 ≤ 6；复杂工具（如记录回忆程度、页面写入/导出、想法管理）可多于 6 个参数，但须有清晰说明与默认值，错误可读 |
+| P9 | 非应试 | 不做名次比较、不贴等级标签、不制造压力；用"过一遍/聊一轮" | 措辞审查通过 |
 | P10 | 以人为本 | 先照顾状态，再谈效率；断档不惩罚 | 断档回归有专门路径 |
 
 补充：
@@ -85,7 +85,7 @@
 | 问题 | 背后的心理学 | 产品上的检验 |
 |---|---|---|
 | 用户有没有得选？ | 自我决定论·自主 | 有「今天就这样」「跳过」「换一种」；不催 |
-| 用户看得到自己的进步吗？ | 进度原则、胜任感 | 连续天数/本周/单元完成度常驻可见，但不排名 |
+| 用户看得到自己的进步吗？ | 进度原则、胜任感 | 连续天数/本周/单元完成度常驻可见，但不做名次比较 |
 | 这次体验的结尾记住了什么？ | 峰终定律 | 收尾固定给「今天最值得记住的一件事」+「明天第一件事」 |
 | 现在推他一把，还是给他一个提示？ | B=MAP、实施意图 | 提示优先于决心：问「一般什么时候学」，不喊口号 |
 
@@ -133,7 +133,7 @@
 1. **注册**：`client.js` 注入 `conversation.input.overlay`；`apply()` 预先取 `sessions`、`workspaces` 两个服务。
 2. **props**：槽位只给 `sessionId` 与 `inputActions`（官方标准属性）；`inputActions` 由 `rememberComposerActions` 保存，供「预填提示词」使用。
 3. **身份解析**（最脆弱的一环）：`sessions.current` → `byId[id].cwd` → `header.cwd` → 工作区登记反查（按 `sessionIds` 找 workspace 的 `path`）。失败写 `session-cwd-missing`，成功写 `session-workspace-lookup`。
-4. **拉状态**：`POST /api/continue-learning/state` → `resolveContext()` → `resolveWorkspaceTarget()`（单一判定入口），返回 `enabled` / `project` / `learningDefault`（实际产物目录 `store.artifactsDir`）。状态接口对同一「工作区 / 项目 / 来源 / 会话 / 目录」组合使用 5 秒短 TTL + 状态文件指纹缓存（`cards/reviews/config/pages/plan/sessions/global.json/background.*` 等的 mtimeNs + size；任一文件变化立即失效），`scope.jsonl` 也按文件签名缓存解析结果；缓存命中时直接返回、不再执行队列/今日/页面等重派生。
+4. **拉状态**：`POST /api/continue-learning/state` → `resolveContext()` → `resolveWorkspaceTarget()`（单一判定入口），返回 `enabled` / `project` / `learningDefault`（实际产物目录 `store.artifactsDir`）。状态接口按工作区目录与状态文件指纹缓存（5 秒短 TTL）（`cards/reviews/config/pages/plan/sessions/global.json/background.*` 等的 mtimeNs + size；任一文件变化立即失效），`scope.jsonl` 也按文件签名缓存解析结果；缓存命中时直接返回、不再执行队列/今日/页面等重派生。
 5. **渲染**：`data-on=enabled`；座位样式独立注入 `<head>`，面板关闭时不回退成宿主默认胶囊。
 6. **点击**：`POST /api/continue-learning/toggle` → `toggleHandler` 写全局 `global.json` 的 `workspaces[dir].enabled`，并落 `toggle-args` 日志；**工作区还没解析出来时（刚重启、会话未绑定）不报错**，先写 `global.json` 的 `sessionToggles[sessionId]` 并回 `{pending:true}`，等下一次状态请求解析出目录后落地到 `workspaces[dir].enabled` 再清掉会话开关（日志 `toggle-materialized`）。
 7. **回刷**：toggle 成功后立即重拉 state；另有 15s 轮询兜底。
@@ -161,7 +161,7 @@ src/
 │   ├── state.js        # JSONL 读写、重放、原子追加、fsync
 │   ├── scheduler.js    # due 计算、配额、dayStartHour
 │   ├── session.js      # 会话状态机、pick、记录
-│   ├── metrics.js      # 首轮通过率、盲区率、完成率
+│   ├── metrics.js      # 只读回忆统计（历史首次回忆记录、状态粗判等派生视图）
 │   ├── heartbeat.js    # 聚合摘要
 │   ├── prompt.js       # systemPrompt 文案组装
 │   ├── notes.js        # learning_notes.md 追加
@@ -196,7 +196,7 @@ prompt 只在会话开始时注入一次（`ctx.effect` 注册），不随每轮
 | Candidate | 待用户确认的候选卡（agent 提议，未入库） | 不参与调度；确认后转 Card |
 | ReviewLog | 一次回忆/复习的事实记录 | 只追加，不可改；rating 0–5 |
 | Session | 一轮学习（start → end）的记录 | 一个会话只有一个 active 状态 |
-| Project | 卡片归属（显式传入，不推断） | 空字符串/`null` = 通用区，不与具体项目混算 |
+| Project（兼容字段，仅来源元数据） | 记录里的历史来源标记；现行架构是**一个工作区 = 一个学习项目**，没有同工作区多项目范围 | 新写入的卡/复习/会话/页面/想法/目标/计划统一归当前工作区，内部用保留键 `"\u0001default"` 存储；旧记录里的字面 `default`/`""`/任意项目名原样保留、只作来源展示，不参与筛选、隔离、额度或统计切分，也不自动迁移 |
 | CoachNote | 给教练/未来自己的建议（learning_notes.md） | 不进卡库，不参与调度 |
 | Page | 可通读的主题页（Markdown + 关联卡 + 来源），支持草稿/发布/合并 | 正文只由 agent/用户提供；发布必须确认；合并不静默 |
 | PageDraft | Page 的待确认修订（同一页同时最多一个） | 不参与搜索与调度；确认后成为当前版本 |
@@ -207,13 +207,13 @@ prompt 只在会话开始时注入一次（`ctx.effect` 注册），不随每轮
 |---|---|---|---|
 | `id` | string (uuid) | 是 | |
 | `front` | string | 是 | 一句具体问题/题面，不写"复习一下 X" |
-| `back` | string | 否 | 模型判分时给用户对照的参考要点（不是唯一答案） |
+| `back` | string | 否 | 模型核对时给用户参考的要点（不是唯一答案） |
 | `criteria` | string[] | 否 | 判据：回忆到什么程度算"想起来了" |
 | `answer` | string | 否 | 有确定答案时用于确定性比对（M2） |
 | `answerKind` | enum(text/number/choice/cloze) | 否 | 有 `answer` 时必填 |
-| `form` | enum(recall/cloze/choice/code) | 否 | 仅出题建议，不约束判分 |
+| `form` | enum(recall/cloze/choice/code) | 否 | 仅出题建议，不约束对照过程 |
 | `tags` | string[] | 否 | `project/<name>`、`来源/<kind>`；注意字符串里不能有 `::` |
-| `project` | string \| null | 是 | 与 `tags` 内的 `project/<name>` 保持一致 |
+| `project` | string \| null | 是 | 仅来源元数据：新写入为当前工作区保留键；旧数据可带历史项目名/`""`/`null`，不参与筛选。`tags` 内的 `project/<name>` 仅作旧标签保留 |
 | `source` | `{kind, ref, title, hash?, anchor?}` | 是 | kind ∈ note/loose/problem/node/discussion/page/skill/preset/web/self；`anchor` 为页面内小节（kind=page），`hash` 对页面用 revision；来源是网页时 kind=web，ref 记链接、title 记页面标题 |
 | `createdAt` | ISO string | 是 | |
 | `updatedAt` | ISO string | 是 | 最近一次修改（改卡/导入取较新者用；不改调度） |
@@ -242,12 +242,12 @@ prompt 只在会话开始时注入一次（`ctx.effect` 注册），不随每轮
 | `durationMs` | number | |
 | `dayStartHour` | int | 记下当时口径，避免时区/口径变化导致回放不一致 |
 | `answerSummary` | string | 截断 200 字；绝不带对话原文 |
-| `criteriaHit` | number[] | 本次命中的判据下标（升序、去重）；`criteriaTotal` 记当时的判据条数；用于判分审计 |
+| `criteriaHit` | number[] | 本次命中的判据下标（升序、去重）；`criteriaTotal` 记当时的判据条数；用于对照记录审计 |
 | `source` | object | 冗余写入，防卡被删后丢来源 |
-| `confidence` | int 1–3 | 可选：用户当场把握度（低/中/高），agent 判分时顺手记；只做校准与掌握度，不出第五键 |
-| `errorType` | enum(concept/step/boundary/expression) | 可选：仅 `rating ≤ 2` 时记；错题本由该字段聚合派生，不建新表（P3） |
+| `confidence` | int 1–3 | 可选：用户当场把握度（低/中/高），agent 记录回忆程度时顺手记；只做校准参考，不代表记牢度，不出第五键 |
+| `errorType` | enum(concept/step/boundary/expression) | 可选：仅 `rating ≤ 2` 时记；常回看线索集合由该字段聚合派生，不建新表（P3） |
 
-错题本、掌握度、置信度校准都是**派生视图**：只读 reviews 聚合，不新增存储文件与事件类型（P3）；由 `cl_coach_status` 返回，错题重练走 `cl_add_cards` 建重练卡。
+常回看视图、复习状态粗判（兼容字段名 `mastery`，启发式不是记牢程度）、置信度校准都是**派生视图**：只读 reviews 聚合，不新增存储文件与事件类型（P3）；由 `cl_coach_status` / `cl_errors` 返回，常回看重练走 `cl_add_cards` 建重练卡（仍须用户确认）。
 
 ### 4.4 状态枚举
 
@@ -265,7 +265,7 @@ prompt 只在会话开始时注入一次（`ctx.effect` 注册），不随每轮
 start ──► 取卡（next_card）──► 出题/呈现──► 用户回忆+作答
    ▲                                        │
    │                                        ▼
-   │                              agent 判分（0–5）
+   │                              agent 记录回忆程度（0–5）
    │                                        │
    └──────── record_review ◄───────────────┘
         （累计满 limit 或用户结束）
@@ -296,9 +296,9 @@ Page = 一篇可通读的主题页；是知识组织单元，不是课程、不�
 | 字段 | 类型 | 必填 | 说明 |
 |---|---|---|---|
 | `id` | string (uuid) | 是 | |
-| `slug` | string | 是 | 项目内唯一，kebab-case |
-| `kind` | enum(concept/moc/index) | 是 | 默认 concept；moc=主题索引页，index=项目入口 |
-| `project` | string \| null | 是 | 显式传入，与卡片同口径 |
+| `slug` | string | 是 | 当前工作区内唯一，kebab-case |
+| `kind` | enum(concept/moc/index) | 是 | 默认 concept；moc=主题索引页，index=入口/索引页 |
+| `project` | string \| null | 是 | 仅来源元数据：新写入为当前工作区保留键；旧值原样保留，不参与筛选 |
 | `title` | string | 是 | |
 | `tags` | string[] | 否 | 与卡片 tags 同语法 |
 | `body` | string (Markdown) | 是 | 正文；允许 `[[wikilink]]`/`#tag` |
@@ -324,8 +324,8 @@ Page = 一篇可通读的主题页；是知识组织单元，不是课程、不�
 - 同一页 `published` 版本至多一个，草稿至多一个；
 - 页面删除保留 tombstone，历史可回放；
 - 一页一个概念（原子性），写给自己未来读，不为归档而写；
-- `[[slug]]` 只在同 project 内解析；跨项目链接不支持（防串味）；
-- `links`/`backlinks` 由正文派生，重放时重建，不单独写事件；`index` 建议每 project 一个（软约束）；
+- `[[slug]]` 在当前工作区的已发布页面内解析；不再按 project 切分链接；
+- `links`/`backlinks` 由正文派生，重放时重建，不单独写事件；`index` 建议每个知识库主题/工作区一个（软约束）；
 - 关联卡被修改不自动改页面正文，读取时标"关联卡已变化"；
 - 合并发布后原页保留（不自动删除），血缘由 `mergedFrom` 表达。
 
@@ -344,8 +344,8 @@ Page = 一篇可通读的主题页；是知识组织单元，不是课程、不�
 
 | 归属 | 内容 | 位置 | 说明 |
 |---|---|---|---|
-| 全局（插件系统级） | 外观主题/深浅/自定义配色/遮罩/填充方式、界面语言、背景图、调试开关与运行日志（`log.jsonl`、`exports/`）、工作区启停登记（`workspaces`）、座位按钮的按会话补登（`sessionToggles`，解析出目录后清掉）、最近项目（仅展示兜底） | `~/.continue-learning/`：`global.json` + `background.bin`/`background.json` + `log.jsonl` + `exports/` | 不随工作区隔离；换工作区、换会话都不变；无任何工作区时也须可用；`cl_settings_set` 写 `ui.*` 时落到这里 |
-| 工作区 | 卡片、复习、页面、会话绑定与轮次快照（`sessions.jsonl`）、活动提示、目标、提醒开关、`project.*`、`readOnly`、FSRS 参数、学习计划/关卡（`plan.json`）、想法（`ideas.jsonl`）、页面修订（`page-revisions.jsonl`）、闭环进度（`config.loop`） | `<工作区>/.continue-learning/`：`config.json` + `*.jsonl` + `pages/`（知识库产物默认在工作区 `learning/`，见 §12） | 一库一世界，不串味 |
+| 全局（插件系统级） | 外观主题/深浅/自定义配色/遮罩/填充方式、界面语言、背景图、调试开关与运行日志（`log.jsonl`、`exports/`）、工作区启停登记（`workspaces`）、座位按钮的按会话补登（`sessionToggles`，解析出目录后清掉） | `~/.continue-learning/`：`global.json` + `background.bin`/`background.json` + `log.jsonl` + `exports/` | 不随工作区隔离；换工作区、换会话都不变；无任何工作区时也须可用；`cl_settings_set` 写 `ui.*` 时落到这里。旧 `display.lastProject`/`lastProjectAt` 仅兼容保留，不再读取参与解析或写入（`readLastProject()` 返回 null、`rememberLastProject()` 返回 false） |
+| 工作区（= 一个学习项目） | 卡片、复习、页面、轮次快照（`sessions.jsonl`）、目标（工作区唯一一份）、提醒开关与提醒记录、知识库产物设置 `project.artifactsDir`/`autoTag`、`readOnly`、FSRS 参数、学习计划/诊断/关卡（`plan.json`，工作区级一份）、想法（`ideas.jsonl`）、页面修订（`page-revisions.jsonl`）、闭环进度（`config.loop`） | `<工作区>/.continue-learning/`：`config.json` + `*.jsonl` + `pages/`（知识库产物默认在工作区 `learning/`，见 §12） | 一库一世界；工作区内不再按 project 切分。旧 `config.project.default` 原样留在磁盘但不再读取/写入/参与解析 |
 
 无工作区的会话也能读外观（全局）；但学习数据必须先有工作区：拿不到时 UI 只显示引导，不建目录、不落数据。
 
@@ -369,10 +369,10 @@ Page = 一篇可通读的主题页；是知识组织单元，不是课程、不�
 ├── page-revisions.jsonl   # 页面历史版本（标题/正文/时间，供修订 diff）
 ├── plan.json              # 学习计划：单元/关卡/activeNode（cl_plan 写）
 ├── ideas.jsonl            # 想法（假设/灵感，append-only）
-├── scope.jsonl            # 会话 → 项目绑定（M3 起；侧栏按会话展示用；每条带工作区 dir，跨工作区不沿用）
+├── scope.jsonl            # 【旧版兼容】会话 → 项目绑定；现行版本不再写入，也不用它选择项目
 ├── sessions.jsonl         # 会话轮次快照（断点恢复用；session_state 事件按 session id 回放取最后一条）
-├── workspaces.jsonl       # 项目 → 知识库目录 + 源码目录（M3 起；知识库产物与代码地图）
-├── projects.json          # 项目注册表（M3）
+├── workspaces.jsonl       # 兼容：旧项目名/工作区 → 知识库目录 + 源码目录（知识库产物与代码地图仍按当前工作区绑定）
+├── projects.json          # 【旧版兼容】项目注册表；现行版本不写入、不用于筛选
 ├── learning_notes.md      # 教练笔记（人可读，agent 可读）
 ├── backups/               # 导入前自动备份
 └── runtime/               # 旁路数据：tool-trace.jsonl（工具调用 trace，面板只读）
@@ -392,7 +392,7 @@ Page = 一篇可通读的主题页；是知识组织单元，不是课程、不�
 - 幂等：带 `id` 的事件重复追加时按 `id` 去重。
 - 不可变：日志行不修改；更正走新事件（`card_updated` 记录完整新状态）。
 - 审计：删除写 tombstone；不提供"清空"接口。
-- `sessions.jsonl` 同样是追加式事件流：每行 `{v, type:"session_state", at, data:{session}}`，`data.session` 是完整会话快照（served 卡引用、已见/已复习集合、重出次数等）；启动回放时按 `session.id` 后写覆盖先写；`readOnly` 下不写；快照写失败不阻断学习（内存态继续，记 `W_SYNC` 警告）。
+- `sessions.jsonl` 同样是追加式事件流：每行 `{v, type:"session_state", at, data:{session}}`，`data.session` 是完整会话快照（served 卡引用、已见/已回忆集合、重出次数等）；启动回放时按 `session.id` 后写覆盖先写；`readOnly` 下不写；快照写失败不阻断学习（内存态继续，记 `W_SYNC` 警告）。
 
 ### 5.4 写入流程
 
@@ -410,7 +410,7 @@ Page = 一篇可通读的主题页；是知识组织单元，不是课程、不�
 
 ### 5.5 迁移与版本
 
-- `config.json` 顶层 `schemaVersion: 1`（与 `src/core/config.mjs` 一致；`scope.jsonl`、`sessions.jsonl` 为新增文件，旧版本忽略，无需重写迁移）；卡与日志行内有 `v` 字段。
+- `config.json` 顶层 `schemaVersion: 1`（与 `src/core/config.mjs` 一致；`sessions.jsonl` 为运行态文件；旧 `scope.jsonl` 仅保留作历史兼容，现行版本不再写入，旧版本忽略即可，无需重写迁移）；卡与日志行内有 `v` 字段。
 - 页面与卡片共用 `schemaVersion`；页面字段或事件语义变化同样升版本并写迁移。
 - `plan.json` 自 2026-12-15 起 `schemaVersion: 2`：节点新增可选 `order`（拖动排序持久化），无 `order` 的旧文件按节点 id 自然排序读取；写入旧版本文件前先备份 `plan.json.v<旧版本>.bak`，备份失败则 fail-closed 不写入。
 - `cl_plan` / `updatePlan` 对已存在节点的 upsert 为部分更新：只覆盖传入字段，未传的 `title / kind / status / summary / dependsOn / tags / cards` 保留原值；未传 `order` 保留原顺序；新节点仍要求 `title` 并按默认值补全。
@@ -447,7 +447,7 @@ R(t,S) = (1 + FACTOR · t / S) ^ DECAY
 
 - `R(t,S)` 是模型估计的召回概率，`t` 为经过天数，`S` 为稳定度；它不是对某个人的实测。`ts-fsrs@4.7.1` 的常量为 `DECAY = -0.5`、`FACTOR = 19/81 ≈ 0.2345679`（等价于 `0.9^(1/DECAY) - 1`）。依赖实际输出：`R(1,1)=0.9`、`R(7,10)=0.92680136`。
 - 设置保持率 `R` 后，调度器以 `intervalModifier = (R^(1/DECAY) - 1) / FACTOR` 缩放稳定度，再取整并限制在允许的间隔范围内。默认 `R=0.9`；在 `t=S` 的模型点上保持率约为 0.9。
-- 难度、稳定度在回忆/遗忘/短时复习中的内部更新公式由当前 `ts-fsrs@4.7.1` 实现。本项目适配层把 0–5 映射为依赖评分、传入卡片与时间，并在依赖返回后对卡片 `stability` 应用拟合缩放后处理：当 `stabilityScale` 为有限正数且不等于 1 时，取 `max(0.1, stability × stabilityScale)`；不改写依赖的内部更新公式，返回的 `log` 仍为依赖原值，`stabilityScale=1` 时不缩放。
+- 难度、稳定度在回忆/遗忘/短时复习中的内部更新公式由当前 `ts-fsrs@4.7.1` 实现。本项目适配层把 0–5 映射为依赖的回忆程度参数、传入卡片与时间，并在依赖返回后对卡片 `stability` 应用拟合缩放后处理：当 `stabilityScale` 为有限正数且不等于 1 时，取 `max(0.1, stability × stabilityScale)`；不改写依赖的内部更新公式，返回的 `log` 仍为依赖原值，`stabilityScale=1` 时不缩放。
 - 有卡 `id`/`sessionId` 时用 `ts-fsrs` 计算并通过 6.6 的黄金测试。
 
 ### 6.3 四键回忆程度（内部 rating 0–5）
@@ -456,10 +456,10 @@ R(t,S) = (1 + FACTOR · t / S) ^ DECAY
 |---|---|---|---|
 | 0 | 完全忘记 | 没想起来 | 想不出任何要点 |
 | 1 | 能模糊回忆 | 没想起来 | 有印象但回忆不起来 |
-| 2 | 回忆困难 | 有点卡 | 想起来一部分，费劲 |
+| 2 | 回忆困难 | 想起了一部分 | 想起来一部分，费劲 |
 | 3 | 回忆良好 | 想起来了 | 基本想起来，可能漏一点 |
 | 4 | 回忆轻松 | 想起来了 | 完整、顺畅 |
-| 5 | 完全掌握 | 太熟了 | 几乎不费力、能展开讲 |
+| 5 | 很顺畅 | 太熟了 | 几乎不费力、能展开讲 |
 
 映射到 FSRS：0–1 → 1（Again），2 → 2（Hard），3–4 → 3（Good），5 → 4（Easy）。
 
@@ -467,13 +467,13 @@ R(t,S) = (1 + FACTOR · t / S) ^ DECAY
 
 **回忆程度记录软约束**：答案有明确缺口（哪怕只说缺一层）最高记 3；只有覆盖完整、几乎没卡壳才记 4——避免"4 分"被滥用把 FSRS 间隔拉得过长。内部仍写入 `rating`，界面与反馈只把它呈现为这次回忆的程度。
 
-**短复习**：同一张卡 30 分钟内再次出现时，`cl_next_card` 返回 `shortReview: true` 与 `lastReviewAt`；协议要求 agent 说明「这是刚才那张的短复习，换个角度复述一下」，只核对要点、不按新卡重新讲，反馈时按实际表现给 3 或 4。学习步（learn）产生同日短复习是 FSRS 的预期行为，不视为重复出题。
+**短复习**：同一张卡 30 分钟内再次出现时，`cl_next_card` 返回 `shortReview: true` 与 `lastReviewAt`；协议要求 agent 说明「这是刚才那张的短复习，换个角度复述一下」，只核对要点、不按新卡重新讲，反馈时按实际回忆情况给 3 或 4。学习步（learn）产生同日短复习是 FSRS 的预期行为，不视为重复出题。
 
 内部反馈口径（写进宿主 prompt；其中的技术词属于运行约定，不是界面文案）：
 - 先让用户自己回忆，再看判据；
 - `answer` 存在 → 确定性比对（M2），`answerKind` 决定是否允许等价答案；
 - 无 `answer` → 按 `criteria` 语义对照，记录 0–5 与一句对照说明（说明进 `answerSummary`，不进卡）；
-- 用户跳过不得分（不扣分，也不记录为 evaluate）；
+- 用户跳过不记录回忆程度（不扣任何东西，也不记录为 evaluate）；
 - 连续两次 ≤1 → 自动进 `relearning`，不劝退。
 
 ### 6.4 调参
@@ -501,8 +501,8 @@ R(t,S) = (1 + FACTOR · t / S) ^ DECAY
 | 交错 | 队列默认 | 按 due 混排，相邻卡尽量不同 tags；不按主题/创建顺序刷 |
 | 自我解释 | 回忆程度 2–3 | 追问"为什么成立 / 在什么条件下不成立"，不重讲一遍 |
 | 生成：先猜后揭 | 任意卡 | 揭晓判据前，先让用户给直觉或预测 |
-| 合意困难 + 难度自适应 | 连续高分/低分 | 连 3 张 0–1 → 降提示层级、减量；连 3 张 5 → 换深聊、加边界/反例 |
-| 弱项专项 | 用户选"练盲区" | 只从盲区取 3 张，不全面复习 |
+| 合意困难 + 难度自适应 | 连续高分/想再确认 | 连 3 张 0–1 → 降提示层级、减量；连 3 张 5 → 换深聊、加边界/反例 |
+| 常回看的主题专项 | 用户想回看常忘的主题时 | 只从常回看的主题取 3 张，不全面复习 |
 | 正-反-合 | 权衡类主题 | 先立场 → 找反例 → 合成更稳判断（详见 §8.7） |
 | 复述（串讲）| 用户说"过一遍" / 一轮结束 | agent 把 3–5 张关联卡串成一条线讲一遍，用户复述，再逐张对照来源、判据与参考要点指出差距（详见 §8.2 第 19 条） |
 | 对比辨析 | 易混概念 | 两个例子并排，让用户说出区别；说不清就出一道只考区别的卡 |
@@ -527,7 +527,7 @@ R(t,S) = (1 + FACTOR · t / S) ^ DECAY
 | `cl_record_review` | M0 | 记录一次回忆/复习 | `sessionId` `cardId` `rating(0–5)` `reviewKind` `durationMs?` `answerSummary?` `criteriaHit?` |
 | `cl_finish_session` | M0 | 结束并给收尾摘要 | `sessionId` `abandoned?` |
 | `cl_review_queue` | M0 | 今日到期/候选摘要 | `project?` |
-| `cl_coach_status` | M0 | 盲区/趋势/统计口径 | `windowDays?` |
+| `cl_coach_status` | M0 | 常回看/趋势/统计口径 | `windowDays?` |
 | `cl_add_cards` | v1 | 建卡/改卡/删卡（删需确认） | `cards[]` `mode?(create/update/delete)` `project?` `sessionId?` `confirm?` |
 | `cl_note` | M0 | 教练笔记（保存到 `learning_notes.md` 并默认追加到知识库页草稿《学习笔记》） | `text` `project?` |
 | `cl_page_get` | M3 | 读取页面（正文 + 派生 links/backlinks + 关联卡是否变化 + 是否有草稿） | `id?` 或 `slug`+`project` |
@@ -535,18 +535,18 @@ R(t,S) = (1 + FACTOR · t / S) ^ DECAY
 | `cl_page_upsert` | M3 | 起草或修订页面（只存草稿；中文标题需显式 slug） | `id?` `title` `slug?` `kind?` `body` `project?` `tags?` `cardIds?` `sources?` |
 | `cl_page_review` | M3 | 审阅：发布/驳回/墓碑删除（三者都需确认） | `id` `action(publish/reject/delete)` `confirm` |
 | `cl_page_merge` | M3 | 合并：把 from 正文并入 into 并发布，原页保留 | `fromId` `intoId` `confirm` |
-| `cl_goal` | M6 | 目标三问（学什么/怎么算学完/每周分钟/截止/何时学），写 `config.goals`；无目标且省略参数时返回 `ask.fields/instruction` 供 onboarding，已有目标时省略参数为只读查看：返回并渲染完整当前目标（不附提问引导、不改目标配置、不更新活动记录与最近项目；空字段显示「未设置」，字段内换行与 Markdown 转义；查看今日用 `cl_today`；宿主统一的工具调用轨迹仍由宿主记录）；`target` 省略=保留原截止日期，显式 `null` 或空串=清除，非法日期报 `E_VALIDATE` 且不改旧值；无 `target` 时各视图统一显示「未设截止时间」 | `title?` `outcome?` `whenBy?` `weeklyMinutes?` `graceDays?` `when?` `target?` `scope?` `kind?` `confirm?` |
-| `cl_today` | M6 | 今日计划：该复习/新卡额度与可学新卡/建议张数/约几分钟/理由/连续天数/未来 7 天；有目标时 `goal` 含 `doneThisWeek`/`doneWeekReviews`（与 `cl_goal` 的 `goalStatus` 共用目标 scope、滚动 7×24 小时的进度口径：张数去重、次数按复习事件），回执在剩余天数后附本周张数（0 也显示）；周进度按目标范围统计，不随 `project` 参数裁剪 | `project?` |
+| `cl_goal` | M6 | 目标三问（学什么/怎么算学完/每周分钟/截止/何时学），写工作区唯一一份 `config.goals`（`scope` 仅兼容旧数据，不参与归属/统计）；无目标且省略参数时返回 `ask.fields/instruction` 供 onboarding，已有目标时省略参数为只读查看：返回并渲染完整当前目标（不附提问引导、不改目标配置、不更新活动记录；空字段显示「未设置」，字段内换行与 Markdown 转义；查看今日用 `cl_today`；宿主统一的工具调用轨迹仍由宿主记录）；`target` 省略=保留原截止日期，显式 `null` 或空串=清除，非法日期报 `E_VALIDATE` 且不改旧值；无 `target` 时各视图统一显示「未设截止时间」；`goal` 回执含「近 7 天已回忆 X 张（Y 次）」 | `title?` `outcome?` `whenBy?` `weeklyMinutes?` `graceDays?` `when?` `target?` `scope?` `kind?` `confirm?` |
+| `cl_today` | M6 | 今日计划：该复习/新卡额度剩余/今日可学（三者取小，见 §8.9）/建议张数/约几分钟/理由/连续天数/未来 7 天；有目标时 `goal` 含 `doneThisWeek`/`doneWeekReviews`（与 `cl_goal` 的 `goalStatus`、`cl_weekly` 同源：含今天的 7 个逻辑日、截至 now、两端含、排除未来；张为去重卡数、次为复习事件次数），回执写「近 7 天已回忆 X 张（Y 次）」并注明是活动记录不是目标完成度，同时给学习/复习分项 | `project?` |
 | `cl_diagnose` | M6 | 起点诊断：从零/有点基础/直接验证 → 阶段与建议路径，写工作区 `plan.json` 的 `diagnosis`（有当前目标时附 `goalTitle` / `goalOutcome` 绑定） | `phase` `focus?` `target?` `project?` |
-| `cl_plan` | M6 | 单元/关卡路径写 `plan.json`，`activeNode` 串起每日学习 | `nodes?` `activeNode?` `goal?` `project?` |
-| `cl_stage_review` | M6 | 阶段回顾：近 14 天节奏、两个最卡的点、下一步（写 `lastStageAt`） | `project?` |
+| `cl_plan` | M6 | 单元/关卡路径写工作区唯一一份 `plan.json`，`activeNode` 串起每日学习；进度只统计叶子学习项（单元/小节），阶段/章节容器不计入分母 | `nodes?` `activeNode?` `goal?` `project?` |
+| `cl_stage_review` | M6 | 阶段回顾（严格只读，不写 `lastStageAt` 或闭环状态）：含今天的 14 个逻辑日节奏、两个最卡的点（同工作区、窗口内 `tries>=2`，各给 `tries` 总尝试与精确 `passes` 回忆程度≥3 次数）、下一步；`get` 语义 | `project?` |
 | `cl_capture` | M6 | 沉淀：页面草稿（带修订）或想法，来源可选；页面修订保留 diff | `kind?(page/idea)` `title` `body` `tags?` `source?` `id?` `slug?` `project?` |
-| `cl_ideas` | M6 | 列想法 / 改状态 / 改正文 / 删除（追加删除记录，需 confirm:true） | `action?(list/status/update/delete)` `id?` `status?` `title?` `body?` `delete?` `confirm?` `limit?` `project?` |
+| `cl_ideas` | M6 | 列想法 / 改状态 / 改正文 / 删除（追加删除记录，需 confirm:true）；列表回执的 `total` 是按 project+filter 过滤后的全量条数（不受 `limit` 截断），`counts` 是该 project 四态全量计数（不受 filter 影响），`ideas` 仍是原默认 20 条的截断子集 | `action?(list/status/update/delete)` `id?` `status?` `title?` `body?` `delete?` `confirm?` `limit?` `project?` |
 | `cl_loop_check` | M6 | 九步闭环自检：回读工作区，指出每步是否走完与下一步 | `project?` |
-| `cl_weekly` | M4 | 近 7 天周摘要：学习/复习量（按 `reviewKind=learn` 与其它拆分）、新增/弱项标签/按天分布（`learned`、`reviewedOnly`）、近 7 天已收尾会话轮数 `totals.sessions`/建议 | `project?` |
-| `cl_errors` | M4 | 错题视图：窗口内评分 ≤2 的复习按错因/标签分组（只读） | `windowDays?` `limit?` `project?` |
-| `cl_reminder` | M4 | 每日提醒：至多一次/天、可静音、空库不打扰（投递写 `reminders.jsonl`） | `project?` |
-| `cl_merge_candidates` | M4 | 同项目标题相似的合并候选（只读） | `project?` `limit?` |
+| `cl_weekly` | M4 | 周摘要：含今天的 7 个逻辑日；学习/复习/没想起来按回忆记录次数（`learnedReviews`/`reviews`/`weakReviews`），括号与按天柱为各组去重卡数（`learnedCards`/`cards`，同卡可两组各计一次、不能相加），新增是收卡张数，`totals.sessions` 为窗口内已收尾轮次（含主动结束，不等于已全部学会）；另含常回看的主题标签/建议/维护提示（口径见 §8.9） | `project?` |
+| `cl_errors` | M4 | 常回看视图（只读）：窗口内回忆程度≤2 的想再确认的回忆记录按回忆线索/标签分组；`byTypeShare` 回忆线索事件占比（缺回忆线索按未知不推断），`byTagShare` 标签命中率（分母为想再确认的回忆记录条数，同一张卡多标签各命中一次，合计可超过 100%，不是构成比），`trend` 为近 7 天/前 7 天想再确认的回忆记录条数；另给 `nextStep` 与反复回想不起来建议 | `windowDays?` `limit?` `project?` |
+| `cl_reminder` | M4 | 每日提醒：每工作区每个逻辑日（按 `dayStartHour`）至多一条、只检查当前工作区（含旧标签记录）、可静音、空库不打扰；使用与今日计划同一份剩余额度/今日可学；投递写 `reminders.jsonl`（记录归当前工作区） | `project?` |
+| `cl_merge_candidates` | M4 | 当前工作区内标题相似的合并候选（只读） | `project?` `limit?` |
 | `cl_page_export` | M4 | 页面增量导出为 [OKF](https://okf.md/spec/) 知识包（manifest 记录哈希；未变跳过、手改冲突默认不覆盖并备份、merge 回收旧投影；省略 dir 默认 merge 到知识库目录，显式 dir 非空需 merge:true）；传 `slug` 时只导出该页，是知识库导出的子集，与整包共用 manifest/冲突处理/根 index/log/graph/.cards 且不回收其他投影 | `dir?` `project?` `slug?` `view?` `merge?` `force?` `prune?` `by?` |
 | `cl_learning_home` | M3 | 绑定知识库目录 + 源码仓，搭分层脚手架（只建缺失） | `project?` `dir` `source?` `scaffold?` |
 | `cl_code_map` | M3 | 代码地图：目录树/语言/入口/顶层符号（只读；可按语言过滤、符号带行号） | `path?` `project?` `depth?` `symbols?` `lang?` |
@@ -556,16 +556,16 @@ R(t,S) = (1 + FACTOR · t / S) ^ DECAY
 | `cl_import_obsidian` | M5 | 解析 [Obsidian](https://obsidian.md/) `问题::答案`/`#flashcard` 为候选卡（只读） | `dir` `limit?` |
 | `cl_reschedule` | M2 | 改期 | `cardIds[]` `due?` `skipLearning?` |
 | `cl_settings_set` | M1 | 写配置的唯一入口：`goals`/`readOnly`/`dayStartHour`/模式默认 | `key` `value` `confirm?`（敏感项需确认） |
-| `cl_list_cards` | M2 | 列卡（分页、项目/状态过滤） | `project?` `state?` `limit?` `offset?` |
-| `cl_search_cards` | M2 | 搜卡（front/back/tags/criteria）；零命中保留 `query/total/items` 并附 `hint`（关键词为空，或可换关键词、检查项目范围、改用 `cl_list_cards` 后重试），有命中不附 `hint` | `query` `project?` `limit?` |
+| `cl_list_cards` | M2 | 列卡（分页、状态过滤；`project` 仅兼容参数，不再筛选） | `project?` `state?` `limit?` `offset?` |
+| `cl_search_cards` | M2 | 搜卡（front/back/tags/criteria）；`total` 恒为截断前的全量匹配数，`items` 仍按原排序与 `limit`（1–50，默认 20）截断；零命中保留 `query/total/items` 并附 `hint`（关键词为空，或可换关键词、检查项目范围、改用 `cl_list_cards` 后重试），有命中不附 `hint` | `query` `project?` `limit?` |
 | `cl_export` | M2 | 导出状态到空目录 | `dir` |
 | `cl_import` | M2 | 导入（默认预览，确认后先备份） | `dir` `dryRun?` `confirm?` |
 | `cl_optimize` | M2 | 拟合 stability 缩放系数并写回配置 | — |
-| `cl_check_sources` | M2 | 来源失效检测（只查显式 ref） | `root?` `project?` `limit?` |
+| `cl_check_sources` | M2 | 来源失效检测（只查显式 ref）；`checked` 与 `counts` 只统计实际检查的前 `limit` 张（最多 200），`total` 是当前工作区范围内可检查来源的全量数，`truncated = total > checked` | `root?` `project?` `limit?` |
 
-v1 实现前 8 个；M2 加设置/改期/列表/检索/导出/导入/拟合/来源检测；M3 加 5 个页面工具；M4/M5 加周摘要/错题视图/合并候选/页面导出/图谱/健康/阅读/代码地图/知识库目录/Obsidian 导入；M6 加闭环与沉淀 8 个（`cl_goal`/`cl_today`/`cl_diagnose`/`cl_plan`/`cl_stage_review`/`cl_capture`/`cl_ideas`/`cl_loop_check`），合计 42 个（M7 检索与快照 2 个）。
+v1 实现前 8 个；M2 加设置/改期/列表/检索/导出/导入/拟合/来源检测；M3 加 5 个页面工具；M4/M5 加周摘要/常回看视图/合并候选/页面导出/图谱/健康/阅读/代码地图/知识库目录/Obsidian 导入；M6 加闭环与沉淀 8 个（`cl_goal`/`cl_today`/`cl_diagnose`/`cl_plan`/`cl_stage_review`/`cl_capture`/`cl_ideas`/`cl_loop_check`），合计 42 个（M7 检索与快照 2 个）。
 
-项目解析（M3 起）：工具参数省略 `project` 时，按「显式参数 → 本会话绑定（`scope.jsonl`）→ 工作区目录名 → `config.project.default`」解析；`cl_start_session` / `cl_add_cards` / `cl_review_queue` 会把「当前会话 → 项目」「项目 → 工作区目录」写入绑定。侧栏/会话视图请求 `/api/continue-learning/state` 时携带 `sessionId` 与 `cwd`，展示解析同上；无会话信息时回退「最近绑定」。绑定记录里带工作区目录（`dir`），读取时按当前工作区过滤：换工作区后不沿用别的工作区的会话绑定；旧的无目录绑定视为失效（一次性重置，不再跨工作区冒充）。绑定只影响默认值与展示，不替代显式参数——传了 `project` 一律以参数为准。改卡与删卡不新增工具，复用 `cl_add_cards` 的 `mode`；页面删除复用 `cl_page_review` 的 `delete`（写 tombstone）。工具只经插件持久化，不直接读写文件。面板展示与写回的工作区目录以宿主 `/state` 返回的 `workspace.dir` 为准（宿主已按 `sessionId` 解析并校验）；会话对象的 `cwd` 仅作旧宿主回退，不能假设 Desktop 总是提供它。
+项目与工作区（最终架构，2026-12-24 用户确认）：**一个工作区 = 一个学习项目**。工具/面板解析 `project` 一律得到当前工作区的内部保留键（`contracts.mjs#WORKSPACE_PROJECT_KEY = "\u0001default"`）；`projectMatches(recordProject, filter)` 对省略、`null`、空串、`"default"` 或任意历史项目名统一返回「属于当前工作区全部来源」，所以旧记录不会因标签不同被隐藏、重复或单独计数。`allProjects` 不再是有效选项：只读工具接收也不改变范围（本来就是全工作区），写工具/会话工具传 `allProjects` 报参数错误；不再有项目覆盖层（每请求按 project 覆盖列表/设置的概念已删除）。`cl_start_session` / 轮次开始与收尾：`startedProject`、记录落盘的 `project` 都是当前工作区保留键；轮次查找、`unfinishedSessions`、`sessionStatus`、`listSessions`、`finish.nextDueAt`、`weakPoints` 一律只看本工作区，不因旧 project 标签失配；`session.nextDueAt` 只取本工作区非 `new` 卡的最早有效未来 `due`（`Number.isFinite` 过滤，坏日期忽略；无有效值/null）。每日新卡额度、每日总上限、提醒门、周/阶段/目标/教练统计/健康检查全部按整个工作区计算，不能靠传旧 project 绕过额度。旧数据里字面 `project:"default"`/`""`/项目名原样保留，仅作历史来源元数据展示（如 `sourceProjectLabel`），打开旧库不迁移/不归一/不合并/不改写、不因读取而备份或改 schema；真实工作区目录名恰为 `default` 也存内部保留键，展示仍用工作区显示名。旧 `scope.jsonl`/`projects.json`/`config.project.default`/`display.lastProject` 不再写入，也不参与解析；`config.project.artifactsDir`、`autoTag` 仍是知识库产物工作区设置。改卡与删卡不新增工具，复用 `cl_add_cards` 的 `mode`；页面删除复用 `cl_page_review` 的 `delete`（写 tombstone）。工具只经插件持久化，不直接读写文件。面板展示与写回的工作区目录以宿主 `/state` 返回的 `workspace.dir` 为准（宿主已按 `sessionId` 解析并校验）；会话对象的 `cwd` 仅作旧宿主回退，不能假设 Desktop 总是提供它。
 
 ### 7.2 参数与返回（摘要）
 
@@ -628,13 +628,13 @@ v1 实现前 8 个；M2 加设置/改期/列表/检索/导出/导入/拟合/来�
   "requestRetention": 0.9,
   "fsrsParams": null,
   "readOnly": false,
-  "project": { "default": null, "autoTag": "project/", "artifactsDir": null },
+  "project": { "autoTag": "project/", "artifactsDir": null },
   "reminder": { "enabled": true, "time": "09:00", "maxPerDay": 1 },
   "pages": { "enabled": true, "syncFiles": true }
 }
 ```
 
-状态目录不是 config.json 的配置项：学习状态固定在工作区 `.continue-learning/`（仅支持环境变量/宿主显式覆盖），不再默认回落 `~/.continue-learning/`。所有键有默认值；配置文件损坏时使用默认值并警告（不 fail-closed 到不可用）。`pages.enabled=false` 时页面工具返回 `E_STATE`。投影与导出统一使用 `store.artifactsDir`：用户设置 `project.artifactsDir`（面板「工作区设置 → 知识库目录」或 `cl_learning_home`）优先；未设置时取 `<工作区>/learning/`；若工作区根已有知识库结构（`00-index`/`10-knowledge`/`20-projects`/`30-problems`/`90-reviews`/`.continue-learning-export.json`）则取工作区根；默认不写入 `<状态目录>/learning/`。设置保存后即时刷新该值。`pages.syncFiles=false` 时不投影（默认 true）。旧的 `pages.exportDir` 与 `project.subdir` 已移除，读取时丢弃且不再识别；旧的 `project.artifacts` 仍按前述规则迁移/移除并提示（`root` 迁移为 `project.artifactsDir=<工作区>`），不再作为目录模式生效。投影见 §12。
+状态目录不是 config.json 的配置项：学习状态固定在工作区 `.continue-learning/`（仅支持环境变量/宿主显式覆盖），不再默认回落 `~/.continue-learning/`。所有键有默认值；配置文件损坏时使用默认值并警告（不 fail-closed 到不可用）。`project.default` 已从默认配置与可写设置中移除：单工作区单项目，不再有默认项目解析；旧盘上的值原样留在磁盘但不参与解析、不主动重写，`cl_settings_set` 的 key 枚举不再含 `project.default`（传它报 `E_VALIDATE`）。`project.autoTag` 仅保留为旧 `project/<name>` 标签前缀工具配置，`project.artifactsDir` 仍是知识库产物目录设置。`pages.enabled=false` 时页面工具返回 `E_STATE`。投影与导出统一使用 `store.artifactsDir`：用户设置 `project.artifactsDir`（面板「工作区设置 → 知识库目录」或 `cl_learning_home`）优先；未设置时取 `<工作区>/learning/`；若工作区根已有知识库结构（`00-index`/`10-knowledge`/`20-projects`/`30-problems`/`90-reviews`/`.continue-learning-export.json`）则取工作区根；默认不写入 `<状态目录>/learning/`。设置保存后即时刷新该值。`pages.syncFiles=false` 时不投影（默认 true）。 设置数字口径（D20）：`dayStartHour` 为 0–23 整数、默认 4；`dailyCap` 为 1–500 整数、默认 20；`newPerDay` 为 0–100 整数、默认 5。前端只用一份 `SETTING_NUMBER_RULES` 提供三项范围、回退默认值与帮助中的范围/占位，与后端 `SETTINGS_SPEC`/`DEFAULT_CONFIG` 一致（防漂移回归约束）；启动屏汇总、复习屏日界帮助及 `dayBucketIndex` 不再另存范围/默认值副本。两处用户可见帮助与真实行为一致：每日总上限按**回忆记录次数**计，首学、旧卡回忆、想再确认后的再次回忆/重学每次各计一次、不按卡片去重，总上限剩余次数同时约束旧卡复习与今日可开始的新卡；每天新卡按**当天首次被回忆的去重卡片数**计（`introducedToday` 看该卡历史最早回忆记录的逻辑日），不是当天新建卡数，额度当天有效不结转。`newPerDay=0` 时标准、轻度、只出新卡均不开始新卡；唯一例外是深聊：只有没有该复习旧卡且每日总上限还有剩余时，才可取 1 张新卡（不受当日新卡额度阻挡），仍有旧卡时只出旧卡、不混新卡。日界、每日上限、每天新卡与提示均随配置变化，不硬编码为 4/20/5。帮助仍用原生 `title`/`aria-label`，其键盘/触屏/读屏可发现性局限记录为已知限制，不是本次回归缺陷。旧的 `pages.exportDir` 与 `project.subdir` 已移除，读取时丢弃且不再识别；旧的 `project.artifacts` 仍按前述规则迁移/移除并提示（`root` 迁移为 `project.artifactsDir=<工作区>`），不再作为目录模式生效。投影见 §12。
 
 ---
 
@@ -646,7 +646,7 @@ v1 实现前 8 个；M2 加设置/改期/列表/检索/导出/导入/拟合/来�
 1. agent 调 queue / start（带 project、limit、method）
 2. 插件返回卡片（front + criteria + source）
 3. agent 出题，等用户回答；用户先回忆
-4. agent 判分（0–5，按 criteria）；用户跳过则不评分
+4. agent 对照来源、判据与参考要点，记录回忆程度（0–5）；用户跳过则不记录
 5. agent 调 record_review；插件更新调度
 6. 重复 2–5 直到 limit 或用户结束
 7. finish_session → 收尾：串起了什么 + seed + 下次时间
@@ -659,39 +659,39 @@ v1 实现前 8 个；M2 加设置/改期/列表/检索/导出/导入/拟合/来�
 1. 会话开始先调用 cl_review_queue；若到期 > 0，问「今天过几张」（3/8/1 张深聊），不要问「是否学习」。
 2. 一次只取一张：cl_next_card；不要一次展示多张卡。
 3. 出题后先让用户自己回忆，再展示判据；不要直接给答案。
-4. 评分用 0–5；先比对 answer（若存在），否则按 criteria 语义判分，并给一句理由。
-5. 用户说「跳过/不会/先不学」时：不评分、不扣分、不追问，直接下一张或结束。
-6. 不提「考试、得分、正确率、及格、rank」；说「过一遍 / 聊一轮 / 回顾」；口径统一说「该复习」，不用其他旧词替代。
+4. 回忆程度用 0–5；先比对 answer（若存在），否则按 criteria 语义对照要点，并给一句理由。
+5. 用户说「跳过/不会/先不学」时：不记录回忆程度、不扣任何东西、不追问，直接下一张或结束。
+6. 不提「考试、等级、答对比例、通过线、rank」；说「过一遍 / 聊一轮 / 回顾」；口径统一说「该复习」，不用其他旧词替代。
 7. 不因断档施压；用户回来时第一句是「回来就好」，不是「你已断签 N 天」。
-8. 收尾时说清「今天串起了什么」与下次时间；不展示分数；评分 ≤2 的卡补讲确认后保持短间隔、不重复记分（留给短复习），收尾要区分「已过」与「待短复习」，不要笼统说全过；cl_finish_session 成功调用一次即结束，不要重复调用。
+8. 收尾时说清「今天串起了什么」与下次时间；不展示等级或能力百分比标签；按回执区分「已排短间隔，待再巩固」「已排入后续复习」与「排期暂无法确认」，不要笼统说全过；metStandard（兼容字段 passed）只表示本轮回忆达到标准，不等于已排长间隔；实际排期看 pendingShortReview / scheduledNextReview / unknownNextReview，不重复记录回忆程度；cl_finish_session 成功调用一次即结束，不要重复调用。
 9. 引用来源时如实说「上次你在 X 里写的」；有 `source.anchor` 就引用那一小节；没有来源就说「这次聊到的」。
 10. 只有用户确认后才写候选（cl_add_cards）；不确定就问。
 11. 页面与主动沉淀：学完一个模块 / 一轮验收并累计 ≥3 张相关卡后，收卡之后主动判断是否适合沉淀成系统性知识页，不等用户先提「整理」；固定流程为查重（cl_page_list / cl_recall）→ 起草（cl_capture kind=page 或 cl_page_upsert，草稿自动落盘）→ 告知用户（面板「知识库 → 页面」会自动刷新并按最新草稿/待审状态默认打开草稿，直接请用户去那里看即可，不要教用户刷新整页、来回切页签或手动切到「草稿（新）」）→ 发布/合并仍须用户确认（cl_page_review / cl_page_merge）。一页一个概念/主题；已有相关页则修订或补 [[链接]]；无实质新内容、已有同主题草稿或用户说不用时不硬写，不批量重写旧页。
 12. 揭晓判据前先让用户猜或先给直觉；用户没问"为什么"时，不主动展开讲解（不愤不启）。
 13. 连续两轮仍卡就跳过，把这个问题放进 seed 下次再来；不硬磕，也不降难度刷量。
-14. 用户说「再来一遍」→ `cl_next_card({retry:true})` 重出同一张，不评分；连续两次后按跳过处理。
+14. 用户说「再来一遍」→ `cl_next_card({retry:true})` 重出同一张，不记录回忆程度；连续两次后按跳过处理。
 15. 跳过 = `cl_next_card({skip:true})`：不落日志、不计 limit、本会话不再出；「稍后」只用于收件箱候选，出队到会话结束，不写盘。
-16. 模式取卡：轻度只出到期卡（≤3）；标准到期 + 新卡（≤8）；深聊 1 张、可展开讲解与起草页面，不混新卡。
-17. 会话开始先确认 project（配置默认 → 最近项目 → `default`；M0 单项目可不问）；本轮不再切换项目。
+16. 模式取卡：轻度只出到期卡（≤3）；标准到期 + 新卡（≤8）；深聊 1 张，优先该复习旧卡，只有没有该复习旧卡且每日总上限还有剩余时才取 1 张新卡（即使 `newPerDay=0` 也保留此例外），有旧卡时不混新卡；可展开讲解与起草页面。
+17. 单工作区单项目：一个工作区就是当前这一个学习项目（如 demo-project），没有同工作区多项目选择，也不需要传 project；project/allProjects 只是兼容参数（旧标签只作来源元数据，不再筛选或切换，写入一律归当前工作区）。
 18. 空库首次建卡成功后立刻邀请复习（「已经记下，现在过一遍？」）；首轮收尾必须给 seed。
-19. 串讲：用户说「过一遍」时，先取 3–5 张关联卡串成一条线讲清关系，再让用户复述，最后逐张判分；串讲不算额外卡次。
+19. 串讲：用户说「过一遍」时，先取 3–5 张关联卡串成一条线讲清关系，再让用户复述，最后逐张对照来源与判据；串讲不算额外卡次。
 20. 教学法按 §6.7 菜单挑一个用，不轮播、不炫技；用户明显疲惫时先收尾，不留作业。
-21. 有学习目标（`config.goals`）时，取卡优先落在目标 scope 内，今日页显示倒计时；目标不改变到期口径。
+21. 有学习目标（`config.goals`，整个工作区唯一一份）时，今日页/回执显示倒计时与「近 7 天已回忆」；目标是工作区全量的进度视图，不按旧 scope/project 切分，也不改变到期口径。
 22. 来源是 skill/preset 时，用「引用→批判→应用」三步提问，不背原文；判据来自那段来源。
-23. 提醒：用户没提学习时可调一次 cl_reminder；每天至多一条，命中才说。
+23. 提醒：用户没提学习时可调一次 cl_reminder；每工作区每个逻辑日（按 dayStartHour）至多一条，只看当前工作区，命中才说。
 24. 断点恢复：cl_today 会返回 unfinishedSessions（未完成轮次：sessionId / 当前出题卡 / 进度）；用户回来说「继续/接着学」时用原 sessionId 续轮，不必重开；没有未完成轮次才按新的一轮开始。
-25. 错题 suggestions 只是建议：先问用户卡在概念、步骤、边界还是表达；建议拆小问题、补判据或换问法，用户确认后才用 cl_add_cards 改卡；不自动改卡。
+25. 常回看建议 只是建议：先问用户卡在概念、步骤、边界还是表达；建议拆小问题、补判据或换问法，用户确认后才用 cl_add_cards 改卡；不自动改卡。
 26. 发布/合并前摘要：用户明确要发布或合并页面时，先从 cl_page_get 取两页（或修订历史）给一段变更摘要（改了什么 / 影响什么），用户确认后再执行 cl_page_review(publish) / cl_page_merge。
-27. 交接卡：用户要交接或换会话时，按模板给一页卡片：项目与工作区、目标/当前单元、sessionId 与当前出题卡、用户已答要点（不抄对话原文）、判分口径、下一步；数据以 cl_today / cl_loop_check / cl_errors 的实际返回为准。
-28. 学完一节 / 口头验收后立刻沉淀：判分结束就主动给出「收成 N 张卡」的题面 + 判据（来源标好）并问一句要不要建；不要等用户问「最近有哪些卡」才补。口头出的题只要没走 cl_next_card 就不算进卡库；每过完一条或一轮立刻把这轮新题收成卡（用户确认后 cl_add_cards），不能只聊天不建卡，也不能用 cl_note 代替建卡。
+27. 交接卡：用户要交接或换会话时，按模板给一页卡片：项目与工作区、目标/当前单元、sessionId 与当前出题卡、用户已答要点（不抄对话原文）、对照口径、下一步；数据以 cl_today / cl_loop_check / cl_errors 的实际返回为准。
+28. 学完一节 / 口头验收后立刻沉淀：对照结束就主动给出「收成 N 张卡」的题面 + 判据（来源标好）并问一句要不要建；不要等用户问「最近有哪些卡」才补。口头出的题只要没走 cl_next_card 就不算进卡库；每过完一条或一轮立刻把这轮新题收成卡（用户确认后 cl_add_cards），不能只聊天不建卡，也不能用 cl_note 代替建卡。
 29. 列卡前先回看刚验收的要点：用户问「看看有哪些卡 / 今天学什么」前，若对话里刚口头过完但未入库，先提示「刚聊的 X 条还没进卡库，要不要先收进去」，再列现有卡。
 30. 进度落账：过完课程模块后顺手用 cl_note 记一句（如「module1 已验收，3 题待建卡」），避免下次只看到旧卡；cl_note 只记进度，不等于建卡。
 31. 禁止只聊不建卡：用户选了一批还没入库的新题/新内容要「过一遍」时（如回复「4+5 全部过」「这 9 条都过」），先把每条的题面、参考答案、判据（来源标好）一次 cl_add_cards 落库，再 cl_start_session 顺序出题；用户已明确确认整份清单（如「都过 / 全过 / 开始」）即视为该批题面的建卡确认，可直接落库并在对话里说一句「已收成 N 张卡」，不得只在聊天里一问一答把新题过完。
-32. 学习闭环（先学后测，九步）：①定目标 ②测起点 ③排路径 ④先学（导读：背景→是什么/为什么→核心概念→例子→易错点→来源）⑤示范（用例子或新旧对照走一遍，展示思路与判据）⑥理解确认（1–2 个轻问题或让用户复述；听懂再出题，没懂先补讲）⑦出题反馈（闭卷回忆→作答→复述意思→逐条判据对照→判分理由）⑧间隔复习（按 FSRS 该复习时回忆；答错或遗忘先补讲再确认）⑨反思沉淀（收尾串讲与 seed、笔记/知识页、趋势下一步）。新内容走 ④–⑦，旧卡复习直接走 ⑦–⑧；任何时候先学后测，不要没讲懂就考。
+32. 学习闭环（先学再回忆，九步）：①定目标 ②测起点 ③排路径 ④先学（导读：背景→是什么/为什么→核心概念→例子→容易混淆的地方→来源）⑤示范（用例子或新旧对照走一遍，展示思路与判据）⑥理解确认（1–2 个轻问题或让用户复述；听懂再出题，没懂先补讲）⑦出题反馈（闭卷回忆→作答→复述意思→逐条判据对照→给一句对照说明）⑧间隔复习（按 FSRS 该复习时回忆；没想起来或遗忘先补讲再确认）⑨反思沉淀（收尾串讲与 seed、笔记/知识页、趋势下一步）。新内容走 ④–⑦，旧卡复习直接走 ⑦–⑧；任何时候先学再回忆，不要没讲懂就考。
 33. 模式与「新卡」请求：new 只出新卡（state=new，受每日新卡额度限制）；用户要新卡（「再来一张新的」「新学一张」「学一个新的」）时用 cl_start_session({mode:"new", limit:1})，不要用 light/deep 或靠 skip 旧卡去找新卡；新卡额度用完或库内没有新卡时说明原因，不要脱离会话直接口头出题；0 卡或不懂时先走先学流程，或在用户确认后建卡。
-34. 方法论（agentic-ai 可落地部分）：任务分解（复杂问题先拆子任务再学）、显式规划（需要路径时用 cl_plan，别只在话里说计划）、基于工具结果的反思（用 cl_today/判分/错题的真实反馈调整下一步，不凭空说「掌握得不错」）、按需子代理并行（只把独立取证/整理交给 subagent）、不为多智能体而堆多智能体（先想清楚哪个环节需要角色分工）。
+34. 方法论（agentic-ai 可落地部分）：任务分解（复杂问题先拆子任务再学）、显式规划（需要路径时用 cl_plan，别只在话里说计划）、基于工具结果的反思（用 cl_today/实际回忆记录/常回看的真实反馈调整下一步，不凭空说「学得不错」）、按需子代理并行（只把独立取证/整理交给 subagent）、不为多智能体而堆多智能体（先想清楚哪个环节需要角色分工）。
 35. 页面图文并茂（沉淀硬要求）：知识页要形象生动、有助于理解和记忆，拒绝纯文字堆砌——① 每页至少一张自解释图示（优先手写 SVG，存到状态目录 `assets/`，工作区即 `.continue-learning/assets/<slug>-<图名>.svg`，正文用相对工作区路径 `![](路径.svg)` 引用，也可用 PNG；必要时可加动图（如 GIF，用于流程/状态变化/前后对比，静态能讲清就不硬加，控制体积，面板直接显示）；图内中文标注、简洁清晰、亮暗主题可读、不依赖外链）；② 每个小点尽可能配一张小图示（局部流程/结构/对比简图）；必要时，例如软件类的知识可以加上 [Python](https://www.python.org/) 伪代码（用 Python 代码块写清输入、步骤与判定，不混用其他语言；纯定义/清单可用表格或分步示意）；③ 配一个整体对比表或分步示意，讲清是什么/为什么/怎么用；④ 用一个具体例子或生活化类比落地，再补「常见误区」和「记忆钩子」（口诀/锚点/画面）；⑤ 图为理解服务，宁可一张清晰的图也不要堆装饰，画不出图时用表格+例子替代；⑥ 写入前确认图片文件存在，不留失效图片，不用 mermaid。
-36. 短复习：同一张卡 30 分钟内再次出现（返回 shortReview: true）时，说明「这是刚才那张的短复习，换个角度复述一下」，只核对要点、不按新卡重新讲；判分按实际表现给 3 或 4；评分 ≤2 的卡补讲确认后保持短间隔、不重复记分，收尾标为「待短复习」，等它按短复习再出现时再判分。
+36. 短复习：同一张卡 30 分钟内再次出现（返回 shortReview: true）时，说明「这是刚才那张的短复习，换个角度复述一下」，只核对要点、不按新卡重新讲；记录回忆程度时按实际回忆情况给 3 或 4；是否短间隔由 FSRS 实际排期决定，不按回忆程度自行推断；收尾按回执把「已排短间隔，待再巩固」与「已排入后续复习」分开说，不重复记录回忆程度。
 ```
 
 ### 8.3 非应试改造
@@ -699,7 +699,7 @@ v1 实现前 8 个；M2 加设置/改期/列表/检索/导出/导入/拟合/来�
 - 卡片问题写成**具体判断/连接/反例**，不写"请解释 X"；
 - 判据是**可回忆的要点**，不是标准答案；
 - 方法优先：复述 / 讲给一个刚入门的人听 / 画图 / 找反例 / 联系自己的项目；
-- 用户卡住时先问"你想到的是哪一步"，再提示第一层，不直接给答案。
+- 用户回想不起来时先问"你想到的是哪一步"，再提示第一层，不直接给答案。
 - 孤卡不建：卡片至少要能指回一段理解（页面/来源）；`source.kind=self` 只用于确实无处可指的自发思考。
 
 ### 8.4 人文关怀
@@ -707,9 +707,9 @@ v1 实现前 8 个；M2 加设置/改期/列表/检索/导出/导入/拟合/来�
 | 机制 | 具体设计 |
 |---|---|
 | 自我决定 | 开场问"今天想怎么过"：轻度 3 / 标准 8 / 深聊一张 / 随便聊聊 |
-| 成长型思维 | 对事不对人："这次卡在边界条件"，不说"你没掌握" |
+| 成长型思维 | 对事不对人："这次卡在边界条件"，不说"你没记牢" |
 | 自我关怀 | 断档不显示"已断签"，只说"回来就好，先来一张" |
-| 峰终定律 | 结束语落在"今天串起了什么"，不落在正确率 |
+| 峰终定律 | 结束语落在"今天串起了什么"，不落在答对比例 |
 | 蔡格尼克 | seed 是邀请："下次可以带着这个问题回来" |
 | 教学效应 | 方法库含"讲给一个初学者听"，agent 扮好奇的初学者 |
 | 心流 | 默认 8 张、5–15 分钟、随时可停；太顺换方法、太卡降一步 |
@@ -722,7 +722,7 @@ v1 实现前 8 个；M2 加设置/改期/列表/检索/导出/导入/拟合/来�
 
 ### 8.5 收尾
 
-固定返回结构：`cardsCovered`（front 摘要，不排序）、`weakPoints`（低分主题词，不点名卡）、`seed`（一句邀请）、`nextDueAt`（相对词）、`reviewed`（本轮判分张数）、`passed`（评分 ≥3 的已过张数）、`pendingShortReview`（评分 ≤2、保持短间隔待短复习的张数）。收尾措辞区分「已过」与「待短复习」，不笼统说全过；`cl_finish_session` 成功调用一次即结束，不重复调用；agent 负责措辞，插件只给事实。
+固定返回结构：`cardsCovered`（front 摘要，不排序）、`weakPoints`（想再听一遍的主题词，不点名卡）、`seed`（一句邀请）、`nextDueAt`（相对词；缺失或无效的 `due` 不参与选择）、`reviewed`（本轮已记录回忆的张数）。回忆记录与实际排期是两套事实：`metStandard` 是本轮回忆达到标准（回忆程度 ≥3；阈值只用于内部统计与提示词，不写入用户可见回执）的张数，只描述本轮回忆记录，不等于记牢或已排长间隔；`passed` 保留为同值兼容别名。`pendingShortReview` 是本轮已记录回忆后卡片的真实 FSRS `due` 相对收尾时刻 `now` 已到期或剩余不超过 30 分钟（含边界）的张数，即 `due - now <= 30 分钟`；本轮进行较久、短步卡已经到期时仍属于「已排短间隔，待再巩固」，不能报成已排后续复习。`scheduledNextReview` 是其余距 `now` 超过 30 分钟的有效 `due`，术语为「已排入后续复习」。缺失或无效 `due` 单列 `unknownNextReview`，术语为「排期暂无法确认」，不冒充任一已排期档，也不让收尾或 `nextDueAt` 计算抛错。三档之和恒等于 `reviewed`；它们不改变调度、不重复记录回忆程度，后续学习按实际排期到期。收尾文本先报本轮排期，再单独说明回忆达到标准的张数，不写回忆程度阈值，不把两者混写为已完成或记牢，不笼统说全过；零对照要点时说明「这轮没有已对照要点的卡」。读取旧版本持久化的回执时，若 `pendingShortReview` / `scheduledNextReview` / `unknownNextReview` 没有组成与 `reviewed` 相符的非负整数三档，就说明「旧回执未记录实际排期，无法确认后续安排」，不按下标或回忆程度阈值重猜排期；`metStandard` 可兼容回退到 `passed`，都没有则省略表现行。`cl_finish_session` 成功调用一次即结束，不重复调用；agent 负责措辞，插件只给事实。
 
 ### 8.6 页面维护循环（M3 起）
 
@@ -747,7 +747,7 @@ v1 实现前 8 个；M2 加设置/改期/列表/检索/导出/导入/拟合/来�
 | 实用主义 | 定义类卡 | 从"定义对不对"转向"在哪个场景能指导动作" |
 | 知行合一 | 收尾 | "这条能落到你最近哪个具体动作/判断？" |
 | 温故知新 | 复习 | 优先问"和上次/别的卡有什么新联系"，不是重复原话 |
-| 不愤不启 | 提示时机 | 用户没明确卡住时不给提示；给了也只给第一层 |
+| 不愤不启 | 提示时机 | 用户没明确回想不起来时不给提示；给了也只给第一层 |
 | 控制二分 | 断档/提醒 | 只谈"下一次动作"，不评价过去 |
 
 边界：不做价值观输出、不做人生哲学说教、不用性格测试；哲学只以"提问姿态"出现。
@@ -758,8 +758,8 @@ v1 实现前 8 个；M2 加设置/改期/列表/检索/导出/导入/拟合/来�
 
 - `guidance`（工作区级设置，默认 `standard`）三档：`quiet` 只在被问时答；`standard` 每次会话最多一条自然提示、一句话可忽略；`proactive` 在缺目标/诊断/计划时可提一次，最多两条，用户叫停即停。
 - 不主动弹窗、不追问断签、不重复提示；开启插件不等于想天天学。
-- `cl_loop_check` 按 [SOP](SOP.md) 九步（目标/诊断/计划/学习/复习/收尾/沉淀/阶段回顾/维护）回读工作区落下的数据，输出每步是否走完与下一步；收尾、阶段回顾、知识健康检查会顺带把进度写进 `config.loop`。
-- 收尾屏展示「阶段回顾」一句话（近 14 天节奏、两个最卡的点、下一步），不展示分数。
+- `cl_loop_check` 按 [SOP](SOP.md) 九步（目标/诊断/计划/学习/复习/收尾/沉淀/阶段回顾/维护）回读整个当前工作区的数据，输出每步是否走完与下一步。只有收尾会把完成时间写入 `config.loop`（`lastFinishAt` 等，兼容旧字段）；`cl_stage_review` 与知识健康检查严格只读，不写 `config.loop`。阶段回顾步的完成标记 `config.loop.lastStageAt` 仅来自旧数据，新版本不再写入，不能用它推断本轮是否已做阶段回顾。
+- 收尾屏展示「阶段回顾」一句话（近 14 天节奏、两个最卡的点、下一步），不展示等级或能力百分比标签。
 
 ### 8.9 学习闭环与沉淀
 
@@ -767,17 +767,17 @@ v1 实现前 8 个；M2 加设置/改期/列表/检索/导出/导入/拟合/来�
 
 | 环节 | 工具 | 落地 |
 |---|---|---|
-| 目标 | `cl_goal` | 三问：学什么、怎么算学完、每周几分钟；写 `config.goals[].when` |
-| 诊断 | `cl_diagnose` | 从零/有点基础/直接验证 → 阶段、场景、目标、建议路径，写工作区 `plan.json` 的 `diagnosis` |
-| 计划 | `cl_plan` | 单元/关卡路径写 `plan.json`，`activeNode` 串起每日学习 |
-| 今日 | `cl_today` + 路由 `todayPlan` | 该复习/今日可学（`newLearnable` = min(当日额度, 库内新卡)）与待学总数（`newAvailable` = 库内尚未学的新卡数）/建议张数/约几分钟/一句理由（省电/标准/推进）；有目标时目标摘要含本周复习进度（`doneThisWeek` 去重张数、`doneWeekReviews` 次数，与 `cl_goal` 的 `goalStatus` 共用目标 scope、滚动 7×24 小时的统计），回执在目标剩余天数后显示「本周 N 张」，没有复习时为 0；今日进展（`createdToday` 今日新收卡 / `reviewedToday` 今日复习 / `notesToday` 今日 `cl_note` 笔记落账，按项目统计；面板今天屏与启动屏用独立三格区块展示） |
+| 目标 | `cl_goal` | 三问：学什么、怎么算学完、每周几分钟；写工作区唯一的 `config.goals[].when`（旧 `scope` 原样保留但不参与归属/统计） |
+| 诊断 | `cl_diagnose` | 从零/有点基础/直接验证 → 阶段、场景、目标、建议路径，写工作区唯一 `plan.json` 的 `diagnosis`（工作区级，不按旧 project 拆分） |
+| 计划 | `cl_plan` | 单元/关卡路径写工作区唯一 `plan.json`，`activeNode` 串起每日学习；完成度只统计叶子学习项（单元/小节），阶段与章节容器不计入分母 |
+| 今日 | `cl_today` + 路由 `todayPlan` | 该复习 / 今日可学（`newLearnable = max(0, min(newQuota, newAvailable, remainingCap))`，三项定义见 §9.1「新卡与阶段口径」）/ 待学总数 `newAvailable`（库内 `state=new`）/ 建议张数 `planned = min(该复习数 + newLearnable, remainingCap)` / 约几分钟 / 一句理由（省电/标准/推进；`remainingCap=0` 时明确「今日已到上限」）。有目标时目标摘要与 `cl_goal.goalStatus`、`cl_weekly` 同源：`doneThisWeek`（窗口内去重卡数）/`doneWeekReviews`（回忆事件次数），含今天的 7 个逻辑日、截至 now、两端含、排除未来（见 §9.1「周摘要口径」）；回执写「近 7 天已回忆 X 张（Y 次）」，0 也显示，不给旧「本周已回忆」滚动口径；目标按整个工作区统计。今日进展：`createdToday` 今日新收卡 / `reviewedToday`/`reviewedCardsToday` 今日回忆次数与去重卡数 / `notesToday` 今日 `cl_note` 笔记落账，均按当前工作区（旧标签记录也计入），面板今天屏与启动屏用独立三格区块展示 |
 | 一轮 | `cl_start_session`（可带 `nodeId`/tags） | 四模式（light/standard/deep/new） + 每日上限 + 新卡额度；`new` 只出新卡（`state=new`），用于「再来一张新的 / 先学一张」 |
-| 复习 | `cl_next_card` 跳过须显式 `skip` | 四键判分、错因、seed |
-| 收尾 | `cl_finish_session` | 串起什么 + 弱项 + 下次时间 + 今日九步 |
-| 阶段回顾 | `cl_stage_review` | 近 14 天节奏、两个最卡的点、下一步；展示在收尾屏 |
+| 复习 | `cl_next_card` 跳过须显式 `skip` | 四键回忆程度、回忆线索、seed |
+| 收尾 | `cl_finish_session` | 串起什么 + 「本轮常回看的要点」+ 下次时间；`metStandard`/`passed` 与 `weakPoints` 只取本轮 `sessionId` 对应回忆程度（旧快照按 `ratings` 位序），不拿卡的最后日志或上一轮冒充；回忆达到标准张数与按 FSRS 真实 `due` 分的三档排期是两套事实（见 §8.5），不重复记录回忆程度；完成后写 `config.loop.lastFinishAt` 等；今日九步 |
+| 阶段回顾 | `cl_stage_review` | 严格只读（`track:false`，不写 `lastStageAt` 或任何闭环/复习状态）；窗口 = 含今天的 14 个逻辑日：起点 `startOfDay(shiftDay(dayKey(now, dayStartHour), -13), dayStartHour)`、终点 `now`，两端闭合、排除未来，`dayStartHour` 取工作区配置（0 也保留）。`reviewed`/`reviewedEvents` 为窗口内同工作区（含旧标签）的回忆去重卡数与事件次数；`weakest` 只含当前工作区、同一窗口内 `tries>=2` 的卡，`tries`=窗口内总回忆次数，`passes`=窗口内 `rating>=3` 的精确次数（不是由 `passRate` 四舍五入反推），`passRate` 仅保留展示/排序。回执写「近 14 天最常回想不起来的两个点」「回忆 N 次 · 通过 M 次（回忆程度≥3）」并解释「回忆=总尝试次数；通过=回忆程度≥3（达到回忆标准）的次数」；旧载荷缺 `passes` 显示「通过次数暂缺」（不反推为已通过）；空态「近 N 天没有反复回想不起来的卡」；`context-brief` 写「近 14 天常卡」。展示在收尾屏/阶段页 |
 | 沉淀 | `cl_capture` | 页面草稿（带修订）/ 想法；页面修订可看行级 diff |
 | 想法管理 | `cl_ideas` + `idea-status` 路由 | 状态机 open/verified/refuted/done；看板拖拽；删除追加 `idea_deleted` 墓碑事件，列表/面板/计数隐藏（不物理删 JSONL） |
-| 自检 | `cl_loop_check` | 回读九步、指出缺哪步；`node scripts/selftest-loop.mjs` 可回归 |
+| 自检 | `cl_loop_check` | 回读九步、指出缺哪步；工作区级统计（不按旧 project 拆）。阶段步的 `done` 仍只认旧 `config.loop.lastStageAt`，新版本不再写该字段；`node scripts/selftest-loop.mjs` 可回归 |
 
 游戏化只取轻/中度：连续天数带 `graceDays` 宽限、单元进度、每日一句理由、自主节奏；不设排行榜/金币/扣分/断签惩罚。提示策略见 §8.8。
 
@@ -788,7 +788,7 @@ v1 实现前 8 个；M2 加设置/改期/列表/检索/导出/导入/拟合/来�
 由 cards + reviews 聚合：
 ```json
 {
-  "due": { "total": 12, "byProject": { "payments": 9, "null": 3 } },
+  "due": { "total": 12, "overdue": 4 },
   "overdue": 4,
   "newQuotaLeft": 3,
   "candidates": 2,
@@ -802,40 +802,42 @@ v1 实现前 8 个；M2 加设置/改期/列表/检索/导出/导入/拟合/来�
 
 术语：界面与对话统一说「该复习」（= 排期时间已到的卡，含逾期）；「到期」只作内部字段名 `due` 的注释沿用，不再出现在用户可见文案里。
 
-口径：`due.total` 含逾期；`overdue` 是其中已过 `due` 的部分，两者不重复计数。今日页显示「到期 12 · 其中逾期 4」（弱提示，不主动弹）；启动页复用同一 `data.queue.due`，有逾期时在「该复习」旁并写「其中 N 张逾期」，首格以 `.cl-statwrap` 允许标签换行，窄屏不省略数量；标签后沿用已有的圆形 `.cl-help`「?」帮助图标，使用原生 `title` 与 `aria-label` 附完整说明：按你设置的一天开始时间算、排期早于今天且还没复习的旧卡，不是答错或落后，不用赶。该既有模式以鼠标悬停为主，键盘、触屏和读屏支持不保证；若要全面可访问需另做可聚焦的提示交互。无逾期时不显示帮助图标；不再单独占用一行说明。`cl_coach_status` 与 `cl_review_queue` 同口径。
+口径：`due.total` 含逾期；`overdue` 是其中早于今日逻辑日起点的部分，两者不重复计数。统计覆盖整个当前工作区（含旧标签记录）；`due.byProject` 若存在，只是按旧来源标签原样分组的兼容字段，不是筛选/多项目口径。今日页显示「到期 12 · 其中逾期 4」（弱提示，不主动弹）；启动页复用同一 `data.queue.due`，有逾期时在「该复习」旁并写「其中 N 张逾期」，首格以 `.cl-statwrap` 允许标签换行，窄屏不省略数量；标签后沿用已有的圆形 `.cl-help`「?」帮助图标，使用原生 `title` 与 `aria-label` 附完整说明：按你设置的一天开始时间算、排期早于今天且还没复习的旧卡，不是没想起来或落后，不用赶。该既有模式以鼠标悬停为主，键盘、触屏和读屏支持不保证；若要全面可访问需另做可聚焦的提示交互。无逾期时不显示帮助图标；不再单独占用一行说明。`cl_coach_status` 与 `cl_review_queue` 同口径。
 
-新卡与阶段口径：`buildQueue` 输出 `new.quotaLeft`（当日剩余额度）、`new.available`（库内可用新卡）、`new.learnable = min(quotaLeft, available)`；用户可见的「还能学 N 张新卡」、面板启动/今天屏、`cl_context_brief` 与 `cl_review_queue` 统一取可学数。待复习阶段分组优先按排期是否已到：`learning` 但 `due <= now` 的卡进「今天该过」，与队列该复习同口径；导航徽标取 `todayPlan.due.total` / `queue.due.total` / 已发布页数。
-
-路径屏归档与层次：`planTreeOf` 对 `n1.1a1` 等混合后缀按逐段最长合法前缀解析父节点，递归渲染任意深度；父子关系只看 id 前缀，`dependsOn` 仅作学习前置条件；归档节点不参与进度统计与阶段分母，仍可在保存排序时保留；展开/切换阶段将选中集合更新到该阶段首节点。进度口径：阶段/含子节点的单元只作分组容器，核心 `planLeafNodes` 与面板 `subtreeStats`/全局完成度都只统计叶子学习项；节点 `status` 只由 `cl_plan` 显式写入，复习不会自动推进完成度，面板不得承诺「随复习自动更新」。面板用户可见术语：阶段下的可执行叶子称为「章」（如 1.1），再下一级叶子称为「节」（如 1.1.1），树形结构支持任意深度。
+新卡与阶段口径：可学新卡统一由 `queue.mjs#learnableNewCards` 计算：`newLearnable = max(0, min(newQuota, newAvailable, remainingCap))`。`newQuota = max(0, newPerDay − 今天已开始学的新卡数)`（按当天首次被回忆的去重卡片数计，不是新建卡数：`introducedToday` 对每张卡取历史最早回忆记录，统计其落在今天逻辑日的去重卡；额度当天有效、不结转，`newPerDay=0` 时为 0）；`newAvailable` = 库内 `state=new` 的待学总数；`remainingCap = max(0, dailyCap − 今天已记录的回忆次数)`（每次回忆记录都计入、不按卡片去重，含新卡首学、旧卡回忆、想再确认后的再次回忆/重学；剩余次数同时约束旧卡复习与今天可开始的新卡）。三项都按整个当前工作区（含旧标签记录）统计，传旧 `project` 不能绕过 `dailyCap`/`newPerDay`。`buildQueue` 输出 `new.quotaLeft` / `new.available` / `new.learnable`，并在 `remainingCap=0` 时给 `capped: true`；`cl_today.newLearnable`、`planned`、`minutes`、`reason`、`cl_review_queue`、`cl_context_brief`、`cl_reminder`（`reminderCheck`）与宿主 `/state` 全用这一份结果。`remainingCap=0` 时今日理由写「今日已到上限」，不把总上限用尽说成「新卡已学完」；`newPerDay=0` 时今日可学为 0、不承诺新卡，标准/轻度/new 均不出新卡；唯一例外是 deep：没有该复习旧卡且 `remainingCap>0` 时可取 1 张新卡（`newPerDay=0` 也适用；有旧卡时只出 1 张旧卡，不混新卡）。只到部分上限时 `planned`/`minutes`/队列长度随真实可学数收敛。用户可见的「今日可学 N 张新内容」与面板启动/今天屏、`cl_context_brief`、`cl_review_queue` 统一取可学数。路径屏归档与层次：`planTreeOf` 对 `n1.1a1` 等混合后缀按逐段最长合法前缀解析父节点，递归渲染任意深度；父子关系只看 id 前缀，`dependsOn` 仅作学习前置条件；归档节点不参与进度统计与阶段分母，仍可在保存排序时保留；展开/切换阶段将选中集合更新到该阶段首节点。进度口径：阶段/含子节点的单元只作分组容器，核心 `planLeafNodes` 与面板 `subtreeStats`/全局完成度都只统计叶子学习项；节点 `status` 只由 `cl_plan` 显式写入，复习不会自动推进完成度，面板不得承诺「随复习自动更新」。面板用户可见术语（D16）：进度与统计口径统一称「学习项」，不把叶子总数写成「N 章」——路径屏顶部「{N} 个学习项」、三项统计「已完成学习项 / 全部学习项 / 学习项完成度」、阶段进度「{done}/{total} 个学习项已完成」、空详情「选择左侧任一节点查看详情」；数值仍来自同一份 `planLeafNodes`/`subtreeStats` 叶子口径，未改进度算法或树结构。树中真实章/节节点标题仍保留原有语义：阶段下的可执行叶子如 1.1 称「章」，再下一级如 1.1.1 称「节」，树形结构支持任意深度。
 
 目标与诊断绑定：诊断属于记录它时的学习目标上下文。`cl_diagnose`（及设置页保存诊断）在有 `config.goals` 时把 `goalTitle` / `goalOutcome` 一并写入 `plan.json` 的 `diagnosis`；`planView(store)`、读取诊断、状态接口、`cl_plan` 写入回执与保存路径顺序的回执都只投影与当前目标标题/成果一致的快照。`setConfigValue` 写入 `goals` 时，若已有旧目标且标题或预期成果变化、或清除目标，就把 `plan.diagnosis` 清空；仅调期限/预算/宽限等同目标字段保留诊断，首次从无目标创建也不物理清除旧快照。升级前没有绑定字段的旧诊断在有目标时视为过期、不展示（保留原记录），无目标时仍照旧可见；重新诊断会写回当前绑定。目标切换不自动删除 `plan.nodes`。
 
-周摘要口径：`weeklySummary(store,{now,project})` 的 `since` 是 `now` 所在 `dayStartHour` 自然日起点向前 6 天，7 根日柱与顶部汇总均统计 `[since, now]` 内的当前项目复习日志（两端包含、未来记录排除）；`totals.reviews` 是其中 `reviewKind!=="learn"` 的日志次数，`totals.cards` 是这些日志去重卡数，`learnedReviews`/`learnedCards` 单列首学；`newCards` 统计有效 `createdAt` 落在同一闭区间的当前项目卡。`cl_weekly` 的摘要与建议读同一份结果。
+周摘要口径（D12）：`weeklySummary`、`goalWeekProgress`/`goalStatus`、`buildToday.goal` 的 `doneThisWeek`/`doneWeekReviews` 与面板目标卡同源调用 `weekWindow`/`weekActivity`——窗口是含今天的 7 个逻辑日：起点 `startOfDay(shiftDay(dayKey(now, dayStartHour), -6), dayStartHour)`、终点 `now`，两端闭合、排除未来，`dayStartHour` 取工作区配置（0 也保留）；不再用滚动 7×24 小时，也不按旧 `project`/`scope` 过滤（整个当前工作区含旧标签记录）。`totals` 同时给事件次数与各组去重卡数：`learnedReviews`（学习组回忆记录条数）/`learnedCards`（其去重卡数）；`reviews`（复习组事件次数，`reviewKind!=="learn"`，含重学）/`cards`（复习组去重卡数）；`weakReviews`（`rating<=2` 的回忆事件次数）；`newCards`（同一闭区间内有效 `createdAt` 的新收卡张数，不是回忆事件数）；`allCards`（学习组∪复习组去重涉及卡数）；`sessions`（窗口内已收尾轮次：`finishedAt` 在区间内，`completed` 与 `abandoned` 都计，含主动结束，不代表学会或完成数）。`days` 每项含 `date`、`reviewed`（当天回忆过的去重卡总数，学习组与复习组并集去重）、`learned`/`reviewedOnly`（当天学习组/复习组的各自去重卡数，两组可重叠、不能相加当总数）、`again`（当天 `rating` 为 0/1 的回忆事件次数）。同一张卡可在学习与复习两组各计一次；`goal.week` 与 `weekly.days/totals` 同源，目标进度仍只是活动记录不是目标完成度。启动屏有目标时不再画「新卡/复习混合完成比例条」，改由 `GoalWeekActivity` 展示真实回忆活动：`goal.week` 优先、缺失回退 `todayPlan.goal.week`；顶部「近 7 天已回忆 X 张（Y 次）」，X=`totals.allCards`（回退 `doneThisWeek`），Y=`learnedReviews+reviews`（分项说明），7 根小柱各取 `day.reviewed`=当天去重卡数（同卡跨天可再计，柱不可相加当总张数），不是目标完成度；当前该复习数量仍独立展示。`cl_weekly` 摘要与建议读同一份结果，回执与面板按「次 / 张」标注，不展示等级或能力百分比标签。
 
-今日复习计数口径：`buildToday` 的 `reviewedToday` 是当前项目当天已记录的回忆事件次数，`reviewedCardsToday` 是这些事件的去重卡数（不是两张卡、也不是达标张数）。`reviewStatus` 保留 `todayDone` 事件数并新增同项目同窗口的 `reviewedCardsToday`。两处统一调用 `queue.mjs` 的 `distinctReviewedCards(logs)`：只把非空、非纯空白的字符串 `cardId` 当有效卡；缺失/无效 id 的原始日志仍算事件，但不充当一张卡。`queueSummary` 统一整形后，`cl_today`、`cl_goal`、`cl_review_queue` 的文本回执经 `formatReviewReceipt` 输出「今天已复习 N 次（去重 M 张卡）」；旧载荷没有去重字段时只报 N 次，不推断张数。面板的今日进展显示「张 / 次 / 条」，今天屏环以已记录次数标示「今天已复习」，不将其称为旧卡已过或掌握率；启动屏近 7 天复习与收尾的今日已过都标「次」，收尾今天串起标「张」。只改计数呈现，不更改复习记录、额度或排期；其余审计项不在本次变更范围。
+今日复习计数口径：`buildToday` 的 `reviewedToday` 是当前工作区（含旧标签记录）在当天逻辑日内已记录的回忆事件次数，`reviewedCardsToday` 是这些事件的去重卡数（不是答题达到回忆标准张数）；`reviewStatus` 保留 `todayDone` 事件数并给同工作区同窗口的 `reviewedCardsToday`。两处统一调用 `queue.mjs` 的 `distinctReviewedCards(logs)`：只把非空、非纯空白的字符串 `cardId` 当有效卡；缺失/无效 id 的原始日志仍算事件，但不充当一张卡。`queueSummary` 统一整形后，`cl_today`、`cl_goal`、`cl_review_queue` 的文本回执经 `formatReviewReceipt` 输出「今天已回忆 N 次（去重 M 张卡）」；旧载荷没有去重字段时只报 N 次，不推断张数。面板今日进展显示「张 / 次 / 条」；**今日屏的环（D03）是纯中性装饰**：不传定量值、不画进度弧或百分比，只把大数字「N 次」与中性小字「今天已回忆」作为事实展示（N = 今日已记录的回忆次数，含新卡首学、想再确认与重学记录），旁加 `title` + `aria-label` 口径说明（可悬停发现，不保证键盘/触屏可聚焦），不将其称为旧卡已完成、完成比例或记牢率。收尾屏「今天串起」的环仍是定量环，标「张」= `today.cardCount` 去重卡数；启动屏「近 7 天复习（次）」只取 `weekly.totals.reviews`（复习组事件次数，不含学习事件），不用混合的 `doneWeekReviews` 兜底；进行中会话写「已回忆 X/Y 张（含再次回忆）」（本轮 `reviewed/limit`，不称「已完成」）。今天屏的空态按全量统计（该复习总数/新卡可学/今日已回忆总数）判断，不按预览数组长度；列表只显示预览行时标题用全量数并注「仅显示 N / 共 M 张」。只改计数呈现，不更改复习记录、额度或排期。
 
-待复习页与今天页口径：待复习屏行内相对日期按 dayStartHour 日历天计算（逾期 N 天/今天/明天/N 天后/日期，title 显示精确时间）；scheduled 未到期标「已排期」不再混用「已复习」；顶部「未来 6 天」为 future7 去掉今天桶，柱图标题「今天起 7 天 · 含逾期」；排序改为分段控件「按阶段 / 按时间」；构成条仅多类别显示；今天页引导按 queue.newQuotaLeft / newAvailable 区分「额度用完」与「卡库暂无新卡」，今日可学仍取 newLearnable，待学总数为 newAvailable。面板启动屏与今天屏不再把今日可学单独叫作可学总数：第二格写作「今日可学 / 待学总数」，格式为 `newLearnable / newAvailable`（`newAvailable` 是库内 state=new 的库存，不是每日上限，也不等于今天全都能学）；今天屏标题与引导按钮同样并列两数，额度用完与库存为零仍分别走原有提示。两屏第二格的标签旁均复用 `.cl-help` 圆形「?」图标，以原生 `title` 与 `aria-label` 给出同一份口径：今日可学 = 每天新卡上限减去今天已开始学的新卡数，且不超过待学总数；待学总数 = 当前项目里尚未开始学的新卡总数；实际学习还受每日总上限影响。该帮助沿用既有鼠标悬停模式，不新增点击或键盘交互。只改展示，不改 newLearnable 的 min 公式、计划步数、调度或工具回执。先学后测信息架构：今天屏按双轨展示旧卡待复习（到期旧卡）与今日可学新内容（新卡额度及待学库存）并提供两条可点的学习路径卡片；待复习屏只列旧卡（不混入新卡），没有旧卡时引导去今天先学；收尾屏补今日进展与收尾说明；导航按学习/知识/收尾分组。启动与路径屏保留各自专注职责，其余页面保持单主操作与数据可视化优先。
+待复习页与今天页口径：待复习屏行内相对日期按 dayStartHour 日历天计算（逾期 N 天/今天/明天/N 天后/日期，title 显示精确时间）；scheduled 未到期标「已排期」不再混用「已回忆」；顶部「未来 6 天」为 future7 去掉今天桶，柱图标题「今天起 7 天 · 含逾期」；排序改为分段控件「按阶段 / 按时间」；构成条仅多类别显示；今天页引导优先消费 `queue.capped`（`remainingCap=0`）：显示「已达每日总上限，暂时不能再开始新卡；可先听新主题讲解」并禁用两个开始按钮，不再误报「卡库为空」或「新卡额度用完」；否则才按 `newQuotaLeft`/`newAvailable` 区分「额度用完」与「卡库暂无新卡」。今日可学仍取 `newLearnable`，待学总数为 `newAvailable`。面板启动屏与今天屏不再把今日可学单独叫作可学总数：第二格写作「今日可学 / 待学总数」，格式为 `newLearnable / newAvailable`（`newAvailable` 是库内 state=new 的库存，不是每日上限，也不等于今天全都能学）；今天屏标题与引导按钮同样并列两数，额度用完与库存为零仍分别走原有提示。两屏第二格的标签旁均复用 `.cl-help` 圆形「?」图标，以原生 `title` 与 `aria-label` 给出同一份口径：今日可学 = 现在真正还能开始学的新卡数，取三项最小——① 新卡额度剩余（每天新卡上限减去今天已开始学的新卡）；② 待学总数（当前工作区里还没开始学的新卡，可学数不超过待学总数）；③ 每日总上限剩余（每日总上限减去今天已记录的回忆次数，包含新卡首学、旧卡回忆和想再确认后的再次回忆）。待学总数 = 当前工作区里尚未开始学的新卡总数。该帮助沿用既有 `title`/`aria-label` 悬停模式，不新增点击或键盘交互。只改展示与帮助文字，不改额度公式、调度或工具回执。先学再回忆信息架构：今天屏按双轨展示旧卡待复习（到期旧卡）与今日可学新内容（新卡额度及待学库存）并提供两条可点的学习路径卡片；待复习屏只列旧卡（不混入新卡），没有旧卡时引导去今天先学；收尾屏补今日进展与收尾说明；导航按学习/知识/收尾分组。启动与路径屏保留各自专注职责，其余页面保持单主操作与数据可视化优先。
 
-学习内容完整可见：状态接口的队列/阶段/今日行与 `cl_errors.recent` 统一携带卡片正文 `back`、`criteria`、`tags`、`source`、`evidence` 及对照覆盖 `criteriaHit`/`criteriaTotal`、`answerSummary`；今日已过与错题最近条目上限 50 条，面板行可点击或键盘展开查看完整学习内容（题面/参考答案/判据/对照说明/来源信息/引文/链接/标签）。界面里的「对照说明」读取 `answerSummary`，字段名不改，技术文档中的判分/评分一词仅指内部协议、提示词或评测口径。
+学习内容完整可见：状态接口的队列/阶段/今日行与 `cl_errors.recent` 统一携带卡片正文 `back`、`criteria`、`tags`、`source`、`evidence` 及对照覆盖 `criteriaHit`/`criteriaTotal`、`answerSummary`；今日已回忆与常回看最近条目上限 50 条，面板行可点击或键盘展开查看完整学习内容（题面/参考答案/判据/对照说明/来源信息/引文/链接/标签）。界面里的「对照说明」读取 `answerSummary`，字段名不改，技术文档中的对照要点/回忆程度一词仅指内部协议、提示词或评测口径。
 
-掌握度（派生）：按卡三档——`不稳`（state=new/learning 或近 5 次均分 < 2.5）、`在长`（review 且 2.5–4）、`已稳`（review 且均分 ≥ 4 且 lapses ≤ 1）。证据链 = 最近 N 次 review 的 `rating`/`source`/`errorType`，随 `cl_coach_status` 返回；不落新表、不进复习界面。
+截断与全量总数（D07/D18）：任何截断列表都不得把返回子集的长度当作全量总数；原有上限、排序、过滤与学习数据不变，全量口径以新增字段并列给出，旧字段保留。`/state` 中 `queue.cards` 仍是 `buildQueue` 上限 20 的预览（到期旧卡与新卡交错），全量看既有 `queue.due.total`、`queue.newAvailable`、`queue.newLearnable`、`queue.newQuotaLeft`；`stages.learning/review/scheduled` 每段最多 50 行，全量看既有 `stages.counts`（`new/learning/review/scheduled`）；`today.cards` 最多列最近 50 张去重后的今日卡，全量看既有 `today.cardCount`（去重卡数）与 `today.reviews`（回忆次数）；`ideas` 仍是 `listIdeas` 默认 `limit` 20 的截断子集，新增 `ideasTotal` 与 `ideaCounts`（当前工作区四态 `open/verified/refuted/done` 全量计数，已删想法不计；工具 `cl_ideas` 的 `total`/`counts` 同口径，`total` 受 `filter` 影响、`counts` 不受）；`pages` 行仍是预览：最多 20 张已发布页 + 最多 20 条纯草稿行（来自 `drafts.items` 前 20 条中从未发布过的页；已发布页的新修订不冒充纯草稿行，只在该已发布页的 `hasDraft/draftUpdatedAt` 上体现，且待审标记按全部草稿判定，不受 `drafts` 前 20 条截断影响）。新增 `pageCounts`（`published` 已发布页数，= `listPages(...status:"published").total`；`drafts` 待审草稿份数，含已发布页的新修订，= `listPages(...status:"draft").total`；`draftsOnPublished` 已发布页上尚未发布的新修订份数；`draftOnly` 从未发布过的纯草稿页数；`total = published + draftOnly`，同一页的新修订不重复计页），`pagesTotal` 仍是 `pageCounts.published`、`drafts` 仍是 `pageCounts.drafts`（全量，与 `drafts.items` 最多 20 条无关）。`graphStats.pages`（只含已发布页，`graphStats.isolated` 与 `health.totals.orphanPages` 同口径）、`health.totals`、`toolTrace.total`、`errors.total`、`weekly.totals` 原本就是全量口径，不因行数组截断而变。面板知识库页数/统计格/堆叠条/健康提醒一律取上述全量字段，不从 `pages` 行数反推：`pageCounts` 是全量页数与草稿份数的权威；`health.totals.problems` 是健康提醒的权威全量（= 孤儿页 + 断链 + 久未更新 + 孤儿卡 + 投影缺失 + 投影过期 + 投影残留 + 根脚手架缺失，不含待审草稿——草稿单列，缺失的根 `index.md`/`log.md`/`graph.md`/`.cards/` 计入提醒）；`health.listed` 给出实际返回的各列表条数（`orphanPages`/`brokenLinks`/`stalePages` 最多 3 条，投影各列表最多 5 条），与 `health.totals` 对比即可判断截断；`/state` 的 `drafts` 份数是草稿（含新修订）份数、`pageCounts.draftOnly` 是纯草稿页数，二者含义不同不能互换。工具侧：`cl_search_cards.total` 改为截断前全量匹配数（回执 shape 仍只有 `query/total/items`，有命中不附 `hint`）；`cl_ideas` 列表新增 `total` 与 `counts`；`cl_check_sources` 新增 `total` 与 `truncated`，`checked`/`counts` 仍是实际检查子集的口径；`cl_page_health` 的列表截断提示用 `totals` 全量（`共 N 条`，N 不是返回数组长度）；`cl_graph` 文本明示只统计已发布页、不含草稿（`graphStats.pages` 为全量已发布页数，节点/边列表本身不截断）。`cl_recall.total` 是检索语料文档总数（沿用旧字段），不是命中条数，命中看 `results`/`candidates`。面板读取这些新字段时按既有兼容原则处理：字段缺失（旧宿主）时回退到原数组口径且不显示截断提示；新宿主下列表只渲染截断行，标题/徽标/堆叠条/统计格改用全量字段，并在行数少于全量时说明只显示了预览。
+
+教练统计口径（D14）：`cl_coach_status` 是决定下一轮练什么的只读参考，不展示等级或能力百分比标签。**`mastery` 是兼容字段名，实际只是复习状态粗判（启发式），不是记牢程度、不能当成已记牢证明**：`unstable`（state 为 new/learning，或近 5 次回忆均分 < 2.5，或无记录）、`growing`（其余中均分 < 4，或均分 ≥ 4 但 `lapses > 1`）、`stable`（review 且近 5 次回忆均分 ≥ 4 且 `lapses ≤ 1`）；回执明确写「启发式，不是记牢程度」。**`firstReviewPassRate` 也是兼容字段名**：只描述「每张卡历史上第一次复习恰好落在统计窗口内的那些卡中，当时回忆程度 ≥3 的比例」，是那一次的历史首答表现，**不代表记牢率，不代表当前记牢程度**；窗口内没有这样的卡时为 `null`（回执说明暂无，不当 0%）。`windowDays` 窗口是 `[now - windowDays×24h, now]` 的滚动时长（`days` 日桶按 `dayStartHour` 逻辑日归档），与周摘要/阶段回顾的 7/14 逻辑日窗口不是同一口径；常回看的主题、回忆线索与来源质量都按整个当前工作区派生，不落新表。
+
+常回看视图口径（D14）：`cl_errors` 的窗口是回忆程度 ≤2 的想再确认的回忆记录。`byTypeShare` 是回忆线索事件占比（分母为窗口内想再确认的回忆记录条数；每条记录至多一个回忆线索，缺失按未知处理、不推断，已标回忆线索占比合计可低于 100%）。`byTagShare` **是标签命中率，不是构成比**：分母是想再确认的回忆记录条数，同一张卡的多个标签各命中一次，合计可以超过 100%；面板明确写「标签命中率：N 条想再确认的回忆记录为分母…合计可超过 100%，不是构成比」。`trend` 比较近 7 天与前 7 天的想再确认的回忆记录条数（不是比例或等级）。窗口内想再确认的回忆记录缺 `errorType` 但仍有事件时，面板提示「都没有标注回忆线索…」，标签命中率、趋势与下一步建议照常给出，不误报「继续按节奏」；`suggestions` 只是建议，改卡/补判据仍须用户确认。
 
 ### 9.2 入口
 
 1. 会话开始 / 结束（M1）：agent 主动调 `queue`；
-2. M4 定时任务：`~/.continue-learning/heartbeat.md` 协议 + 宿主 reminder API，每天最多一条；
+2. M4 定时任务：`~/.continue-learning/heartbeat.md` 协议 + 宿主 reminder API；每个工作区每个逻辑日至多一条（统一由 `src/core/reminder.mjs` 的 `reminderCheck` 判定：已有投递记录、静音、或没有该复习/新卡时不打扰）；
 3. > 24h 未复习：仅在 `queue` 被调用时附加一句事实（不主动弹）。
 4. 统计与预测（M3 UI 只读）：热力图与未来到期量已实现，直接由调度与 reviews 算出，不落库；**遗忘曲线 UI 尚未实现**，仅作为内部待优化候选登记，未排期、未批准实施。
 
 ### 9.3 提醒原则
 
-- 只提醒"有到期"，不提醒"坚持"；语气是同伴，不是教练；
-- 每天最多一条，用户可静音；
-- 不补签、不冻结、不惩罚断档。
+- 只提醒"有到期或今天可学"，不提醒"坚持"；语气是同伴，不是教练；
+- 每个工作区每个逻辑日至多一条（D05）：`cl_reminder` 只向同一个 `reminderCheck` 取结论，不在工具层自行重算日期或绕过静音；投递记录用于去重；
+- 用户可静音；空库不打扰；不补签、不冻结、不惩罚断档。
 
 ### 9.4 周报（M4）
 
-7 天窗口：复习卡次、首轮通过率、盲区变化、主动回归次数；用趋势词，不用百分比大数字。
+周摘要/周报（D12）：窗口是含今天的 7 个逻辑日（与目标周进度、启动屏「近 7 天」同源，见 §8.9），不是滚动 7×24 小时。摘要区分单位：学习回忆 `learnedReviews` 次 / `learnedCards` 张、复习 `reviews` 次 / `cards` 张、涉及卡片 `allCards` 张、新收卡 `newCards` 张、想再确认的回忆 `weakReviews` 次、已收尾轮次 `sessions` 轮（含主动结束，不代表学会）；面板 7 根日柱按学习/复习两组各自去重卡数绘制，可重叠、不可相加充当总数。常回看的主题标签只作趋势提示，不展示等级或能力百分比标签或百分比大数字。
 
 周报附「待整理」计数（孤儿页/断链/久未更新/孤儿卡/待审草稿，口径同 `cl_page_health`），提示用户是否整理；不自动改页。
 
@@ -843,7 +845,7 @@ v1 实现前 8 个；M2 加设置/改期/列表/检索/导出/导入/拟合/来�
 
 ## 10. 体验层
 
-范围：工作台十屏——启动 / 路径 / 今天 / 待复习 / 知识库 / 想法 / 错题 / 趋势 / 收尾 / 设置；**全局设置**不占左栏，放工作台右上角（外观/主题/背景/语言/运行日志），与工作区无关。启动屏放目标卡、学习主旨、学习路径、开课向导与开始一轮（自今日屏拆出）；今日屏保留今日数字、今天先过这些、今天已经过了、提醒卡与「今日建议」一行；知识页含列表、Markdown 阅读（官方 `MarkdownText` 渲染 GFM 与图片；内容要求图文并茂：一图看懂 + 每个小点尽量配图示 + 必要时（例如软件类的知识）的 Python 伪代码 + 对比表/例子/类比 + 记忆钩子；图示用工作区内的 SVG/PNG 图片（必要时可加 GIF 动图），面板显示原图、导出/投影自动复制到知识库目录，不渲染 [Mermaid](https://mermaid.js.org/)）、只读修订历史行级 diff、导出 MD、一键扩写；**面板不写盘**：起草/发布只在对话里经 `cl_page_*`（见 §12 与 [CHANGELOG](../CHANGELOG.md)）；收尾屏含阶段回顾。设置屏可直接修改（数字输入/开关/提示模式，全部走 `/api/continue-learning/settings-set` → `setConfigValue`，只读需二次确认）；三个数字输入在失焦时先由客户端校验为对应范围内的整数字面量，空值、小数、非整数与越界就地拒绝并提示，不发送保存请求，不静默把空值转 0 或截断小数；通过后再走与 `cl_settings_set` 共用的后端校验。模式选择/收件箱/盲区没有独立屏。
+范围：工作台十屏——启动 / 路径 / 今天 / 待复习 / 常回看 / 趋势 / 知识库 / 想法 / 收尾 / 设置；**全局设置**不占左栏，放工作台右上角（外观/主题/背景/语言/运行日志），与工作区无关。启动屏放目标卡、学习主旨、学习路径、开课向导与开始一轮（自今日屏拆出）；今日屏保留今日数字、「今天待回忆」旧卡列表（含今日已回忆）、提醒卡与「今日建议」一行；知识页含列表、Markdown 阅读（官方 `MarkdownText` 渲染 GFM 与图片；内容要求图文并茂：一图看懂 + 每个小点尽量配图示 + 必要时（例如软件类的知识）的 Python 伪代码 + 对比表/例子/类比 + 记忆钩子；图示用工作区内的 SVG/PNG 图片（必要时可加 GIF 动图），面板显示原图、导出/投影自动复制到知识库目录，不渲染 [Mermaid](https://mermaid.js.org/)）、只读修订历史行级 diff、导出 MD、一键扩写；**面板不写盘**：起草/发布只在对话里经 `cl_page_*`（见 §12 与 [CHANGELOG](../CHANGELOG.md)）；收尾屏含阶段回顾。设置屏可直接修改（数字输入/开关/提示模式，全部走 `/api/continue-learning/settings-set` → `setConfigValue`，只读需二次确认）；三个数字输入在失焦时先由客户端校验为对应范围内的整数字面量，空值、小数、非整数与越界就地拒绝并提示，不发送保存请求，不静默把空值转 0 或截断小数；通过后再走与 `cl_settings_set` 共用的后端校验。模式选择/收件箱/常回看的主题没有独立屏。
 
 界面级设计（屏幕地图、线框、四键界面、视觉规范）见 [ui-design.md](ui-design.md)。本文只约束原则：
 
@@ -857,8 +859,8 @@ v1 实现前 8 个；M2 加设置/改期/列表/检索/导出/导入/拟合/来�
 - 空库空态的第一动作是「从最近聊的一件事开始」；首卡建好后直接进复习。
 
 - 今日页在有目标时多一行「目标：12/20 · 还剩 11 天」与一个「过一遍（串讲）」入口；无目标时不显示。
-- M3 统计页：热力图、未来 7/30 天到期量、掌握度三档趋势；全部只读派生。
-- 错题视图（M4）：按 `errorType` 聚合的"卡过的地方"，可一键生成重练卡。
+- M3 统计页：热力图、未来到期量、复习状态粗判三档趋势（`mastery` 是兼容字段名，仅为启发式，不是记牢程度）；全部只读派生，热力图与预测不落库。
+- 常回看视图（M4）：按 `errorType` 聚合的"卡过的地方"，可一键生成重练卡。
 
 M3 收敛时为"今日 + 复习 + 收尾 + 设置"四屏 + 知识页审阅最小集；M4 加趋势/周报，M6 扩到九屏 + 全局设置；2026-12-15 加路径屏成为十屏（现状见本节开头与 §10）。
 
@@ -874,23 +876,18 @@ M3 收敛时为"今日 + 复习 + 收尾 + 设置"四屏 + 知识页审阅最小
 
 ---
 
-## 11. 项目隔离与工作区
+## 11. 工作区、单学习项目与兼容边界
 
-- `project` 优先**显式传入**；省略时按「本会话绑定（限当前工作区）→ 工作区目录名 → `config.project.default`」解析；空值 = 通用区。默认项目不再在面板出现，只作工具兜底。
-- 会话开始解析 project：显式 → 工作区目录名（如 `demo-project`）→ `config.project.default` → 最近绑定；仍无法确定时 agent 必须问一句"这次在哪个项目"，不猜。
-- 运行日志：客户端与宿主诊断事件写入 `~/.continue-learning/log.jsonl`（JSONL，级别 debug/info/warn/error，512KB 轮转，保留 7 天），不含对话与卡片内容；设置页可导出到 `~/.continue-learning/exports/`。
-- 全局配置：`~/.continue-learning/global.json` 只保存插件系统级配置（外观、语言、背景、调试开关与「最近使用的项目名」展示兜底），实现集中在 `src/core/global.mjs`；旧版 `shared.json` / `ui-state.json` 在首次读取时自动迁移。学习数据、卡片、复习记录一律不写这个目录。
-- 启停：每个工作区有一个用户开关（输入框左侧「学习」）；启用登记在全局 `workspaces`，关闭只写登记、不删数据。未启用时侧栏只给“一键启用”，不做“初始化”提示；首次真正启用或调用工具时才惰性创建 `.continue-learning/`。
-- 知识库目录：所有产物目录统一从 `store.artifactsDir` 读取，优先级为：① 用户显式设置的 `config.project.artifactsDir`（可用 `cl_learning_home` 绑定独立知识库目录，并保存为该设置；可另指 `source` 源码仓，两者分离）→ ② `<工作区>/learning/` → ③ 工作区根（根目录已有知识库结构时）；否则默认 `<工作区>/learning/`。不再使用 `<工作区>/.continue-learning/learning/` 隐藏目录，旧 `config.project.artifacts` 模式键读取时迁移/移除并提示。设置面板显示实际生效目录，修改后即时刷新；切换目录时自动重新导出已发布页并清理旧目录插件产物（手改/未识别文件保留、`.trash-export/` 备份保留）。
-- 知识库目录分层：`00-index.md`（总索引）/ `10-knowledge/`（概念）/ `20-projects/`（项目理解）/ `30-problems/`（题目解法）/ `90-reviews/`（复盘）；脚手架只建缺失文件、不覆盖。
-- 今日页提供"最近项目"下拉（M1）；切换只影响新会话，不中途改本轮 project。
-- 项目名出现在 tags（`project/<name>`）与 `project` 字段，二者必须一致；不一致时以字段为准并警告。
-- 队列默认只返回当前 project + 通用区；`allProjects: true` 才合并（M2）。
-- 建卡时去重：同 project 下 `front` 相似度 > 0.9 视为重复，返回候选而非直入。
-- 防串味验收：同目录新开会话，`queue` 必须带出正确 project 的卡；换目录不成。
-- M3 起提供项目注册表与配置覆盖；v1 用 `cl_note`/tags 表达。
+**现行契约（D06/D08/D13，用户确认并自 2026-12-24 起按最终架构实施）：一个工作区 = 一个学习项目。** 学习数据、目标、计划、会话、页面、想法、统计与导出全部按工作区目录 `.continue-learning/` 归属，不再有同工作区多项目选择、切换、覆盖层或跨项目合并。工作区名（如示例 `demo-project`）是该学习项目的显示名；内部保留键只用于避免与旧字面值撞名，不回传、不展示。
 
-发布形态：本插件同时作为 **Agent 插件**与**独立 npm 包 + CLI**（`cl` 命令，M2 起）发布；两者共用契约与核心。
+- **`project` 参数只是兼容入参**：工具说明与系统提示不要求用户或 agent 传 `project`（`cl_today` 等直接省略）。省略、`""`、`"default"` 或任意旧标签在读取时都按当前工作区全量处理（含记录了旧 `project` 来源标记的卡、复习、页面、目标、想法、会话与导出），不会切换或隐藏任何记录；写入一律归当前工作区保留键，不能借参数写入别的“项目”。`cl_goal`/`cl_diagnose`/`cl_plan` 等旧 `scope` 同样不再切分归属或统计。
+- **`allProjects` 是已废弃的只读兼容别名**：只读汇总工具接受 `allProjects:true`，等价于省略（当前工作区全量），不再有“全部项目合并”；写入型工具传 `allProjects:true` 返回 `E_VALIDATE`（提示省略 project 即可）。旧参数组合（如同时传非空 project 与 allProjects）不再用于分域，读结果一致。
+- **旧 `project` 仅是来源元数据**：已有记录中的原始标签原样保留（含 `"default"`/`""`/旧工作区名等），可用于回执/来源信息里说明“当时来自哪里”；不参与筛选、额度、连续天数、统计分母、图谱分组或覆盖范围。新写入不落旧标签；`project/<name>` 旧标签不参与常回看的主题/统计派生，也不再要求与新卡 project 字段一致。面板状态与工具回执的项目展示统一取当前工作区显示名，不泄露内部控制键或旧标签。
+- **不迁移、不改写**：打开旧库不自动迁移、归一、合并或改写旧 project 字段，不因读取而备份、改 schema 或写 `scope.jsonl`/`activity`/最近项目。旧配置 `project.default` 原样留在旧 config 中但不再生效、不参与解析、不再由设置页写回；`project.artifactsDir`/`autoTag` 仍是工作区知识库归属设置。由工作区显示名恰为 `default` 的历史实现保留内部键隔离，展示/输入仍为 `default`，不与旧来源标记或通用区撞名。
+- **会话只用于定位工作区目录**：不再解析“这次在哪个项目”、不写会话绑定、不按最近项目回退，也不存在“问在哪个项目”。工作区通过宿主会话的 cwd/工作区上下文定位；同一 cwd 打开就是该工作区的同一个学习项目。
+- **全局配置与工作区数据边界不变**：`~/.continue-learning/global.json` 只放外观、语言、背景、调试开关与工作区启停登记等系统级设置，不存学习数据、目标或项目覆盖；每个工作区有自己的启停开关，关闭只写登记不删数据。运行日志（`~/.continue-learning/log.jsonl`，不含对话与卡片内容）与知识库目录解析规则（§12）保持既有实现。
+- **知识库目录**：仍按工作区级 `config.project.artifactsDir`（可由 `cl_learning_home` 绑定）→ `<工作区>/learning/` → 工作区根已有知识库结构 → 默认 `<工作区>/learning/` 解析；设置面板显示实际生效目录并即时刷新，修改目录时迁移/重导出与清理旧插件产物的规则不变。
+- **建卡去重、串味边界**：同一工作区内仍以 front 相似度为去重依据；工作区之间靠目录与各自 `.continue-learning/` 隔离，“换目录带出别人的卡”仍属缺陷（回归覆盖在 `test/`）。旧“项目注册表/多项目覆盖/最近项目下拉/切换项目只影响新会话/队列默认当前 project+通用区合并”等已全部废止，不再作为现行行为或待办。
 
 ---
 
@@ -901,7 +898,7 @@ M3 收敛时为"今日 + 复习 + 收尾 + 设置"四屏 + 知识页审阅最小
 | 调度事实 | `<工作区>/.continue-learning/` | 插件 | cards/reviews/config 等学习数据 |
 | 教练笔记 | `learning_notes.md` | 插件 | agent 读 |
 | 知识文档 | 用户项目工作区（git） | 用户/agent | 插件不写、不扫、不索引 |
-| 会话 digest | 状态目录 `sessions.jsonl` | 插件 | 只存轮次运行态（断点恢复），同步在 `scope.jsonl` 记绑定；不存对话原文 |
+| 会话 digest | 状态目录 `sessions.jsonl` | 插件 | 只存轮次运行态（断点恢复），不再写 `scope.jsonl` 项目绑定；不存对话原文 |
 | 知识页 | 状态目录 `pages.jsonl`（canonical） | 插件存储；正文由 agent/用户写 | 起草/发布只在对话里经 `cl_page_*`；每次草稿/发布/合并后自动投影为 [Obsidian](https://obsidian.md/) 兼容 md（见下），投影只写不回读，增量导出带 manifest/冲突备份/旧投影回收；另可显式 `cl_page_export` 到指定目录 |
 | 知识库产物（代码仓） | `<工作区>/learning/`（默认；用户设置 `project.artifactsDir` 或 `cl_learning_home` 可覆盖） | 插件导出/用户 | 统一变量 `store.artifactsDir`，不写入隐藏状态目录；插件不扫仓库 |
 | 代码地图 | 只读输出（不落盘） | agent | `cl_code_map` 只对显式路径/绑定的 source 做结构梳理 |
@@ -916,26 +913,26 @@ M3 收敛时为"今日 + 复习 + 收尾 + 设置"四屏 + 知识页审阅最小
 - 知识页与用户自己的知识文档是两件事：知识页在插件状态目录、由插件管理；工作区里的文档仍归用户/agent，插件不读不写。
 - 页面身份与视图：页面以 `id` 为唯一键，同 id 的草稿与已发布视为同一页的两个视图（`hasDraft`），不同 id 即使 slug 相同也不串页；`cl_page_get({id})` 草稿优先、`cl_page_get({slug})` 已发布优先；知识库列表行、待审标记、修订历史与面板导出都按 id 取页；`cl_page_export` 默认在已发布修订上导出，显式 `slug` 单页导出或 `view: "draft"` 才导出该页/草稿快照。
 - 知识页面板的目录与草稿到达：知识页阅读、单页详情/导出、工作区设置保存、计划排序与想法流转都从 `/state.workspace.dir` 取当前工作区根，由宿主同源 `/api/file?path=<绝对路径>` 渲染相对图片；只有旧宿主缺少状态目录时才回退 `session.cwd`。`/state.pages[]` 除 `draft` / `hasDraft` / `updatedAt` 外还给出 `draftUpdatedAt`（纯草稿或有待审草稿的已发布页取草稿自身的更新时间，否则 `null`）；面板进入页面页签时自动展开并加载 `draftUpdatedAt` 最新的待审草稿，新草稿指纹变化时自动切换与加载，同一指纹的普通轮询不覆盖用户手动收起或切换。旧宿主不提供该字段时回退 `updatedAt`。
-- 笔记默认入知识库：`cl_note` 除写 `learning_notes.md` 外，默认把正文追加到当前项目的知识库页草稿《学习笔记》（稳定 id、按 `## YYYY-MM-DD HH:MM` 分段；只读拒绝；仍走 `cl_page_review` 发布）。
+- 笔记默认入知识库：`cl_note` 除写 `learning_notes.md` 外，默认把正文追加到当前工作区的知识库页草稿《学习笔记》（稳定 id、按 `## YYYY-MM-DD HH:MM` 分段；只读拒绝；仍走 `cl_page_review` 发布）。
 
 ### 12.0 知识库投影与增量导出
 
-- 渲染统一：单页同步 `syncPageFile`、单页导出 `exportPage` 与知识包导出 `exportPages` 都调用 `renderObsidianPage`（frontmatter + 正文 + `# Citations` + 本地图片复制到根 `assets/` 并重写相对链接），按桶目录落盘（`00-index` / `10-knowledge` / `20-projects` / `30-problems` / `90-reviews`，桶目录只留 md）。单页导出是知识库导出的子集：`exportPage` 与 `exportPages` 共用 `exportBundle`，维护同一 manifest、冲突备份、根 `index.md`（按当前项目全部已发布页生成）、`log.md`（只追加本次写入页）、`graph.md` 与 `.cards/`，但只写该页且不 prune；未变化单页按 manifest 跳过，后续整包导出跳过未变页面且不重复写 log；活跃草稿投影不属于旧投影残留，merge 不回收。单页导出默认按 manifest 判断，手改冲突返回 `E_VALIDATE` 并提示用 `force:true` 覆盖（先备份到 `.trash-export/`）。导出结果同时返回 `bundleFiles`（本次真实写入的相对路径清单：根 `index.md`/`log.md`/`graph.md`、`.cards/` 卡片投影、`assets/` 本地图片、manifest，仅写出文件时计入；创建目录、字节相同的图片跳过、冲突备份与回收不计入而由各自计数提示）；`formatExportHint` 仅在页面全跳过、无冲突无回收且 `bundleFiles` 为空时提示「无需导出…未写入任何文件」，附属文件非空时报告「导出完成：写出 0 页…更新附属文件 N 个（前 4 个…等）」，缺少清单时不作未写入承诺。面板单页导出路由的成功响应在 `value.export` 保留 `dir/status/graph/manifest`，并追加由同一 `isExportNoop(result)` 计算的 `noop`（真实写盘清单为空且无页写入/冲突/回收才为 `true`）；面板 `panelExportToast` 仅在 `noop === true` 时弹「无需导出：没有需要写入的变化（{路径}）」（英文 `Nothing to export: no changes to write ({path})`），确有写入或旧宿主缺少该字段时仍弹「已导出到 {路径}」；冲突与失败保持原错误提示，请求中仍显示「导出中…」并禁用。该布尔值只影响提示，不改变导出写盘、manifest 或工具返回。
+- 渲染统一：单页同步 `syncPageFile`、单页导出 `exportPage` 与知识包导出 `exportPages` 都调用 `renderObsidianPage`（frontmatter + 正文 + `# Citations` + 本地图片复制到根 `assets/` 并重写相对链接），按桶目录落盘（`00-index` / `10-knowledge` / `20-projects` / `30-problems` / `90-reviews`，桶目录只留 md）。单页导出是知识库导出的子集：`exportPage` 与 `exportPages` 共用 `exportBundle`，维护同一 manifest、冲突备份、根 `index.md`（按当前工作区全部已发布页生成）、`log.md`（只追加本次写入页）、`graph.md` 与 `.cards/`，但只写该页且不 prune；未变化单页按 manifest 跳过，后续整包导出跳过未变页面且不重复写 log；活跃草稿投影不属于旧投影残留，merge 不回收。单页导出默认按 manifest 判断，手改冲突返回 `E_VALIDATE` 并提示用 `force:true` 覆盖（先备份到 `.trash-export/`）。导出结果同时返回 `bundleFiles`（本次真实写入的相对路径清单：根 `index.md`/`log.md`/`graph.md`、`.cards/` 卡片投影、`assets/` 本地图片、manifest，仅写出文件时计入；创建目录、字节相同的图片跳过、冲突备份与回收不计入而由各自计数提示）；`formatExportHint` 仅在页面全跳过、无冲突无回收且 `bundleFiles` 为空时提示「无需导出…未写入任何文件」，附属文件非空时报告「导出完成：写出 0 页…更新附属文件 N 个（前 4 个…等）」，缺少清单时不作未写入承诺。面板单页导出路由的成功响应在 `value.export` 保留 `dir/status/graph/manifest`，并追加由同一 `isExportNoop(result)` 计算的 `noop`（真实写盘清单为空且无页写入/冲突/回收才为 `true`）；面板 `panelExportToast` 仅在 `noop === true` 时弹「无需导出：没有需要写入的变化（{路径}）」（英文 `Nothing to export: no changes to write ({path})`），确有写入或旧宿主缺少该字段时仍弹「已导出到 {路径}」；冲突与失败保持原错误提示，请求中仍显示「导出中…」并禁用。该布尔值只影响提示，不改变导出写盘、manifest 或工具返回。
 - manifest 与增量：导出目录根 `.continue-learning-export.json` 记录 `schemaVersion` / `project` / `exportedAt` / `files`（每文件 `pageId`、`slug`、`kind`、`status`、`baseRevision`、`hash`）。内容哈希与 manifest 一致则跳过（`skipped`）；哈希不一致（用户手改）或未登记文件默认保留并备份为冲突（`conflicts`），`force:true` 才覆盖（`files`）；merge 模式回收已不存在于已发布集合的旧投影到 `.trash-export/<时间>/`（`removed`，`prune:false` 可保留）。
 - 根文件：`index.md` 按页面清单/哈希增量更新（不重复追加链接），`log.md` 只追加导出事件，`graph.md` 按 `by` 生成 `type: mindmap` 图谱；`.cards/` 导出关联卡；merge+prune 时旧桶内图片与旧 `cards/` 一并移入 `.trash-export/`。显式非空 `dir` 在非 merge 模式仍抛 `E_VALIDATE`。
-- 磁盘投影健康：`pageHealth` / 面板健康页比较知识库目录与已发布页面集合及 manifest，报告 `projectionMissing`（应有文件缺失）、`projectionOutdated`（未登记或哈希不一致）、`projectionStale`（无对应页面的残留 md/旧投影）与 `projectionRootMissing`（根 `index.md`/`log.md`/`graph.md`/`.cards/` 缺失）；桶目录内遗留图片记入残留。
+- 磁盘投影健康：`pageHealth` / 面板健康页比较知识库目录与已发布页面集合及 manifest，报告 `projectionMissing`（应有文件缺失）、`projectionOutdated`（未登记或哈希不一致）、`projectionStale`（无对应页面的残留 md/旧投影）与 `projectionRootMissing`（根 `index.md`/`log.md`/`graph.md`/`.cards/` 缺失）；桶目录内遗留图片记入残留。`totals.problems` 是面板「健康提醒」的全量口径：上述全部健康问题与投影问题之和，不含待审草稿（草稿只单列在 `totals.drafts`），缺失根脚手架也计入。
 
 ### 12.1 导出包与导入
 
 - 导出包结构：`manifest.json`（`schemaVersion`、`exportVersion`、`createdAt`、各文件计数、`docVersions`）+ `cards.jsonl` / `reviews.jsonl` / `pages.jsonl` / `config.json`；页面正文导出为发布时 revision 的 Markdown 快照。活动轮次快照 `sessions.jsonl` 属于运行态，不进导出包（不跨工作区复制进行中的轮次）。
-- 导入：先预览（新增 / 更新 / 冲突计数）再确认；同 id 取 `updatedAt` 较新者；同 project 同 slug 冲突自动 `slug-2` 并提示用户确认；导入结果必须能重放出与原库一致的状态。
+- 导入：先预览（新增 / 更新 / 冲突计数）再确认；同 id 取 `updatedAt` 较新者；同一工作区同 slug 冲突自动 `slug-2` 并提示用户确认（旧 project 标签只作来源元数据，不用于把导入拆成多项目分域）；导入结果必须能重放出与原库一致的状态。
 - 导出与导入都走文件路径，不把整包塞进对话；`readOnly` 下导入拒绝。
 
 ### 12.2 只读与删除
 
 - 只读：`readOnly: true` 时所有写工具返回 `E_READ_ONLY`；UI 顶部横幅、四键禁用并说明"只读模式，看与复习不记录"。
 - 删除学习记录：按卡批量 tombstone（`cl_add_cards` 的 `mode: "delete"`）+ 备份；reviews 保留审计、导出时可显式排除；页面用 `retire` 下架，不硬删。
-- 清空某个项目的数据 = 该项目全部卡批量 tombstone + 备份；重放仍保留事件与 tombstone。
+- 清空工作区学习数据 = 该工作区全部卡批量 tombstone + 备份；重放仍保留事件与 tombstone（单工作区没有“按项目清空”）。
 
 ---
 
@@ -958,7 +955,7 @@ M3 收敛时为"今日 + 复习 + 收尾 + 设置"四屏 + 知识页审阅最小
 |---|---|---|---|
 | `E_VALIDATE` | 参数不合法 | 否 | 具体哪个字段、为什么 |
 | `E_NOT_FOUND` | 卡/会话不存在 | 否 | "这张卡可能已经被删了" |
-| `E_STATE` | 状态不允许（如重复评分） | 否 | 说明当前状态 |
+| `E_STATE` | 状态不允许（如重复回忆程度） | 否 | 说明当前状态 |
 | `E_CONFLICT` | 存在可合并/冲突候选，未显式选择 | 否 | 列出候选页，请用户选一页或给出合并方式 |
 | `E_STORE` | 写盘失败 | 是（一次） | "记录没写进去，我重试了一次" |
 | `E_READ_ONLY` | 只读模式 | 否 | "现在是只读模式，要看你的设置吗" |
@@ -982,7 +979,7 @@ M3 收敛时为"今日 + 复习 + 收尾 + 设置"四屏 + 知识页审阅最小
 
 ### M1 — 单 agent 闭环（1 周）✅ 已实现
 
-- 范围：systemPrompt 协议、`add_cards` 直入、项目选择入口（最近项目）、四模式取卡矩阵、学习目标（`config.goals` + `cl_settings_set`）与串讲协议、会话端到端（真实对话验证）、Windows/WSL 双平台验证。
+- 范围：systemPrompt 协议、`add_cards` 直入、四模式取卡矩阵、学习目标（`config.goals` + `cl_settings_set`）与串讲协议、会话端到端（真实对话验证）、Windows/WSL 双平台验证。（历史记录：M1 原列的项目选择入口已由 2026-12-24 单工作区单项目最终架构废止。）
 - 验收：会话中建卡 → 复习 → 数据落盘；重启后队列不变；无宿主内容读取。
 - 风险：agent 不稳定调用 → 协议里给明确触发条件。
 - 落地说明：prompt 注入点在 `src/hosts/dsh/index.mjs` 的 `continue-learning:protocol`；设置契约见 `src/core/config.mjs` 的 `SETTINGS_SPEC`；项目/目标派生见 `src/core/sessions.mjs`/`src/core/status.mjs`。
@@ -995,16 +992,16 @@ M3 收敛时为"今日 + 复习 + 收尾 + 设置"四屏 + 知识页审阅最小
 
 ### M3 — 页面层与 UI（3 周）✅ 已实现
 
-- 范围：页面工具（`upsert/get/list/review/merge`）、草稿审阅与合并、页面修订历史与行级 diff、知识页树形列表（按引用关系派生层级）与详情阅读；面板 v5 收敛为十屏工作台 + 全局设置（启动/路径/今天/待复习/知识库/想法/错题/趋势/收尾/设置），含路径屏树形大纲、章/节三级展示、页面记忆（按工作区::项目）与会话级状态缓存。
+- 范围：页面工具（`upsert/get/list/review/merge`）、草稿审阅与合并、页面修订历史与行级 diff、知识页树形列表（按引用关系派生层级）与详情阅读；面板 v5 收敛为十屏工作台 + 全局设置（启动/路径/今天/待复习/常回看/趋势/知识库/想法/收尾/设置），含路径屏树形大纲、章/节三级展示、页面记忆（按当前工作区）与会话级状态缓存。
 - 验收：草稿→发布/驳回/删除可重放；`[[slug]]`/backlinks 派生正确；合并必须确认且原页保留；十屏可读，页面状态列只显示单个状态标签，切换会话/重开面板不闪「读取中…」或错误高亮「启动」。
 - 落地说明：页面层在 `src/core/pages.mjs`；页面审阅动作为 publish/reject/delete（delete 写墓碑）；面板实现以 `client.js` 与 [docs/ui-design.md](ui-design.md) 为准。
 - 风险：中文标题 slug 派生为空 → 需显式 slug（契约已声明）。
 
 ### M4 — 合并、主动性与周报（1–2 周）✅ 已实现
 
-- 范围：合并候选（标题相似度）、页面与知识库增量导出、周摘要、错题视图、提醒、趋势口径。
+- 范围：合并候选（标题相似度）、页面与知识库增量导出、周摘要、常回看视图、提醒、趋势口径。
 - 验收：合并候选只读、必须用户确认后 `cl_page_merge`；`cl_page_export` 与知识库导出共用渲染、manifest 与冲突保护（未变跳过、手改默认不覆盖并备份到 `.trash-export/`、merge 回收旧投影），单页导出是整包导出子集；周口径与 `coach_status` 一致。
-- 落地说明：周报/错题/合并/导出均为工具调用；提醒由 agent 触发 `cl_reminder`，插件不内置调度。
+- 落地说明：周报/常回看/合并/导出均为工具调用；提醒由 agent 触发 `cl_reminder`，插件不内置调度。
 
 ### M5 — 演化（按需）✅ 已实现（只读输出）
 
@@ -1020,7 +1017,7 @@ M3 收敛时为"今日 + 复习 + 收尾 + 设置"四屏 + 知识页审阅最小
 
 ### M7 — 检索、快照与评测可靠性 ✅ 已实现
 
-- 范围：本地混合检索 `cl_recall`（BM25 + 哈希向量 RRF，不联网、不新增运行时依赖）、上下文快照 `cl_context_brief`（≤300 字）、工具调用 trace、判分一致性与检索离线评测、高风险操作提案确认。
+- 范围：本地混合检索 `cl_recall`（BM25 + 哈希向量 RRF，不联网、不新增运行时依赖）、上下文快照 `cl_context_brief`（≤300 字）、工具调用 trace、对照一致性评测与检索离线评测、高风险操作提案确认。
 - 验收：recall@k / MRR@k / nDCG@k 与离线评测门槛（recall@k ≥ 0.8、κ ≥ 0.6）由测试覆盖；高风险写操作按 §19.8 返回提案或要求 `confirm: true`。
 - 落地说明：实现位于 `src/core/` 与 `scripts/`（`eval.mjs`、`eval-offline.mjs`、`judge-eval.mjs`、`trace-report.mjs`）。
 
@@ -1030,7 +1027,7 @@ M3 收敛时为"今日 + 复习 + 收尾 + 设置"四屏 + 知识页审阅最小
 
 ### 16.1 测试金字塔
 
-1. **单元**：FSRS 公式、间隔、评分映射、状态机、参数校验（`node --test`，无网络）；
+1. **单元**：FSRS 公式、间隔、回忆程度映射、状态机、参数校验（`node --test`，无网络）；
 2. **契约**：每个工具的错误码与返回结构（schema 校验）；
 3. **端到端**：临时 HOME 下跑完整会话，验证 JSONL 内容与重放；
 4. **平台**：Windows 与 WSL 各一次；文件权限、路径、换行；
@@ -1043,10 +1040,10 @@ M3 收敛时为"今日 + 复习 + 收尾 + 设置"四屏 + 知识页审阅最小
 | 阶段 | 验收 |
 |---|---|
 | M0 | 工具可注册；空库不报错；建卡→复习→落盘→重启后队列一致；四键只产 1–4；跳过/重出不计日志；改/删可重放；单测全绿 |
-| M1 | 真实对话完成一轮；prompt 协议被遵守；项目选择正确；四种模式（light/standard/deep/new）按矩阵取卡；目标可设置且今日页显示；串讲可走通；双平台通过 |
+| M1 | 真实对话完成一轮；prompt 协议被遵守；四种模式（light/standard/deep/new）按矩阵取卡；目标可设置且今日页显示；串讲可走通；双平台通过（原「项目选择」验收已由 2026-12-24 单工作区单项目最终架构取代） |
 | M2 | 参数优化 golden；答案比对正确；串味为零；导出→导入→重放一致；只读不写盘；删除留 tombstone；评估可复现 |
-| M3 | 页面草稿→发布/驳回/删除可重放；搜索命中标题/正文/标签/关联卡；工作台十屏（启动/路径/今天/待复习/知识库/想法/错题/趋势/收尾/设置，数据经 `/api/continue-learning/state`）+ 全局设置页可用；页面按「工作区::项目」记忆、切换会话/重开面板不闪「读取中…」或错误高亮「启动」，状态列单标签显示；趋势屏与 `coach_status` 口径一致；导出→导入→回放一致；只读模式不写盘；首跑引导可走通；只读横幅与逾期展示正确 |
-| M4 | 提醒 ≤1/天（`cl_reminder`）；周报口径一致；可静音；页面合并必须确认、冲突给候选；错题视图与掌握度证据链可用 |
+| M3 | 页面草稿→发布/驳回/删除可重放；搜索命中标题/正文/标签/关联卡；工作台十屏（启动/路径/今天/待复习/常回看/趋势/知识库/想法/收尾/设置，数据经 `/api/continue-learning/state`）+ 全局设置页可用；页面按当前工作区记忆、切换会话/重开面板不闪「读取中…」或错误高亮「启动」，状态列单标签显示；趋势屏与 `coach_status` 的只读统计口径一致（`mastery` 只作启发式分档，不是记牢程度）；导出→导入→回放一致；只读模式不写盘；首跑引导可走通；只读横幅与逾期展示正确 |
+| M4 | 提醒每工作区每逻辑日 ≤1 条（`cl_reminder` 与 `reminderCheck` 同一判定门）；周报口径一致；可静音；页面合并必须确认、冲突给候选；常回看视图与复习状态启发式证据链可用 |
 | M5 | 只读视图无写操作；图谱数据视图与正文双链/反链可点击跳转；知识健康含投影检查；Obsidian 导入只产候选且需确认；增量阅读只写页面草稿 |
 | M6 | 目标→诊断→路径（阶段/章/节任意深度，完成度只计叶子）→今日→复习→阶段回顾/收尾可走通；`cl_capture` 可沉淀草稿或想法；想法四态可改、删除需 `confirm:true` 且列表/计数隐藏；`cl_loop_check` 给出下一步 |
 | M7 | `cl_recall` 混合检索命中卡片/已发布页，不跨工作区、不联网；`cl_context_brief` ≤300 字且与 today/stage_review 同口径；工具 trace 写失败不影响工具；离线评测 recall@k ≥ 0.8、κ ≥ 0.6；高风险操作遵守提案/确认 |
@@ -1062,13 +1059,13 @@ M3 收敛时为"今日 + 复习 + 收尾 + 设置"四屏 + 知识页审阅最小
 | agent 不按协议调用工具 | 体验断裂 | 协议写明确触发条件 + 工具返回引导 |
 | 用户不愿建卡 | 空库 | 建卡成本低（一句话/候选确认） |
 | FSRS 参数不适用个人 | 调度偏差 | 默认参数 + 样本够再拟合 |
-| 多项目串味 | 信任崩塌 | 显式 project + 验收用例 |
+| 工作区串味 / 旧数据被 project 参数隐藏 | 信任崩塌 | 读始终当前工作区全量、写统一归工作区保留键；旧 project 只作来源元数据，不迁移不改写；跨目录隔离回归 |
 | Windows 路径/ACL | 写失败 | 双平台测试 + 错误提示 |
 | 插件 UI/宿主 API 变化 | 面板挂载或样式回归 | 通过 `client.js` 单一入口适配；回归测试 + 真机截图验收；升级前先验证宿主 API |
 | 页面层拖重插件 | 偏离"薄服务" | 页面只存草稿/发布，不生成内容；合并必须确认；搜索全量扫描 |
 | 页面与卡片漂移 | 页面过时 | 读取时标"关联卡已变化"；`cl_page_health` 检查孤儿卡与磁盘投影差异，不自动改正文 |
 | 导出投影与手改冲突 | 覆盖用户文件 | manifest 哈希；未变跳过；手改默认不覆盖并备份到 `.trash-export/`；仅 `force` 覆盖 |
-| 页面记忆/缓存串味 | 打开错页或错数据 | 页面记忆按「工作区::项目」键控；会话级状态缓存限制保留数量并随作用域切换 |
+| 页面记忆/缓存串味 | 打开错页或错数据 | 页面记忆按工作区目录键控，不再按旧项目标签切分；会话级状态缓存限制保留数量并随工作区切换 |
 | 配图迁移丢失 | 知识页/导出缺图 | 源图存状态目录 `assets/`，导出副本到知识库根 `assets/`；路径多候选解析；迁移保留修订与发布状态 |
 
 ### 17.2 关键决策（已定，附默认与影响）
@@ -1084,14 +1081,14 @@ M3 收敛时为"今日 + 复习 + 收尾 + 设置"四屏 + 知识页审阅最小
 | 7 | 学习记录是否记原始作答 | 只记摘要（200 字） | 隐私 |
 | 8 | 页面正文谁写 | agent/用户写，插件只存与审阅 | 内容边界 |
 | 9 | 合并是否自动 | 否，必须 review 确认 | 信任 |
-| 10 | 教学法/掌握度/错题本/置信度 | 教学法是菜单（§6.7）；掌握度、错题、置信度都做派生视图，不新增表 | 范围与 P3 |
+| 10 | 教学法/复习状态/常回看视图/置信度 | 教学法是菜单（§6.7）；复习状态粗判（`mastery`，启发式不是记牢程度）、常回看视图、置信度都做派生视图，不新增表 | 范围与 P3 |
 | 11 | 学习目标与计划 | `cl_goal` 三问与 `cl_settings_set` 写 `config.goals`；影响排序与今日页，不改到期口径 | M1/M6 ✅ |
 | 12 | 统计与预测 | 只读派生，M3 UI；不做拟合预测模型 | 范围 |
-| 13 | 概念图/知识图谱 | 由页面链接与卡片归属派生，M5 只读导出；面板只展示关系数据（页面关系/被引用/未解析链接，点击页面行跳转）并提示导出知识包后在 [Obsidian](https://obsidian.md/) 查看图谱；正文双链/反链可点击跳转；tag 分组按多标签归入各组且无空组，解析实线与未解析虚线 | 范围 |
+| 13 | 概念图/知识图谱 | 由页面链接与卡片归属派生，M5 只读导出；面板只展示关系数据（页面关系/被引用/未解析链接，点击页面行跳转）并提示导出知识包后在 [Obsidian](https://obsidian.md/) 查看图谱；正文双链/反链可点击跳转；分组按页面/项目/标签派生，tag 分组按多标签归入各组且无空组，不生成不存在的分组节点，标签、标题与 slug 经可读化且不泄露内部键/控制字符；解析实线与未解析虚线（分组标签显示修复见 D20/R-PIVOT 终稿） | 范围 |
 | 14 | 知识库导出与投影 | 统一 `renderObsidianPage` + manifest 增量导出；未变跳过、手改默认不覆盖并备份、merge 可回收旧投影；单页导出是整包导出子集；显式非空目录需 `merge:true` | 导出/同步 |
 | 15 | 源配图与导出分离 | 源图统一存 `<工作区>/.continue-learning/assets/`，导出副本写知识库根 `assets/`；正文引用工作区相对路径，解析按多候选查找 | 迁移/导出 |
 | 16 | 页面层级与路径进度 | 知识页列表按引用关系派生树（基础页在上、引用页缩进、可折叠）；路径支持阶段/章/节任意深度，完成度只统计叶子学习项，容器节点不计入分母 | 面板/进度口径 |
-| 17 | 面板页面记忆与状态缓存 | 页面记忆按「工作区::项目」写入 `localStorage`；会话级缓存先渲染再刷新，作用域就绪同一帧解析目标页，不闪「启动」 | 面板体验 |
+| 17 | 面板页面记忆与状态缓存 | 页面记忆按工作区目录写入 `localStorage`（不再按旧项目标签切分）；会话级缓存先渲染再刷新，作用域就绪同一帧解析目标页，不闪「启动」 | 面板体验 |
 | 18 | 想法删除 | 追加 `idea_deleted` 墓碑记录，不物理改写 `ideas.jsonl`；需 `id + delete:true + confirm:true`，删除后列表/面板/计数隐藏 | 数据安全 |
 
 以上 1–18 为项目决议；功能边界（四键、项目上下文、改/删、跳过、模式、逾期、导出、首次使用）见 §18。
@@ -1108,6 +1105,7 @@ M3 收敛时为"今日 + 复习 + 收尾 + 设置"四屏 + 知识页审阅最小
 
 | 版本 | 日期 | 变更 |
 |---|---|---|
+| 0.5.17 | 2026-12-24 | 工作区与回忆口径补丁：一个工作区就是一个学习项目，固定只读显示当前工作区；今日、排期、目标、周月趋势、阶段回顾与回执按当前工作区统一计数，次数与去重张数分开，收尾区分自报感受与真实 FSRS 排期；面板、宿主回执、帮助、模型协议与中英文词典统一为中性事实措辞并同步公开文档。新增对应回归；无新增依赖或数据格式变更 |
 | 0.5.15 | 2026-12-23 | 指引与数据口径补丁：路径完成度改为说明由 `cl_plan` 明确更新；设置页三个数字输入在失焦时校验并拒绝空值、非整数和越界值；调整目标时清理旧诊断，读取、写入、换序回执按当前目标绑定过滤，并补只读诊断路由回归；近 7 天汇总与日柱统一按 dayStartHour 划定日历窗口并排除未来记录；同步反馈及说明文案。新增对应回归，无新增依赖或数据格式变更 |
 | 0.5.16 | 2026-12-23 | 发布校正：周摘要边界回归改用进程本地时区构造期望，覆盖 UTC 的 CI 环境；无运行时行为或数据格式变化，0.5.15 候选未发布到 npm |
 | 0.5.14 | 2026-12-23 | 稳定性与口径补丁：修复无底图时背景 effect 自激导致的面板黑屏（BUG-165）；启动页有逾期时显示数量与说明；说明今日可学与待学总数；统一反馈/回忆程度等术语；今日、阶段回顾、周汇总与每日上限的统计按当前项目或日历边界计算。新增对应回归，无依赖/数据格式变更 |
@@ -1122,7 +1120,7 @@ M3 收敛时为"今日 + 复习 + 收尾 + 设置"四屏 + 知识页审阅最小
 | 0.5.5 | 2026-12-18 | 面板状态与页面记忆修复、npm 可信发布（OIDC）、公开文档口径校对与发布体系完善 |
 | 0.5.4 | 2026-12-17 | 面板健壮性修复：知识页状态单标签、页面记忆按工作区/项目绑定并同步解析、切换会话保持缓存状态；补充真机截图与开源社区规范/CI |
 | 0.5.3 | 2026-12-17 | 文档与发布体系完善：[README](../README.md) 价值叙事与设计哲学、设计/定位/方法论文档更新、发布清单与截图物料；补充 Python 伪代码按需沉淀指引 |
-| 0.5.2 | 2026-12-17 | 正式发布：先学后测闭环、路径三级与章/节、知识页树形与真机截图、想法删除、源配图与知识库导出分离 |
+| 0.5.2 | 2026-12-17 | 正式发布：先学再回忆闭环、路径三级与章/节、知识页树形与真机截图、想法删除、源配图与知识库导出分离 |
 | 0.5.1 | 2026-12-14 | 首个公开版本：核心闭环、本地存储、FSRS 调度、知识页与导出、检索与评测、工具可靠性约定 |
 | 0.5.0 | 2026-12-14 | 全量文档整理：面板 v5 九屏、42 工具、知识库/知识图谱与测试/发版文档四件套对齐 |
 
@@ -1140,7 +1138,7 @@ M3 收敛时为"今日 + 复习 + 收尾 + 设置"四屏 + 知识页审阅最小
 | LLM-wiki 式页面层（原子页、草稿、维护循环、合并、反链、来源锚点） | §4.6（含设计依据）/§8.6 | 已实现 |
 | 知识管理原则（写给自己、孤卡不建、收件箱） | §4.6/§10 | 已实现 |
 | 教学法菜单（复述/对比/例题/苏格拉底/概念图） | §6.7/§8.2 第 20 条 | 已实现 |
-| 掌握度、错题本、置信度校准 | §4.3/§9.1 | 已实现（派生视图，不新增表） |
+| 复习状态启发式粗判（兼容字段 `mastery`，不是记牢程度）、常回看线索集合、置信度校准（参考，不代表记牢） | §4.3/§9.1 | 已实现（只读派生视图，不新增表；不输出记牢程度或记牢率） |
 | 心理学与人文关怀 | §8.3/§8.4 | 已实现 |
 | 哲学姿态（正-反-合、证伪、知行合一、控制二分等） | §8.7 | 已实现 |
 | 学习目标与计划 | §9.1/§10/§15 M1 | 已实现（`config.goals` + `cl_settings_set`） |
@@ -1164,16 +1162,16 @@ M3 收敛时为"今日 + 复习 + 收尾 + 设置"四屏 + 知识页审阅最小
 
 ### 18.1 四键与 0–5
 
-- **决议**：界面固定四键（没想起来 / 有点卡 / 想起来了 / 太熟了）= 内部 1/2/3/4；0（完全忘记）与 5（能展开教别人）只由 agent 判定使用，并在当次回复说清"这次按 0/5 记"；界面不新增档位。
+- **决议**：界面固定四键（没想起来 / 想起了一部分 / 想起来了 / 太熟了）= 内部 1/2/3/4；0（完全忘记）与 5（能展开教别人）只由 agent 判定使用，并在当次回复说清"这次按 0/5 记"；界面不新增档位。
 - **落地**：§6.3、[ui-design §5](ui-design.md)；`ReviewLog.rating` 仍记 0–5。
 - **验收**：脚本断言四键只写 1–4；0/5 只在 agent 显式覆盖时出现。
 
-### 18.2 项目上下文
+### 18.2 工作区与学习项目上下文（D06/D08/D13 最终架构）
 
-- **决议**：`project` 始终由 agent 显式传入优先。省略时按「本会话绑定（限当前工作区）→ 工作区目录名 → `config.project.default`」解析；仍不确定时 agent 问一句"这次在哪个项目"；面板顶部项目下拉用于展示/切换，切换项目只影响后续请求，不中途改本轮。
-- **落地**：§7.1 `cl_start_session.project` 与项目解析规则、§11、[ui-design §3](ui-design.md)。
-- **验收**：同目录新会话带出正确 project；换工作区不沿用其他工作区绑定；不传 project 时行为符合默认；显式参数不被绑定覆盖。
-- **会话/工作区跟随（M3 起）**：工具在 `exec.agent.session.id` / `exec.agent.session.header.cwd` 存在时自动记录会话→项目、项目→工作区绑定。不同会话/工作区互不串味；显式参数永远优先。
+- **决议（现行）**：**一个工作区 = 一个学习项目**。会话只用于定位工作区目录，不再解析或切换 project、不写会话绑定或最近项目、不问“在哪个项目”。工具读取始终覆盖当前工作区全部来源（含旧 `project` 标签记录）；写入一律归当前工作区保留键。`project`（省略/空串/`default`/任意旧标签）与只读汇总工具上的 `allProjects:true` 都只是兼容入参，不切换、不隐藏、不合并多项目；写工具传 `allProjects:true` 返回 `E_VALIDATE`，`cl_settings_set("project.default")` 同样不再可写。面板没有项目下拉/切换或跨项目覆盖层。旧字段仅来源元数据，不迁移、不归一、不改写、不用于量或统计切分。详见 §11。
+- **已废止的原决议（历史）**：旧版曾采用「显式 `project` 优先；省略按会话绑定→目录名→`config.project.default`；不确定时问用户；项目下拉切换只影响后续请求」并记录会话→项目、项目→工作区绑定。该契约自 2026-12-24 起全部作废，仅保留为理解旧数据来源与历史变更记录；实现、提示词、面板与新文档不得再把它写成现行行为。
+- **落地**：§11、§7.1、§8.1/§8.9、[ui-design §3](ui-design.md)；`src/hosts/dsh/index.mjs` 的 `resolveProjectFor`/`projectScope`、`src/core/config.mjs`、`src/core/contracts.mjs`。
+- **验收**：同一工作区无论传什么旧标签/省略参数，读到的卡、额度、连续天数、7/14 天统计、导出与面板状态完全一致；旧记录不迁移不丢失；不同目录/工作区互不串味；写工具 `allProjects:true` 被拒；默认配置与设置页不再含/写 `project.default`。
 
 ### 18.3 改卡与删卡
 
@@ -1194,17 +1192,17 @@ M3 收敛时为"今日 + 复习 + 收尾 + 设置"四屏 + 知识页审阅最小
 
 | 模式 | 取卡范围 | 上限 | 允许行为 |
 |---|---|---|---|
-| 轻度 `light` | 只出到期卡，不出新卡 | 3 | 一句反馈；不展开讲解 |
-| 标准 `standard` | 到期卡 + 当日新卡额度 | 8 | 一句反馈 + 来源；可追问一次 |
-| 深聊 `deep` | 优先 1 张到期卡；无到期卡时可取 1 张新卡（不混出） | 1 | 允许展开讲解、举例、追问；可起草页面，但发布仍须审阅 |
-| 新学 `new` | 只出 `state=new` 的新卡（可配合 `nodeId`/`tags` 限定范围），不混旧卡 | 1（默认，可配 `limit`） | 用于「先学一张 / 再来一张新的」；先学后测流程后用 `cl_start_session({mode:"new"})` 出刚收的新卡 |
+| 轻度 `light` | 只出到期卡，不出新卡（`newPerDay=0` 不影响本就不出新卡的范围，仍受每日总上限剩余约束） | 3 | 一句反馈；不展开讲解 |
+| 标准 `standard` | 到期卡 + 当日新卡额度（按首次被回忆去重卡计；`newPerDay=0` 不出新卡；两者都受每日总上限剩余约束） | 8 | 一句反馈 + 来源；可追问一次 |
+| 深聊 `deep` | 优先 1 张到期卡；只有无该复习旧卡且每日总上限还有剩余时才取 1 张新卡（不混出；`newPerDay=0` 仍保留此例外） | 1 | 允许展开讲解、举例、追问；可起草页面，但发布仍须审阅 |
+| 新学 `new` | 只出 `state=new` 的新卡（可配合 `nodeId`/`tags` 限定范围），不混旧卡；`newPerDay=0` 或额度用尽不出新卡，同时受每日总上限剩余约束 | 1（默认，可配 `limit`） | 用于「先学一张 / 再来一张新的」；先学再回忆流程后用 `cl_start_session({mode:"new"})` 出刚收的新卡 |
 
 - **落地**：§8.2 第 16 条、[ui-design §4](ui-design.md)、`src/core/queue.mjs`。
-- **验收**：四种模式各跑一轮，取卡范围与上限符合表；新卡额度按项目计算，额度用尽或库内无新卡时说明原因而非硬出题。
+- **验收**：四种模式各跑一轮，取卡范围与上限符合表；新卡额度、每日总上限与可学数按整个当前工作区（§9.1 三约束取小）计算，额度/总上限耗尽或库内无新卡时说明真实原因而非硬出题。边界复验：`dailyCap` 按回忆记录计（含首学/旧卡/想再确认后的再次回忆，不按卡去重，剩额同时约束旧卡与新卡）；`newPerDay` 按当天首次被回忆的去重卡计而非新建数、不结转；`newPerDay=0` 时标准/轻度/new 不给新卡，深聊仅在无该复习旧卡且有总上限余额时例外取 1 张；修改日界/上限/新卡数后行为与帮助随之变化，不依赖默认 4/20/5。
 
 ### 18.6 逾期口径
 
-- **决议**：`due.total` 含逾期；`overdue` 是其中的子集。今日屏以「有 N 张旧卡逾期，不催，回来就好」弱提示并展示逾期数字，不主动弹窗、不施压；启动屏有逾期时同时显示逾期数量，首格标签允许换行以保留窄屏可读性，并以中性文案说明它表示按你设置的一天开始时间算、排期早于今天且还没复习的旧卡，不是答错或落后，也不用赶（0 逾期不显示）；`cl_coach_status` 与 heartbeat 同口径。
+- **决议**：`due.total` 含逾期；`overdue` 是其中的子集。今日屏以「有 N 张旧卡逾期，不催，回来就好」弱提示并展示逾期数字，不主动弹窗、不施压；启动屏有逾期时同时显示逾期数量，首格标签允许换行以保留窄屏可读性，并以中性文案说明它表示按你设置的一天开始时间算、排期早于今天且还没复习的旧卡，不是没想起来或落后，也不用赶（0 逾期不显示）；`cl_coach_status` 与 heartbeat 同口径。
 - **落地**：§9.1、[ui-design §4](ui-design.md)、`client.js` 今日屏与启动屏。
 - **验收**：造两张逾期卡，queue 与 heartbeat 数字一致。
 
@@ -1222,7 +1220,7 @@ M3 收敛时为"今日 + 复习 + 收尾 + 设置"四屏 + 知识页审阅最小
 
 ### 18.9 学习内容的两大块（知识 / 项目）
 
-- **决议**：学习内容按来源与产物分两类——**知识学习**（概念/方法，产物是知识页与想法）与**项目梳理掌握**（结构/数据流/取舍，产物是理解页与代码地图）。闭环九步、判分与调度完全复用，差别只在诊断与计划模板。
+- **决议**：学习内容按来源与产物分两类——**知识学习**（概念/方法，产物是知识页与想法）与**项目梳理理解**（结构/数据流/取舍，产物是理解页与代码地图）。闭环九步、对照与调度完全复用，差别只在诊断与计划模板。
 - **暂不做**：`cl_goal.kind` 开关与项目模式的模块级诊断/计划模板，留待后续版本评估。
 - **落地**：现状靠 agent 按内容判断模板；项目模式可先用 `cl_code_map` 产出模块清单，再用 `cl_plan` 组织阶段/章/节路径。
 
@@ -1252,18 +1250,18 @@ M3 收敛时为"今日 + 复习 + 收尾 + 设置"四屏 + 知识页审阅最小
 - 状态接口返回 `toolTrace`：总调用数、错误率、p50/p95、按工具、按错误码、最近 5 条错误；面板健康页的"错误与延迟"卡只在开启调试 UI 日志时只读展示。
 - 边界：工作区级、不入库（`.gitignore`）；不记参数原文（仅运行日志记截断参数）。
 
-### 19.4 判分一致性评测
+### 19.4 对照一致性评测
 
-- `ruleJudge` 仅作**基线**：按判据关键词覆盖率映射 0–5；真实判分仍由 agent 做。
-- `evaluateJudge`：人工评分 vs judge 的 Cohen κ、一致率、混淆矩阵；`renderJudgeReport` 生成可贴文档的 Markdown。
+- `ruleJudge` 仅作**基线**：按判据关键词覆盖率映射 0–5；真实对照仍由 agent 做。
+- `evaluateJudge`：人工对照 vs judge 的 Cohen κ、一致率、混淆矩阵；`renderJudgeReport` 生成可贴文档的 Markdown。
 - 样本 fixture 放 `test/fixtures/judge-set.jsonl`；`scripts/judge-eval.mjs` 输出报表，κ ≥ 0.6 才算"可参考"。
 
 ### 19.5 工具可靠性约定
 
 - 超时：工具本身不设超时（执行控制由宿主负责）；长任务由 agent 侧控制，避免在单个工具里做大规模重算。
-- 重试：只对**幂等读**重试；写操作不自动重试，重复调用由 id 幂等与状态机拦截（同一会话重复评分会被 `E_STATE` 拒绝）。
+- 重试：只对**幂等读**重试；写操作不自动重试，重复调用由 id 幂等与状态机拦截（同一会话重复记录回忆程度会被 `E_STATE` 拒绝）。
 - 幂等：所有写事件带 id，重放去重；`cl_reschedule` 等可重复调用且结果不变。
-- 失败注入：`test/reliability.test.mjs` 覆盖 trace 写失败、坏日志行、空库、异常分块、重复评分、κ 的非法输入。
+- 失败注入：`test/reliability.test.mjs` 覆盖 trace 写失败、坏日志行、空库、异常分块、重复记录回忆程度、κ 的非法输入。
 
 
 ### 19.6 判据分级
@@ -1272,12 +1270,12 @@ M3 收敛时为"今日 + 复习 + 收尾 + 设置"四屏 + 知识页审阅最小
 - 不带前缀按必答处理；空条目忽略；`ruleJudge` 匹配前先去前缀，避免「必答」字样白送分。
 - 面板与知识页展示判据时按同一规则拆分展示（必答 / 加分）。
 
-### 19.7 错题视图诊断
+### 19.7 常回看视图诊断
 
 - `cl_errors` 在 `byType` / `byTag` / `byCard` / `suggestions` 之外补充：
-  - `byTypeShare` / `byTagShare`：窗口内低分记录中各错因/标签的占比（保留 3 位小数）；
-  - `trend`：`{last7, prev7, direction}`，最近 7 天与前 7 天低分条数对比；
-  - `nextStep`：无低分→按节奏继续；有反复卡住→先处理反复卡住的卡；否则按占比最高错因给练法（概念 / 步骤 / 边界 / 表达）。
+  - `byTypeShare`：窗口内想再确认的回忆记录中各回忆线索的构成占比（分母为想再确认的回忆记录条数；缺回忆线索按未知处理、不推断，已标回忆线索占比合计可低于 100%，保留 3 位小数）；`byTagShare`：**标签命中率，不是构成占比**——分母同样是想再确认的回忆记录条数，同一张卡的多个标签各命中一次，合计可超过 100%，保留 3 位小数；面板同时展示 `byTag` 的命中次数与 `byType` 的事件计数；
+  - `trend`：`{last7, prev7, direction}`，最近 7 天与前 7 天窗口内想再确认的回忆记录条数对比（不是卡数或占比）；
+  - `nextStep`：无想再确认→按节奏继续；有反复回想不起来→先处理反复回想不起来的卡；否则按占比最高回忆线索给练法（概念 / 步骤 / 边界 / 表达）。
 - 只读派生，不写盘、不自动改卡。
 
 ### 19.8 高风险改动确认
@@ -1290,13 +1288,13 @@ M3 收敛时为"今日 + 复习 + 收尾 + 设置"四屏 + 知识页审阅最小
 ### 19.9 工具描述与学习协议
 
 - 42 个 `cl_*` 工具统一用 `TOOL_GUIDES` + `buildToolDescription(base, guide)` 生成四段式描述：何时用 / 何时不用 / 返回 / 示例。
-- 协议文本补充：落库前自检、先学后测（新内容先导读/示范/理解确认，确认后再建卡，禁止只聊不建卡）、四模式取卡（含 `new` 只出新卡）、两段式复习、高风险确认（提案 → `confirm:true`）、子代理并行（提取要点出处，不传原文）、代码执行交宿主、知识页图示与知识库导出/健康检查约定。
+- 协议文本补充：落库前自检、先学再回忆（新内容先导读/示范/理解确认，确认后再建卡，禁止只聊不建卡）、四模式取卡（含 `new` 只出新卡）、两段式复习、高风险确认（提案 → `confirm:true`）、子代理并行（提取要点出处，不传原文）、代码执行交宿主、知识页图示与知识库导出/健康检查约定。
 
 ### 19.10 离线评测与 trace 报表
 
 - `scripts/eval.mjs` 输出在原有评测结果上增加 `toolTrace`（`summarizeToolTrace`，默认最近 5000 行）。
 - `scripts/trace-report.mjs [stateDir]`：读取工作区 `runtime/tool-trace.jsonl` 并打印 summary（总调用/错误码/按工具错误率与 p95/最差组件）。
-- `scripts/eval-offline.mjs`：运行检索黄金集（`test/fixtures/recall-set.json`）与判分一致性评测；`src/core/eval-offline.mjs` 提供 `evaluateRecall`（recall@k / MRR@k / nDCG@k）与 `runOfflineSuite`（门槛：recall@k ≥ 0.8、κ ≥ 0.6）。
+- `scripts/eval-offline.mjs`：运行检索黄金集（`test/fixtures/recall-set.json`）与对照要点一致性评测；`src/core/eval-offline.mjs` 提供 `evaluateRecall`（recall@k / MRR@k / nDCG@k）与 `runOfflineSuite`（门槛：recall@k ≥ 0.8、κ ≥ 0.6）。
 - `test/improvements.test.mjs` 与 `test/offline-eval.test.mjs` 覆盖以上回归。
 
 ## 附录 A：参考
@@ -1307,7 +1305,7 @@ M3 收敛时为"今日 + 复习 + 收尾 + 设置"四屏 + 知识页审阅最小
 
 - Xi, J., et al. (2022). A Stochastic Shortest Path Algorithm for Optimizing Spaced Repetition Scheduling. *Proceedings of the 28th ACM SIGKDD Conference on Knowledge Discovery and Data Mining (KDD '22)*.
 - FSRS 算法说明与开源实现：[fsrs4anki](https://github.com/open-spaced-repetition/fsrs4anki)（含算法 wiki 与参数说明）。
-- [ts-fsrs](https://github.com/open-spaced-repetition/ts-fsrs)：本插件唯一的运行时调度依赖，负责 FSRS 状态更新与间隔计算；本插件在此之上只做评分映射、每日额度与展示口径。
+- [ts-fsrs](https://github.com/open-spaced-repetition/ts-fsrs)：本插件唯一的运行时调度依赖，负责 FSRS 状态更新与间隔计算；本插件在此之上只做回忆程度映射、每日额度与展示口径。
 - Ebbinghaus, H. (1885/1913). *Memory: A Contribution to Experimental Psychology*. Teachers College, Columbia University.（遗忘曲线与间隔复现的早期实验基础）
 - Anki Manual: FSRS 与牌组调度选项（https://docs.ankiweb.net/ ，用于核对调度术语与用户心智对照）。
 
@@ -1319,7 +1317,7 @@ M3 收敛时为"今日 + 复习 + 收尾 + 设置"四屏 + 知识页审阅最小
 - Rohrer, D., & Taylor, K. (2007). The shuffling of mathematics problems improves learning. *Instructional Science*, 35(6), 481–498. https://doi.org/10.1007/s11251-007-9015-8
 - Bjork, R. A., & Bjork, E. L. (2011). Making things hard on yourself, but in a good way: Creating desirable difficulties to enhance learning. In M. A. Gernsbacher et al. (Eds.), *Psychology and the Real World* (pp. 56–64). Worth Publishers.（§6.7 必要难度与交错练习的依据）
 - Dunlosky, J., Rawson, K. A., Marsh, E. J., Nathan, M. J., & Willingham, D. T. (2013). Improving students' learning with effective learning techniques: Promising directions from cognitive and educational psychology. *Psychological Science in the Public Interest*, 14(1), 4–58. https://doi.org/10.1177/1529100612453266
-- Hattie, J., & Timperley, H. (2007). The power of feedback. *Review of Educational Research*, 77(1), 81–112. https://doi.org/10.3102/003465430298487（§4.3/§8.3 反馈与错题复盘的设计参考）
+- Hattie, J., & Timperley, H. (2007). The power of feedback. *Review of Educational Research*, 77(1), 81–112. https://doi.org/10.3102/003465430298487（§4.3/§8.3 反馈与常回看复盘的设计参考）
 
 ### A.3 知识组织、页面与互操作
 

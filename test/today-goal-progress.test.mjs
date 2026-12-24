@@ -82,9 +82,9 @@ test("BUG-163：cl_today 与 cl_goal 对同一目标显示相同的本周复习�
 
   const goalText = renderText(goalTool, goalResult);
   const todayText = renderText(todayTool, todayResult);
-  assert.match(goalText, /本周已复习：8 张（10 次）/);
+  assert.match(goalText, /近 7 天已回忆：8 张（10 次）/);
   assert.match(todayText, /目标：\*\*演示目标\*\* · 还剩 \d+ 天/);
-  assert.match(todayText, /本周 8 张/, "cl_today 汇总行应带本周复习进度");
+  assert.match(todayText, /近 7 天已回忆 8 张（10 次）/, "cl_today 汇总行应带近 7 天回忆活动");
 });
 
 test("BUG-163：本周没有复习时 cl_today 仍显示「本周 0 张」", async () => {
@@ -99,6 +99,6 @@ test("BUG-163：本周没有复习时 cl_today 仍显示「本周 0 张」", asy
   assert.equal(goalResult.goal.doneWeekReviews, 0);
   assert.equal(todayResult.goal.doneThisWeek, 0);
   assert.equal(todayResult.goal.doneWeekReviews, 0);
-  assert.match(renderText(goalTool, goalResult), /本周已复习：0 张（0 次）/);
-  assert.match(renderText(todayTool, todayResult), /本周 0 张/);
+  assert.match(renderText(goalTool, goalResult), /近 7 天已回忆：0 张（0 次）/);
+  assert.match(renderText(todayTool, todayResult), /近 7 天已回忆 0 张（0 次）/);
 });

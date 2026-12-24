@@ -4,7 +4,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
-import { ClError, ERROR_CODES, normalizeProject } from "../contracts.mjs";
+import { ClError, ERROR_CODES, projectForWrite, projectMatches } from "../contracts.mjs";
 import { localIso } from "./time.mjs";
 
 const IDEAS_FILE = "ideas.jsonl";
@@ -40,12 +40,30 @@ export function readIdeas(store) {
   return [...byId.values()].sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)));
 }
 
-export function listIdeas(store, { project = null, status = null, limit = 20 } = {}) {
-  const wanted = project === null ? null : normalizeProject(project);
+/** 工作区范围内的有效想法（不含墓碑）；省略/null/空串 = 当前工作区全部来源，字符串仅旧标签筛选。 */
+function ideasInScope(store, project) {
   return readIdeas(store)
-    .filter((idea) => wanted === null || idea.project === wanted)
+    .filter((idea) => projectMatches(idea.project, project));
+}
+
+export function listIdeas(store, { project = null, status = null, limit = 20 } = {}) {
+  return ideasInScope(store, project)
     .filter((idea) => !status || idea.status === status)
     .slice(0, Math.max(1, Math.min(100, limit)));
+}
+
+/**
+ * 想法全量口径：total 按 project + status 过滤并**不截断**；counts 是该项目各状态的全量计数（不受 status 过滤影响）。
+ * @returns {{total: number, counts: Record<string, number>}}
+ */
+export function ideasOverview(store, { project = null, status = null } = {}) {
+  const scoped = ideasInScope(store, project);
+  const counts = Object.fromEntries(IDEA_STATUSES.map((key) => [key, 0]));
+  for (const idea of scoped) {
+    if (Object.hasOwn(counts, idea.status)) counts[idea.status] += 1;
+  }
+  const total = status ? scoped.filter((idea) => idea.status === status).length : scoped.length;
+  return { total, counts };
 }
 
 export function addIdea(store, input = {}) {
@@ -53,9 +71,10 @@ export function addIdea(store, input = {}) {
   const title = String(input.title ?? "").trim();
   if (!title || title.length > 120) throw new ClError(ERROR_CODES.VALIDATE, "title 必须是 1–120 字");
   const body = String(input.body ?? "").trim().slice(0, 2000);
+  const project = projectForWrite(input.project);
   const existing = readIdeas(store).find(
     (entry) =>
-      (entry.project ?? null) === (input.project ?? null) &&
+      projectMatches(entry.project, project) &&
       entry.title === title &&
       (entry.body ?? "") === body,
   );
@@ -64,7 +83,7 @@ export function addIdea(store, input = {}) {
     id: crypto.randomUUID(),
     title,
     body,
-    project: input.project ?? null,
+    project,
     tags: Array.isArray(input.tags) ? input.tags.map(String).slice(0, 6) : [],
     source: input.source ?? { kind: "self" },
     status: "open",

@@ -10,10 +10,10 @@ import {
   assertRating,
   assertString,
   fail,
-  normalizeProject,
+  projectForWrite,
   truncate,
 } from "../contracts.mjs";
-import { buildQueue } from "./queue.mjs";
+import { buildQueue, cardInProject } from "./queue.mjs";
 import { patchConfig } from "./config.mjs";
 import { cardView } from "./cards.mjs";
 import { scheduleCard } from "./fsrs.mjs";
@@ -22,6 +22,12 @@ import { newId } from "./store.mjs";
 
 const MAX_RETRY = 2;
 const SHORT_REVIEW_MS = 30 * 60 * 1000;
+
+/** 可比较的到期时间；缺失或无效 due 返回 NaN，供收尾如实标为未知而不抛错。 */
+function dueTime(value) {
+  if (value == null || value === "") return NaN;
+  return (value instanceof Date ? value : new Date(value)).getTime();
+}
 
 /** 30 分钟内刚复习过的卡再次出现，标记为「短复习」，让 agent 换一种问法而不是当新卡判分。 */
 
@@ -112,11 +118,10 @@ export class Sessions {
   }
 
   /** 未完成轮次（只读列表，断点恢复用）：cl_today 用它提示「上次那轮还没收尾」。 */
-  unfinished(project = undefined) {
+  unfinished(_project = undefined) {
     const list = [];
     for (const session of this.sessions.values()) {
       if (session.state !== "active") continue;
-      if (project !== undefined && session.project !== project) continue;
       list.push({
         sessionId: session.id,
         project: session.project,
@@ -142,7 +147,7 @@ export class Sessions {
       id: newId(),
       mode,
       limit: resolvedLimit,
-      project: normalizeProject(project),
+      project: projectForWrite(project),
       method: method ? assertString(method, "method", { max: 40 }) : undefined,
       tags: Array.isArray(tags) && tags.length ? tags.map(String) : null,
       startedAt: localIso(this.now()),
@@ -198,7 +203,7 @@ export class Sessions {
       }
     }
     if (session.served) {
-      fail(ERROR_CODES.STATE, "上一张卡还没评分；要跳过用 skip:true，要结束用 cl_finish_session");
+      fail(ERROR_CODES.STATE, "上一张卡的回忆感受还没记录；要跳过用 skip:true，要结束用 cl_finish_session");
     }
 
     const queue = buildQueue(this.store, {
@@ -329,8 +334,9 @@ export class Sessions {
   finish({ sessionId, abandoned = false } = {}) {
     const session = this.get(sessionId);
     if (session.state !== "active") fail(ERROR_CODES.STATE, "会话已结束");
+    const now = this.now();
     session.state = abandoned ? "abandoned" : "completed";
-    session.finishedAt = localIso(this.now());
+    session.finishedAt = localIso(now);
     if (!this.store.config.readOnly) {
       try {
         patchConfig(this.store, {
@@ -348,9 +354,15 @@ export class Sessions {
 
     this.#save(session);
 
-    const reviews = [...session.reviewed]
-      .map((id) => this.store.cardReviews(id).at(-1))
-      .filter(Boolean);
+    // 达标/弱项只取本轮已记录的评分：同一张卡之后可能被他轮或恢复前的记录再次复习，
+    // 不能用卡片的「最后一条日志」冒充本轮结果。优先按 sessionId 对账，旧快照用 ratings 位序。
+    const reviewedIds = [...session.reviewed];
+    const reviews = reviewedIds.map((id, index) => {
+      const own = this.store.cardReviews(id).find((log) => log.sessionId === session.id);
+      if (own) return own;
+      const rating = session.ratings?.[index];
+      return Number.isInteger(rating) ? { cardId: id, rating } : null;
+    }).filter(Boolean);
     const weak = reviews
       .filter((log) => log.rating <= 2)
       .map((log) => {
@@ -359,8 +371,18 @@ export class Sessions {
         return tag ?? truncate(card?.front ?? "", 16);
       });
     const weakPoints = [...new Set(weak)].slice(0, 3);
-    const passed = reviews.filter((log) => log.rating >= 3).length;
-    const pendingShortReview = reviews.filter((log) => log.rating <= 2).length;
+    // 回忆表现与实际排期是两套事实：≥3 只是本轮达到回忆标准，不等于已排长间隔。
+    // 后续归类以本轮更新后 FSRS 写入的真实 due 为准；超过 30 分钟的归后续，
+    // 本轮进行中已到期的短步卡仍待再巩固，缺失或无效 due 单列未知。
+    const metStandard = reviews.filter((log) => log.rating >= 3).length;
+    const nextReview = reviews.map((log) => {
+      const due = dueTime(this.store.getCard(log.cardId)?.due);
+      if (!Number.isFinite(due)) return "unknown";
+      return due - now.getTime() <= SHORT_REVIEW_MS ? "short" : "later";
+    });
+    const pendingShortReview = nextReview.filter((kind) => kind === "short").length;
+    const scheduledNextReview = nextReview.filter((kind) => kind === "later").length;
+    const unknownNextReview = nextReview.filter((kind) => kind === "unknown").length;
 
     const lowest = reviews.slice().sort((a, b) => a.rating - b.rating)[0];
     const lowestCard = lowest ? this.store.getCard(lowest.cardId) : null;
@@ -370,8 +392,9 @@ export class Sessions {
 
     const nextDue = this.store
       .listCards()
-      .filter((card) => card.state !== "new")
-      .map((card) => toDate(card.due).getTime())
+      .filter((card) => card.state !== "new" && cardInProject(card, session.project))
+      .map((card) => dueTime(card.due))
+      .filter(Number.isFinite)
       .sort((a, b) => a - b)[0];
 
     return {
@@ -380,8 +403,11 @@ export class Sessions {
       seed,
       nextDueAt: nextDue ? localIso(new Date(nextDue)) : null,
       reviewed: session.reviewed.size,
-      passed,
+      passed: metStandard,
+      metStandard,
       pendingShortReview,
+      scheduledNextReview,
+      unknownNextReview,
       abandoned: session.state === "abandoned",
     };
   }

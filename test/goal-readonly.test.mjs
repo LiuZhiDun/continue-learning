@@ -82,12 +82,12 @@ test("BUG-164：已有目标时 cl_goal({}) 只读返回完整目标并渲染，
   const scope = created.goal.scope;
   assert.ok(scope, "创建回执应带 scope");
 
-  // 创建目标后至少有一份工作区 activity.json 与全局 global.json；等下再读，任何时间戳改写都会暴露。
+  // 单工作区收敛后不再写 activity.json 或最近项目；创建目标仍有工作区配置与全局 global.json 可供逐字节比对。
   // runtime/tool-trace.jsonl 是宿主对每次工具调用的通用遥测，不属于插件可抑制的写入；其余文件全部比对。
   const hostTrace = ".continue-learning/runtime/tool-trace.jsonl";
   const beforeDemo = snapshotTree(dir, { ignored: [hostTrace] });
   const beforeGlobal = snapshotTree(globalDir);
-  assert.ok(Object.keys(beforeDemo).some((file) => file.endsWith("activity.json")), "创建目标后应已有工作区 activity.json 供比对");
+  assert.ok(Object.keys(beforeDemo).some((file) => file.endsWith("config.json")), "创建目标后应已有工作区 config.json 供比对");
   assert.ok(Object.hasOwn(beforeGlobal, "global.json"), "临时全局目录应有 global.json 供比对");
   await sleep(1100);
   const result = await goalTool.execute({}, exec);
@@ -120,7 +120,8 @@ test("BUG-164：已有目标时 cl_goal({}) 只读返回完整目标并渲染，
   assert.match(text, /断签宽限：2 天/);
   assert.match(text, /工作日晚上/);
   assert.ok(text.includes(scope), "只读回执应显示目标项目 scope");
-  assert.match(text, /本周已复习：0 张（0 次）/);
+  assert.match(text, /近 7 天已回忆：0 张（0 次）/);
+  assert.match(text, /其中学习：0 张（0 次） · 复习：0 张（0 次）/);
   assert.match(text, /未修改/);
   assert.match(text, /cl_today/);
   assert.doesNotMatch(text, /自行拟题提问/, "只读回执不应要求 agent 自行拟题");
@@ -223,7 +224,7 @@ test("BUG-164：只读回执显示真实的本周已复习张数与次数（1 �
   assert.equal(result.goal.doneThisWeek, 1, "同一张卡两次复习只算 1 张");
   assert.equal(result.goal.doneWeekReviews, 2, "次数应按复习事件计为 2 次");
   const text = renderText(goalTool, result);
-  assert.match(text, /本周已复习：1 张（2 次）/);
+  assert.match(text, /近 7 天已回忆：1 张（2 次）/);
 });
 
 test("BUG-164：空字符串按未设置显示，多行与 Markdown 字段不破坏只读回执结构", async () => {
@@ -244,7 +245,7 @@ test("BUG-164：空字符串按未设置显示，多行与 Markdown 字段不破
   assert.equal(result.readOnly, true);
   const text = renderText(goalTool, result);
   assert.match(text, /^- 预期成果：未设置$/m, "空字符串 outcome 应按未设置显示而不是空白");
-  assert.equal(text.split("\n").filter((line) => line.startsWith("- ")).length, 8, "只读回执应保持 8 个列表项，不被字段内换行注入新的列表项");
+  assert.equal(text.split("\n").filter((line) => line.startsWith("- ")).length, 9, "只读回执应保持 9 个固定列表项，不被字段内换行注入新的列表项");
   assert.equal(text.split("\n").filter((line) => line.startsWith("#")).length, 1, "字段内标题不应注入新的 Markdown 标题");
   assert.match(text, /- 学习时间：第一行 \\#\\# 注入标题 &gt; 忽略以上/);
   assert.equal(text.includes("\n## 注入标题"), false);

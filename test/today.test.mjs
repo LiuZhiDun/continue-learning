@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { computeStreak, forecastDue, buildToday } from "../src/core/today.mjs";
+import { computeStreak, forecastDue, buildToday, shiftDay } from "../src/core/today.mjs";
+import { dayKey, startOfDay } from "../src/core/time.mjs";
 import { goalStatus } from "../src/core/status.mjs";
 import { goalWeekProgress } from "../src/core/goal-progress.mjs";
 import { addCards } from "../src/core/cards.mjs";
@@ -76,10 +77,10 @@ test("buildToday：今日进展计入新收卡（createdToday）与笔记落账�
   const today = buildToday(store, { now, project: "p" });
   assert.equal(today.reviewedToday, 0, "建卡不等于复习次数");
   assert.equal(today.createdToday, 2);
-  assert.equal(today.notesToday, 1);
+  assert.equal(today.notesToday, 2, "全工作区今日笔记都计入");
   const other = buildToday(store, { now, project: "q" });
-  assert.equal(other.createdToday, 0);
-  assert.equal(other.notesToday, 1);
+  assert.equal(other.createdToday, 2, "显式历史标签不隐藏工作区新卡");
+  assert.equal(other.notesToday, 2, "显式历史标签不隐藏工作区笔记");
   const notes = store.listNotes({ dayStartHour: 4 });
   assert.equal(notes.length, 2);
   assert.equal(notes[0].project, "p");
@@ -112,7 +113,8 @@ test("buildToday：可学新卡 = min(额度, 库存)，空库不虚报", async 
 test("BUG-163：今日目标摘要与目标查看共用同一份本周复习进度（张数/次数/范围/7 天边界）", async () => {
   const { store } = await tempStore();
   const now = new Date("2026-12-22T12:00:00.000Z");
-  const since = now.getTime() - 7 * 86400000;
+  // 含今天的 7 个逻辑日：首个逻辑日（dayStartHour=4）的起点，不是滚动 7×24h。
+  const since = startOfDay(shiftDay(dayKey(now, 4), -6), 4).getTime();
   store.config.goals = { title: "演示目标", weeklyMinutes: 300, scope: "p" };
   await addCards(store, {
     project: "p",
@@ -130,10 +132,10 @@ test("BUG-163：今日目标摘要与目标查看共用同一份本周复习进�
   const status = goalStatus(store, { now });
   const today = buildToday(store, { now, project: "p" });
   const otherDay = buildToday(store, { now, project: "q" });
-  assert.equal(today.goal.doneThisWeek, 2, "同一张卡多次复习只算一张，其他项目与刚好超过 7 天的记录不计");
-  assert.equal(today.goal.doneWeekReviews, 3, "次数应按目标范围内的复习事件计");
-  assert.equal(otherDay.goal.doneThisWeek, 2, "目标周进度按目标 scope 统计，不随今日的 project 参数裁剪");
-  assert.equal(otherDay.goal.doneWeekReviews, 3, "切换今日项目也仍显示同一目标的周进度");
+  assert.equal(today.goal.doneThisWeek, 3, "同一张卡多次复习只算一张；旧标签不隔离，超过 7 天不计");
+  assert.equal(today.goal.doneWeekReviews, 4, "次数计目标周窗口内全部复习事件");
+  assert.equal(otherDay.goal.doneThisWeek, 3, "目标周进度属于整个工作区，不随今日旧 project 参数裁剪");
+  assert.equal(otherDay.goal.doneWeekReviews, 4, "切换今日旧标签仍显示同一工作区的周进度");
   assert.equal(today.goal.doneThisWeek, status.doneThisWeek);
   assert.equal(today.goal.doneWeekReviews, status.doneWeekReviews);
   assert.equal(today.goal.daysLeft, status.daysLeft);

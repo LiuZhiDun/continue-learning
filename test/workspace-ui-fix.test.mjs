@@ -94,9 +94,9 @@ test("BUG-158：最近待审草稿按真实草稿更新时间选择，缺失时�
 });
 
 test("BUG-158：/state 给发布页与纯草稿都附带真实 draftUpdatedAt", () => {
-  assert.match(host, /const draftById = new Map\(drafts\.items\.map\(\(page\) => \[page\.id, page\]\)\);/, "宿主应按 id 索引草稿列表以取真实时间");
+  assert.ok(host.includes("const draftById = new Map([...store.draftPages.values()].map((page) => [page.id, page]));"), "宿主应按 id 索引全部草稿（不受预览截断）以取真实时间");
   assert.match(host, /\.\.\.pages\.items\.map\(\(page\) => \{ const draft = draftById\.get\(page\.id\); return \{ \.\.\.page, hasDraft: Boolean\(draft\), draftUpdatedAt: draft\?\.updatedAt \?\? null \}; \}\)/, "已发布页带草稿时返回草稿更新时间，否则 null");
-  assert.match(host, /\.\.\.drafts\.items\.filter\(\(page\) => !publishedIds\.has\(page\.id\)\)\.map\(\(page\) => \(\{ \.\.\.page, draft: true, draftUpdatedAt: page\.updatedAt \}\)\)/, "纯草稿行携带自身更新时间");
+  assert.ok(host.includes("...drafts.items.filter((page) => !store.publishedPages.has(page.id)).map((page) => ({ ...page, draft: true, draftUpdatedAt: page.updatedAt })),"), "只把从未发布过的草稿作为纯草稿行（已发布页的新修订不冒充纯草稿），并携带自身更新时间");
   assert.match(host, /draftUpdatedAt: page\.draftUpdatedAt \?\? null,/, "面板状态输出 draftUpdatedAt");
 });
 

@@ -4,8 +4,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
-import { ERROR_CODES, ClError, fail } from "../contracts.mjs";
-import { defaultArtifactsDir, loadConfig, saveConfig } from "./config.mjs";
+import { ERROR_CODES, ClError, fail, WORKSPACE_PROJECT_KEY, projectMatches } from "../contracts.mjs";
+import { defaultArtifactsDir, loadConfig, saveConfig, MARKER } from "./config.mjs";
 import { dayKey, localIso, toDate } from "./time.mjs";
 
 export const CARDS_FILE = "cards.jsonl";
@@ -96,6 +96,13 @@ export class Store {
 
   get scopePath() {
     return path.join(this.dir, SCOPE_FILE);
+  }
+
+  /** 当前工作区展示名（目录基名）；状态始终归属本目录，不随展示名或旧标签改变。 */
+  get workspaceName() {
+    const stateDir = path.resolve(this.dir);
+    const named = path.basename(stateDir) === MARKER ? path.basename(path.dirname(stateDir)) : path.basename(stateDir);
+    return named || "default";
   }
 
   get sessionsPath() {
@@ -211,7 +218,15 @@ export class Store {
   /** 项目的知识库目录与源码目录（源码可空）。 */
   workspaceEntry(project) {
     if (typeof project !== "string" || project === "") return null;
+    if (project === WORKSPACE_PROJECT_KEY) {
+      return this.workspaces.get(WORKSPACE_PROJECT_KEY) ?? [...this.workspaces.values()].at(-1) ?? null;
+    }
     return this.workspaces.get(project) ?? null;
+  }
+
+  /** 当前工作区的知识库/源码绑定；兼容旧绑定只写旧项目名的数据。 */
+  workspaceBinding() {
+    return this.workspaceEntry(WORKSPACE_PROJECT_KEY);
   }
 
   /** 最近一次被绑定的项目（用于侧栏回退）。 */
@@ -549,18 +564,27 @@ export class Store {
    * @param {{project?: string|null, limit?: number}} [opts]
    */
   searchCards(query, opts = {}) {
+    return this.searchCardsPage(query, opts).items;
+  }
+
+  /**
+   * 搜卡并同时给出「截断前的全量匹配数」：items 仍按原排序与 limit 截断，total 是截断前的匹配总数。
+   * @param {string} query
+   * @param {{project?: string|null, limit?: number}} [opts]
+   * @returns {{total: number, items: Array<object>}}
+   */
+  searchCardsPage(query, opts = {}) {
     const q = String(query ?? "").trim().toLowerCase();
-    const project = opts.project === undefined ? undefined : opts.project ?? null;
     const limit = Math.min(200, Math.max(1, opts.limit ?? 20));
-    if (!q) return [];
-    return this.listCards()
-      .filter((card) => project === undefined || (card.project ?? null) === project)
+    if (!q) return { total: 0, items: [] };
+    const matched = this.listCards()
+      .filter((card) => projectMatches(card.project, opts.project))
       .filter((card) => {
         const haystack = [card.front, card.back, ...(card.tags ?? []), ...(card.criteria ?? [])].join("\n").toLowerCase();
         return haystack.includes(q);
       })
-      .sort((a, b) => String(b.updatedAt ?? "").localeCompare(String(a.updatedAt ?? "")))
-      .slice(0, limit);
+      .sort((a, b) => String(b.updatedAt ?? "").localeCompare(String(a.updatedAt ?? "")));
+    return { total: matched.length, items: matched.slice(0, limit) };
   }
 
   /** 该卡最近的复习记录（旧→新）。 */
@@ -598,6 +622,7 @@ export class Store {
       .sort((a, b) => (b.lastActivityAt ?? "").localeCompare(a.lastActivityAt ?? ""))
       .slice(0, limit);
   }
+
 }
 
 /** @param {string} dir @param {{now?: () => Date, fsync?: boolean}} [opts] */

@@ -171,7 +171,7 @@ test("host/client 回归：learningDefault 用实际产物目录、导出/健康
   assert.ok(!host.includes("learningDefault: workspaceDir ?? workspaceDirCandidate"), "不再显示工作区占位目录");
   assert.ok(host.includes("quality,"), "页面写入返回质量提示");
   assert.ok(host.includes("panelHint"), "页面操作返回面板提示");
-  assert.ok(host.includes("pageGraphMindmap(store, { project: args.project, title: args.title ?? \"知识图谱\", by })"), "cl_graph(dir) 透传 by");
+  assert.ok(host.includes("pageGraphMindmap(store, { project: selected, title: args.title ?? \"知识图谱\", by })"), "cl_graph(dir) 透传 by");
   assert.ok(client.includes("linkifyWikiLinks"), "正文 wikilink 可解析");
   assert.ok(client.includes("#cl-page-"), "wikilink 点击跳转");
   assert.ok(client.includes("jumpPage"), "面板支持页面跳转");
@@ -196,7 +196,7 @@ test("增量导出幂等：无变化时不重写 index/graph/log/.cards/manifest
   // 迁移场景：首次整包导出不传 project；之后 UI 单页/整包导出按页面项目范围维护根索引，应保持一致。
   exportPages(store, { dir });
   const index0 = fs.readFileSync(path.join(dir, "index.md"), "utf8");
-  assert.match(index0, /title: "p1"/);
+  assert.doesNotMatch(index0, /title: "p1"/, "根索引不按历史标签拆项目");
   assert.match(index0, /\[\[idem-a\]\]/);
   assert.equal(fs.existsSync(path.join(dir, ".cards")), true);
 

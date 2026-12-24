@@ -338,32 +338,24 @@ test("学习主旨：设置支持 diagnosis，今日屏有主旨在（动态可�
   assert.match(client, /学习主旨[\s\S]{0,400}PHASE_LABEL/, "主旨卡展示起点");
 });
 
-test("有会话 id 时不猜项目（BUG-63：不跨工作区兜底）", () => {
+test("单工作区：project/allProjects 只是工作区别名，不再按会话 id、绑定或 cwd 推断项目（D08）", () => {
   const src = fs.readFileSync(sourcePath, "utf8");
-  assert.match(src, /const hasSession = typeof body\?\.sessionId === "string"/);
-  assert.match(src, /if \(!project && !hasSession\) \{\s*\n\s*\/\/ UI 拿不到会话 id/);
+  assert.match(src, /function resolveProjectFor\(_store, _exec, _explicit, _options = \{\}\) \{\s*return WORKSPACE_PROJECT_KEY;/);
+  assert.match(src, /function projectLabel\(store\) \{\s*return store\.workspaceName;/);
+  assert.match(src, /function projectScope\(_store, _exec, _args = \{\}, _options = \{\}\) \{\s*return \{ all: true, project: undefined \};/);
+  assert.match(src, /const scopeSource = "workspace";/);
+  assert.match(src, /source: scopeSource/);
+  assert.doesNotMatch(src, /bindSessionProject|boundInWorkspace|scope-ignored|rememberLastProject|readLastProject/);
+  assert.doesNotMatch(src, /body\?\.project\s*\)?\.trim/);
 });
 
-test("跟随会话=跟随会话所属工作区（BUG-63 收敛）", () => {
-  const src = fs.readFileSync(sourcePath, "utf8");
-  assert.match(src, /const workspaceBase = workspaceView\?\.dir/);
-  assert.match(src, /boundInWorkspace \?\? workspaceBase \?\? cwdBase/);
-  assert.match(src, /workspaceBase \? "workspace" : "default"/);
-});
-
-test("会话绑定不跨工作区：绑定名必须等于工作区名或以「工作区/」开头（BUG-64）", () => {
-  const src = fs.readFileSync(sourcePath, "utf8");
-  assert.match(src, /const boundInWorkspace = bound && workspaceBase/);
-  assert.match(src, /boundInWorkspace \? "session"/);
-  assert.match(src, /event: "scope-ignored"/);
-});
-
-test("项目来源提示只有一处文案（BUG-65）：宽/窄布局都走 FollowingHint", () => {
+test("单工作区架构：面板不再渲染项目选择器或项目来源提示，刷新不带项目覆盖", () => {
   const src = fs.readFileSync(path.join(here, "..", "client.js"), "utf8");
-  assert.match(src, /function FollowingHint\(/);
-  assert.match(src, /h\(FollowingHint, \{ following, size: 11 \}\)/);
-  assert.match(src, /h\(FollowingHint, \{ following, size: 11\.5 \}\)/);
+  assert.doesNotMatch(src, /function FollowingHint\(|function ProjectPicker\(/);
+  assert.doesNotMatch(src, /h\((FollowingHint|ProjectPicker),/);
   assert.equal(src.includes('following === "cwd" ?'), false);
+  assert.doesNotMatch(src, /__generic__|nextProject/);
+  assert.match(src, /const \{ state, load, onCopy \} = useLearningState\(sessionId, notify\);/);
 });
 
 test("BUG-72 状态接口用 getCard 取卡（避免方法不存在导致面板 500）", async () => {
@@ -463,7 +455,7 @@ test("界面把判据、来源原文、健康明细、工具分布、会话状�
   assert.ok(src.includes('t("孤页：")'), "知识健康要列孤页明细");
   assert.ok(src.includes('t("断链：")'), "知识健康要列断链明细");
   assert.ok(src.includes('t("按工具：")'), "工具轨迹要显示按工具分布");
-  assert.ok(src.includes('t("本会话进行中 · 已过 {0} 张"'), "启动页要显示本会话状态");
+  assert.ok(src.includes('t("本会话进行中 · 已回忆 {0} 张（含再次回忆）"'), "启动页要显示本会话状态，并说明是含再次回忆的已回忆张数");
   assert.ok(src.includes('role: "switch"') && src.includes(".cl-switch"), "设置开关要换成 switch 控件");
   assert.ok(src.includes('t("今天串起来的")'), "收尾页要列今天串起来的卡");
 });
@@ -490,11 +482,12 @@ test("BUG-117 cl_start_session 支持只出新卡的 new 模式，协议写明�
   assert.ok(client.includes("按模式出卡（轻 3 / 标准 8 / 深聊 1 / 新卡 1）"), "能力屏缺新卡模式口径");
 });
 
-test("学习闭环与 agentic-ai 方法论写入协议，并与先学后测流程一致", () => {
-  assert.ok(source.includes("学习闭环（先学后测，九步）"), "协议缺少九步学习闭环");
+test("学习闭环与 agentic-ai 方法论写入协议，并与先学再回忆流程一致", () => {
+  assert.ok(source.includes("学习闭环（先学再回忆，九步）"), "协议缺少九步学习闭环");
+  assert.ok(!source.includes("学习闭环（先学后测"), "协议不应再使用先测口径");
   assert.ok(source.includes("方法论（agentic-ai 可落地部分）"), "协议缺少 agentic-ai 方法论");
-  assert.ok(source.includes("走先学流程"), "协议遇到不懂/0 卡要先走先学流程");
+  assert.ok(source.includes("先走先学流程"), "协议遇到不懂/0 卡要先走先学流程");
   assert.ok(source.includes("先做示范与 1–2 个理解确认问题") && source.includes("听懂后再出题"), "收卡前要先示范和理解确认");
   assert.ok(source.includes("new 只出新卡"), "模式说明补充 new 只出新卡");
-  assert.ok(source.includes("示范并确认理解后再进入「先学」流程"), "开课文案体现先学后测闭环");
+  assert.ok(source.includes("示范并确认理解后再进入「先学」流程"), "开课文案体现先学再回忆闭环");
 });

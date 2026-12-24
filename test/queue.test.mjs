@@ -20,25 +20,25 @@ async function seed(store) {
   );
 }
 
-test("新卡额度按项目算：别的项目今天引入的新卡不吃本项目的额度（BUG-77）", async () => {
+test("新卡额度按工作区算：历史标签不隔离今日首次开始消耗（BUG-77 单工作区契约）", async () => {
   const { store } = await tempStore();
   const now = NOW;
   store.appendCardEvent(cardFixture({ id: "p2-new", project: "p2", state: "new", createdAt: now.toISOString() }), "card_created");
   store.appendCardEvent(cardFixture({ id: "p1-new", project: "p1", state: "new", createdAt: now.toISOString() }), "card_created");
-  // p2 今天首次复习 → 计入「今日已引入」，但只应吃 p2 的额度。
+  // 旧来源 p2 今天首次复习 → 计入全工作区「今日已引入」，显式 p1 也共用额度。
   store.appendReview({ v: 1, id: "r-p2", cardId: "p2-new", sessionId: "s2", project: "p2", reviewedAt: now.toISOString(), rating: 3, reviewKind: "learn", durationMs: 1000 });
   const queue = buildQueue(store, { now, project: "p1", mode: "standard", dayStartHour: 4 });
-  assert.equal(queue.new.quotaLeft, 5, "p1 的新卡额度不应被 p2 吃掉");
-  assert.deepEqual(queue.items.map((card) => card.id), ["p1-new"]);
+  assert.equal(queue.new.quotaLeft, 4, "工作区今日已首次开始 1 张，额度扣 1");
+  assert.deepEqual(queue.items.map((card) => card.id), ["p2-new", "p1-new"], "新卡库存覆盖工作区全部历史来源");
 });
 
-test("标准模式先取到期卡，按项目过滤", async () => {
+test("标准模式先取到期卡，历史项目标签不隐藏其他到期卡", async () => {
   const { store } = await tempStore();
   await seed(store);
   const queue = buildQueue(store, { now: NOW, project: "p1", mode: "standard" });
   assert.equal(queue.items[0].id, "due");
-  assert.ok(queue.items.every((card) => card.project === "p1"));
-  assert.equal(queue.due.total, 1);
+  assert.deepEqual(queue.items.slice(0, 2).map((card) => card.id).sort(), ["due", "other"]);
+  assert.equal(queue.due.total, 2);
 });
 
 test("通用区项目为 null", async () => {
@@ -79,7 +79,7 @@ test("streak：reviewStatus 与 computeStreak 同口径（cl_today 与 cl_review
 });
 
 
-test("新卡额度按项目计：别的项目不让本项目的额度归零（BUG-75）", async () => {
+test("新卡额度按工作区计：所有历史来源共享每日额度，不因旧标签归零或恢复（BUG-75）", async () => {
   const { store } = await tempStore();
   const now = NOW;
   // 别的项目今天已经引入 5 张
@@ -93,8 +93,8 @@ test("新卡额度按项目计：别的项目不让本项目的额度归零（BU
   store.appendCardEvent(cardFixture({ id: "mine", project: "p1", state: "new", due: now.toISOString() }), "card_created");
 
   const statusP1 = reviewStatus(store, { now, project: "p1" });
-  assert.equal(statusP1.new.quotaLeft, store.config.newPerDay ?? 5, "p1 一张都没引入，额度应完整");
-  assert.equal(introducedToday(store, now, store.config.dayStartHour ?? 4, "p1"), 0);
+  assert.equal(statusP1.new.quotaLeft, 0, "工作区今日已引入 5 张，额度已用完");
+  assert.equal(introducedToday(store, now, store.config.dayStartHour ?? 4, "p1"), 5, "显式旧标签也返回全工作区计数");
   assert.equal(introducedToday(store, now, store.config.dayStartHour ?? 4, "p2"), 5);
 });
 
@@ -127,7 +127,7 @@ test("BUG-117 新卡模式只出新卡：不混入到期旧卡，受额度与 li
     store.appendCardEvent(cardFixture({ id, project: "p1", state: "new", reps: 0, due: NOW.toISOString(), createdAt: at }), "card_created");
   }
   const queue = buildQueue(store, { now: NOW, project: "p1", mode: "new", limit: 2 });
-  assert.equal(queue.due.total, 1, "到期旧卡仍计入统计，但不能进新卡模式队列");
+  assert.equal(queue.due.total, 2, "工作区两张历史到期旧卡仍计入统计，但不能进新卡模式队列");
   assert.deepEqual(queue.items.map((card) => card.id), ["n1", "n2"]);
   assert.equal(queue.limit, 2);
 

@@ -28,8 +28,9 @@ test("启动页逾期展示：有逾期时保留总数、显示数量，并把�
     assert.equal(display.label, `该复习 · 其中 ${overdue} 张逾期`);
     assert.match(display.help, /按你设置的一天开始时间算/);
     assert.match(display.help, /排期早于今天/);
-    assert.match(display.help, /还没复习的旧卡/);
-    assert.match(display.help, /不是答错/);
+    assert.match(display.help, /还没回忆的旧卡/);
+    assert.match(display.help, /只表示时间到了/);
+    assert.doesNotMatch(display.help, /错题|答错|低分/);
     assert.match(display.help, /不用赶/);
   }
 });
@@ -81,5 +82,5 @@ test("启动页逾期展示：中英文词条同步", () => {
   const end = src.indexOf("\n};", start);
   const en = src.slice(start, end);
   assert.ok(en.includes('"该复习 · 其中 {0} 张逾期": "{0} of these to review are overdue"'));
-  assert.ok(en.includes('"逾期：按你设置的一天开始时间算，复习排期早于今天、还没复习的旧卡；不是答错，也不用赶。": "Overdue: a review scheduled before today (counted from your configured day-start time) that has not been reviewed yet. It does not mean you answered incorrectly, and there is no need to rush."'));
+  assert.ok(en.includes('"逾期：按你设置的一天开始时间算，复习排期早于今天、还没回忆的旧卡；只表示时间到了，不用赶。": "Overdue: this card was scheduled before today (counted from your configured day-start time) and is still waiting for a recall. It is only about timing — no need to rush."'));
 });

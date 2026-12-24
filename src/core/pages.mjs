@@ -6,7 +6,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import { appendIndexEntry, appendLogEntry, bucketForPage, BUCKETS, TEMPLATES } from "./knowledge-layout.mjs";
 import path from "node:path";
-import { ERROR_CODES, ClError, fail, isClError } from "../contracts.mjs";
+import { ERROR_CODES, ClError, fail, isClError, projectForWrite, projectMatches, displayProject } from "../contracts.mjs";
 import { localIso } from "./time.mjs";
 
 export const PAGE_KINDS = Object.freeze(["concept", "moc", "index"]);
@@ -62,7 +62,7 @@ export function findPageByContent(store, { project = null, title, body }) {
   return (
     all.find(
       (page) =>
-        (page.project ?? null) === (project ?? null) &&
+        projectMatches(page.project, projectForWrite(project)) &&
         page.title === title &&
         page.body === body,
     ) ?? null
@@ -78,7 +78,7 @@ function conflictsWithAny(store, { id, slug, project }) {
   ]) {
     if (page.id === id) continue;
     if (page.slug !== slug) continue;
-    if ((page.project ?? null) !== (project ?? null)) continue;
+    if (!projectMatches(page.project, project)) continue;
     return page;
   }
   return null;
@@ -109,8 +109,10 @@ export function draftPage(store, input) {
   const id = input.id ?? crypto.randomUUID();
   const previous =
     published.get(id) ?? store.draftPages.get(id) ?? store.rejectedPages.get(id) ?? null;
-  // 修订已有页面时省略 project 表示「沿用原项目」，不能冲成 null（BUG-46）。
-  const project = input.project !== undefined ? input.project : previous?.project ?? null;
+  // 修订旧页省略 project 时沿用其来源（旧页不改写）；新页归属当前工作区。
+  const project = previous
+    ? (input.project !== undefined ? projectForWrite(input.project) : previous.project ?? null)
+    : projectForWrite(input.project);
   if (project !== null && typeof project !== "string") fail(ERROR_CODES.VALIDATE, "project 必须是字符串或 null");
   if (input.id && !previous && !published.has(id)) {
     fail(ERROR_CODES.NOT_FOUND, `页面不存在：${id}（新页面不要传 id）`);
@@ -209,7 +211,7 @@ export function getPage(store, { id, slug, project } = {}) {
       null;
   }
   else if (slug) {
-    const inProject = (p) => project === undefined || (p.project ?? null) === (project ?? null);
+    const inProject = (p) => projectMatches(p.project, project);
     // 同 slug 已发布优先，其次草稿，最后驳回：点链接不该落到草稿。
     page =
       [...store.publishedPages.values()].find((p) => p.slug === slug && inProject(p)) ??
@@ -232,6 +234,16 @@ export function getPage(store, { id, slug, project } = {}) {
 }
 
 /**
+ * 页面所属范围判定：project 省略/null/空串/default = 当前工作区全部来源；字符串=旧标签只读筛选。
+ * 页面计数与列表必须共用这一判定，避免同一屏各数范围不同。
+ * @param {{project?: string|null}} page
+ * @param {string|null|undefined} project
+ */
+function pageInProject(page, project) {
+  return projectMatches(page.project, project);
+}
+
+/**
  * 列表/搜索。默认只看已发布；status=draft 看草稿。
  * @param {import("./store.mjs").Store} store
  */
@@ -240,7 +252,7 @@ export function listPages(store, { query, project, status = "published", kind, l
   if (!PAGE_STATUSES.includes(status)) fail(ERROR_CODES.VALIDATE, `status 只能是 ${PAGE_STATUSES.join("/")}`);
   const pool = status === "draft" ? [...store.draftPages.values()] : [...store.publishedPages.values()];
   const out = pool
-    .filter((page) => project === undefined || (page.project ?? null) === (project ?? null))
+    .filter((page) => pageInProject(page, project))
     .filter((page) => !kind || page.kind === kind)
     .filter((page) => {
       if (!q) return true;
@@ -262,6 +274,31 @@ export function listPages(store, { query, project, status = "published", kind, l
       revision: page.revision,
       updatedAt: page.updatedAt,
     })),
+  };
+}
+
+/**
+ * 页面全量计数（只读，D18）：不含 limit/offset，口径与 listPages（已发布）/ status:"draft"（待审草稿）一致。
+ * - published：已发布页面数（含仍有待审新修订的已发布页；= listPages published 的 total）。
+ * - drafts：待审草稿份数（= listPages draft 的 total；含已发布页的新修订草稿与纯草稿，可与 published 重叠计数）。
+ * - draftsOnPublished：已发布页上尚未发布的新修订草稿份数。
+ * - draftOnly：纯草稿（从未发布过的页面）数。
+ * - total：实际页面数（已发布页 + 纯草稿；同一页的新修订不重复计页）= published + draftOnly。
+ * @param {import("./store.mjs").Store} store
+ * @param {{project?: string|null}} [opts]
+ */
+export function pageCounts(store, { project } = {}) {
+  const publishedPages = [...store.publishedPages.values()];
+  const draftPages = [...store.draftPages.values()];
+  const published = publishedPages.filter((page) => pageInProject(page, project)).length;
+  const drafts = draftPages.filter((page) => pageInProject(page, project)).length;
+  const draftOnly = draftPages.filter((page) => pageInProject(page, project) && !store.publishedPages.has(page.id)).length;
+  return {
+    published,
+    drafts,
+    draftsOnPublished: drafts - draftOnly,
+    draftOnly,
+    total: published + draftOnly,
   };
 }
 
@@ -312,9 +349,6 @@ export function mergePages(store, { fromId, intoId, confirm } = {}) {
   const into = store.publishedPages.get(intoId) ?? store.draftPages.get(intoId) ?? null;
   if (!from) fail(ERROR_CODES.NOT_FOUND, `来源页面不存在：${fromId}`);
   if (!into) fail(ERROR_CODES.NOT_FOUND, `目标页面不存在：${intoId}`);
-  if ((from.project ?? null) !== (into.project ?? null)) {
-    fail(ERROR_CODES.CONFLICT, "不支持跨项目合并（防串味）");
-  }
 
   const now = localIso(store.now());
   const mergedBody = `${into.body}\n\n## 来自《${from.title}》\n\n${from.body}`.slice(0, MAX_BODY);
@@ -342,11 +376,27 @@ export { TEMPLATES };
 
 const yamlQuote = (value) => JSON.stringify(String(value ?? ""));
 
+// 对外导出不暴露工作区内部归属哨兵；只清洗展示文本，不改变落盘来源或筛选口径。
+function isControlCode(code) {
+  return code < 0x20 || (code >= 0x7f && code <= 0x9f) || code === 0x2028 || code === 0x2029;
+}
+function cleanText(value) {
+  const chars = [];
+  for (const ch of String(value ?? "")) chars.push(isControlCode(ch.codePointAt(0)) ? " " : ch);
+  return chars.join("").replace(/\s+/g, " ").trim();
+}
+
+function visibleProjectName(project, workspaceName = "default") {
+  if (project === undefined || project === null || project === "") return null;
+  const name = cleanText(workspaceName) || "default";
+  return cleanText(displayProject(project, name)) || name;
+}
+
 /**
  * 页面投影文件内容：YAML frontmatter + 正文。
  * 只用 Obsidian 认得的字段与 `[[wikilink]]`，不引入专有格式（DESIGN §12）。
  */
-export function obsidianMarkdown(page) {
+export function obsidianMarkdown(page, { workspaceName = "default" } = {}) {
   const tags = (page.tags ?? []).map((tag) => yamlQuote(tag)).join(", ");
   const kind = page.kind ?? "concept";
   const sources = Array.isArray(page.sources) ? page.sources : [];
@@ -361,7 +411,7 @@ export function obsidianMarkdown(page) {
     `aliases: [${yamlQuote(page.title)}]`,
     `slug: ${yamlQuote(page.slug)}`,
     `kind: ${yamlQuote(kind)}`,
-    `project: ${yamlQuote(page.project ?? "")}`,
+    `project: ${yamlQuote(visibleProjectName(page.project, workspaceName) ?? "")}`,
     `status: ${yamlQuote(page.status ?? "draft")}`,
     `revision: ${Number(page.revision ?? 0)}`,
     `created: ${yamlQuote(page.createdAt ?? "")}`,
@@ -387,7 +437,8 @@ function stateWorkspaceRoot(store) {
 /** 页面图片解析基准（多候选）：项目绑定目录 → 工作区根 → 状态目录 → 知识库目录。 */
 function pageRoots(store, page) {
   const roots = [];
-  const bound = page?.project ? store.workspaces?.get(page.project) : null;
+  // 新页面统一记工作区规范键；旧调用方可能仍把历史标签放在绑定表里。
+  const bound = page?.project ? store.workspaceEntry?.(page.project) : null;
   if (bound && bound.dir) roots.push(bound.dir);
   const ws = stateWorkspaceRoot(store);
   if (ws) roots.push(ws);
@@ -517,14 +568,14 @@ function saveExportManifest(dir, manifest, at = new Date().toISOString()) {
   atomicWrite(manifestPath(dir), `${JSON.stringify(data, null, 2)}\n`);
 }
 
-function manifestEntry(page, hash) {
+function manifestEntry(page, hash, workspaceName = "default") {
   return {
     pageId: page.id,
     slug: page.slug,
     title: page.title ?? "",
     kind: page.kind ?? "concept",
     status: page.status ?? "draft",
-    project: page.project ?? null,
+    project: visibleProjectName(page.project, workspaceName),
     baseRevision: Number(page.revision ?? 0),
     hash,
   };
@@ -536,7 +587,7 @@ export function renderObsidianPage(store, page, { targetDir = null, linkPrefix =
     .map((id) => store.getCard(id))
     .filter(Boolean)
     .map((card) => `- ${card.front}`);
-  const raw = `${obsidianMarkdown(page)}${related.length ? `\n## 关联卡\n\n${related.join("\n")}\n` : ""}`;
+  const raw = `${obsidianMarkdown(page, { workspaceName: store.workspaceName })}${related.length ? `\n## 关联卡\n\n${related.join("\n")}\n` : ""}`;
   return targetDir
     ? localizePageImages(raw, { roots: pageRoots(store, page), root: pageRoot(store, page), targetDir, linkPrefix, onAssetWrite })
     : raw;
@@ -554,13 +605,13 @@ function backupToTrash(target, rel, stamp, file) {
  * 写入单个受管页面文件：与 manifest 对比哈希。
  * 磁盘哈希与 manifest 一致 → 可覆盖；不一致（用户手改）或无 manifest 的既有文件 → 默认保留原文件并备份，force 才覆盖。
  */
-function writeManagedPage({ target, rel, content, page, manifest, force = false, stamp }) {
+function writeManagedPage({ target, rel, content, page, manifest, force = false, stamp, workspaceName = "default" }) {
   const file = path.join(target, ...rel.split("/"));
   const newHash = fileHash(content);
   if (fs.existsSync(file)) {
     const diskHash = fileHash(fs.readFileSync(file, "utf8"));
     if (diskHash === newHash) {
-      manifest.files[rel] = manifestEntry(page, newHash);
+      manifest.files[rel] = manifestEntry(page, newHash, workspaceName);
       return { status: "skipped", reason: "unchanged", file, hash: newHash };
     }
     const prev = manifest.files[rel] ?? null;
@@ -579,7 +630,7 @@ function writeManagedPage({ target, rel, content, page, manifest, force = false,
     }
   }
   atomicWrite(file, content);
-  manifest.files[rel] = manifestEntry(page, newHash);
+  manifest.files[rel] = manifestEntry(page, newHash, workspaceName);
   return { status: "written", file, hash: newHash };
 }
 
@@ -610,7 +661,7 @@ export function syncPageFile(store, page, { force = false } = {}) {
     const content = renderObsidianPage(store, page, { targetDir: path.join(base, "assets"), linkPrefix: "../assets" });
     const manifest = readExportManifest(base);
     const stamp = new Date().toISOString().replace(/[:.]/g, "-");
-    const result = writeManagedPage({ target: base, rel, content, page, manifest, force, stamp });
+    const result = writeManagedPage({ target: base, rel, content, page, manifest, force, stamp, workspaceName: store.workspaceName });
     if (result.status === "conflict") {
       saveExportManifest(base, manifest);
       store.warnings.push({
@@ -631,12 +682,12 @@ export function syncPageFile(store, page, { force = false } = {}) {
   }
 }
 
-export function pageMarkdown(page) {
+export function pageMarkdown(page, { workspaceName = "default" } = {}) {
   const tags = Array.isArray(page.tags) && page.tags.length ? `[${page.tags.join(", ")}]` : "[]";
   const lines = [
     "---",
     `title: ${page.title}`,
-    `project: ${page.project ?? ""}`,
+    `project: ${visibleProjectName(page.project, workspaceName) ?? ""}`,
     `tags: ${tags}`,
     `updated: ${String(page.updatedAt ?? "").slice(0, 10)}`,
     `source: continue-learning`,
@@ -1014,11 +1065,11 @@ function normalizeLink(text) {
     .slice(0, 80);
 }
 
-/** 已发布页索引：key = project + slug。 */
+/** 已发布页索引：单工作区下按 slug 解析全部已发布页。 */
 export function pageLinkIndex(store) {
   const index = new Map();
   for (const page of store.publishedPages.values()) {
-    index.set(`${page.project ?? ""}\u0000${page.slug}`, page);
+    if (!index.has(page.slug)) index.set(page.slug, page);
   }
   return index;
 }
@@ -1028,7 +1079,7 @@ export function resolveLinks(store, page, index = null) {
   const slugs = parseLinks(page.body);
   const pool = index ?? pageLinkIndex(store);
   return slugs.map((slug) => {
-    const target = pool.get(`${page.project ?? ""}\u0000${slug}`) ?? null;
+    const target = pool.get(slug) ?? null;
     return { slug, pageId: target?.id ?? null, title: target?.title ?? null };
   });
 }
@@ -1037,7 +1088,7 @@ export function resolveLinks(store, page, index = null) {
 export function backlinks(store, page) {
   const pool = [...store.publishedPages.values()];
   return pool
-    .filter((other) => other.id !== page.id && (other.project ?? null) === (page.project ?? null))
+    .filter((other) => other.id !== page.id)
     .filter((other) => parseLinks(other.body).includes(page.slug))
     .map((other) => ({ id: other.id, slug: other.slug, title: other.title }));
 }
@@ -1055,9 +1106,7 @@ export function cardsChangedSince(store, page) {
  * 相似度用字符 2-gram 的 Jaccard 近似（中文友好）。
  */
 export function mergeCandidates(store, { project, minScore = 0.5, limit = 5 } = {}) {
-  const pages = [...store.publishedPages.values()].filter(
-    (page) => project === undefined || (page.project ?? null) === (project ?? null),
-  );
+  const pages = [...store.publishedPages.values()].filter((page) => pageInProject(page, project));
   const grams = (text) => {
     const clean = String(text ?? "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
     const set = new Set();
@@ -1101,11 +1150,11 @@ export function mergeCandidates(store, { project, minScore = 0.5, limit = 5 } = 
  * @param {{project?: string|null, staleDays?: number, now?: Date, limit?: number}} [opts]
  */
 export function pageHealth(store, opts = {}) {
-  const project = opts.project === undefined ? undefined : opts.project ?? null;
+  const project = opts.project ?? null;
   const staleDays = Math.max(1, opts.staleDays ?? 30);
   const now = opts.now ?? store.now();
   const limit = Math.min(100, Math.max(1, opts.limit ?? 20));
-  const inScope = (page) => project === undefined || (page.project ?? null) === project;
+  const inScope = (page) => pageInProject(page, project);
   const pages = [...store.publishedPages.values()].filter(inScope);
   const linkIndex = pageLinkIndex(store);
   const resolvedByPage = new Map();
@@ -1136,25 +1185,29 @@ export function pageHealth(store, opts = {}) {
   const referenced = new Set(pages.flatMap((page) => page.cardIds ?? []));
   const orphanCards = store
     .listCards()
-    .filter((card) => project === undefined || (card.project ?? null) === project)
+    .filter((card) => projectMatches(card.project, project))
     .filter((card) => !referenced.has(card.id))
     .map((card) => ({ id: card.id, front: String(card.front ?? "").slice(0, 60), project: card.project, state: card.state }));
   const drafts = [...store.draftPages.values()].filter(inScope).length;
   const brokenList = [...broken.values()];
   const projection = projectionHealth(store, { project, pages, limit });
+  const totals = {
+    pages: pages.length,
+    orphanPages: orphans.length,
+    brokenLinks: brokenList.length,
+    stalePages: stale.length,
+    orphanCards: orphanCards.length,
+    drafts,
+    projectionMissing: projection.counts.missing,
+    projectionStale: projection.counts.stale,
+    projectionOutdated: projection.counts.outdated,
+    projectionRootMissing: projection.rootMissing.length,
+  };
+  // 健康提醒的权威全量：不含待审草稿（草稿单列），包含全部健康问题与磁盘投影问题（含根脚手架缺失）。
+  totals.problems = totals.orphanPages + totals.brokenLinks + totals.stalePages + totals.orphanCards
+    + totals.projectionMissing + totals.projectionStale + totals.projectionOutdated + totals.projectionRootMissing;
   return {
-    totals: {
-      pages: pages.length,
-      orphanPages: orphans.length,
-      brokenLinks: brokenList.length,
-      stalePages: stale.length,
-      orphanCards: orphanCards.length,
-      drafts,
-      projectionMissing: projection.counts.missing,
-      projectionStale: projection.counts.stale,
-      projectionOutdated: projection.counts.outdated,
-      projectionRootMissing: projection.rootMissing.length,
-    },
+    totals,
     orphanPages: orphans.slice(0, limit),
     brokenLinks: brokenList.slice(0, limit),
     stalePages: stale.slice(0, limit),
@@ -1229,7 +1282,7 @@ function trashProjectionFile(target, rel, stamp) {
 }
 
 /** 磁盘投影健康：缺失文件、旧版本/被改文件、已删/取消发布页残留、根脚手架缺失。 */
-function projectionHealth(store, { project, pages, limit }) {
+function projectionHealth(store, { pages, limit }) {
   const base = store.artifactsDir || null;
   if (!base || !fs.existsSync(base)) {
     return {
@@ -1281,16 +1334,6 @@ function projectionHealth(store, { project, pages, limit }) {
     }
     if (name === "index.md" || name === "_template.md") continue;
     if (activeRels.has(file.rel) || expected.has(file.rel)) continue;
-    if (project !== undefined) {
-      const entry = manifest.files[file.rel];
-      if (entry && (entry.project ?? null) !== (project ?? null)) continue;
-      if (!entry) {
-        const head = fs.readFileSync(file.abs, "utf8").slice(0, 2000);
-        const match = head.match(/^project:\s*"([^"]*)"/m) ?? head.match(/^project:\s*([^\n]+)/m);
-        const value = match ? match[1].trim() : null;
-        if (value && value !== project) continue;
-      }
-    }
     stale.push({ path: file.rel, slug: name.replace(/\.md$/, ""), inManifest: Boolean(manifest.files[file.rel]) });
   }
   return {
@@ -1325,9 +1368,10 @@ export function pageQuality(page) {
 export function appendNoteToKnowledge(store, input = {}) {
   if (store.config.readOnly) fail(ERROR_CODES.READ_ONLY, "当前是只读模式，未写入知识页");
   const text = assertText(input.text, "text", 4000);
-  const project = input.project ?? null;
+  const project = projectForWrite(input.project);
   const all = [...store.draftPages.values(), ...store.publishedPages.values(), ...store.rejectedPages.values()];
-  const existing = all.find((p) => p.title === "学习笔记" && (p.project ?? null) === project) ?? null;
+  const sameTitle = all.filter((p) => p.title === "学习笔记");
+  const existing = sameTitle.find((p) => (p.project ?? null) === project) ?? sameTitle[0] ?? null;
   const stamp = localIso(input.at ? new Date(input.at) : store.now()).slice(0, 16).replace("T", " ");
   const block = `## ${stamp}\n\n${text}`;
   const body = [existing?.body ?? "", block].filter(Boolean).join("\n\n");
@@ -1335,11 +1379,11 @@ export function appendNoteToKnowledge(store, input = {}) {
   try {
     saved = draftPage(store, {
       id: existing?.id,
+      ...(existing ? {} : { project }),
       title: "学习笔记",
       slug: existing?.slug ?? "learning-notes",
       kind: existing?.kind ?? "concept",
       body,
-      project,
       tags: existing?.tags ?? ["笔记"],
       sources: existing?.sources?.length ? existing.sources : [{ kind: "note", ref: "learning_notes.md", title: "学习笔记" }],
       cardIds: existing?.cardIds,
@@ -1378,7 +1422,9 @@ export function addReading(store, input = {}) {
   } catch (error) {
     if (error?.code !== ERROR_CODES.NOT_FOUND) throw error;
   }
-  const project = input.project === undefined ? (page?.project ?? null) : (input.project ?? null);
+  const project = page
+    ? (input.project === undefined ? undefined : projectForWrite(input.project))
+    : projectForWrite(input.project);
   const quoted = excerpt.trim().split("\n").map((line) => `> ${line}`).join("\n");
   const block = source ? `${quoted}\n\n— 摘录自：${source}` : quoted;
   const body = [page?.body ?? "", block].filter(Boolean).join("\n\n");
@@ -1421,16 +1467,18 @@ function appendExportLog(target, written) {
   return "log.md";
 }
 
-/** 根 index 的项目范围按根目录页面集合推导：单项目目录下迁移、单页与整包口径一致。 */
-function indexScopeProject(project, pages) {
-  const projects = new Set(pages.map((page) => page.project ?? null));
-  if (pages.length > 0) return projects.size === 1 ? [...projects][0] : null;
-  return project === undefined ? null : (project ?? null);
+/** 根 index 的标题只用可读范围名：当前工作区哨兵映射为目录名，旧标签保留为历史来源。 */
+function indexScopeProject(project, pages, workspaceName = "default") {
+  const names = pages.map((page) => visibleProjectName(page.project, workspaceName)).filter(Boolean);
+  if (names.length > 0) {
+    return names.every((name) => name === names[0]) ? names[0] : (cleanText(workspaceName) || "default");
+  }
+  return visibleProjectName(project, workspaceName) ?? (cleanText(workspaceName) || "default");
 }
 
 /** 知识库根 index.md：按当前项目范围的全部已发布页生成（单页导出也维护同一口径）。 */
-function writeBundleIndex(target, manifest, project, pages) {
-  const scopeProject = indexScopeProject(project, pages);
+function writeBundleIndex(target, manifest, project, pages, workspaceName = "default") {
+  const scopeProject = indexScopeProject(project, pages, workspaceName);
   const indexSig = JSON.stringify([
     scopeProject,
     pages.map((page) => [page.slug, page.title ?? "", page.kind ?? "concept"]),
@@ -1475,7 +1523,7 @@ function writeBundleCards(store, { target, project }) {
   fs.mkdirSync(cardDir, { recursive: true, mode: 0o700 });
   const writtenFiles = [];
   for (const card of store.cards?.values?.() ?? []) {
-    if (project !== undefined && (card.project ?? null) !== (project ?? null)) continue;
+    if (!projectMatches(card.project, project)) continue;
     const file = path.join(cardDir, cardExportFileName(card));
     const content = cardExportMarkdown(card);
     if (fs.existsSync(file) && fs.readFileSync(file, "utf8") === content) continue;
@@ -1526,7 +1574,7 @@ function exportBundle(store, { dir, project, pages, rootPages, split = true, mer
       linkPrefix: bucket ? "../assets" : "assets",
       onAssetWrite: (file) => trackBundleFile(path.relative(target, file).split(path.sep).join("/")),
     });
-    const result = writeManagedPage({ target, rel, content, page, manifest, force, stamp });
+    const result = writeManagedPage({ target, rel, content, page, manifest, force, stamp, workspaceName: store.workspaceName });
     if (result.status === "skipped") {
       skipped.push(page.slug);
       continue;
@@ -1548,12 +1596,12 @@ function exportBundle(store, { dir, project, pages, rootPages, split = true, mer
     // 仍在草稿中的页面投影属于有效投影（健康检查也按活跃页算），整包导出不回收。
     const activeDraftRels = new Set(
       [...store.draftPages.values()]
-        .filter((page) => project === undefined || (page.project ?? null) === (project ?? null))
+        .filter((page) => projectMatches(page.project, project))
         .map((page) => `${syncBucket(page)}/${page.slug}.md`),
     );
     for (const [rel, entry] of Object.entries({ ...manifest.files })) {
       if (expected.has(rel) || activeDraftRels.has(rel)) continue;
-      if (project !== undefined && (entry.project ?? null) !== (project ?? null)) continue;
+      if (!projectMatches(entry.project, project)) continue;
       const abs = path.join(target, ...rel.split("/"));
       if (fs.existsSync(abs)) {
         const to = trashProjectionFile(target, rel, stamp);
@@ -1579,7 +1627,7 @@ function exportBundle(store, { dir, project, pages, rootPages, split = true, mer
       try { fs.rmSync(legacyCardsDir, { recursive: true, force: true }); } catch { /* 保留现场，下次再清 */ }
     }
   }
-  trackBundleFile(writeBundleIndex(target, manifest, project, rootPages));
+  trackBundleFile(writeBundleIndex(target, manifest, project, rootPages, store.workspaceName));
   trackBundleFile(appendExportLog(target, written));
   trackBundleFile(writeBundleGraph(store, { target, project, by }));
   for (const file of writeBundleCards(store, { target, project })) trackBundleFile(file);
@@ -1606,7 +1654,7 @@ export function exportPages(
   { dir, project, split = true, merge = false, force = false, prune = true, by = "page" } = {},
 ) {
   const pages = [...store.publishedPages.values()].filter(
-    (page) => project === undefined || (page.project ?? null) === (project ?? null),
+    (page) => projectMatches(page.project, project),
   );
   return exportBundle(store, { dir, project, pages, rootPages: pages, split, merge, force, prune, by });
 }
@@ -1623,7 +1671,7 @@ export function exportPage(store, page, { dir = null, force = false, by = "page"
     fail(ERROR_CODES.VALIDATE, "还没有知识库目录：先在设置里填 project.artifactsDir，或用 cl_learning_home 指定目录，或显式传 dir");
   }
   const project = page.project ?? null;
-  const rootPages = [...store.publishedPages.values()].filter((p) => (p.project ?? null) === project);
+  const rootPages = [...store.publishedPages.values()];
   const result = exportBundle(store, {
     dir: targetDir,
     project,
@@ -1690,6 +1738,28 @@ function cardExportMarkdown(card) {
   return lines.join("\n");
 }
 
+/** Mermaid 引号标签：控制字符不进图，HTML 特殊字符转义以保持语法合法。 */
+function mermaidLabel(value, fallback = "未命名") {
+  return (cleanText(value) || fallback)
+    .replace(/&/g, "&amp;")
+    .replace(/"/g, "&quot;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+}
+
+function mermaidGroupId(label, used) {
+  const stem = cleanText(label).replace(/[^a-zA-Z0-9_\u4e00-\u9fa5]/g, "_").replace(/^_+|_+$/g, "") || "group";
+  let id = `g_${stem}`;
+  let suffix = 2;
+  while (used.has(id)) id = `g_${stem}_${suffix++}`;
+  used.add(id);
+  return id;
+}
+
+function graphProjectField(project, workspaceName) {
+  return project === undefined || project === null ? null : visibleProjectName(project, workspaceName);
+}
+
 /** OKF mindmap 视图：把 cl_graph 的 Mermaid 结果包成 `type: mindmap`（C2）。 */
 export function graphMindmap(store, { project, title = "知识图谱", by = "page" } = {}) {
   const { mermaid } = graphMermaidBy(store, { project, by });
@@ -1699,29 +1769,29 @@ export function graphMindmap(store, { project, title = "知识图谱", by = "pag
 /** 知识图谱（M5，只读）：Mermaid flowchart，由页面链接派生。 */
 export function graphMermaid(store, { project } = {}) {
   const pages = [...store.publishedPages.values()].filter(
-    (page) => project === undefined || (page.project ?? null) === (project ?? null),
+    (page) => projectMatches(page.project, project),
   );
   const bySlug = new Map(pages.map((page) => [page.slug, page]));
   const lines = ["flowchart LR"];
   for (const page of pages) {
-    lines.push(`  ${nodeId(page.slug)}["${page.title.replace(/"/g, "'")}"]`);
+    lines.push(`  ${nodeId(page.slug)}["${mermaidLabel(page.title, page.slug)}"]`);
   }
   for (const page of pages) {
     for (const link of resolveLinks(store, page)) {
       if (link.slug === page.slug) continue;
       if (link.pageId) lines.push(`  ${nodeId(page.slug)} --> ${nodeId(link.slug)}`);
       else if (bySlug.has(link.slug)) lines.push(`  ${nodeId(page.slug)} --> ${nodeId(link.slug)}`);
-      else lines.push(`  ${nodeId(page.slug)} -.-> ${nodeId(link.slug)}["${link.slug}（未解析）"]`);
+      else lines.push(`  ${nodeId(page.slug)} -.-> ${nodeId(link.slug)}["${mermaidLabel(`${link.slug}（未解析）`)}"]`);
     }
   }
-  return { project: project ?? null, nodes: pages.length, mermaid: lines.join("\n") };
+  return { project: graphProjectField(project, store.workspaceName), nodes: pages.length, mermaid: lines.join("\n") };
 }
 
 /** 多粒度图谱：by=project 按项目分组、by=tag 按标签分组（C2 扩展）。 */
 export function graphMermaidBy(store, { project, by = "page" } = {}) {
   if (by === "page") return graphMermaid(store, { project });
   const pages = [...store.publishedPages.values()].filter(
-    (page) => project === undefined || (page.project ?? null) === (project ?? null),
+    (page) => projectMatches(page.project, project),
   );
   const lines = ["flowchart LR"];
   const groups = new Map();
@@ -1742,14 +1812,19 @@ export function graphMermaidBy(store, { project, by = "page" } = {}) {
       }
     }
   }
+  const usedGroupIds = new Set();
   for (const [group, items] of groups) {
-    const gid = `g_${group.replace(/[^a-zA-Z0-9_\u4e00-\u9fa5]/g, "_")}`;
-    lines.push(`  subgraph ${gid}["${String(group).replace(/"/g, "'")}"]`);
+    const visible = by === "project"
+      ? visibleProjectName(group, store.workspaceName) ?? "未命名工作区"
+      : group;
+    const label = mermaidLabel(visible, by === "project" ? "未命名工作区" : "未命名标签");
+    const gid = mermaidGroupId(label, usedGroupIds);
+    lines.push(`  subgraph ${gid}["${label}"]`);
     const localSeen = new Set();
     for (const page of items) {
       if (localSeen.has(page.slug)) continue;
       localSeen.add(page.slug);
-      lines.push(`    ${nodeId(page.slug)}["${String(page.title ?? page.slug).replace(/"/g, "'")}"]`);
+      lines.push(`    ${nodeId(page.slug)}["${mermaidLabel(page.title ?? page.slug, page.slug)}"]`);
     }
     lines.push("  end");
   }
@@ -1759,10 +1834,10 @@ export function graphMermaidBy(store, { project, by = "page" } = {}) {
     for (const link of resolveLinks(store, page, linkIndex)) {
       if (link.slug === page.slug) continue;
       if (link.pageId || bySlug.has(link.slug)) lines.push(`  ${nodeId(page.slug)} --> ${nodeId(link.slug)}`);
-      else lines.push(`  ${nodeId(page.slug)} -.-> ${nodeId(link.slug)}["${link.slug}（未解析）"]`);
+      else lines.push(`  ${nodeId(page.slug)} -.-> ${nodeId(link.slug)}["${mermaidLabel(`${link.slug}（未解析）`)}"]`);
     }
   }
-  return { project: project ?? null, nodes: pages.length, groups: groups.size, by, mermaid: lines.join("\n") };
+  return { project: graphProjectField(project, store.workspaceName), nodes: pages.length, groups: groups.size, by, mermaid: lines.join("\n") };
 }
 
 function nodeId(slug) {

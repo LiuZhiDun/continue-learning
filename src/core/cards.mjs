@@ -8,7 +8,8 @@ import {
   assertSource,
   assertString,
   fail,
-  normalizeProject,
+  projectForWrite,
+  WORKSPACE_PROJECT_KEY,
   normalizeTags,
   truncate,
 } from "../contracts.mjs";
@@ -148,7 +149,7 @@ export function addCards(store, args) {
   if (input.length > MAX_CARDS_PER_CALL) {
     fail(ERROR_CODES.VALIDATE, `一次最多 ${MAX_CARDS_PER_CALL} 张卡`);
   }
-  const project = normalizeProject(args.project);
+  const project = projectForWrite(args.project);
   const now = store.now();
   const nowIso = localIso(now);
   const created = [];
@@ -197,7 +198,7 @@ export function addCards(store, args) {
           ? item.criteria.map((entry) => assertString(entry, "criteria[]", { max: 300 }))
           : [];
         if (next.criteria.length === 0) {
-          warnings.push({ id: next.id, front: next.front, issues: ["这张卡变成没有判据要点（criteria），后续判分只能按 back/source 对照"] });
+          warnings.push({ id: next.id, front: next.front, issues: ["这张卡没有对照要点（criteria），后续回顾只能按 back/source 对照"] });
         }
       }
       if (item.evidence !== undefined) {
@@ -223,19 +224,18 @@ export function addCards(store, args) {
     if (EXTERNAL_FACT_KINDS.includes(fields.source.kind) && (fields.criteria ?? []).length === 0) {
       fail(
         ERROR_CODES.VALIDATE,
-        `来源是 ${fields.source.kind}（外部事实）时必须给 criteria 判据要点：没有判据，判分只能靠印象，可靠性无法保证`,
+        `来源是 ${fields.source.kind}（外部事实）时必须给 criteria 对照要点：没有对照要点，只能凭印象回顾，难以核对来源`,
       );
     }
     const duplicate = store
       .listCards()
-      .filter((card) => (card.project ?? null) === project)
       .find((card) => frontSimilarity(card.front, fields.front) > 0.9);
     if (duplicate) {
       skipped.push({ front: fields.front, reason: `疑似重复：${duplicate.id}` });
       continue;
     }
     const tags = [...fields.tags];
-    if (project && !tags.includes(`project/${project}`)) tags.push(`project/${project}`);
+    if (project && project !== WORKSPACE_PROJECT_KEY && !tags.includes(`project/${project}`)) tags.push(`project/${project}`);
     const card = {
       id: newId(),
       ...fields,
@@ -253,7 +253,7 @@ export function addCards(store, args) {
     created.push(card.id);
     const issues = [];
     if ((card.criteria ?? []).length === 0) {
-      issues.push("没有判据要点（criteria）：判分只能按 back/source 对照，建议补上「答案应覆盖什么」");
+      issues.push("没有对照要点（criteria）：回顾只能按 back/source 对照，建议补上「可以想到什么」");
     }
     if ((card.source?.kind ?? "self") === "self") {
       issues.push("来源是自评（self）：可靠性有限，补到真实资料/页面后用 update 升级来源");
@@ -312,17 +312,31 @@ export function proposeReschedule(store, { cardIds, due, skipLearning = false })
   const ids = [...new Set(cardIds ?? [])].filter(Boolean).slice(0, 50);
   if (ids.length === 0) fail(ERROR_CODES.VALIDATE, "cardIds 不能为空");
   const target = rescheduleTarget(store, { due, skipLearning });
-  const items = ids.map((cardId) => ({ cardId, exists: Boolean(store.getCard(cardId)) }));
+  const readOnly = store.config?.readOnly === true;
+  const items = ids.map((cardId) => {
+    const exists = Boolean(store.getCard(cardId));
+    return { cardId, exists, writable: exists && !readOnly };
+  });
   const dueIso = localIso(target);
+  const writable = items.filter((item) => item.writable).length;
+  const missing = items.filter((item) => !item.exists).length;
+  const blockedReadOnly = readOnly ? items.filter((item) => item.exists).length : 0;
+  const detail = missing ? `，${missing} 张不存在不会改动` : "";
+  const message = readOnly
+    ? `当前是只读模式，不能改期：请求 ${items.length} 张，可写 0 张；未写入任何卡片。`
+    : writable > 0
+      ? `将把 ${writable} 张卡改期到 ${dueIso}（共请求 ${items.length} 张${detail}）：请先把清单给用户确认，再带 confirm:true 重调 cl_reschedule`
+      : `请求 ${items.length} 张，可写 0 张：没有找到可改期的卡（${missing} 张不存在）；未写入任何卡片。`;
   return {
     ok: true,
     proposal: true,
     requiresConfirm: true,
     count: items.length,
+    writable,
     items,
     due: dueIso,
-    summary: { changes: items.length, due: dueIso },
-    message: `将把 ${items.length} 张卡改期到 ${dueIso}：请先把清单给用户确认，再带 confirm:true 重调 cl_reschedule`,
+    summary: { requested: items.length, changes: writable, missing, blockedReadOnly, due: dueIso },
+    message,
   };
 }
 
@@ -331,10 +345,13 @@ export function rescheduleCards(store, { cardIds, due, skipLearning = false }) {
   const ids = [...new Set(cardIds ?? [])].filter(Boolean).slice(0, 50);
   if (ids.length === 0) fail(ERROR_CODES.VALIDATE, "cardIds 不能为空");
   const target = rescheduleTarget(store, { due, skipLearning });
+  // 先确认整批都存在，避免写到一半才发现缺失卡而留下部分改期。
+  for (const cardId of ids) {
+    if (!store.getCard(cardId)) fail(ERROR_CODES.NOT_FOUND, `卡片不存在：${cardId}`);
+  }
   const results = [];
   for (const cardId of ids) {
     const card = store.getCard(cardId);
-    if (!card) fail(ERROR_CODES.NOT_FOUND, `卡片不存在：${cardId}`);
     const next = { ...card, due: localIso(target), updatedAt: localIso(new Date()) };
     store.appendCardEvent(next, "card_updated");
     results.push({ cardId, due: next.due });

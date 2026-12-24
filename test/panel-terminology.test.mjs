@@ -36,31 +36,31 @@ test("术语回归：对照说明、回忆程度和新反馈口径中英文同�
   const en = enBlock();
   const pairs = [
     [
-      "间隔提取 · 回忆：今天对照来源、判据与参考要点指出差距并记录回忆程度的次数，不含只看不评。",
-      "Spaced retrieval · recall: times today when you compared your answer with the sources, criteria, and reference points, pointed out gaps, and recorded a recall level; looking without recording doesn't count.",
+      "间隔提取 · 回忆：今天在对话里记下的回忆次数（包括新卡首次回忆、旧卡回忆和想再确认后的再次回忆）；只看页面不记录的不计入。",
+      "Spaced retrieval · recall: times logged today when you recalled in chat (first recalls of new cards, due-card reviews, and another look); viewing without recording doesn’t count.",
     ],
     ["对照说明", "Comparison notes"],
-    ["记回忆程度", "Record recall level"],
+    ["记回忆感受", "Record how it felt"],
     [
-      "对照来源、判据与参考要点指出差距；你也可以自己记下回忆程度",
-      "Point out gaps against the sources, criteria, and reference points; you can also record your own recall level.",
+      "一起对照来源、判据与参考要点，看看哪些想到了、哪些还可以补充；回忆感受由你记下",
+      "Compare sources, criteria, and reference points together to see what came to mind and what you might add; you record how the recall felt.",
     ],
     ["这次对照覆盖的判据条数", "Number of criteria covered by this comparison"],
     [
-      "闭卷回忆→作答→复述意思→逐条对照来源、判据与参考要点→指出差距",
-      "Closed-book recall → answer → restate in your own words → compare each source, criterion, and reference point → point out gaps",
+      "闭卷回忆 → 作答 → 试着复述 → 一起对照来源、判据与参考要点，看看哪些还可以补充",
+      "Closed-book recall → answer → restate in your own words → compare with sources, criteria, and reference points together to see what you might add",
     ],
     [
-      "闭卷回想 → 作答 → 对照来源、判据与参考要点 → 指出差距；答错或忘了，再补讲并确认。",
-      "Closed-book recall → answer → compare with sources, criteria, and reference points → point out gaps; after a miss, re-explain and confirm.",
+      "闭卷回想 → 作答 → 一起对照来源、判据与参考要点，看看哪些还可以补充；没想起来或想再听一遍，就先补讲再继续。",
+      "Closed-book recall → answer → compare with sources, criteria, and reference points together to see what you might add; if it doesn’t come or you want to hear it again, re-explain first and continue.",
     ],
   ];
   for (const [zh, english] of pairs) {
     assert.ok(en.includes(enRow(zh, english)), `EN 缺少或错配: ${zh}`);
   }
   assert.ok(src.includes('t("对照说明")'), "卡片详情应对应新的「对照说明」标签");
-  assert.ok(src.includes('["core", "记回忆程度", "对照来源、判据与参考要点指出差距；你也可以自己记下回忆程度", "这次按「有点卡」记"]'), "能力一览应说明对照反馈与回忆程度，同时保留原操作示例");
-  assert.ok(src.includes('hint: "闭卷回忆→作答→复述意思→逐条对照来源、判据与参考要点→指出差距"'), "出题反馈步骤应使用新反馈口径");
+  assert.ok(src.includes('["core", "记回忆感受", "一起对照来源、判据与参考要点，看看哪些想到了、哪些还可以补充；回忆感受由你记下", "这次按「想起了一部分」记"]'), "能力一览应说明对照反馈与回忆程度，同时保留原操作示例");
+  assert.ok(src.includes('hint: "闭卷回忆 → 作答 → 试着复述 → 一起对照来源、判据与参考要点，看看哪些还可以补充"'), "出题反馈步骤应使用新反馈口径");
   assert.ok(src.includes('title: t("这次对照覆盖的判据条数")'), "判据条数提示应使用新术语");
-  assert.ok(src.includes('if (id === "quiz") return "出一道题检验我：我先闭卷回忆，再对照来源、判据与参考要点指出差距";'), "出题按钮给对话的提示应使用新口径");
+  assert.ok(src.includes('if (id === "quiz") return "陪我过一遍：我先闭卷回忆，再一起对照来源、判据与参考要点，看看哪些想到了、哪些还可以补充";'), "出题按钮给对话的提示应使用新口径");
 });

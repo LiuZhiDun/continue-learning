@@ -22,7 +22,7 @@ function loadIntegerSettingInput() {
 test("设置数字输入：空值、纯空白不是 0，必须提示并拒绝", () => {
   const validate = loadIntegerSettingInput();
   for (const raw of ["", "   "]) {
-    for (const [label, min, max] of [["一天开始于（点）", 0, 23], ["每日上限（张）", 1, 500], ["每天新卡（张）", 0, 100]]) {
+    for (const [label, min, max] of [["一天开始于（点）", 0, 23], ["每日总上限（次）", 1, 500], ["每天新卡（张）", 0, 100]]) {
       const result = validate(raw, label, min, max);
       assert.equal(result.ok, false, `${label} 的空输入必须被拒绝`);
       assert.equal(Object.hasOwn(result, "value"), false);
@@ -47,7 +47,7 @@ test("设置数字输入：按后端同一范围拒绝越界值", () => {
   const validate = loadIntegerSettingInput();
   const cases = [
     ["一天开始于（点）", 0, 23, ["-1", "24", "999"], ["0", "23"]],
-    ["每日上限（张）", 1, 500, ["0", "-1", "501"], ["1", "500"]],
+    ["每日总上限（次）", 1, 500, ["0", "-1", "501"], ["1", "500"]],
     ["每天新卡（张）", 0, 100, ["-1", "101"], ["0", "100"]],
   ];
   for (const [label, min, max, bad, good] of cases) {

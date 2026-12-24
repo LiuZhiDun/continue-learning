@@ -1,12 +1,14 @@
-// 教练状态（只读派生）：盲区、首轮通过率、错题类型、掌握度、按天趋势。
+// 教练状态（只读派生）：盲区、首次复习答对标比例、错题类型、按天趋势。
+// 兼容字段 firstReviewPassRate / mastery 是历史命名：前者不是掌握率，后者是复习状态粗判（启发式）。
 // 全部由 cards + reviews 聚合，不落新表（DESIGN §9.1）。
 
 import { evidenceTier, isExternalSource } from "./cards.mjs";
 import { pageHealth } from "./pages.mjs";
-import { cardInProject } from "./queue.mjs";
+import { cardInProject, introducedToday, learnableNewCards, remainingDailyCap } from "./queue.mjs";
+import { WORKSPACE_PROJECT_KEY, projectMatches } from "../contracts.mjs";
 import { dayKey, localIso, startOfToday, toDate } from "./time.mjs";
 import { daysLeftFor } from "./goal-days.mjs";
-import { goalWeekProgress } from "./goal-progress.mjs";
+import { goalWeekProgress, weekActivity } from "./goal-progress.mjs";
 
 const MASTERY = { unstable: "不稳", growing: "在长", stable: "已稳" };
 
@@ -32,7 +34,7 @@ function masteryOf(store, card) {
 
 /**
  * @param {import("./store.mjs").Store} store
- * @param {{now?: Date, windowDays?: number, project?: string|null}} opts
+ * @param {{now?: Date, windowDays?: number, project?: string|null}} opts project 省略/null=当前工作区全部来源；字符串=旧标签只读筛选
  */
 export function coachStatus(store, opts = {}) {
   const now = opts.now ?? new Date();
@@ -41,12 +43,13 @@ export function coachStatus(store, opts = {}) {
   const since = now.getTime() - windowDays * 86400000;
   const inWindow = (log) => {
     const when = toDate(log.reviewedAt).getTime();
-    return when >= since && when <= now.getTime() && (log.project ?? null) === project;
+    return when >= since && when <= now.getTime() && projectMatches(log.project, project);
   };
   const reviews = store.reviews.filter(inWindow);
   const cards = store.listCards().filter((card) => cardInProject(card, project) && !store.deleted.has(card.id));
 
-  // 首轮通过率：每张卡历史上第一次复习落在窗口内。
+  // firstReviewPassRate（兼容名）：每张卡历史上第一次复习落在窗口内，
+  // 其中回忆程度 ≥3 的比例；只描述历史首答表现，不是掌握率。
   const allReviews = [...store.reviews].sort((a, b) => toDate(a.reviewedAt) - toDate(b.reviewedAt));
   const firstByCard = new Map();
   for (const log of allReviews) if (!firstByCard.has(log.cardId)) firstByCard.set(log.cardId, log);
@@ -147,7 +150,7 @@ export function errorView(store, opts = {}) {
   const inWindow = (log) =>
     toDate(log.reviewedAt).getTime() >= since &&
     toDate(log.reviewedAt).getTime() <= now.getTime() &&
-    (log.project ?? null) === project;
+    projectMatches(log.project, project);
 
   const logs = store.reviews
     .filter((log) => inWindow(log) && log.rating <= 2)
@@ -208,7 +211,7 @@ export function errorView(store, opts = {}) {
       front: cards.get(item.cardId)?.front ?? "",
       count: item.count,
       lastAt: item.lastAt,
-      hint: `这张卡在最近 ${windowDays} 天里卡住 ${item.count} 次：先问用户卡在概念、步骤、边界还是表达，提出拆小问题 / 补判据 / 换问法的建议，用户确认后再用 cl_add_cards 改卡；不要自动改。`,
+    hint: `这张卡在最近 ${windowDays} 天里让你想再听一遍 ${item.count} 次：可以先问问是哪里还没想起来，再一起决定要不要拆小一点、补一句提示，或者换个问法。想改卡的话先问过你，不会自动改。`,
     }));
 
   // 诊断增强（2026-12-15）：错因/标签占比、近 7 天 vs 前 7 天趋势、下一步建议。
@@ -223,15 +226,15 @@ export function errorView(store, opts = {}) {
   const trend = { last7, prev7, direction: last7 > prev7 ? "up" : last7 < prev7 ? "down" : "flat" };
   const topType = Object.entries(byType).sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
   const nextByType = {
-    concept: "优先补概念：把定义、边界与反例各做成一张小卡，先用自己的话复述再对照判据。",
-    step: "优先拆步骤：把流程按先后拆成小问题，逐步确认每一步的判断依据。",
-    boundary: "优先补边界：为易混条件各加一张对照卡，先判断「什么时候不适用」。",
-    expression: "优先练表达：先用自己的话讲一遍，再对照判据补漏，不背原文。",
+    concept: "可以再把定义、边界和反例各记成一张小卡，先用自己的话讲一遍，再回看原文想想还有哪些可以补充。",
+    step: "可以把过程按顺序拆成几个小问题，一次只回想一步，慢慢来。",
+    boundary: "可以给容易混的情况各加一张对照卡，先想一想它什么时候不适用。",
+    expression: "可以先用自己的话讲一遍，再回看原文想想还有哪些可以补充，不用背原文。",
   };
   let nextStep;
-  if (logs.length === 0) nextStep = "窗口内没有低分记录：按当前节奏继续即可。";
-  else if (suggestions.length > 0) nextStep = "先处理反复卡住的卡：向用户确认卡在哪一层，再决定拆小问题、补判据或换问法。";
-  else nextStep = nextByType[topType] ?? "先看占比最高的错因，再决定下一轮重点练哪几张卡。";
+  if (logs.length === 0) nextStep = "最近没有让你想再听一遍的记录，按自己的节奏继续就好。";
+  else if (suggestions.length > 0) nextStep = "可以先看看反复让你想再听一遍的卡：一起想想是哪里还没想起来，再决定要不要拆小一点或换个问法。";
+  else nextStep = nextByType[topType] ?? "可以回头看看这阵子常让你想再听一遍的记录或标签，再决定下一轮想回看什么。";
 
   return {
     windowDays, project, total: logs.length, byType, byTag, byCard: [...byCardMap.values()], recent, suggestions,
@@ -251,7 +254,8 @@ export function goalStatus(store, opts = {}) {
   const goal = store.config.goals ?? null;
   if (!goal) return null;
   const now = opts.now ?? new Date();
-  const { cards, doneThisWeek, doneWeekReviews } = goalWeekProgress(store, goal, { now });
+  const dayStartHour = opts.dayStartHour ?? store.config.dayStartHour ?? 4;
+  const { cards, doneThisWeek, doneWeekReviews, week } = goalWeekProgress(store, goal, { now, dayStartHour });
   const dueInScope = cards.filter((card) => card.state !== "new" && toDate(card.due) <= now).length;
   const daysLeft = daysLeftFor(goal.target, now);
   return {
@@ -263,6 +267,10 @@ export function goalStatus(store, opts = {}) {
     doneThisWeek,
     doneWeekReviews,
     dueInScope,
+    week: {
+      ...week,
+      dayStartHour,
+    },
   };
 }
 
@@ -270,105 +278,45 @@ export function goalStatus(store, opts = {}) {
  * 周摘要（M4，只读）：近 7 天复习量、新增卡、弱项标签、按天分布与建议。
  * 只派生，不落盘；口径与 coach_status 一致（不展示分数）。
  * @param {import("./store.mjs").Store} store
- * @param {{now?: Date, project?: string|null}} [opts]
+ * @param {{now?: Date, project?: string|null, dayStartHour?: number}} [opts]
  */
 export function weeklySummary(store, opts = {}) {
   const now = opts.now ?? new Date();
-  const project = opts.project === undefined ? undefined : opts.project ?? null;
-  const dayStartHour = store.config.dayStartHour ?? 4;
-  // 与下方 7 根日柱使用同一组 dayStartHour 日历天，避免标题/柱状图是「今天起向前 6 天」、
-  // 汇总却是滚动的 7×24 小时，导致顶部次数和柱状图相加对不上。
-  const since = startOfToday(now, dayStartHour).getTime() - 6 * 86400000;
-  const inProject = (value) => project === undefined || (value ?? null) === project;
-  const allCards = new Set();
-  const learnCardSet = new Set();
-  const reviewCardSet = new Set();
-  const byDay = new Map();
-  const weakTags = new Map();
-  let reviewLogCount = 0;
-  let learnLogCount = 0;
-  let weakReviews = 0;
-  for (const log of store.reviews ?? []) {
-    if (!inProject(log.project)) continue;
-    const atMs = toDate(log.reviewedAt).getTime();
-    if (!(atMs >= since) || atMs > now.getTime()) continue;
-    allCards.add(log.cardId);
-    const key = dayKey(new Date(atMs), dayStartHour);
-    let day = byDay.get(key);
-    if (!day) {
-      day = { cards: new Set(), learnCards: new Set(), reviewCards: new Set(), again: 0 };
-      byDay.set(key, day);
-    }
-    day.cards.add(log.cardId);
-    if (log.reviewKind === "learn") {
-      learnLogCount += 1;
-      learnCardSet.add(log.cardId);
-      day.learnCards.add(log.cardId);
-    } else {
-      reviewLogCount += 1;
-      reviewCardSet.add(log.cardId);
-      day.reviewCards.add(log.cardId);
-    }
-    if (log.rating === 0 || log.rating === 1) day.again += 1;
-    if (log.rating <= 2) {
-      weakReviews += 1;
-      const card = store.getCard(log.cardId);
-      for (const tag of card?.tags ?? []) {
-        if (tag.startsWith("project/")) continue;
-        weakTags.set(tag, (weakTags.get(tag) ?? 0) + 1);
-      }
-    }
-  }
-  const days = [];
-  for (let i = 6; i >= 0; i -= 1) {
-    const day = new Date(now.getTime() - i * 86400000);
-    const key = dayKey(day, dayStartHour);
-    const entry = byDay.get(key);
-    days.push({
-      date: key,
-      reviewed: entry ? entry.cards.size : 0,
-      learned: entry ? entry.learnCards.size : 0,
-      reviewedOnly: entry ? entry.reviewCards.size : 0,
-      again: entry ? entry.again : 0,
-    });
-  }
+  const project = opts.project ?? null;
+  const dayStartHour = opts.dayStartHour ?? store.config.dayStartHour ?? 4;
+  // 与目标周进度共用同一个函数：含今天的 7 个逻辑日、[首日逻辑起点, now]、排除未来。
+  const activity = weekActivity(store, { now, project, dayStartHour });
+  const { sinceMs: since, endMs } = activity;
   const newCards = store
     .listCards()
     .filter((card) => {
-      if (!inProject(card.project) || !card.createdAt) return false;
+      if (!projectMatches(card.project, project) || !card.createdAt) return false;
       const createdMs = toDate(card.createdAt).getTime();
-      return Number.isFinite(createdMs) && createdMs >= since && createdMs <= now.getTime();
+      return Number.isFinite(createdMs) && createdMs >= since && createdMs <= endMs;
     }).length;
-  // 近 7 个日历天内收尾的会话轮数：进行中的会话不计。
+  // 含今天的 7 个逻辑日内已收尾的会话轮数：进行中的不计；主动结束（abandoned）也算已收尾，
+  // 所以 sessions 是「已收尾轮次（含主动结束）」，不能读成完成达标或已复习张数。
   let sessionCount = 0;
   for (const session of store.sessionSnapshots?.() ?? []) {
-    if (!inProject(session.project)) continue;
+    if (!projectMatches(session.project, project)) continue;
     const finishedMs = session.finishedAt ? toDate(session.finishedAt).getTime() : NaN;
-    if (Number.isFinite(finishedMs) && finishedMs >= since && finishedMs <= now.getTime()) sessionCount += 1;
+    if (Number.isFinite(finishedMs) && finishedMs >= since && finishedMs <= endMs) sessionCount += 1;
   }
-  const total = allCards.size;
-  const learnCards = learnCardSet.size;
-  const reviewCards = reviewCardSet.size;
+  const total = activity.totals.allCards;
   const recommendations = [];
   if (total === 0) recommendations.push("这周还没复习；从 3 张该复习的卡开始就够了。");
-  else if ([...weakTags.values()].some((count) => count >= 2)) {
-    recommendations.push(`弱项集中在「${[...weakTags.entries()].sort((a, b) => b[1] - a[1])[0][0]}」，下周优先复习。`);
-  } else recommendations.push("这周比较均匀；保持节奏即可。");
-  const health = opts.health ?? pageHealth(store, {
-    project: project === undefined ? undefined : project,
-    now,
-  });
+  else if (activity.weakTags.some((entry) => entry.count >= 2)) {
+    recommendations.push(`这周你常回看「${activity.weakTags[0].tag}」；想的话，下周也可以再翻翻这些内容。`);
+  } else recommendations.push("这周没有特别反复回看的主题；按自己的节奏来就好。");
+  const health = opts.health ?? pageHealth(store, { project, now });
   return {
-    since: localIso(new Date(since)),
-    days,
+    since: activity.since,
+    dayStartHour: activity.dayStartHour,
+    days: activity.days,
     totals: {
-      reviews: reviewLogCount,
-      cards: reviewCards,
-      learnedReviews: learnLogCount,
-      learnedCards: learnCards,
+      ...activity.totals,
       allCards: total,
       newCards,
-      weakReviews,
       sessions: sessionCount,
     },
     maintenance: {
@@ -378,7 +326,7 @@ export function weeklySummary(store, opts = {}) {
       orphanCards: health.totals.orphanCards,
       drafts: health.totals.drafts,
     },
-    weakTags: [...weakTags.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([tag, count]) => ({ tag, count })),
+    weakTags: activity.weakTags,
     recommendations,
   };
 }
@@ -392,25 +340,33 @@ export function weeklySummary(store, opts = {}) {
  */
 export function reminderCheck(store, opts = {}) {
   const now = opts.now ?? new Date();
-  const project = opts.project === undefined ? undefined : opts.project ?? null;
+  const project = opts.project ?? null;
   const config = store.config;
   if (config.reminder?.enabled === false) return { ok: false, reason: "silent" };
   const day = dayKey(now, config.dayStartHour ?? 4);
-  if (store.reminderLog().some((item) => item?.day === day)) return { ok: false, reason: "already" };
+  // 单工作区每日至多一条：旧记录即使带旧 project 标签也属于同一工作区，今天已提醒就不再发。
+  if (store.reminderLog().some((item) => item?.day === day)) {
+    return { ok: false, reason: "already" };
+  }
   const dayStartHour = config.dayStartHour ?? 4;
-  const cards = store.listCards().filter((card) => project === undefined || (card.project ?? null) === project);
+  const cards = store.listCards().filter((card) => projectMatches(card.project, project));
   const dueCards = cards.filter((card) => card.state !== "new" && toDate(card.due) <= now);
   const overdue = dueCards.filter((card) => toDate(card.due) < startOfToday(now, dayStartHour)).length;
-  const introducedToday = new Set(
-    store.reviews
-      .filter((log) => log.reviewKind === "learn" && dayKey(log.reviewedAt, dayStartHour) === day)
-      .map((log) => log.cardId),
-  ).size;
-  const newQuotaLeft = Math.max(0, (config.newPerDay ?? 5) - introducedToday);
+  // 与 core today/queue 共用「今日首次开始」口径：只数范围内每张卡最早一条复习落在今天的新卡。
+  // 新卡额度与总上限都按整个工作区计算，旧标签不可用来绕过每日额度。
+  const introduced = introducedToday(store, now, dayStartHour, project);
+  const newQuotaLeft = Math.max(0, (config.newPerDay ?? 5) - introduced);
   const newAvailable = cards.filter((card) => card.state === "new").length;
-  const newLearnable = Math.min(newQuotaLeft, newAvailable);
+  const remainingCap = remainingDailyCap(store, {
+    now,
+    dayStartHour,
+    dailyCap: config.dailyCap ?? 20,
+    project,
+    allProjects: true,
+  });
+  const newLearnable = learnableNewCards(newQuotaLeft, newAvailable, remainingCap);
   if (dueCards.length === 0 && newLearnable === 0) return { ok: false, reason: "empty" };
-  const reminder = { day, at: localIso(now), project: project ?? null, due: dueCards.length, overdue, newQuotaLeft, newAvailable, newLearnable };
+  const reminder = { day, at: localIso(now), project: WORKSPACE_PROJECT_KEY, due: dueCards.length, overdue, newQuotaLeft, newAvailable, newLearnable };
   store.appendReminder(reminder);
   return { ok: true, ...reminder, goal: goalStatus(store, { now }) };
 }

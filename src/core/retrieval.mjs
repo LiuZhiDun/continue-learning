@@ -151,19 +151,17 @@ export function searchDocs({ docs, query, limit = 10, mode = "hybrid", embedder 
 }
 
 /** 从 store 收集可检索文档：卡片整卡（front+back+criteria）与已发布页面。 */
-export function collectDocuments(store, { project = null } = {}) {
+export function collectDocuments(store, _opts = {}) {
   const docs = [];
   for (const card of store.listCards()) {
-    if (project && (card.project ?? "default") !== project) continue;
     docs.push({
       id: card.id,
       kind: "card",
       text: [card.front, card.back, ...(card.criteria ?? [])].filter(Boolean).join("\n"),
-      meta: { state: card.state, tags: card.tags ?? [], project: card.project ?? "default" },
+      meta: { state: card.state, tags: card.tags ?? [], project: card.project ?? null },
     });
   }
   for (const page of store.publishedPages.values()) {
-    if (project && (page.project ?? null) !== project) continue;
     docs.push({
       id: `page:${page.slug}`,
       kind: "page",

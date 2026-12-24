@@ -33,10 +33,11 @@ test("导航最后一个 tab 收敛为「设置」（不再叫工作区设置）
   assert.doesNotMatch(src, /\["settings", "工作区设置"/);
 });
 
-test("数据可视化回归：今日屏保留环形进度与 7 天曲线", () => {
+test("数据可视化回归：今日屏保留中性圆环与 7 天曲线，定量环形进度仍供收尾屏使用", () => {
   assert.match(src, /function Spark\(/);
   assert.match(src, /h\(Spark, \{ days:/);
-  assert.match(src, /h\(Ring, \{ value:/);
+  assert.match(src, /h\(Ring, \{ neutral: true, big: t\("\{0\} 次", \[doneToday\]\), small: t\("今天已回忆"\), help: ringHelp \}\)/);
+  assert.match(src, /h\(Ring, \{ value: todayTotal \? 1 : 0, big: t\("\{0\} 张", \[todayTotal\]\), small: t\("今天串起"\) \}\)/);
   assert.match(src, /className: "cl-spark"/);
 });
 
@@ -94,7 +95,7 @@ test("导航标签与设计稿一致：今天 / 知识库", () => {
 test("state 提供 28 天历史与未来 7 天负载（契约）", () => {
   const host = fs.readFileSync(path.join(here, "..", "src", "hosts", "dsh", "index.mjs"), "utf8");
   assert.match(host, /for \(let i = 27; i >= 0; i -= 1\)/);
-  assert.match(host, /for \(let i = 0; i < 7; i \+= 1\)/);
+  assert.match(host, /forecastDue\(store, \{ now, project, dayStartHour, cards: scopedCards \}\)/);
   assert.match(host, /history,\s*\n\s*future7,/);
 });
 
@@ -220,21 +221,21 @@ test("BUG-94 回归：设置页保存成功要弹「已保存」（复用工作�
   assert.ok(src.includes("function ScreenSettings({ data, sessionId, onSaved, onToast })"), "ScreenSettings 要接收 onToast");
   assert.ok(src.includes('onToast?.(t("已保存"));'), "保存成功后要提示「已保存」");
   assert.ok(
-    src.includes('screen === "settings" ? h(ScreenSettings, { data, sessionId, onToast: (msg) => { setToast(msg); setTimeout(() => setToast(""), 2500); }, onSaved: () => load("") }) : null,'),
+    src.includes('screen === "settings" ? h(ScreenSettings, { data, sessionId, onToast: (msg) => { setToast(msg); setTimeout(() => setToast(""), 2500); }, onSaved: () => load() }) : null,'),
     "工作台要把 onToast 传给设置屏（复用 cl-toast 渲染）",
   );
   const toastAt = src.indexOf('onToast?.(t("已保存"));');
   const reloadAt = src.indexOf("onSaved?.();", toastAt);
   assert.ok(toastAt > 0 && reloadAt > toastAt, "先提示再刷新，避免刷新把提示冲掉");
 });
-test("BUG-96 回归：待复习屏「今天该过」用 due.total（只算该复习，不把新卡额度算进去）", () => {
+test("BUG-96 回归：待复习屏「今天待回忆」用 due.total（只算该复习，不把新卡额度算进去）", () => {
   assert.ok(
-    src.includes("[t(\"今天该过\"), data.queue?.due?.total ?? 0]"),
-    "待复习屏的「今天该过」必须取 queue.due.total：新卡不算该复习（同屏副标题），且与今天屏/cl_today「该复习」同口径",
+    src.includes("[t(\"今天待回忆\"), data.queue?.due?.total ?? 0]"),
+    "待复习屏的「今天待回忆」必须取 queue.due.total：新卡不算该复习（同屏副标题），且与今天屏/cl_today「该复习」同口径",
   );
   assert.ok(
-    !src.includes("[t(\"今天该过\"), cards.length]"),
-    "queue.cards 是本次队列（该复习 + 新卡额度），拿它当「今天该过」会把新卡也算进来",
+    !src.includes("[t(\"今天待回忆\"), cards.length]"),
+    "queue.cards 是本次队列（该复习 + 新卡额度），拿它当「今天待回忆」会把新卡也算进来",
   );
 });
 
@@ -337,7 +338,7 @@ test("BUG-2 回归：开课向导不默认高亮任一阶段（点哪个才选�
 
 test("U03 口径回归：cl_weekly 渲染用「复习 N 次（M 张卡）」，与面板趋势「复习 N 次」同单位", () => {
   const host = fs.readFileSync(new URL("../src/hosts/dsh/index.mjs", import.meta.url), "utf8");
-  assert.ok(host.includes("复习 **${totals.reviews ?? 0}** 次（${totals.cards ?? 0} 张卡）"), "cl_weekly 文案要同时给次数与去重卡数");
+  assert.ok(host.includes("回看 **${totals.reviews ?? 0}** 次（${totals.cards ?? 0} 张卡）"), "cl_weekly 文案要同时给次数与去重卡数");
   assert.ok(!host.includes("复习 **${totals.cards ?? 0}** 张 · 新增"), "旧的只写「复习 M 张」容易与面板次数混读");
 });
 
@@ -347,9 +348,9 @@ test("趋势屏两维度回归：柱图拆成学习/复习两组柱并带图例�
   assert.ok(src.includes('className: "cl-bars cl-bars-split"'), "趋势屏柱图要区分学习/复习两组柱");
   assert.ok(src.includes('className: "is-learn"') && src.includes('className: "is-review"'), "每天要有学习柱与复习柱");
   assert.ok(src.includes('cl-bar-dot is-learn') && src.includes('cl-bar-dot is-review') && src.includes('t("学习")') && src.includes('t("复习")'), "趋势屏要有学习/复习图例");
-  assert.ok(src.includes('t("学习 {0} 次 · 复习 {1} 次 · 新卡 {2}"'), "趋势屏总计要分别显示学习、复习与新卡");
-  assert.ok(src.includes('"学习 {0} 次 · 复习 {1} 次 · 新卡 {2}": "{0} learned · {1} reviews · {2} new cards"'), "新增中文字串要有对应英文");
-  assert.ok(host.includes("学习 **${totals.learnedReviews ?? 0}** 次（${totals.learnedCards ?? 0} 张卡）"), "cl_weekly 也要拆开学习与复习，口径与面板一致");
+  assert.ok(src.includes('t("学习 {0} 次 · 复习 {1} 次 · 新卡 {2} 张"'), "趋势屏总计要分别显示学习/复习事件次数与新卡张数，单位不混");
+  assert.ok(src.includes('"学习 {0} 次 · 复习 {1} 次 · 新卡 {2} 张": "{0} learning events · {1} review events · {2} new cards"'), "新增中文字串要有对应英文");
+  assert.ok(host.includes("新学 **${totals.learnedReviews ?? 0}** 次（${totals.learnedCards ?? 0} 张卡）"), "cl_weekly 也要拆开学习与复习，口径与面板一致");
 });
 
 test("BUG-106 回归：路径单元全量列表归路径屏，启动页只保留下一步入口", () => {
@@ -430,7 +431,7 @@ test("面板回归：今天屏与启动屏把今日进展做成显著区块（�
   assert.ok(src.includes('function TodayProgress({ plan })'), "缺少今日进展组件 TodayProgress");
   assert.ok(src.includes('h(TodayProgress, { plan })'), "今天屏要渲染显著今日进展区块");
   assert.ok(src.includes('h(TodayProgress, { plan: data.todayPlan })'), "启动屏要渲染同样的今日进展区块");
-  assert.ok(src.includes('t("新建卡")') && src.includes('t("今天已复习")') && src.includes('t("笔记落账")'), "进展区块要分别露出新建卡、今天已复习、笔记落账");
+  assert.ok(src.includes('t("新建卡")') && src.includes('t("今天已回忆")') && src.includes('t("笔记落账")'), "进展区块要分别露出新建卡、今天已复习、笔记落账");
   assert.ok(!src.includes('t("新学卡")'), "进展区块不再把当天新建卡误写成新学卡");
   assert.ok(src.includes('.cl-progress-grid b {') && src.includes('font-size: 23px'), "进展区块要用与复习同等视觉权重的大数字");
   assert.ok(src.includes('createdToday ?? 0') && src.includes('reviewedToday ?? 0') && src.includes('notesToday ?? 0'), "进展区块要读 todayPlan 的新建 / 复习 / 笔记数字");
@@ -445,7 +446,7 @@ test("回归：待复习屏柱图不重叠、导航徽标与阶段计数口径�
   assert.ok(src.includes(".cl-bars { display: flex; align-items: flex-end; gap: 10px; min-height: 108px;"), "柱图容器应为 min-height，允许随内容撑开");
   assert.ok(src.includes("today: data?.todayPlan?.due?.total ?? 0"), "今天徽标要取 todayPlan.due.total（对象不能直接当数字）");
   assert.ok(src.includes("review: data?.queue?.due?.total ?? 0"), "待复习徽标要取 queue.due.total（不存在 queue.counts）");
-  assert.ok(src.includes("pages: (data?.pages ?? []).filter((page) => page.draft !== true).length"), "知识库徽标不计纯草稿页，与知识库页计数同口径");
+  assert.ok(src.includes("pages: countOr(data?.pagesTotal, (data?.pages ?? []).filter((page) => page.draft !== true).length)"), "知识库徽标优先用全量已发布数 pagesTotal（D07），旧宿主缺字段时回退预览行且不计纯草稿页");
   assert.ok(host.includes("else if (card.state !== \"new\" && dueDate <= now) dueList.push(card);"), "收中到期的卡要进待复习组（与队列该复习同口径）");
   assert.ok(host.includes("else if (card.state === \"learning\" && dueDate > now) learning.push(card);"), "学习中只放未到期的学习中卡");
 });
@@ -463,14 +464,14 @@ test("回归：今日可学 = min(额度, 库存)，面板同时展示今日额�
 
 test("回归：页面数据口径（草稿标记按 id、详情/导出按视图、状态修订用 id）", () => {
   const host = fs.readFileSync(path.join(here, "..", "src", "hosts", "dsh", "index.mjs"), "utf8");
-  assert.ok(host.includes("const draftById = new Map(drafts.items.map((page) => [page.id, page]));"), "待审草稿要按 id 索引，才能同时取标记与草稿更新时间（BUG-158）");
+  assert.ok(host.includes("const draftById = new Map([...store.draftPages.values()].map((page) => [page.id, page]));"), "待审草稿要按 id 索引全部草稿（不受 drafts 预览截断），才能同时取标记与草稿更新时间（BUG-158/D18）");
   assert.ok(host.includes("const draft = draftById.get(page.id); return { ...page, hasDraft: Boolean(draft), draftUpdatedAt: draft?.updatedAt ?? null };"), "已发布页的待审标记与真实草稿时间按 id 判定");
   assert.ok(host.includes("const revisionMap = pageRevisionsMap(store, pageRows.map((page) => page.id), 4);"), "状态接口一次按 page.id 批量取修订（不是 slug、不逐页读文件）");
   assert.ok(host.includes("revisions: (revisionMap.get(page.id) ?? []).map((entry) => ({ revision: entry.revision, at: entry.at, title: entry.title })),"), "状态接口按 page.id 从修订映射取每条页面的修订");
   assert.ok(host.includes('hasDraft: Boolean(draftView && entry.store.publishedPages.get(page.id))'), "纯草稿页不应再标 hasDraft，避免已发布/草稿切换残留");
   assert.ok(host.includes('const page = body?.view === "draft" && draftView ? draftView : (publishedView ?? found);'), "导出要按当前视图选择已发布/草稿对象");
   assert.ok(src.includes('view: info.view ?? "published"'), "面板导出要带上当前查看视图");
-  assert.ok(src.includes("const pageTotal = pages.filter((page) => page.draft !== true).length;"), "知识库屏计数只算已发布页（纯草稿另列）");
+  assert.ok(src.includes("const pageTotal = countOr(data.pagesTotal, pages.filter((page) => page.draft !== true).length);"), "知识库屏计数优先用全量已发布数 pagesTotal（D07），旧宿主回退可见行且纯草稿另列");
 });
 
 test("学习内容完整可见：卡片行可展开完整内容（题面/答案/判据/理由/来源/引文/标签）", () => {
@@ -502,21 +503,21 @@ test("回归：已复习与待复习用颜色区分（今天屏与待复习屏�
   assert.ok(src.includes(".cl-list > li.is-pending { box-shadow: inset 2px 0 0 var(--cl-warm)") && src.includes(".cl-list > li.is-reviewed { box-shadow: inset 2px 0 0 var(--cl-accent)"), "已复习/待复习行要有不同颜色侧条");
   assert.ok(src.includes('.cl-rowflat.is-pending { box-shadow: inset 2px 0 0 var(--cl-warm)') && src.includes('.cl-rowflat.is-done { box-shadow: inset 2px 0 0 var(--cl-accent)'), "今天屏待复习/已复习行也要有颜色区分");
   assert.ok(src.includes('h(Chip, { tone: "warm" }, t("待复习"))') && src.includes('"已复习": "Reviewed"'), "今天屏待复习标签要用暖色 chip，EN 同步");
-  assert.ok(src.includes('[t("待复习"), oldStages.review.length, "var(--cl-warm)"]') && src.includes('[t("已排期"), oldStages.scheduled.length, "var(--cl-accent)"]'), "构成堆叠条：待复习用暖色、已排期（已复习）用主色绿，与列表 chip 语义一致");
-  assert.ok(src.includes(".cl-bars i.is-pending { background: linear-gradient(180deg, var(--cl-warm)") && src.includes('index === 0 ? "is-pending" : undefined'), "未来 7 天柱状图：今天（待复习）用暖色柱，后续已排期用主色绿柱，0 值用弱化灰柱");
+  assert.ok(src.includes('[t("待复习"), stageCount("review"), "var(--cl-warm)"]') && src.includes('[t("已排期"), stageCount("scheduled"), "var(--cl-accent)"]'), "构成堆叠条：待复习用暖色、已排期（已复习）用主色绿，与列表 chip 语义一致");
+  assert.ok(src.includes(".cl-bars i.is-due-split") && src.includes(".cl-bars i.is-due-split > span.is-due-now") && src.includes(".cl-bars i.is-due-split > span.is-due-later") && src.includes('className: "is-pending is-due-split"'), "待复习首柱用暖色实心段与斜纹段区分现在/今天稍后，后续柱仍用主色/弱化样式");
 });
 
 test("先学后测闭环：启动屏展示学习闭环，今天屏区分旧卡复习与新内容", () => {
   const client = fs.readFileSync(path.join(here, "..", "client.js"), "utf8");
   assert.ok(client.includes("function LearningFlow({ data, onFill })"), "缺少九步学习闭环组件 LearningFlow");
   assert.ok(client.includes("function TodayFlowGuide({ data, onFill })"), "今天屏缺少两条路引导组件 TodayFlowGuide");
-  assert.ok(client.includes('t("学习闭环")') && client.includes('t("先学 → 示范 → 理解确认 → 出题反馈；答错或忘了先补讲再确认。")'), "启动屏要有学习闭环与先学后测说明");
+  assert.ok(client.includes('t("学习闭环")') && client.includes('t("先学再回忆，九步走完一整轮；新内容先一起弄明白，旧卡先自己回想。")'), "启动屏要有学习闭环与先学后测说明");
   assert.ok(client.includes('const dueCards = cards.filter((item) => item.state !== "new");'), "今天屏要分出旧卡复习");
   assert.ok(client.includes('const newCards = cards.filter((item) => item.state === "new");'), "今天屏要分出新内容");
-  assert.ok(client.includes('t("旧卡复习 · {0}", [dueCards.length])') && client.includes('t("新内容 · {0}", [newCards.length])'), "今天屏旧卡/新内容分组标题");
+  assert.ok(client.includes('t("旧卡复习 · {0}", [dueCardsTotal])') && client.includes('t("新内容 · {0}", [newCardsTotal])'), "今天屏旧卡/新内容分组标题（全量计数）");
   assert.ok(client.includes("h(TodayFlowGuide, { data, onFill })") && client.includes("h(LearningFlow, { data, onFill })"), "启动/今天屏要挂载新引导组件");
-  assert.ok(client.includes('t("先学再测")') && client.includes('"先学再测": "Learn first, then quiz"'), "新内容行用先学再测标记且 EN 同步");
-  assert.ok(client.includes('"学习闭环": "Learning loop"') && client.includes('"先学再测": "Learn first, then quiz"'), "新增文案要有英文翻译");
+  assert.ok(client.includes('t("先学再回忆")') && client.includes('"先学再回忆": "Learn first, then recall"'), "新内容行用先学再测标记且 EN 同步");
+  assert.ok(client.includes('"学习闭环": "Learning loop"') && client.includes('"先学再回忆": "Learn first, then recall"'), "新增文案要有英文翻译");
   assert.ok(!/到期/.test(client), "用户可见文案统一用「该复习」，不能出现旧词「到期」");
 });
 
@@ -616,7 +617,7 @@ test("BUG-127 回归：其余页面按先学后测架构统一（今天双轨、
   assert.ok(client.includes(".cl-nav button.is-group { margin-top: 10px; border-top: 1px solid var(--cl-border);") && client.includes(".cl-wb-nav button.is-group { margin-left: 8px;"), "分组分隔样式存在");
   assert.ok(client.includes('t("学习和复习发生在对话里；")') && client.includes('t("工作台负责看路径与节奏。")'), "侧栏底部说明同步为新架构");
   assert.ok(!client.includes('t("复习发生在对话里；")'), "旧侧栏说明已替换");
-  assert.ok(client.includes('t("最近 28 天 · 颜色越深，当天过的卡越多")'), "趋势热力图说明用学习口径");
+  assert.ok(client.includes('t("最近 28 天 · 回忆记录次数：颜色越深，当天回忆记录越多")'), "趋势热力图说明用回忆记录次数口径，不再说当天过的卡张数");
   assert.ok(client.includes('"旧卡待复习": "Old cards due"') && client.includes('"今日可学 / 待学总数": "Available today / total waiting"') && client.includes('"学习和复习发生在对话里；": "Learning and review happen in the conversation;"'), "新架构文案补齐英文翻译");
 });
 
@@ -679,7 +680,7 @@ test("BUG-128 回归：路径屏父子解析支持字母后接数字、归档不
   const pathEnd = client.indexOf("function ScreenHint(", pathStart);
   const block = client.slice(pathStart, pathEnd);
   assert.ok(block.includes('const activeNodes = nodes.filter((node) => node.status !== "archived")'), "路径树只含非归档节点");
-  assert.ok(block.includes("t(\"{0} 章\", [progress.total])"), "章总数使用叶子总数且不含归档节点");
+  assert.ok(block.includes("t(\"{0} 个学习项\", [progress.total])"), "顶部学习项总数使用叶子总数且不含归档节点，不把任意层级叶子都称作章");
   assert.ok(block.includes("const fullIds = [...ids, ...archivedIds.filter((id) => !ids.includes(id))]"), "保存排序时补回归档节点 id 以满足全量校验");
   assert.ok(block.includes("if (!currentlyOpen && stageOfNode(selected?.id ?? \"\") !== stageId)"), "展开其他阶段且选中不在该阶段时切换选中");
   const planSrc = fs.readFileSync(path.join(here, "..", "src/core/plan.mjs"), "utf8");
@@ -706,7 +707,7 @@ test("BUG-131 回归：同一屏不重复出现相同动作按钮", () => {
   const todayStart = client.indexOf("function ScreenToday(");
   const todayEnd = client.indexOf("function ScreenStart(");
   const today = client.slice(todayStart, todayEnd);
-  const emptyStart = today.indexOf("(!dueCards.length && !newCards.length && !done.length)");
+  const emptyStart = today.indexOf("(!dueCardsTotal && !newCardsTotal && !doneTotal)");
   assert.ok(emptyStart >= 0 && !today.slice(emptyStart).includes('onFill(t("开始学习"))'), "今日空态不再重复 Hero 的开始学习按钮");
   const pagesStart = client.indexOf("function ScreenPages(");
   const pagesEnd = client.indexOf("function ScreenErrors(");
@@ -735,7 +736,10 @@ test("BUG-132 回归：待复习页按 dayStartHour 计算相对日期、未来 
   const client = fs.readFileSync(path.join(here, "..", "client.js"), "utf8");
   const helperStart = client.indexOf("function dayBucketIndex(");
   const helperEnd = client.indexOf("function formatDueTime(", helperStart);
-  const helpers = new Function("t", "loc", client.slice(helperStart, helperEnd) + "\nreturn { dayBucketIndex, dueDiffDays, relDueDay };")(
+  const rulesStart = client.indexOf("    const SETTING_NUMBER_RULES = Object.freeze({");
+  const rulesEnd = client.indexOf("    const settingRange =", rulesStart);
+  assert.ok(rulesStart > 0 && rulesEnd > rulesStart, "日界 helper 与设置页读取同一份数字规则");
+  const helpers = new Function("t", "loc", client.slice(rulesStart, rulesEnd) + client.slice(helperStart, helperEnd) + "\nreturn { dayBucketIndex, dueDiffDays, relDueDay };")(
     (s, args) => (args ? s.replace(/\{0\}/g, String(args[0])) : s),
     () => "zh-CN",
   );
@@ -751,20 +755,21 @@ test("BUG-132 回归：待复习页按 dayStartHour 计算相对日期、未来 
   const review = client.slice(reviewStart, reviewEnd);
   assert.ok(review.includes("const list = data.future7 ?? [];") && review.includes("const futureTotal = list.slice(1).reduce("), "未来 6 天统计不含今天桶");
   assert.ok(review.includes('[t("未来 6 天"), futureTotal]'), "顶部数字口径改为未来 6 天");
-  assert.ok(review.includes('h("span", null, t("今天起 7 天")), h("span", null, t("含逾期"))'), "柱图标题说明今天起 7 天含逾期");
+  assert.ok(review.includes('h("span", null, t("现在该复习")), h("span", null, t("现在及今天稍后"))'), "柱图标题与说明改为现在及今天稍后，不再把首柱说成完整 7 天");
   assert.ok(review.includes("total > 0 && activeCounts.length > 1 ? h(StackBar"), "只有多类别时才显示构成堆叠条，避免单色色条重复");
   assert.ok(review.includes('className: "cl-seg"') && review.includes('t("按时间")'), "排序切换用分段控件并按时间排序");
   assert.ok(review.includes("const dueLabel = (item) => relDueDay(item.due, nowMs, dayStartHour)") && review.includes("title: formatDueTime(item.due)"), "行内相对日期按 dayStartHour 日历天并带精确时间提示");
   assert.ok(review.includes("if (item.state === \"scheduled\" || (Number.isFinite(dueMs) && dueMs > nowMs)) return { label: t(\"已排期\"), tone: \"accent\", cls: \"is-reviewed\" };"), "未到期已排期不误标为已复习");
   assert.ok(!review.includes("relDay(item.due)"), "待复习列表不再用会显示同一「今天」的旧相对日期 helper");
-  assert.ok(client.includes('"未来 6 天": "Next 6 days"') && client.includes('"今天起 7 天": "7 days from today"') && client.includes('"按时间": "By time"'), "新增待复习文案有英文翻译");
+  assert.ok(client.includes('"未来 6 天": "Next 6 days"') && client.includes('"现在该复习": "To review now"') && client.includes('"今天稍后该复习": "To review later today"') && client.includes('"按时间": "By time"'), "新增待复习文案有英文翻译");
 });
 
 test("BUG-137 回归：28 天热力格悬停/聚焦显示日期与次数", () => {
   const trends = src.slice(src.indexOf("function ScreenTrends"), src.indexOf("function ScreenAppearance"));
   assert.match(trends, /onMouseEnter: \(\) => setHeatHover\(day\)/);
   assert.match(trends, /"data-date": day\.date/);
-  assert.match(trends, /heatHover \? t\("\{0\} · \{1\} 次", \[heatHover\.date, heatHover\.count\]\)/);
+  assert.match(trends, /heatHover \? t\("\{0\} · 回忆记录 \{1\} 次", \[heatHover\.date, heatHover\.count\]\)/);
+  assert.match(trends, /"aria-label": t\("\{0\} · 回忆记录 \{1\} 次", \[day\.date, day\.count\]\)/);
   assert.match(src, /\.cl-heat i:hover, \.cl-heat i:focus-visible/);
 });
 
@@ -876,10 +881,10 @@ test("BUG-148 回归：近 7 天口径、待复习行布局与提示、收尾去
   assert.ok(today.includes("还没学也算"), "新建卡说明写清当天建卡还没学也算");
   assert.ok(src.includes(".cl-progress-grid > div > span:not(.cl-help)") && src.includes(".cl-progress-grid .cl-help { display: inline-flex;"), "进展标签不再把 ? 说明挤到下一行");
   const start = src.slice(src.indexOf("function ScreenStart("), src.indexOf("function ScreenGoal("));
-  assert.ok(start.includes('t("近 7 天复习")') && start.includes("data.weekly?.totals?.reviews ?? data.goal?.doneWeekReviews ?? 0"), "启动页复习数字改用近 7 天口径");
+  assert.ok(start.includes('t("近 7 天复习（次）")') && start.includes("data.weekly?.totals?.reviews ?? 0") && !start.includes("data.goal?.doneWeekReviews"), "启动页复习数字标明次数并用近 7 天复习事件口径，不与全部回忆事件混用");
   const trends = src.slice(src.indexOf("function ScreenTrends("), src.indexOf("function ScreenAppearance("));
-  assert.ok(trends.includes('t("近 7 天学习")') && trends.includes('t("近 7 天复习")') && trends.includes('t("近 7 天新增")'), "趋势页四格改为近 7 天口径");
-  assert.ok(src.includes('"近 7 天复习": "Reviews (7d)"') && src.includes('"近 7 天学习": "Learned (7d)"') && src.includes('"近 7 天新增": "New cards (7d)"'), "近 7 天文案有英文翻译");
+  assert.ok(trends.includes('t("近 7 天学习（次）")') && trends.includes('t("近 7 天复习（次）")') && trends.includes('t("近 7 天新增（张）")'), "趋势页四格改为近 7 天口径并标清次/张");
+  assert.ok(src.includes('"近 7 天复习（次）": "Review events (7d)"') && src.includes('"近 7 天学习（次）": "Learning events (7d)"') && src.includes('"近 7 天新增（张）": "New cards added (7d)"'), "近 7 天带单位文案有英文翻译");
   const review = src.slice(src.indexOf("function ScreenReview("), src.indexOf("function ScreenFinish("));
   assert.ok(review.includes('flexDirection: "column"') && review.includes('whiteSpace: "nowrap"') && review.includes('marginLeft: "auto"'), "待复习行标题/标签分两层，相对日期靠右不换行");
   const hintStart = src.indexOf("function ScreenHint(");
@@ -890,8 +895,9 @@ test("BUG-148 回归：近 7 天口径、待复习行布局与提示、收尾去
   assert.ok(finish.includes('const summary = data.stageReview?.sentence ?? "";'), "收尾摘要直接使用阶段回顾一句话，不再拼接重复的下一步");
   assert.ok(!finish.includes('t("下一步：{0}", [data.stageReview.next'), "阶段回顾卡片不重复渲染下一步");
   const pages = src.slice(src.indexOf("function ScreenPages("), src.indexOf("function ScreenErrors("));
-  const healthBlock = pages.slice(pages.indexOf("const healthCount"), pages.indexOf("const renderPageNode"));
+  const healthBlock = pages.slice(pages.indexOf("const healthOldSum"), pages.indexOf("const renderPageNode"));
   assert.ok(!healthBlock.includes("healthTotals.drafts"), "健康提醒不再把待审草稿计为问题");
+  assert.ok(healthBlock.includes("const healthProblemCount = healthTotals ? countOr(healthTotals.problems, healthOldSum) : 0;"), "健康提醒优先用权威全量 problems（D18），缺字段时的旧和也包含根脚手架缺失项");
   assert.ok(!pages.includes('className: "cl-faint", style: { fontSize: 11, marginTop: 8 } }, t("页面只在对话里经 cl_page_* 起草/发布；工作台只读。")'), "移除知识库底部重复说明");
 });
 
@@ -899,7 +905,7 @@ test("BUG-151/152 回归：页面记忆按项目/工作区绑定，切会话恢�
   assert.ok(src.includes('const SCREEN_STORAGE_KEY = "cl-screens";'), "页面记忆使用按项目映射的存储键");
   assert.ok(src.includes('const LEGACY_SCREEN_STORAGE_KEY = "cl-screen";'), "兼容旧版全局页面记忆");
   assert.ok(src.includes('const screenValues = new Set([...WB_NAV.map(([key]) => key), "look"]);'), "只允许恢复已知页面与全局设置");
-  assert.ok(src.includes("const screenScopeKey = (data) => {") && src.includes("const workspace = data?.workspace?.dir ?? \"\";") && src.includes("const project = data?.project ?? \"\";") && src.includes("return workspace || project ? `${workspace}::${project}` : \"\";"), "页面记忆作用域应与工作区/项目解析保持一致");
+  assert.ok(src.includes("const screenScopeKey = (data) => {") && src.includes("const workspace = safeDisplayLabel(data?.workspace?.dir, \"\");") && src.includes("return workspace ? `workspace::${workspace}` : \"\";"), "页面记忆作用域只按工作区，忽略旧 project 字段");
   assert.ok(src.includes("const [screenState, setScreenState] = useState({ scope: \"\", value: \"start\" });"), "作用域未就绪时默认页从启动页开始");
   assert.ok(!src.includes('const [screen, setScreenState] = useState("start");'), "不再先以启动页状态渲染再跳到上次页面");
   assert.ok(src.includes("const screen = !screenScope") && src.includes("? \"start\"") && src.includes(": screenState.scope === screenScope") && src.includes("? screenState.value") && src.includes(": readSavedScreen(screenScope);"), "作用域就绪的同一帧直接解析目标页面，避免闪现启动页");
@@ -922,7 +928,7 @@ test("BUG-154 回归：切换会话/工作区时先用缓存状态渲染，不�
   assert.ok(!block.includes("setState({ loading: false, error: null, data: payload.value });\n          setProject"), "加载结果需同步写入缓存而不是只 setState");
 });
 
-test("BUG-154 回归：状态加载回调执行时不发生 nextProject 暂时性死区", async () => {
+test("BUG-154 回归：状态加载回调只缓存状态，不再依赖 nextProject 或项目回写", async () => {
   const hookStart = src.indexOf("function useLearningState(");
   const hookEnd = src.indexOf("// 兼容旧调用点：统一走 prefillComposer", hookStart);
   const block = src.slice(hookStart, hookEnd);
@@ -938,7 +944,9 @@ test("BUG-154 回归：状态加载回调执行时不发生 nextProject 暂时�
     (fn) => fn, () => ({ sessionId: "s1", cwd: "/tmp" }), fetchStub, () => {}, null, "s1",
     () => {}, () => {}, () => {}, (key, entry) => { loaded = { key, entry }; }, (text) => text,
   );
-  await load("");
+  await load();
   assert.strictEqual(loaded?.key, "s1", "加载成功后应按会话缓存状态");
-  assert.strictEqual(loaded?.entry?.project, "demo-project", "缓存应写入解析后的项目");
+  assert.strictEqual(loaded?.entry?.state?.data?.project, "demo-project", "缓存应保存返回的状态");
+  assert.ok(!("project" in loaded.entry) && !("following" in loaded.entry), "单工作区缓存不再保存可切换项目或来源");
+  assert.ok(!block.includes("nextProject"), "加载回调不再接收或回写项目参数");
 });

@@ -109,10 +109,12 @@ test("错题视图：错因/标签占比、近 7 天趋势与下一步建议", a
   assert.equal(view.byTagShare.RAG, 1);
   assert.equal(view.byTagShare["检索"], 0.5);
   assert.deepEqual(view.trend, { last7: 3, prev7: 1, direction: "up" });
-  assert.match(view.nextStep, /先处理反复卡住的卡|占比最高的错因|优先补概念|优先补边界/);
-  const empty = errorView(store, { project: "p2", windowDays: 30, limit: 10, now });
+  assert.match(view.nextStep, /可以先看看反复让你想再听一遍的卡/);
+  assert.equal(errorView(store, { project: "p2", windowDays: 30, limit: 10, now }).byTypeShare.concept, 0.5, "旧标签不隐藏错题");
+  const { store: blank } = await tempStore();
+  const empty = errorView(blank, { project: "p2", windowDays: 30, limit: 10, now });
   assert.equal(empty.trend.last7, 0);
-  assert.match(empty.nextStep, /没有低分记录/);
+  assert.match(empty.nextStep, /最近没有让你想再听一遍的记录，按自己的节奏继续就好。/);
 });
 
 test("工具 trace 按工具给错误率与 p95，并给出最差组件", () => {

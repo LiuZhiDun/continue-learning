@@ -9,13 +9,13 @@ English | [简体中文](https://github.com/LiuZhiDun/continue-learning/blob/mai
 [![npm](https://img.shields.io/npm/v/continue-learning?label=npm)](https://www.npmjs.com/package/continue-learning)
 [![License](https://img.shields.io/github/license/LiuZhiDun/continue-learning)](https://github.com/LiuZhiDun/continue-learning/blob/main/LICENSE)
 
-A learning coach who gives you room to think for yourself: it explains and demonstrates, then asks you to try to recall first and helps you see your gaps against sources. FSRS brings cards back when they are due, and what you understand takes shape as Markdown knowledge pages you can open, keep, and carry with you. Take your time — the pace is yours, and if today is not the day, that is okay too.
+A learning coach who gives you room to think for yourself: it explains and demonstrates, then asks you to try to recall first and looks at the source and key points with you. FSRS brings cards back when they are due, and what you understand takes shape as Markdown knowledge pages you can open, keep, and carry with you. Take your time — the pace is yours, and if today is not the day, that is okay too.
 
-> Status: `0.5.16` (stable release). 42 tools · 10 screens + global settings · 2 entry points · 458 unit regression tests + 68 acceptance cases · MIT · local-only data · no network access.
+> Status: `0.5.17` (stable release). 42 tools · 10 screens + global settings · 2 entry points · 577 unit regression tests + 68 acceptance cases · MIT · local-only data · no network access.
 
 ![Start](https://raw.githubusercontent.com/LiuZhiDun/continue-learning/main/docs/screenshots/01-start-dark.jpg)
 
-<p align="center"><sub>Start screen: learn before you test today — how much to review, where this cycle's goals stand, and where to begin next.</sub></p>
+<p align="center"><sub>Start screen: learn first, then recall — how much to review, where this cycle's goals stand, and where to begin next.</sub></p>
 
 ## Have you ever run into this?
 
@@ -30,8 +30,8 @@ A learning coach who gives you room to think for yourself: it explains and demon
 ## What it is
 
 - **A coach who takes the time to help you learn — and to wait for your own answer — not a content platform or an agent memory plugin**: You are the one who actually learns and remembers. The agent explains, demonstrates, and gives feedback; it does not extract facts into a vector database. No course sales, no built-in question bank, and no uploads required — the material comes from the work you are doing and the conversation.
-- **The agent coaches you through a learning loop**: Set goals → diagnose your starting point → build a staged path → read an introduction, see a demonstration, and confirm understanding → then recall from memory and turn it into cards → wrap up with a walkthrough → review the stage. Learn before you test, and only ask questions once you understand. The Today plan suggests how much to review and what to learn next; the decision is always yours.
-- **Points out gaps against criteria, and leaves scheduling to [FSRS](https://github.com/open-spaced-repetition/free-spaced-repetition-scheduler)**: Every card requires a source, and external sources require criteria. For other sources that lack criteria, the plugin prompts you to add them and uses the reference points and source summary as the basis for comparison. The agent first restates your meaning, then explains point by point which criteria you covered and which layer you missed. FSRS only decides when a card should appear next; it neither writes cards nor judges answers.
+- **The agent coaches you through a learning loop**: Set goals → diagnose your starting point → build a staged path → read an introduction, see a demonstration, and confirm understanding → then recall from memory and turn it into cards → wrap up with a walkthrough → review the stage. Learn before you recall, and only ask questions once you understand. The Today plan suggests how much to review and what to learn next; the decision is always yours.
+- **Looks at the source and points together, and leaves scheduling to [FSRS](https://github.com/open-spaced-repetition/free-spaced-repetition-scheduler)**: Every card requires a source, and external sources require criteria. For other sources without criteria, the plugin suggests adding them and uses the reference points and source summary as the basis. The agent first restates your meaning, then explains point by point which points came up in your answer and which you may want to add. The four buttons only record how the recall felt at that moment. FSRS only decides when a card should next appear; it does not write cards or judge your ability.
 - **State lives only on your local disk**: Cards, reviews, pages, and plans are JSONL files in your workspace. Knowledge pages are readable Markdown that can be exported as OKF. There is no cloud sync, and the plugin makes no network requests at runtime.
 
 ## Five promises we make to you
@@ -42,13 +42,13 @@ Being human-centered is not a slogan. It is five things we hold ourselves to in 
 
 You are already reading code, looking things up, breaking down a design, or solving a concrete problem with an agent. When something is worth remembering, just say "turn this into a card" and learning happens right then. We do not build a fragmented workflow of "go to another app to create a deck, then come back to work."
 
-### 2. Think it through yourself first, then look at the gap together
+### 2. Think it through yourself first, then see what you might add
 
-When a card appears, you first try to recall the answer yourself. After you answer, the agent restates your meaning, then compares your answer point by point against the **criteria** (or the reference points when there are none) and the **source**, explaining which points you covered and which layer you missed. If something is missing, the agent explains it again and checks that you understand before moving on. The four buttons only record "did you recall this?" They do not judge right from wrong, keep score, rank you, or make you feel watched.
+When a card appears, you first try to recall the answer yourself. After you answer, the agent restates your meaning, then compares your answer point by point against the **criteria** (or the reference points when there are none) and the **source**, saying which points came up and which you may want to add. If something is not coming back or you want another look, the agent explains it again and checks that you understand before moving on. The four buttons — did not recall it, partly recalled it, recalled it, recalled it easily — only record how the recall felt at that moment. They are self-reported, never a label about your ability or pace.
 
 ### 3. Your learning data stays in your hands
 
-- Learning state is stored as **append-only JSONL** under `<workspace>/.continue-learning/`. One workspace is one world; switching workspaces does not mix data.
+- Learning state is stored as **append-only JSONL** under `<workspace>/.continue-learning/`. **One workspace is one learning project**; switching workspaces does not mix data.
 - Every card requires a **source** (conversation, code, page, article, or self-assessment). External sources are encouraged to include quotes and links, so every piece of feedback is traceable.
 - The plugin does not access the network, read conversation transcripts, or read the contents of your editor or project files. It writes to disk only when you call a learning tool.
 - One-click export/import, read-only mode, and [OKF](https://okf.md/spec/) knowledge-package export mean your knowledge is never locked into a cloud service.
@@ -72,9 +72,9 @@ The plugin provides only 42 single-purpose tools and a readable protocol. The ac
 | Highlight | What it means for you |
 |---|---|
 | **Goals → diagnosis → path** | Instead of dumping a pile of cards on you, it first asks what you want to learn, what "done" looks like, and how much time you have each week. It then breaks the goal into stages, chapters, and sections based on your starting point, so progress and the next chapter are always clear. |
-| **A Today plan that teaches before it tests** | Open it each day to see how many old cards to review, how many new items are available today, how many more are waiting in the library, about how many minutes it will take, and why. Recall old cards first; for new material, learn before you test. |
-| **Criteria-based recall with traceable sources** | Every card requires a source, and external sources also require criteria. No vague "I think you got it right" — just specific gaps found by comparing point by point. The Mistakes screen groups slips by cause and tells you what to practice next. |
-| **FSRS spaced scheduling** | Your 0–5 recall rating maps onto FSRS, and review intervals grow with how well you recalled the card. A seven-day workload chart warns you which days will be busier. |
+| **A Today plan that teaches before it asks for recall** | Open it each day to see how many old cards to review, how many new items are available today, how many more are waiting in the library, about how many minutes it will take, and why. Recall old cards first; for new material, learn before you recall. |
+| **Recall with traceable sources** | Every card requires a source, and external sources also require criteria. No vague "I think you got it right" — only which points came up in your answer and which you may want to add. The Revisits screen groups recall notes so you can decide whether a different question would help. |
+| **FSRS spaced scheduling** | The 0–5 scale is a self-report used by the scheduler; FSRS decides when a card comes back based on that report and the scheduling rules, without turning how it felt into a claim about your ability. A seven-day workload chart shows which days will be busier. |
 | **Knowledge pages and a knowledge base** | One page per concept, with text and visuals. Draft/published views, revision diffs, links and backlinks, health checks, and incremental OKF export. |
 | **Light, unobtrusive companionship** | Streaks with grace days, a weekly budget, and a one-sentence wrap-up. No nagging about broken streaks, no ad-like pop-ups, and no extra account required. |
 | **Built for agents** | A "Continue Learning" toggle by the composer plus a workbench in the session top bar or right sidebar. The same workbench follows workspace switches, and a session round can be resumed after an interruption. |
@@ -90,7 +90,7 @@ The plugin provides only 42 single-purpose tools and a readable protocol. The ac
 | AI card/question generators | Bulk generation after uploading material | Generates questions or conversational practice | Depends on the product | Question sets / chat logs | Often a standalone chat or page that is easy to disconnect from the current task |
 | Online courses / classroom platforms | The platform's curriculum | Assignments and stage assessments | Course timetable | Chapters / certificates | Requires dedicated time to enter a course |
 | Note-taking / knowledge-base software | You write and organize notes | Usually not responsible for active recall | Usually not responsible for scheduling | Pages and bidirectional links | Great for storage; you have to start review yourself |
-| **continue-learning** | **The current conversation, code, documents, books, and your own understanding** | **The agent restates your meaning, points out gaps against criteria and sources; four recall buttons** | **FSRS, automatically added to your daily queue** | **Cards + illustrated knowledge pages + an OKF knowledge base** | **Happens inside the agent session and is isolated per workspace** |
+| **continue-learning** | **The current conversation, code, documents, books, and your own understanding** | **The agent restates your meaning and looks at the source and points together; four self-report buttons** | **FSRS, automatically added to your daily queue** | **Cards + illustrated knowledge pages + an OKF knowledge base** | **Happens inside the agent session and is isolated per workspace** |
 
 > We do not try to replace course platforms, note-taking apps, or deck communities that focus on producing content. We fill the missing link: **connecting the understanding that just happened in conversation to a loop of recall, scheduling, and distillation.**
 
@@ -111,16 +111,16 @@ The plugin provides only 42 single-purpose tools and a readable protocol. The ac
 2. **Open a workspace**: Go to the project workspace where you want to learn and switch on "Continue Learning" to the left of the composer. `.continue-learning/` is created only on the first real use; no directory is created out of thin air.
 3. **Just say what you want**: Tell the agent in conversation what you want to learn or what problem you want to solve.
 4. **Follow one round**: The first round asks about your goal and starting point, then offers a path and a suggestion for today. For each card, recall the answer first, then look at the reference points, criteria, and any follow-up explanation.
-5. **Watch progress in the UI**: The "Continue Learning" tab at the top of the session or the right-sidebar panel opens the same workbench — Start, Path, Today, To review, Mistakes, Trends, Knowledge base, Ideas, and Wrap up.
+5. **Watch progress in the UI**: The "Continue Learning" tab at the top of the session or the right-sidebar panel opens the same workbench — Start, Path, Today, To review, Revisits, Trends, Knowledge base, Ideas, and Wrap up.
 
 ### Things you can say
 
 - "I want to learn agent architecture so I can design an agent with tool calling on my own. I have about 5 hours a week. Help me diagnose my starting point and plan a path first."
 - "Let's start today's learning."
-- "Quiz me on what I learned yesterday first. Don't rush to explain what I got wrong — give me the criteria and let me think."
+- "Let me recall what I learned yesterday first. For the parts that did not come back, don’t rush to explain — give me the reference points and let me think."
 - "Walk me through how the three cards from this round connect, then have me restate each one."
 - "Turn these three points into a draft knowledge page with diagrams. Show me the draft before publishing."
-- "Where have I been getting stuck over the past 30 days? What should I practice next?"
+- "What have I been revisiting over the past 30 days? What recall notes might help me try a different question?"
 - "Summarize what I've been learning lately and export the knowledge base."
 
 You can say "that's enough for today," "skip this card," or "reschedule" at any time. There will be no follow-up pressure.
@@ -135,14 +135,14 @@ flowchart LR
   G --> D[Starting-point diagnosis]
   D --> P[Path: stages / chapters / sections]
   P --> T[Today's suggestion + one card at a time]
-  T --> R[Recall + four buttons + gaps against criteria]
+  T --> R[Recall first + four self-report buttons + look at the source together]
   R --> F[Wrap up: what connected / seed]
   F --> S[Stage review]
   F --> C[Distill: knowledge page / idea]
   C -.distillation feeds back.-> R
 ```
 
-- **Four steps of the loop**: Capture (create cards with a question, source, and evidence; external sources must include criteria) → Judge (recall first, then the agent points out gaps against the source, criteria, and reference points) → Schedule (FSRS decides when to show the card again) → Distill (knowledge pages, ideas, and the knowledge base).
+- **Four steps of the loop**: Capture (create cards with a question, source, and evidence; external sources must include criteria) → Compare (recall first, then the agent restates your meaning and looks at what came up and what you may want to add, referring back to the source, criteria, and key points) → Schedule (FSRS decides when to show the card again) → Distill (knowledge pages, ideas, and the knowledge base).
 - **Every card must be traceable**: It comes from conversation, code, a page, or an article. If there is no source, write `self` (self-assessment).
 - **One page, one concept**: Knowledge pages have draft and published states, revision history, and line-level diffs. They combine text and visuals, adding small diagrams, examples, pitfalls, memory hooks, and — when useful, such as for software topics — [Python](https://www.python.org/) pseudocode.
 - **Nine-step self-check**: `cl_loop_check` reads the workspace back and tells you which step of the loop you have reached and which is missing.
@@ -159,16 +159,16 @@ flowchart LR
 |---|---|---|
 | Start | Where do I begin today? | Goals and progress, today's overview, the nine-step learning loop, and a capability overview |
 | Path | Which chapters do I need to learn, and where am I now? | A stage → chapter → section tree, completion, and details for nodes within a chapter; reorder nodes at the same level |
-| Today | What should I learn today, and why? | Today's suggestion (cards/minutes/reason), today's progress, the learn-before-test entry point, the old-card list, and the past 7 days' rhythm |
+| Today | What should I learn today, and why? | Today's suggestion (cards/minutes/reason), today's progress, the learn-first-recall-next entry point, the old-card list, and the past 7 days' rhythm |
 | To review | Which old cards are due to come back? | Due today / overdue / next 6 days, a 7-day schedule starting today, a breakdown bar, and sorting by stage or time |
-| Mistakes | Where do I keep getting stuck? | Times you were unsteady over the past 30 days, causes of slips, the original wording of cards you often miss, reference points and criteria, and what to practice next |
-| Trends | How has my rhythm been lately? | This week's learning/review/new-card/card-touched counts, last 7 days' learning and review bars, a 28-day heatmap, and suggestions for weaker areas |
+| Revisits | What keeps coming to mind or feels worth another look? | Times you wanted another look over the last N days (30 by default), recall-note mix and tag hit rates, the wording of cards you have been revisiting, reference points and criteria, and optional next steps |
+| Trends | How has my rhythm been lately? | Last 7 days' learning and revisit events, new and distinct cards involved, 7-day learning/revisit bars, a 28-day heatmap of recall records by day, what you have been revisiting, and optional next steps |
 | Knowledge base | What have I distilled? | A page tree grouped by links, rendered content (diagrams/code/links/backlinks), revision history and draft switching, graph data view, health checks, and export |
 | Ideas | Which hypotheses still need checking? | A four-column board: To verify / verified / refuted / archived. Drag to change status; hover or focus to read the full text |
-| Wrap up | How do I close out today? | Reviewed today / connected today / streak / due, stage review, the questions connected today, and in-conversation wrap-up and distillation entry points |
+| Wrap up | How do I close out today? | Rounds, recall records and distinct cards recalled today / connected today / streak / due to revisit, stage review, the questions connected today, and in-conversation wrap-up and distillation entry points |
 | Settings | How do I learn at my own pace? | Workspace settings (daily cap, new cards per day, guidance mode, knowledge-base directory, etc.) and the global settings entry point |
 
-There is also a **Global settings** screen: theme, language, guidance mode, knowledge-base directory, read-only mode, reminders, and more are attributed separately to global or workspace scope.
+Global settings hold appearance (theme, language, background), runtime-log debugging, and about info. Guidance mode, learning path, pacing, knowledge-base directory, read-only mode, and reminders belong to the current workspace. Learning data and reminders always stay with the workspace; global settings never store learning records.
 
 ### 42 tools, grouped by loop stage (excerpt)
 
@@ -201,8 +201,8 @@ Real screenshots from the `demo-project` demo workspace (one set each for dark/l
 | Path | Knowledge base |
 |---|---|
 | ![Path](https://raw.githubusercontent.com/LiuZhiDun/continue-learning/main/docs/screenshots/02-path-dark.jpg) | ![Knowledge base](https://raw.githubusercontent.com/LiuZhiDun/continue-learning/main/docs/screenshots/07-knowledge-pages-dark.jpg) |
-| **Today** | **To review / Mistakes** |
-| ![Today](https://raw.githubusercontent.com/LiuZhiDun/continue-learning/main/docs/screenshots/03-today-dark.jpg) | ![Mistakes](https://raw.githubusercontent.com/LiuZhiDun/continue-learning/main/docs/screenshots/05-errors-dark.jpg) |
+| **Today** | **To revisit / Revisits** |
+| ![Today](https://raw.githubusercontent.com/LiuZhiDun/continue-learning/main/docs/screenshots/03-today-dark.jpg) | ![Revisits](https://raw.githubusercontent.com/LiuZhiDun/continue-learning/main/docs/screenshots/05-errors-dark.jpg) |
 
 ### Dark theme overview
 
@@ -214,7 +214,7 @@ Real screenshots from the `demo-project` demo workspace (one set each for dark/l
 
 ![To review](https://raw.githubusercontent.com/LiuZhiDun/continue-learning/main/docs/screenshots/04-review-dark.jpg)
 
-![Mistakes](https://raw.githubusercontent.com/LiuZhiDun/continue-learning/main/docs/screenshots/05-errors-dark.jpg)
+![Revisits](https://raw.githubusercontent.com/LiuZhiDun/continue-learning/main/docs/screenshots/05-errors-dark.jpg)
 
 ![Trends](https://raw.githubusercontent.com/LiuZhiDun/continue-learning/main/docs/screenshots/06-trends-dark.jpg)
 
@@ -260,7 +260,7 @@ Real screenshots from the `demo-project` demo workspace (one set each for dark/l
   ```bash
   npm view continue-learning version
   ```
-  If a release is very recent and the command still resolves to an older version, replace `@latest` with a specific version number (for example, `@0.5.16`).
+  If a release is very recent and the command still resolves to an older version, replace `@latest` with a specific version number (for example, `@0.5.17`).
 - **Upgrades**: Update from the marketplace or install the new version from npm, then reload the plugin. Learning data, goals, and pages live in the workspace's `.continue-learning/` directory, so upgrading neither migrates nor loses them. When `schemaVersion` changes, data is migrated automatically with a backup.
 - **Uninstall**: Removing the plugin does not delete learning data in any workspace.
 
@@ -307,7 +307,7 @@ The interface switches instantly between Chinese and English. There are nine bui
 
 ## Known limitations
 
-- Learning happens in conversation: reminders are triggered by the agent calling `cl_reminder` (at most one per day), and there are no independent background push notifications.
+- Learning happens in conversation: reminders are triggered by the agent calling `cl_reminder` (at most one per workspace per logical day, using your configured day-start hour), and there are no independent background push notifications.
 - Path and progress appear on the Path screen and in the Start overview. We deliberately do not build complex Gantt charts, multi-user collaboration, or a standalone content editor.
 - The vectors used by `cl_recall` are local hashed approximations (no model, no network), so semantic recall is weaker than database-backed vector search.
 - Leaderboards, coins, and celebration animations are deliberately left out to stay non-punitive and avoid comparison.
@@ -343,7 +343,7 @@ The interface switches instantly between Chinese and English. There are nine bui
 ## Development
 
 ```bash
-node --test test/*.test.mjs   # unit regression (458 cases)
+node --test test/*.test.mjs   # unit regression (577 cases)
 node node_modules/eslint/bin/eslint.js .   # eslint
 bash scripts/acceptance.sh   # smoke acceptance (68 cases)
 node scripts/selftest-loop.mjs   # nine-step loop self-check

@@ -69,7 +69,7 @@ test("评测指标：hit / mrr / ndcg", () => {
   assert.equal(ndcgAtK(ranked, ["c"], 3), 1 / Math.log2(4));
 });
 
-test("collectDocuments 收卡片与已发布页面并尊重项目过滤", () => {
+test("collectDocuments 收整个工作区的卡片与已发布页面，旧标签不裁剪语料", () => {
   const fake = {
     listCards: () => [
       { id: "c1", front: "问题 A", back: "答案 A", criteria: ["要点"], project: "p1", state: "review", tags: ["t"] },
@@ -83,6 +83,6 @@ test("collectDocuments 收卡片与已发布页面并尊重项目过滤", () => 
   const all = collectDocuments(fake);
   assert.equal(all.length, 4);
   const only = collectDocuments(fake, { project: "p1" });
-  assert.deepEqual(only.map((doc) => doc.id).sort(), ["c1", "page:a"]);
+  assert.deepEqual(only.map((doc) => doc.id).sort(), ["c1", "c2", "page:a", "page:b"]);
   assert.match(only[0].text, /问题 A\n答案 A\n要点/);
 });

@@ -102,7 +102,7 @@ test("趋势：weeklySummary.totals.sessions 统计近 7 天已收尾会话轮�
   store.appendSession({ id: "s2", project: "p1", state: "completed", finishedAt: new Date(now.getTime() - 8 * day).toISOString() });
   store.appendSession({ id: "s3", project: "p1", state: "active", startedAt: new Date(now.getTime() - 1000).toISOString(), finishedAt: null });
   store.appendSession({ id: "s4", project: "p2", state: "completed", finishedAt: new Date(now.getTime() - 1000).toISOString() });
-  assert.equal(weeklySummary(store, { project: "p1", now }).totals.sessions, 1, "只计当前项目、近 7 天已收尾轮数，不含进行中或窗口外会话");
-  assert.equal(weeklySummary(store, { project: "p2", now }).totals.sessions, 1);
-  assert.equal(weeklySummary(store, { now }).totals.sessions, 2, "不带项目时统计全部项目");
+  assert.equal(weeklySummary(store, { project: "p1", now }).totals.sessions, 2, "整个工作区近 7 天已收尾轮数，不含进行中或窗口外会话");
+  assert.equal(weeklySummary(store, { project: "p2", now }).totals.sessions, 2, "旧来源标签不裁剪周趋势");
+  assert.equal(weeklySummary(store, { now }).totals.sessions, 2, "不带旧标签时同样统计整个工作区");
 });

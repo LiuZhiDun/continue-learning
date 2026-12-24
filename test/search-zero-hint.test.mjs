@@ -48,7 +48,7 @@ apply(
 const searchTool = tools.get("cl_search_cards");
 const exec = { agent: { session: { id: "search-zero-hint", header: { cwd: dir } } } };
 const renderText = (result) => searchTool.output.render({}, result).map((block) => block.text ?? "").join("\n");
-const generalHint = "没有匹配的卡；可以换个关键词、检查项目范围，或改用 cl_list_cards 查看已有卡后重试。";
+const generalHint = "没有匹配的卡；可以换个关键词，或改用 cl_list_cards 查看已有卡后重试。";
 const blankHint = "关键词为空；请填写要搜索的关键词，或改用 cl_list_cards 查看已有卡。";
 
 const store = await openStore(path.join(dir, ".continue-learning"), { fsync: false });
@@ -81,11 +81,14 @@ test("零命中（关键词无匹配）保留原三字段并给出换词、范�
   assert.match(renderText(result), /"hint":\s*"没有匹配的卡/);
 });
 
-test("零命中（项目范围不符）仍给同一零命中提示", async () => {
-  const result = await searchTool.execute({ query: "间隔", project: "missing-project" }, exec);
-  assert.equal(result.total, 0);
-  assert.deepEqual(result.items, []);
-  assert.equal(result.hint, generalHint);
+test("旧项目名/别名不再切分检索范围：仍按全工作区返回全量命中与来源标签", async () => {
+  for (const args of [{ project: "missing-project" }, { project: "" }, { project: "default" }, { allProjects: true }]) {
+    const result = await searchTool.execute({ query: "间隔", ...args }, exec);
+    assert.equal(result.total, 3, JSON.stringify(args));
+    assert.equal(result.items.length, 3);
+    assert.equal(Object.hasOwn(result, "hint"), false);
+    assert.deepEqual(new Set(result.items.map((item) => item.id)), new Set(["search-a", "search-b", "search-other"]));
+  }
 });
 
 test("零命中（空白关键词）明确指出关键词为空", async () => {
@@ -98,16 +101,16 @@ test("零命中（空白关键词）明确指出关键词为空", async () => {
   });
 });
 
-test("有命中时回执完全保持原 shape，不附加 hint", async () => {
+test("有命中时回执完全保持原 shape，不附加 hint，旧来源标签保留作元数据", async () => {
   const result = await searchTool.execute({ query: "间隔", project: "demo-project" }, exec);
   assert.deepEqual(Object.keys(result).sort(), ["items", "query", "total"]);
   assert.equal(result.query, "间隔");
-  assert.equal(result.total, 2);
-  assert.equal(result.items.length, 2);
+  assert.equal(result.total, 3);
+  assert.equal(result.items.length, 3);
   assert.equal(Object.hasOwn(result, "hint"), false);
   for (const item of result.items) {
     assert.deepEqual(Object.keys(item).sort(), ["front", "id", "project", "state", "tags"]);
-    assert.equal(item.project, "demo-project");
+    assert.equal(item.project, item.id === "search-other" ? "other-project" : "demo-project");
   }
   assert.doesNotMatch(renderText(result), /"hint"/);
 });

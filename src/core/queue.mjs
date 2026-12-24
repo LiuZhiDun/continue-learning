@@ -3,25 +3,40 @@
 
 import { dayKey, startOfToday, toDate, localIso } from "./time.mjs";
 import { computeStreak } from "./today.mjs";
-import { MODE_LIMITS } from "../contracts.mjs";
+import { MODE_LIMITS, projectMatches } from "../contracts.mjs";
 
 const DAY_MS = 86400000;
 
-/** 该卡是否属于给定项目（null = 通用区）。 */
+/** 该卡是否落在给定只读筛选范围；省略/null/空串/default = 当前工作区全部来源。 */
 export function cardInProject(card, project) {
-  return (card.project ?? null) === (project ?? null);
+  return projectMatches(card.project, project);
 }
 
-/** 复习日志的项目口径：通用区与 default 是同一个范围，避免统计漏记或串项目。 */
+/** 复习日志与卡片共用同一工作区读过滤。 */
 export function reviewInProject(log, project) {
-  const scope = (value) => (value === undefined || value === null || value === "default" ? null : value);
-  return scope(log?.project) === scope(project);
+  return projectMatches(log?.project, project);
 }
 
 /** 当日（按 dayStartHour）的复习记录。 */
 export function reviewsOnDay(store, now, dayStartHour) {
   const key = dayKey(now, dayStartHour);
   return store.reviews.filter((log) => dayKey(toDate(log.reviewedAt), dayStartHour) === key);
+}
+
+/**
+ * 今日剩余可用的每日总上限：dailyCap 减去今日已记录的复习事件数。
+ * allProjects=true 强制全部；否则按 projectMatches（省略/null 也已是全部来源）。
+ */
+export function remainingDailyCap(store, { now, dayStartHour = 4, dailyCap = 20, project = null, allProjects = false } = {}) {
+  const today = reviewsOnDay(store, now, dayStartHour);
+  // 每日总上限属于整个工作区；project 只筛展示来源，不能成为绕过额度的开关。
+  const used = today.length;
+  return Math.max(0, dailyCap - used);
+}
+
+/** 真实可学的新卡数：新卡额度、库内新卡库存与今日剩余总上限三者取小。 */
+export function learnableNewCards(newQuota, newAvailable, remainingCap) {
+  return Math.max(0, Math.min(newQuota, newAvailable, remainingCap));
 }
 
 /** 回忆日志的去重卡数：缺失、空串或非字符串 cardId 仍算事件，但不算一张卡。 */
@@ -35,11 +50,9 @@ export function distinctReviewedCards(logs) {
 
 /** 今日已引入的新卡数（首次复习在今天）。 */
 export function introducedToday(store, now, dayStartHour, project = undefined) {
-  const inScope = (log) => project === undefined || reviewInProject(log, project);
   const todayKey = dayKey(now, dayStartHour);
   const firstAt = new Map();
   for (const log of store.reviews) {
-    if (!inScope(log)) continue;
     const at = toDate(log.reviewedAt).getTime();
     if (!Number.isFinite(at)) continue;
     const prev = firstAt.get(log.cardId);
@@ -82,9 +95,10 @@ export function interleave(cards) {
  */
 export function buildQueue(store, opts) {
   const now = opts.now;
-  const dayStartHour = opts.dayStartHour ?? store.config.dayStartHour ?? 4;
-  const dailyCap = opts.dailyCap ?? store.config.dailyCap ?? 20;
-  const newPerDay = opts.newPerDay ?? store.config.newPerDay ?? 5;
+  const cfg = store.config;
+  const dayStartHour = opts.dayStartHour ?? cfg.dayStartHour ?? 4;
+  const dailyCap = opts.dailyCap ?? cfg.dailyCap ?? 20;
+  const newPerDay = opts.newPerDay ?? cfg.newPerDay ?? 5;
   const mode = opts.mode ?? "standard";
   const limit = opts.limit ?? MODE_LIMITS[mode] ?? 8;
   const exclude = new Set(opts.excludeIds ?? []);
@@ -103,12 +117,11 @@ export function buildQueue(store, opts) {
     .filter((card) => card.state === "new")
     .sort((a, b) => toDate(a.createdAt) - toDate(b.createdAt));
 
-  const todayCount = reviewsOnDay(store, now, dayStartHour).filter((log) => reviewInProject(log, opts.project)).length;
-  const remainingCap = Math.max(0, dailyCap - todayCount);
+  const remainingCap = remainingDailyCap(store, { now, dayStartHour, dailyCap, project: opts.project });
   // 新卡额度按项目算：别的项目今天已引入的新卡不能吃掉本项目的额度（与 cl_today 同口径，BUG-77）。
   const newQuota = Math.max(0, newPerDay - introducedToday(store, now, dayStartHour, opts.project));
   const newAvailable = newAll.length;
-  const newLearnable = Math.min(newQuota, newAvailable);
+  const newLearnable = learnableNewCards(newQuota, newAvailable, remainingCap);
 
   let due = dueAll;
   let fresh = newAll.slice(0, newQuota);
@@ -140,8 +153,9 @@ export function buildQueue(store, opts) {
 /** 队列摘要（heartbeat）：due 含逾期，overdue 是其中已过今日起点的部分。 */
 export function reviewStatus(store, opts = {}) {
   const now = opts.now ?? new Date();
-  const dayStartHour = opts.dayStartHour ?? store.config.dayStartHour ?? 4;
   const project = opts.project ?? null;
+  const cfg = store.config;
+  const dayStartHour = opts.dayStartHour ?? cfg.dayStartHour ?? 4;
   const cards = store.listCards().filter((card) => cardInProject(card, project));
   const dueCards = cards.filter((card) => card.state !== "new" && toDate(card.due) <= now);
   const overdue = dueCards.filter((card) => toDate(card.due) < startOfToday(now, dayStartHour));
@@ -155,23 +169,31 @@ export function reviewStatus(store, opts = {}) {
     .map((card) => toDate(card.due).getTime())
     .sort((a, b) => a - b)[0];
 
-  const today = reviewsOnDay(store, now, dayStartHour).filter((log) => reviewInProject(log, project));
+  const scopedReviews = store.reviews.filter((log) => reviewInProject(log, project));
+  const todayKey = dayKey(now, dayStartHour);
+  const today = scopedReviews.filter((log) => dayKey(toDate(log.reviewedAt), dayStartHour) === todayKey);
   // 与 cl_today 共用同一实现：今天没复习不清零，断签在 graceDays 内只丢宽限。
-  const streak = computeStreak(store.reviews.filter((log) => reviewInProject(log, project)), {
+  const streak = computeStreak(scopedReviews, {
     now,
     dayStartHour,
     graceDays: store.config.goals?.graceDays ?? 0,
   });
-  const lastReview = store.reviews.length
-    ? store.reviews[store.reviews.length - 1].reviewedAt
+  const lastReview = scopedReviews.length
+    ? scopedReviews[scopedReviews.length - 1].reviewedAt
     : null;
 
-  const newQuotaLeft = Math.max(0, (store.config.newPerDay ?? 5) - introducedToday(store, now, dayStartHour, project));
+  const newQuotaLeft = Math.max(0, (cfg.newPerDay ?? 5) - introducedToday(store, now, dayStartHour, project));
   const newAvailable = cards.filter((card) => card.state === "new").length;
+  const remainingCap = remainingDailyCap(store, {
+    now,
+    dayStartHour,
+    dailyCap: cfg.dailyCap ?? 20,
+    project,
+  });
 
   return {
     due: { total: dueCards.length, overdue: overdue.length, byProject },
-    new: { quotaLeft: newQuotaLeft, available: newAvailable, learnable: Math.min(newQuotaLeft, newAvailable) },
+    new: { quotaLeft: newQuotaLeft, available: newAvailable, learnable: learnableNewCards(newQuotaLeft, newAvailable, remainingCap) },
     candidates: store.candidates.length,
     nextDueAt: nextDueAt ? localIso(new Date(nextDueAt)) : null,
     lastReviewedAt: lastReview,

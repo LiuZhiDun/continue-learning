@@ -30,10 +30,11 @@ test("性能回归：批量修订映射与逐页读取结果一致且按页隔�
   assert.deepEqual((limited.get(a.id) ?? []).map((row) => row.revision), [2]);
 });
 
-test("性能回归：共享链接索引解析结果与逐页解析一致（跨项目同 slug 不串）", async () => {
+test("性能回归：共享链接索引解析结果与逐页解析一致（单工作区同 slug 禁止冲突）", async () => {
   const { store } = await tempStore();
   const p1 = draftPage(store, { title: "Shared P1", slug: "shared", project: "p1", body: "p1" });
-  const p2 = draftPage(store, { title: "Shared P2", slug: "shared", project: "p2", body: "p2" });
+  assert.throws(() => draftPage(store, { title: "Shared P2", slug: "shared", project: "p2", body: "p2" }), /E_CONFLICT/);
+  const p2 = draftPage(store, { title: "Unique P2", slug: "unique-p2", project: "p2", body: "p2" });
   const source = draftPage(store, { title: "Source", slug: "source", project: "p1", body: "见 [[shared]] 和 [[missing]]" });
   reviewPage(store, { id: p1.id, action: "publish", confirm: true });
   reviewPage(store, { id: p2.id, action: "publish", confirm: true });

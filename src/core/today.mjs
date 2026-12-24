@@ -2,11 +2,18 @@
 // 口径：streak 按「当天完成至少一次复习」计；graceDays 内断签不清零，只打宽限标记。
 
 import { dayKey, startOfDay, toDate } from "./time.mjs";
-import { cardInProject, distinctReviewedCards, introducedToday, reviewInProject, reviewsOnDay } from "./queue.mjs";
+import {
+  cardInProject,
+  distinctReviewedCards,
+  introducedToday,
+  learnableNewCards,
+  remainingDailyCap,
+  reviewInProject,
+  reviewsOnDay,
+} from "./queue.mjs";
 import { daysLeftFor } from "./goal-days.mjs";
 import { goalWeekProgress } from "./goal-progress.mjs";
-
-const DAY_MS = 86_400_000;
+import { projectMatches, projectForWrite } from "../contracts.mjs";
 
 /**
  * 连续复习天数。今天还没复习但宽限未用完时，从昨天继续数。
@@ -44,21 +51,33 @@ export function computeStreak(reviews, opts = {}) {
 
 /** 未来 n 天每天要复习的卡片数（含逾期归到第 0 天）。 */
 export function forecastDue(store, { now = new Date(), project = null, days = 7, dayStartHour = 4, cards = null } = {}) {
-  const start = startOfDay(dayKey(now, dayStartHour), dayStartHour).getTime();
-  const buckets = Array.from({ length: days }, (_, index) => {
-    const key = shiftDay(dayKey(new Date(start), dayStartHour), index);
-    return { day: key, count: 0 };
-  });
+  const todayKey = dayKey(now, dayStartHour);
+  const start = startOfDay(todayKey, dayStartHour).getTime();
+  const end = now.getTime();
+  const buckets = Array.from({ length: days }, (_, index) =>
+    index === 0
+      ? { day: shiftDay(todayKey, index), count: 0, overdue: 0, dueNow: 0, dueToday: 0, laterToday: 0 }
+      : { day: shiftDay(todayKey, index), count: 0 },
+  );
   const byKey = new Map(buckets.map((bucket) => [bucket.day, bucket]));
   for (const card of cards ?? store.listCards()) {
     if (!cardInProject(card, project)) continue;
     if (card.state === "new") continue;
     const due = toDate(card.due);
-    if (due.getTime() > start + days * DAY_MS) continue;
-    const key = dayKey(due, dayStartHour);
+    // 按 dayStartHour 切分的逻辑日归桶；过去逾期（早于今天逻辑日起点）一律进首日。
+    const key = due.getTime() < start ? todayKey : dayKey(due, dayStartHour);
     const bucket = byKey.get(key);
-    if (bucket) bucket.count += 1;
+    if (!bucket) continue;
+    bucket.count += 1;
+    // 首柱同时给出分项：逾期待复习 / 今天此刻已该复习 / 今天稍后该复习；后续桶保持 {day, count}。
+    if (bucket === buckets[0]) {
+      const dueMs = due.getTime();
+      if (dueMs < start) bucket.overdue += 1;
+      else if (dueMs <= end) bucket.dueToday += 1;
+      else bucket.laterToday += 1;
+    }
   }
+  if (buckets[0]) buckets[0].dueNow = buckets[0].overdue + buckets[0].dueToday;
   return buckets;
 }
 
@@ -69,10 +88,11 @@ export function forecastDue(store, { now = new Date(), project = null, days = 7,
  */
 export function buildToday(store, opts = {}) {
   const now = opts.now ?? new Date();
-  const dayStartHour = opts.dayStartHour ?? store.config.dayStartHour ?? 4;
-  const dailyCap = opts.dailyCap ?? store.config.dailyCap ?? 20;
-  const newPerDay = opts.newPerDay ?? store.config.newPerDay ?? 5;
   const project = opts.project ?? null;
+  const cfg = store.config;
+  const dayStartHour = opts.dayStartHour ?? cfg.dayStartHour ?? 4;
+  const dailyCap = opts.dailyCap ?? cfg.dailyCap ?? 20;
+  const newPerDay = opts.newPerDay ?? cfg.newPerDay ?? 5;
 
   const cards = (opts.cards ?? store.listCards()).filter((card) => cardInProject(card, project));
   const dueCards = cards.filter((card) => card.state !== "new" && toDate(card.due) <= now);
@@ -80,10 +100,11 @@ export function buildToday(store, opts = {}) {
   const overdue = dueCards.filter((card) => toDate(card.due) < startToday).length;
   const newQuota = Math.max(0, newPerDay - introducedToday(store, now, dayStartHour, project));
   const newAvailable = cards.filter((card) => card.state === "new").length;
-  const newLearnable = Math.min(newQuota, newAvailable);
   const todayReviews = reviewsOnDay(store, now, dayStartHour).filter((log) => reviewInProject(log, project));
   const reviewedToday = todayReviews.length;
   const reviewedCardsToday = distinctReviewedCards(todayReviews);
+  const remainingCap = remainingDailyCap(store, { now, dayStartHour, dailyCap, project });
+  const newLearnable = learnableNewCards(newQuota, newAvailable, remainingCap);
   const todayKey = dayKey(now, dayStartHour);
   const createdToday = cards.filter((card) => {
     if (!card.createdAt) return false;
@@ -91,11 +112,9 @@ export function buildToday(store, opts = {}) {
     return !Number.isNaN(created.getTime()) && dayKey(created, dayStartHour) === todayKey;
   }).length;
   const notesToday = (typeof store.listNotes === "function" ? store.listNotes({ dayStartHour }) : []).filter(
-    (note) => note.day === todayKey && (project === null || note.project === project),
+    (note) => note.day === todayKey && projectMatches(note.project, project),
   ).length;
-  const remainingCap = Math.max(0, dailyCap - reviewedToday);
-
-  const goal = store.config.goals ?? null;
+  const goal = cfg.goals ?? null;
   const weeklyMinutes = Number(goal?.weeklyMinutes ?? 0);
   const budgetMinutes = weeklyMinutes > 0 ? Math.max(5, Math.round(weeklyMinutes / 7)) : 15;
   const planned = Math.min(dueCards.length + newLearnable, remainingCap);
@@ -103,12 +122,15 @@ export function buildToday(store, opts = {}) {
 
   const parts = [];
   if (dueCards.length > 0) parts.push(`该复习 ${dueCards.length} 张`);
-  if (newQuota > 0) parts.push(newLearnable > 0 ? `新卡还能学 ${newLearnable} 张` : "新卡已学完");
+  if (newQuota > 0) {
+    if (newLearnable > 0) parts.push(`新卡还能学 ${newLearnable} 张`);
+    else if (remainingCap > 0) parts.push("新卡已学完");
+  }
   if (remainingCap === 0) parts.push("今日已到上限");
   const reason = parts.length ? parts.join(" · ") : "今天没有该复习的卡，按自己的节奏来";
 
   const daysLeft = daysLeftFor(goal?.target, now);
-  const weekProgress = goal ? goalWeekProgress(store, goal, { now }) : null;
+  const weekProgress = goal ? goalWeekProgress(store, goal, { now, dayStartHour }) : null;
 
   return {
     due: { total: dueCards.length, overdue },
@@ -136,9 +158,10 @@ export function buildToday(store, opts = {}) {
           daysLeft,
           doneThisWeek: weekProgress.doneThisWeek,
           doneWeekReviews: weekProgress.doneWeekReviews,
+          week: weekProgress.week,
         }
       : null,
-    project,
+    project: projectForWrite(project),
   };
 }
 

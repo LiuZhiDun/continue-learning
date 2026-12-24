@@ -61,9 +61,11 @@ const TOOL_COUNT = 42;
 
 const EN = {
   "{0} 章": "{0} chapters",
+  "{0} 个学习项": "{0} learning items",
   "列一下我的学习路径": "List my learning path",
-  "全部章节": "All chapters",
-  "完成度": "Completion",
+  "已完成学习项": "Completed learning items",
+  "全部学习项": "All learning items",
+  "学习项完成度": "Learning item completion",
   "路径": "Path",
   "学习路径图": "Learning path map",
   "工作流视图": "Workflow view",
@@ -79,12 +81,12 @@ const EN = {
   "点击阶段标题展开或收起，点击章节查看详情": "Click a stage title to expand or collapse it; click a chapter for details",
   "点击阶段标题展开或收起，点击节点查看详情": "Click a stage title to expand or collapse it; click a node for details",
   "完成状态由 cl_plan 更新，复习不会自动标记完成；排序只影响展示顺序。": "Completion status is updated by cl_plan; reviews do not mark nodes complete automatically, and ordering only affects display.",
-  "选择左侧任一章查看详情": "Select a chapter on the left to see details",
+  "选择左侧任一节点查看详情": "Select a node on the left to see details",
   "先学这一章": "Learn this chapter first",
   "先学这一节": "Learn this section first",
   "阶段 {0}": "Stage {0}",
   "待开始": "Not started",
-  "{0}/{1} 完成": "{0}/{1} done",
+  "{0}/{1} 个学习项已完成": "{0}/{1} learning items done",
   "阶段按工作流从左到右推进；同一分支内可拖动或上下移节点调整顺序。": "Stages flow left to right; drag or move nodes up and down within a branch to reorder.",
   "从全局看清阶段、分支与下一步": "See the whole route: stages, branches and the next step",
   "查看路径图": "View path map",
@@ -104,8 +106,10 @@ const EN = {
   "还没有学习路径": "No learning path yet",
   "回到对话说「帮我排一条学习路径」，agent 会用 cl_plan 建好。": "Say “plan a learning path for me” in chat; the agent will build it with cl_plan.",
   "{0} 个工具、十屏都走对话；点一项会把对应说法放进输入框，回车就行。没在列表里的，多半是我临时讲的，不算功能。": "{0} tools; all ten screens run through chat. Click an item to put its phrasing into the input box and press Enter. Anything not listed is probably my ad-hoc teaching, not a feature.",
+  "这里是固定能力说明，不是学习进度，也不是使用次数。": "This is a fixed capability catalog, not study progress or usage counts.",
+  " · {0} 项": " · {0} items",
   " · {0} 草稿": " · {0} draft",
-  "{0} · 已过 {1}/{2} 张": "{0} · {1}/{2} done",
+  "{0} · 已回忆 {1}/{2} 张（含再次回忆）": "{0} · {1}/{2} cards recalled (including another look)",
   "{0} 张": "{0} cards",
   "{0} 次": "{0} times",
   "{0} 条": "{0} notes",
@@ -119,16 +123,15 @@ const EN = {
   "今天先不学，帮我推到明天": "Skip today; push it to tomorrow",
   "今天先过这些（{0}）": "Today’s cards ({0})",
   "今天该复习多少、目标到哪了": "Due today and goal progress",
-  "今天已经过了 {0} 次": "{0} reviews today",
   "今天没有该复习的卡": "Nothing to review today",
   "今日": "Today",
   "今日复习": "Reviews today",
-  "今日已过": "Reviewed today",
+  "今日已回忆": "Recalled today",
   "全部经由对话修改": "All changes go through chat",
   "关": "Off",
   "其中 {0} 张逾期，不催，回来就好。": "{0} overdue — no rush; just come back when you can.",
   "该复习 · 其中 {0} 张逾期": "{0} of these to review are overdue",
-  "逾期：按你设置的一天开始时间算，复习排期早于今天、还没复习的旧卡；不是答错，也不用赶。": "Overdue: a review scheduled before today (counted from your configured day-start time) that has not been reviewed yet. It does not mean you answered incorrectly, and there is no need to rush.",
+  "逾期：按你设置的一天开始时间算，复习排期早于今天、还没回忆的旧卡；只表示时间到了，不用赶。": "Overdue: this card was scheduled before today (counted from your configured day-start time) and is still waiting for a recall. It is only about timing — no need to rush.",
   "该复习的卡": "To review",
   "排期在今天或更早": "Scheduled today or earlier",
   "该复习 = 排期时间到了的卡（含逾期）；新卡在下面单独列，不算该复习。": "Due means its scheduled review time has arrived (overdue included). New cards are listed separately and are not due.",
@@ -165,10 +168,10 @@ const EN = {
   "开始学习": "Start learning",
   "开始学习，今天过 5 张就好": "Start learning; 5 cards today is enough",
   "开（由计划任务触发）": "On (from a scheduled task)",
-  "弱项与建议": "Weak spots and suggestions",
+  "接下来可以怎么走": "Where you could go next",
   "当前项目": "Current project",
   "待复习": "To review",
-  "总卡住的地方": "Where I get stuck",
+  "最近常回看": "Recently revisited",
   "打开持续学习工作台": "Open the Continue Learning workbench",
   "把今天串起来": "Tie today together",
   "持续学习": "Continue Learning",
@@ -179,20 +182,23 @@ const EN = {
   "收尾时说清「今天串起了什么」，再留一个下次可以接着想的 seed。": "In the wrap-up, say what you connected today and leave a seed to pick up next time.",
   "新卡额度": "New-card allowance",
   "今日可学 / 待学总数": "Available today / total waiting",
-  "今日可学：今天的新卡额度里还能开始学的数量（每天新卡上限减去今天已开始学的，且不超过待学总数）。待学总数：当前项目里还没开始学的新卡总数。实际学习还受每日总上限影响。": "Available today: new cards you can still start within today's new-card allowance (the daily new-card limit minus those already started today, capped by the total waiting). Total waiting: new cards in this project not started yet. Actual study is also limited by the overall daily cap.",
+  "今日可学：现在真正还能开始学的新卡数，取三项中最小的一个：① 新卡额度剩余（每天新卡上限减去今天已开始学的新卡）；② 待学总数（当前工作区里还没开始学的新卡，可学数不超过待学总数）；③ 每日总上限剩余（每日总上限减去今天已记录的回忆次数，包含新卡首学、旧卡回忆和想再确认后的再次回忆）。": "Available today: how many new cards you can actually start now — the smallest of three limits: ① remaining new-card allowance (the daily new-card limit minus new cards already started today); ② total waiting (new cards in the current workspace not started yet; available today can never exceed the total waiting); ③ remaining overall daily cap (the daily cap minus recall records logged today, including first learns, reviews, and another look after wanting to revisit).",
   "草稿在「知识库」里等你审": "Drafts are waiting for your review in Notes",
   "是（任何工具都不写盘）": "Yes (no tool writes to disk)",
-  "最近 30 天有 {0} 次没答稳": "{0} shaky recalls in the last 30 days",
-  "最近 30 天没有明显卡点": "No clear sticking points in the last 30 days",
-  "最近卡住的几张": "Recently stuck cards",
+  "最近 1 天": "The last day",
+  "最近 {0} 天": "The last {0} days",
+  "1 次想再确认": "1 recall to revisit",
+  "{0} 次想再确认": "{0} recalls to revisit",
+  "{0}有 {1}": "{0}: {1}",
+  "{0}没有想再确认的记录": "{0}: nothing marked for another look",
+  "最近想再确认的几张": "Cards to revisit recently",
   "未设置": "Not set",
-  "近 7 天过了 {0} 张（{2} 次）· 范围内该复习 {1} 张": "{0} cards in the last 7 days ({2} reviews) · {1} due in scope",
   "次": "times",
   "每天新卡": "New cards per day",
   "每日上限": "Daily cap",
-  "没想起来 / 有点卡 / 想起来了 / 太熟了": "Forgot / Shaky / Got it / Second nature",
+  "没想起来 / 想起了一部分 / 想起来了 / 很顺畅": "Not recalled / Partly recalled / Recalled / Recalled easily",
   "没有待复习的卡": "Nothing to review",
-  "涉及 {0} 张卡 · {1} 轮": "{0} cards · {1} sessions",
+  "本周（含今天）涉及 {0} 张去重卡 · 已收尾轮次 {1} 轮（含主动结束）": "This week (including today): {0} distinct cards · {1} closed sessions (including ended early)",
   "状态读取失败": "Failed to load state",
   "状态读取失败：{0}": "Failed to load state: {0}",
   "目标": "Goal",
@@ -214,6 +220,10 @@ const EN = {
   "展开子页": "Expand subpages",
   "折叠子页": "Collapse subpages",
   "按引用关系分层：基础页在上，引用它的页缩在下方；点箭头折叠，点标题查看正文。": "Layered by references: foundational pages sit on top and pages that link to them nest below. Click an arrow to collapse, click a title to read.",
+  "列表为预览：最多 20 个已发布页 + 20 个纯草稿；已发布页的新修订不单独占行，部分行带「待审」标记；待审草稿总数以上方统计为准。": "The list is a preview: up to 20 published pages and 20 draft-only pages. New revisions of published pages do not take a separate row and may only show a “Draft to review” badge on some rows. Use the count above for the total number of drafts awaiting review.",
+  "图谱与统计仅取已发布页，不含待审草稿。": "The graph and its stats include only published pages, not drafts awaiting review.",
+  "只统计当前项目的已发布页，不含待审草稿；「草稿」单列供参考，不计入健康提醒。": "Only published pages in this project are checked, not drafts awaiting review. “Drafts” is listed separately for reference and is not counted as a health alert.",
+  "健康提醒按问题项累计，同一页可能跨多类重复计入，所以不是页数。": "Health alerts count issue items: the same page may appear under several categories, so this is not a page count.",
   "第 {0} 版 · {1}": "Rev {0} · {1}",
   "已移到「{0}」": "Moved to \"{0}\"",
   "把「{0}」的第 {1} 版恢复成草稿：用 cl_capture 更新这页，标题和正文用修订里的内容。": "Restore revision {1} of \"{0}\" as a draft: update the page with cl_capture using the revised title and body.",
@@ -224,7 +234,7 @@ const EN = {
   "跑一下知识健康检查（cl_page_health），列出孤儿页、断链、久未更新页、没挂页的卡和待审草稿，先问我整理哪一类。": "Run the knowledge health check (cl_page_health): list orphan pages, broken links, stale pages, cards without a page and pending drafts, then ask me what to tidy first.",
   "空队列也很好；去聊点东西再回来。": "An empty queue is fine too; go chat about something and come back.",
   "继续": "Continue",
-  "继续按节奏走就好；卡点会自然积累出来。": "Just keep the rhythm; sticking points will surface naturally.",
+  "继续按自己的节奏走就好；记录会慢慢积累起来。": "Just keep your own rhythm; your records will build up over time.",
   "让 agent 带我收尾": "Let the agent wrap up for me",
   "设置": "Settings",
   "设置只经对话修改（cl_settings_set）。例如：「把一天开始时间改成 5 点」「打开只读」「这周目标改成周五前过完 40 张」。": "Settings change only through chat (cl_settings_set). e.g. “set day start to 5:00”, “turn on read-only”, “finish 40 cards by Friday”.",
@@ -238,10 +248,10 @@ const EN = {
   "还没有记录。": "No records yet.",
   "还没有页面。让 agent 整理一段内容时会先起草，你确认后再发布。": "No notes yet. Ask the agent to organize something — it drafts first, you confirm before publishing.",
   "这周怎么样？帮我看看周报": "How was this week? Show me the weekly report",
-  "这周的节奏与弱项": "This week’s rhythm and weak spots",
-  "这周还没有明显弱项。": "No clear weak spots this week.",
+  "这周的节奏与常回看的主题": "This week’s rhythm and revisits",
+  "这周还没有反复回看的主题。": "No topics have come up repeatedly this week.",
   "进行中": "In progress",
-  "错题": "Mistakes",
+  "常回看": "Revisits",
   "未设截止时间": "No deadline",
   "队列": "Queue",
   "页面只在对话里经 cl_page_* 起草/发布；工作台只读。": "Notes are drafted/published only via cl_page_* in the chat; the workbench is read-only.",
@@ -290,8 +300,8 @@ const EN = {
   "羊皮纸 · 赭色": "Parchment · ochre",
   "自定义": "Custom",
   "这周还没复习；从 3 张该复习的卡开始就够了。": "No reviews yet this week — start with 3 due cards.",
-  "这周比较均匀；保持节奏即可。": "A steady week — keep the rhythm.",
-  "弱项集中在「{0}」，下周优先复习。": "Weak spots cluster around “{0}” — review it first next week.",
+  "这周你常回看「{0}」；想的话，下周也可以再翻翻这些内容。": "You’ve been revisiting “{0}” a lot this week; next week you can look through these again if you’d like.",
+  "这周没有特别反复回看的主题；按自己的节奏来就好。": "No themes stood out as frequent revisits this week — just go at your own pace.",
   "保存": "Save",
   "重置": "Reset",
   "背景图": "Background",
@@ -333,7 +343,7 @@ const EN = {
   "×{0} · 上次 {1}": "×{0} · last {1}",
   "「只读」是敏感项：打开需要再点一次确认。数字框回车或失焦即保存；其余设置也可继续用对话修改。": "“Read-only” is a sensitive setting: turning it on asks for one more confirmation. Number fields save on Enter or blur; other settings can also be changed through chat.",
   "一天开始于（点）": "Day starts at (hour)",
-  "一天最多复习多少张该复习的卡，防止一口气堆太多；1–500。": "Maximum due cards to review per day, so you don't pile up too many at once; 1–500.",
+  "每天最多记录多少次回忆（含新卡首学、旧卡回忆、想再确认后的再次回忆）；每次记录都计入，不按卡片去重。总上限的剩余次数还会限制旧卡复习和今天可开始的新卡；{0}–{1}。": "Maximum recall records per day (including first learns of new cards, reviews of old cards, and another look after a partial recall). Every record counts; cards are not deduplicated. The remaining overall allowance also limits due-card reviews and new cards you can start today; {0}–{1}.",
   "一天结束，留下次的第一件事": "End the day and leave a first thing for next time",
   "一页一个概念，发布前你确认": "One concept per page, you confirm before publishing",
   "三五张就够，按自己的节奏来。": "Three to five is plenty — go at your own pace.",
@@ -348,22 +358,22 @@ const EN = {
   "今天串起来的": "Connected today",
   "今天先到这里，帮我收个尾": "That's it for today — wrap up for me",
   "今天先过这些 · {0}": "Today's cards · {0}",
-  "今天刚接触，短间隔内还会再见到": "Just introduced today; you'll see it again soon",
+  "还在短间隔巩固，已排好下一次回忆；不只限今天开始学的卡。": "Still being consolidated at a short interval, with the next recall already scheduled; this is not limited to cards first studied today.",
   "今天只复习，不加新卡": "Review only today, no new cards",
   "今天学不动，把卡推后不惩罚": "Can't study today? Pushing cards back carries no penalty",
-  "今天已经过了 · {0} 张": "Reviewed today · {0} cards",
-  "今天已过": "Reviewed today",
+  "今天已回忆 · {0} 张": "Recalled today · {0} cards",
   "今日进展：新收 {0} 张卡 · 笔记落账 {1} 条": "Today's progress: {0} new cards · {1} notes logged",
   "今日进展": "Today's progress",
   "新建 {0} 张 · 复习 {1} 次 · 笔记 {2} 条": "Added {0} cards · Reviewed {1} times · Notes {2}",
   "新建卡": "Cards added",
-  "今天已复习": "Reviewed today",
+  "今天已回忆": "Recalled today",
+  "圆环只作装饰，不表示完成比例；这里显示今天已记录的回忆次数（含新卡首学、想再确认与重学记录）。": "The ring is decorative only and does not show a completion ratio; the number is how many recall records were logged today (including first recalls of new cards, another look, and relearning).",
   "笔记落账": "Notes logged",
-  "编码固化 · 建卡：今天新收进卡库的卡片张数（含从验收要点整理出的卡），还没学也算。": "Encoding · cards: cards newly added to the library today (including cards built from acceptance points), even before first study.",
-  "间隔提取 · 回忆：今天对照来源、判据与参考要点指出差距并记录回忆程度的次数，不含只看不评。": "Spaced retrieval · recall: times today when you compared your answer with the sources, criteria, and reference points, pointed out gaps, and recorded a recall level; looking without recording doesn't count.",
-  "笔记落账 · 记录：今天用 cl_note 记下的笔记条数（含模块验收、阅读与调研记录），不进入复习排期；笔记会默认追加到知识库页草稿《学习笔记》。": "Notes log · notes: notes recorded with cl_note today (module acceptance, reading, research), not scheduled for review; notes are appended to the knowledge page draft \"学习笔记\" by default.",
+  "编码固化 · 建卡：今天新收进卡库的卡片张数（含从复盘要点整理出的卡），还没学也算。": "Encoding · cards: cards newly added to the library today (including cards built from review takeaways), even before first study.",
+  "间隔提取 · 回忆：今天在对话里记下的回忆次数（包括新卡首次回忆、旧卡回忆和想再确认后的再次回忆）；只看页面不记录的不计入。": "Spaced retrieval · recall: times logged today when you recalled in chat (first recalls of new cards, due-card reviews, and another look); viewing without recording doesn’t count.",
+  "笔记落账 · 记录：今天用 cl_note 记下的笔记条数（含模块复盘、阅读与调研记录），不进入复习排期；笔记会默认追加到知识库页草稿《学习笔记》。": "Notes log · notes: notes recorded with cl_note today (module reviews, reading and research), not scheduled for review; notes are appended to the knowledge page draft \"学习笔记\" by default.",
   "今天想学点新的也行，新卡额度在下面。": "Feel like something new? New-card allowance is below.",
-  "今天该过": "Due today",
+  "今天待回忆": "Due today",
   "今天轻一点，只出 3 张": "Lighter today — just 3 cards",
   "今天，从一张卡开始": "Start today with one card",
   "今日安排": "Today's plan",
@@ -391,7 +401,7 @@ const EN = {
   "关注：{0}": "Focus: {0}",
   "关闭本工作区的持续学习（数据保留）": "Turn off Continue Learning in this workspace (data kept)",
   "再点一次确认": "Click again to confirm",
-  "几点算「新的一天」：影响该复习的卡与今日额度的切分，0–23 点。": "What hour counts as a “new day”: sets how due cards and today's allowance are split; 0–23.",
+  "几点算「新的一天」：影响该复习的卡与今日额度的切分，{0}–{1} 点。": "When a new day starts: it sets how due cards and today's allowances are split; {0}–{1} hours.",
   "出一张按标签分组的知识图谱（cl_graph by=tag）。": "Build a knowledge graph grouped by tag (cl_graph by=tag).",
   "出一张按项目分组的知识图谱（cl_graph by=project）。": "Build a knowledge graph grouped by project (cl_graph by=project).",
   "出一张知识图谱": "Build a knowledge graph",
@@ -428,7 +438,7 @@ const EN = {
   "复制收尾摘要": "Copy wrap-up summary",
   "复制路径": "Copy path",
   "复盘": "Review",
-  "太熟了": "Second nature",
+  "很顺畅": "Recalled easily",
   "孤儿卡": "Cards without a page",
   "孤儿页": "Orphan pages",
   "跑一下知识健康检查（cl_page_health），列出孤儿页、断链、久未更新页、没挂页的卡、待审草稿和磁盘投影（缺失/过期/已删残留/根脚手架），先问我整理哪一类；清理前先给我看清单和确认。": "Run the knowledge health check (cl_page_health): list orphan pages, broken links, stale pages, cards without a page, drafts and disk projections (missing/outdated/stale/root scaffolding). Ask which category to tidy first, and show me the list before cleanup.",
@@ -465,14 +475,14 @@ const EN = {
   "导出失败": "Export failed",
   "导出数据": "Export data",
   "导出知识包": "Export knowledge pack",
-  "已到约定时间": "Scheduled time reached",
+  "已到约定时间或已逾期，现在可以回忆。": "The scheduled time has arrived or passed; you can recall it now.",
   "已导出：{0}": "Exported: {0}",
   "已归档": "Archived",
   "已排期": "Scheduled",
   "已核验": "Verified",
   "已证伪": "Refuted",
   "已证实": "Verified",
-  "已过": "Done",
+  "已回忆": "Recalled",
   "帮我串讲 3 张关联的卡": "Walk me through 3 related cards",
   "帮我把刚才这段记成一条想法": "Capture that last bit as an idea",
   "帮我调整学习主旨：现在目标「{0}」，起点「{1}」，想达到「{2}」。我想改成：": "Help me adjust my learning goal: current title “{0}”, starting point “{1}”, target “{2}”. I want to change it to:",
@@ -491,7 +501,7 @@ const EN = {
   "开始这一张": "Start this card",
   "开课向导": "Kickoff guide",
   "开（任何工具都不写盘）": "On (no tool writes to disk)",
-  "弱项集中在": "Weak spots cluster in",
+  "常回看的主题": "Most revisited",
   "当前写入：": "Currently writing to: ",
   "当前是只读模式": "Read-only mode",
   "当前没有进行中的章": "No chapter in progress",
@@ -502,8 +512,8 @@ const EN = {
   "想法板": "Ideas board",
   "想法状态更新失败": "Failed to update idea status",
   "想起来了": "Got it",
-  "我总在哪些地方卡住": "Where do I usually get stuck?",
-  "对照来源、判据与参考要点指出差距；你也可以自己记下回忆程度": "Point out gaps against the sources, criteria, and reference points; you can also record your own recall level.",
+  "我想回看最近常想起来的内容": "I’d like to revisit what keeps coming to mind",
+  "一起对照来源、判据与参考要点，看看哪些想到了、哪些还可以补充；回忆感受由你记下": "Compare sources, criteria, and reference points together to see what came to mind and what you might add; you record how the recall felt.",
   "打开后所有工具都不写盘：不建卡、不记复习、不改页面；只能再把它关掉。": "When on, no tool writes to disk: no new cards, no reviews, no page edits; you can only turn it off again.",
   "扩写": "Expand",
   "把 3–5 张卡串成一条线再复述": "Connect 3–5 cards into one thread, then retell",
@@ -512,7 +522,7 @@ const EN = {
   "把刚才这段整理成 3 张卡": "Turn that into 3 cards",
   "把刚才这段沉淀成知识页": "Turn that into a knowledge page",
   "把学习数据导出": "Export my learning data",
-  "把容易忘的点做成可复习的卡": "Turn easily forgotten points into reviewable cards",
+  "把刚才想再看一遍的内容做成卡": "Turn what you want to revisit into cards",
   "把每天新卡改成 8 张": "Set new cards per day to 8",
   "把知识页《{0}》（slug：{1}，id：{2}）扩写成图文并茂、更好懂也更好记的一页：保留现有结构与观点，补充定义、关键机制、一个具体例子或生活化类比、适用边界与常见误区；每个小点尽可能配一张小图示（优先手写 SVG，存到状态目录的 assets/ 如 .continue-learning/assets/<slug>-图示.svg，正文用相对工作区路径 ![](路径.svg) 引用；也可用 PNG；必要时可加 GIF 动图）；必要时，例如软件类的知识可以加上 Python 伪代码（用 Python 代码块写清输入、步骤与判定，不混用其他语言；纯定义/清单类小点可用表格或分步示意），再加一张对比表或分步示意和一句「记忆钩子」（口诀 / 画面 / 锚点）；图要准确清晰、不堆装饰，不用 mermaid。写回时用 cl_page_upsert 传 id={2}（只写草稿，等我确认再发布），完成前先说明改动分成哪几块。": "Expand the knowledge page “{0}” (slug: {1}, id: {2}) into an illustrated, clearer and more memorable page: keep the existing structure and points, add definitions, key mechanisms, a concrete example or everyday analogy, boundaries and common pitfalls; for each key point include a small diagram when possible (hand-written SVG preferred, saved under the state directory such as .continue-learning/assets/<slug>-diagram.svg, referenced with a workspace-relative path ![](path.svg); PNG also works; an animated GIF may be added when helpful); when needed, for example for software-related knowledge, add a short Python pseudocode snippet (a Python code block with inputs, steps and checks; do not mix other languages; a table or step-by-step sketch is fine for pure definitions/lists), plus a comparison table or step-by-step visual, and end with a memory hook (mnemonic / image / anchor); keep diagrams accurate and clean, no decorative clutter, no mermaid. When writing back, call cl_page_upsert with id={2} (draft only; wait for my confirmation before publishing) and first explain which parts you'll change.",
   "把知识页导出成知识包（cl_page_export），写进设置里的知识库目录，并告诉我导出到哪里。": "Export the knowledge pages as a knowledge pack (cl_page_export) into the learning folder set in Settings, and tell me where it was exported.",
@@ -523,14 +533,14 @@ const EN = {
   "把这段整理成一页知识页草稿": "Turn this passage into a knowledge page draft",
   "把页面导出成 Markdown": "Export pages as Markdown",
   "按天看节奏：柱高代表当天复习张数，空白是休息日。": "Rhythm by day: bar height is reviews that day; blanks are rest days.",
-  "按天看节奏：每组左柱是当天学习张数，右柱是复习张数，空白是休息日。": "Daily rhythm: left bar is cards learned that day, right bar is cards reviewed; blanks are rest days.",
+  "按天看节奏：每组左柱是当天学习去重张数，右柱是当天复习去重张数；同一张卡两组可各计一次，不能相加当总数；空白是休息日。": "Daily rhythm: the left bar is the number of distinct cards learned that day, the right bar the distinct cards reviewed; a card may count once in each group, so don't add the bars into one total; blanks are rest days.",
   "学习": "Learned",
   "复习": "Reviews",
-  "学习 {0} 次 · 复习 {1} 次 · 新卡 {2}": "{0} learned · {1} reviews · {2} new cards",
-  "学习 {0} 张": "{0} learned",
-  "复习 {0} 张": "{0} reviewed",
+  "学习 {0} 次 · 复习 {1} 次 · 新卡 {2} 张": "{0} learning events · {1} review events · {2} new cards",
+  "学习 {0} 张（当天去重）": "{0} distinct cards learned that day",
+  "复习 {0} 张（当天去重）": "{0} distinct cards reviewed that day",
   "按工具：": "By tool: ",
-  "按我的弱项出 5 张": "Give me 5 cards from my weak spots",
+  "从最近常回看的内容里取 5 张": "Give me 5 cards from what I’ve been revisiting",
   "按排期": "By schedule",
   "按排期 · {0}": "By schedule · {0}",
   "按标签": "By tag",
@@ -538,6 +548,10 @@ const EN = {
   "按阶段": "By stage",
   "按时间": "By time",
   "按时间 · {0}": "By time · {0}",
+  "仅显示 {0} / 共 {1} 张": "Showing {0} of {1} cards",
+  "仅显示 {0} / 共 {1} 条": "Showing {0} of {1} items",
+  "仅显示 {0} / 共 {1} 项": "Showing {0} of {1} items",
+  "仅显示 {0} / 共 {1} 页": "Showing {0} of {1} pages",
   "按项目": "By project",
   "换主题、换节奏时用": "When changing topic or pace",
   "换主题、整理知识、维护数据时用": "For switching topics, organizing notes and maintaining data",
@@ -557,25 +571,26 @@ const EN = {
   "断链：": "Broken links: ",
   "新卡": "New card",
   "明天": "Tomorrow",
-  "易忘": "Shaky",
+  "想再熟悉一下": "Worth another look",
   "昨天": "Yesterday",
   "是否允许每日提醒：每天至多一条，命中该复习的卡或新卡才说，可随时关掉。": "Allow a daily reminder: at most one a day, only when due or new cards exist; turn it off anytime.",
   "暂不支持": "Not supported",
   "最近 28 天 · 颜色越深复习越多": "Last 28 days · darker means more reviews",
-  "有点卡": "Shaky",
+  "想起了一部分": "Partly recalled",
   "有点基础": "Some basics",
   "未开启持续学习": "Continue Learning is not enabled",
   "未来 7 天": "Next 7 days",
   "未来 6 天": "Next 6 days",
-  "今天起 7 天": "7 days from today",
-  "含逾期": "Incl. overdue",
   "逾期 {0} 天": "{0} days overdue",
   "{0} 天后": "In {0} days",
   "未绑定项目": "No project bound",
   "未设目标": "No goal yet",
   "未验证": "Unverified",
-  "本会话进行中 · 已过 {0} 张": "Session in progress · {0} done",
-  "近 7 天复习": "Reviews (7d)",
+  "本会话进行中 · 已回忆 {0} 张（含再次回忆）": "Session in progress · {0} cards recalled (including another look)",
+  "近 7 天学习（次）": "Learning events (7d)",
+  "近 7 天复习（次）": "Review events (7d)",
+  "近 7 天新增（张）": "New cards added (7d)",
+  "近 7 天涉及卡片（张）": "Cards involved (7d)",
   "本地": "Local",
   "来源": "Sources",
   "来源检查 / 参数拟合": "Source check / Parameter fit",
@@ -594,10 +609,10 @@ const EN = {
   "每天新卡 {0} 张": "{0} new cards per day",
   "每天新卡、提示模式、只读都在面板里改": "New cards per day, hint mode and read-only are all set in the panel",
   "每天新卡（张）": "New cards per day",
-  "每天最多引入多少张新卡；0 表示只复习、不学新卡。": "Maximum new cards introduced per day; 0 means review only, no new cards.",
+  "每天最多开始学多少张新卡：按当天首次被回忆的去重卡片数计，不是新建卡数；额度当天有效，不结转到第二天。0 表示不开放新卡额度：标准、轻度、只出新卡时不会开始新卡。深聊在没有该复习的旧卡、每日总上限还有剩余时，仍可取 1 张新卡；{0}–{1}。": "Maximum new cards you can start each day, counted by distinct cards recalled for the first time that day — not by how many cards were created. The allowance is for that day only and does not roll over. 0 means no new-card allowance: standard, light and new-only sessions will not start new cards. A deep session may still pick 1 new card when no due card exists and the overall daily cap has room; {0}–{1}.",
   "每天都会碰到的几件事": "Things you'll do every day",
-  "每日上限 {0} 张": "Daily cap {0}",
-  "每日上限（张）": "Daily cap (cards)",
+  "每日总上限 {0} 次": "Overall daily cap {0} recalls",
+  "每日总上限（次）": "Overall daily cap (recalls)",
   "每次工具调用落一行 trace，存在本工作区 runtime/ 下；只读。": "One trace line per tool call, stored under this workspace's runtime/; read-only.",
   "沉淀一句": "Capture one sentence",
   "沉淀成知识页": "Save as knowledge page",
@@ -612,14 +627,14 @@ const EN = {
   "看周报": "Weekly review",
   "看目标": "View goal",
   "看知识页": "View knowledge pages",
-  "看自己总卡在哪，不显示分数": "See where you keep getting stuck — no scores shown",
-  "看错题": "View mistakes",
+  "回看最近常想起和想再确认的内容": "Revisit what keeps coming to mind or feels worth another look",
+  "去回看": "Open revisits",
   "知识图谱": "Knowledge graph",
   "知识库": "Knowledge base",
   "知识库目录：{0}": "Learning folder: {0}",
-  "稳了": "Solid",
+  "最近比较顺手": "Feels comfortable lately",
   "索引": "Index",
-  "练弱项": "Practice weak spots",
+  "再看几张": "Revisit a few cards",
   "维护用：来源失效、复习参数": "For maintenance: dead sources, review parameters",
   "能力一览": "Capabilities",
   "自评": "Self",
@@ -627,7 +642,7 @@ const EN = {
   "被引用最多：": "Most referenced: ",
   "记一条想法": "Capture an idea",
   "记一段阅读摘录": "Capture a reading excerpt",
-  "记回忆程度": "Record recall level",
+  "记回忆感受": "Record how it felt",
   "设目标 / 开课诊断 / 学习路径": "Set a goal / Diagnose / Learning path",
   "该复习": "To review",
   "谁引用了我": "Referenced by",
@@ -644,30 +659,30 @@ const EN = {
   "跳过这张，下一张": "Skip this card, next one",
   "输入框还没就绪，已复制到剪贴板，粘贴后发送": "The input box isn't ready; copied to clipboard — paste and send",
   "边读边记，先落草稿": "Note as you read; drafts first",
-  "过了 {0} 次": "{0} times done",
+  "回忆 {0} 次 · 其中 {1} 次想起来了": "Recalled {0} times · {1} felt recalled",
+  "回忆 {0} 次（想起来了的次数暂缺）": "Recalled {0} times (details unavailable)",
+  "回忆=总次数；「想起来了」包括当时自报想起来了或很顺畅的次数。仅记录当时的回忆感受，不是对你的能力判断。": "Recalled = total recall records; “felt recalled” counts times you chose “recalled” or “recalled easily”. It only records how the recall felt at the time, not a judgment of your ability.",
   "近 7 天复习曲线": "7-day review curve",
-  "近 7 天过了 {0} 张 · 该复习 {1} 张": "{0} cards in the last 7 days · {1} to review",
   "还没写想达到什么": "No target written yet",
-  "还没到复习时间，按 FSRS 的间隔往后排": "Not due yet; scheduled later by FSRS intervals",
+  "还没到约定时间，按 FSRS 排好的间隔，到约定时间后再回忆。": "Not due yet; recall it when it becomes due after the interval scheduled by FSRS.",
   "还没开始": "Not started",
   "还没有想法。看到一个值得记住的念头时，在对话里说「记一条想法」即可。": "No ideas yet. When a thought is worth keeping, say “capture an idea” in the chat.",
   "还能：": "Also: ",
   "这个会话最近绑定的项目；卡片、页面、目标都挂在项目名下。": "The project most recently bound to this conversation; cards, pages and goals live under the project.",
   "这个会话还没有工作区目录，无法保存设置": "This conversation has no workspace directory yet; settings can't be saved",
   "这些只影响这个工作区；换工作区不共享。": "These apply to this workspace only; other workspaces don't share them.",
-  "这周比较均匀": "Steady week",
   "这周过得怎么样": "How was this week?",
   "这周还没复习": "No reviews yet this week",
   "这张重出一次": "Redraw this card once",
   "这次对照覆盖的判据条数": "Number of criteria covered by this comparison",
-  "这次按「有点卡」记": "Record this as “shaky”",
+  "这次按「想起了一部分」记": "Record this as “partly recalled”",
   "这阵子学得怎么样": "How has learning been lately?",
   "连续": "Streak",
   "选完把指令粘贴给 agent，它会用 cl_diagnose 给出一条路径。": "After choosing, paste the prompt to the agent; it will use cl_diagnose to propose a path.",
   "逾期": "Overdue",
   "重出一张": "Redraw one",
   "重试": "Retry",
-  "错因": "Cause",
+  "回忆线索": "Recall note",
   "错误与延迟": "Errors & latency",
   "队列 · {0} 张": "Queue · {0} cards",
   "阶段回顾": "Stage review",
@@ -686,28 +701,27 @@ const EN = {
   "（错 {0}）": "({0} errors)",
   "{0} · {1} 次": "{0} · {1} reviews",
   "这个工作区还没有启用「持续学习」。点输入框下方的「学习」按钮启用，或直接说一句「开始学习」——第一次真正用到时才会在工作区创建 .continue-learning/。": "Continue Learning is not enabled in this workspace yet. Turn it on with the “学习” (Learning) toggle below the input box, or just say “start learning” — the .continue-learning/ folder is created the first time you actually use it.",
-
   "学习闭环": "Learning loop",
-  "先学后测，九步走完一整轮；新内容先听懂，旧卡先回忆。": "Learn first, then quiz — nine steps make a full cycle; understand new material first, recall old cards first.",
+  "先学再回忆，九步走完一整轮；新内容先一起弄明白，旧卡先自己回想。": "Learn, then recall — nine steps make a full round; make sense of new material together first, and recall old cards yourself first.",
   "定目标": "Set goal",
   "想学什么、学完能做什么、周期与学习时段": "What to learn, what you can do afterward, timeframe and study time",
-  "测起点": "Check starting point",
+  "聊聊起点": "Talk through your starting point",
   "从零 / 有点基础 / 直接验证": "From zero / some basics / verify directly",
   "排路径": "Plan the path",
-  "拆成可完成的章和验收标准": "Break into finishable chapters with acceptance criteria",
+  "拆成一步一步的学习项和参考要点": "Break it into small learning items with reference points",
   "先学": "Learn first",
-  "导读：背景→是什么/为什么→核心概念→例子→易错点→来源": "Guide: background → what/why → core concepts → example → pitfalls → sources",
+  "导读：背景→是什么/为什么→核心概念→例子→常见误区→来源": "Guide: background → what/why → core concepts → example → common mix-ups → sources",
   "示范": "Demonstrate",
   "用例子或新旧对照走一遍，展示思路与判据": "Walk through an example or old-vs-new comparison, showing the reasoning and criteria",
   "理解确认": "Check understanding",
-  "1–2 个轻问题或让用户复述；懂了再出题，没懂就补讲": "1–2 light questions or let the learner restate; quiz once understood, re-explain if not",
-  "出题反馈": "Quiz & feedback",
-  "闭卷回忆→作答→复述意思→逐条对照来源、判据与参考要点→指出差距": "Closed-book recall → answer → restate in your own words → compare each source, criterion, and reference point → point out gaps",
+  "1–2 个轻问题或请用户复述；听到对方的理解后再继续，想再听一遍就先补讲": "1–2 quick questions or ask the learner to restate in their own words; continue from their explanation, and if they’d like to hear it again, explain it again first.",
+  "回忆对照": "Recall & compare",
+  "闭卷回忆 → 作答 → 试着复述 → 一起对照来源、判据与参考要点，看看哪些还可以补充": "Closed-book recall → answer → restate in your own words → compare with sources, criteria, and reference points together to see what you might add",
   "间隔复习": "Spaced review",
-  "按 FSRS 该复习时回忆；答错或遗忘先补讲再确认": "Recall when due by FSRS; after a miss, re-explain and confirm first",
+  "按 FSRS 该复习时回忆；没想起来或想再听一遍，就先补讲再继续": "Recall when due by FSRS; if it doesn’t come or you want to hear it again, re-explain first and continue",
   "反思沉淀": "Reflect & sediment",
   "收尾串讲 + seed、笔记/知识页、趋势下一步": "Wrap-up thread + seed, notes/pages, next step from trends",
-  "新内容走 ④–⑦，旧卡复习走 ⑦–⑧；答错或忘了先补讲再确认。": "New material follows ④–⑦; old-card review follows ⑦–⑧; re-explain and confirm after a miss.",
+  "新内容走 ④–⑦，旧卡复习走 ⑦–⑧；没想起来或想再听一遍，就先补讲再继续。": "New material follows ④–⑦; old-card review follows ⑦–⑧; if it doesn’t come or you want to hear it again, re-explain first and continue.",
   "下一步": "Next step",
   "点一下把这一步交给对话": "Click to start this step in chat",
   "设定目标": "Set goal",
@@ -719,34 +733,35 @@ const EN = {
   "先学这一章": "Learn this chapter first",
   "先学这一节": "Learn this section first",
   "先学一张新内容": "Learn one new item first",
-  "先学一张新内容，讲懂再出题": "Learn one new item first; explain it well before quizzing",
+  "先学一张新内容，讲清楚再一起回忆": "Learn one new item first; make it clear, then recall together",
   "开始复习": "Start reviewing",
   "开始学习，先复习 {0} 张": "Start learning; review {0} cards first",
   "复习 {0} 张旧卡": "Review {0} old cards",
   "收尾沉淀": "Wrap up & reflect",
   "这一轮走完了": "This cycle is complete",
   "今天怎么学": "How today's session works",
-  "两条路：旧卡先回忆，新内容先学再测": "Two paths: recall old cards first; learn new material before quizzing",
+  "两条路：旧卡先回忆，新内容先学再一起回忆": "Two paths: recall old cards first; learn new material and then recall it together",
   "旧卡复习": "Old-card review",
   "先回忆再看判据": "Recall first, then check criteria",
-  "闭卷回想 → 作答 → 对照来源、判据与参考要点 → 指出差距；答错或忘了，再补讲并确认。": "Closed-book recall → answer → compare with sources, criteria, and reference points → point out gaps; after a miss, re-explain and confirm.",
+  "闭卷回想 → 作答 → 一起对照来源、判据与参考要点，看看哪些还可以补充；没想起来或想再听一遍，就先补讲再继续。": "Closed-book recall → answer → compare with sources, criteria, and reference points together to see what you might add; if it doesn’t come or you want to hear it again, re-explain first and continue.",
   "今天没有该复习的旧卡，先学新内容也行。": "No old cards due today; learning something new is fine.",
   "新内容": "New material",
-  "先学再测": "Learn first, then quiz",
-  "导读 → 示范 → 理解确认 → 再建卡出题；没听懂就先补讲，不急着出题。": "Guide → demonstrate → check understanding → make cards and quiz; re-explain first if it didn't land.",
+  "先学再回忆": "Learn first, then recall",
+  "导读 → 示范 → 理解确认 → 再收成卡一起回忆；想再听一遍就先补讲，不急着收卡。": "Guide → demonstrate → check in on understanding → make cards and recall together; if you’d like to hear it again, explain again first — no rush to make cards.",
   "先学一张新内容（今日可学 {0} / 待学总数 {1}）": "Learn a new item first ({0} available today / {1} waiting in total)",
   "新卡额度用完了；想学新内容可以直接说「先学一个新主题」，我会先讲解，确认懂了再按需收卡。": "The new-card quota is used up; to learn something new, just say “learn a new topic first” — I'll explain and only make cards once it's understood.",
   "卡库里暂时没有可学的新卡；想学新内容可以直接说「先学一个新主题」，我会先讲解，确认懂了再按需收卡。": "No new cards are available in the library right now; to learn something new, just say “learn a new topic first” — I'll explain and only make cards once it's understood.",
+  "今天的回忆次数已经达到每日总上限，暂时不能再开始新卡；明天回来就好。想先听讲解，可以直接说「先学一个新主题」，懂不懂都不急着收卡。": "Today's recall count has reached the daily cap, so no new cards can be started right now. Come back tomorrow — or say “learn a new topic first” to hear an explanation without rushing to make cards.",
   "旧卡复习 · {0}": "Old-card review · {0}",
   "新内容 · {0}": "New material · {0}",
-  "先学再测：先讲懂，再出题": "Learn first: explain, then quiz",
+  "先学再回忆：先一起弄明白，再自己回想": "Learn first, then recall: make sense of it together, then try to remember",
   "闭卷回想 → 作答 → 对照判据": "Closed-book recall → answer → check criteria",
-  "今天，先学再测": "Today: learn first, then quiz",
-  "先学 → 示范 → 理解确认 → 出题反馈；答错或忘了先补讲再确认。": "Learn → demonstrate → check understanding → quiz & feedback; after a miss, re-explain and confirm first.",
+  "今天，先学再回忆": "Today: learn first, then recall",
+  "先学 → 示范 → 试着复述 → 一起回忆；没想起来或想再听一遍，就先补讲再继续。": "Learn → demonstrate → try restating → recall together; if it doesn’t come or you want to hear it again, re-explain first and continue",
   "旧卡待复习": "Old cards due",
   "今日可学 {0} 张新内容，待学总数 {1} 张": "{0} new items available today, {1} waiting in total",
   "今日建议": "Today's plan",
-  "旧卡已过": "Old cards done",
+  "旧卡已回忆": "Old cards recalled",
   "旧卡在等你": "old cards waiting",
   "开始今天的学习": "Start today's learning",
   "今天先不学": "Skip today",
@@ -754,25 +769,26 @@ const EN = {
   "今天没有待办": "Nothing scheduled today",
   "{0} 张旧卡待复习；今日可学 {1} 张新内容，待学总数 {2} 张": "{0} old cards due; {1} new items available today, {2} waiting in total",
   "{0} 张旧卡在等你": "{0} old cards waiting",
-  "有 {0} 张旧卡逾期，不催，回来就好。旧卡先回忆，新内容先学再测。": "{0} old cards are overdue — no pressure, welcome back. Recall old cards first; learn new material before quizzing.",
-  "旧卡先回忆再看判据；新内容先学懂再出题，按自己的节奏来。": "Recall old cards before checking criteria; understand new material before quizzing — take your own pace.",
-  "新内容先导读、再示范，确认懂了再出题；旧卡到时间会回到待复习。": "New material starts with a guide and demo, then quizzes once understood; old cards return when due.",
+  "有 {0} 张旧卡逾期，不催，回来就好。旧卡先回忆，新内容先学再一起回忆。": "{0} old cards are overdue — no pressure, welcome back. Recall old cards first; learn new material and then recall it together.",
+  "旧卡先自己回忆，再一起看参考要点；新内容先弄明白再回想，按自己的节奏来。": "Recall old cards yourself first, then look at reference points together; make sense of new material before recalling it — take your own pace.",
+  "新内容先导读、再示范，等你觉得清楚再一起回忆；旧卡到时间会回到待复习。": "New material starts with a guide and demo; recall it together once it feels clear to you. Old cards return when due.",
   "今天没有该复习的卡。可以回顾旧知识、记一条笔记，或去路径看看下一章。": "No cards due today. Review old knowledge, write a note, or check the next chapter on the path.",
   "旧卡先回忆": "Recall old cards first",
-  "新内容先学再测": "Learn new material before quizzing",
+  "新内容先学再回忆": "Learn new material, then recall together",
   "旧卡复习 · {0} 张": "Old-card review · {0}",
-  "只列学过的旧卡；新内容先学再测，不在这里。": "Only learned old cards appear here; new material is learned and quizzed before it enters review.",
+  "只列学过的旧卡；新内容先学再一起回忆，不在这里。": "Only learned old cards appear here; new material is learned and recalled together before it enters review.",
   "开始复习旧卡": "Start reviewing old cards",
   "开始复习": "Start review",
   "去先学新内容": "Go learn new material",
   "今天没有该复习的旧卡": "No old cards due today",
-  "先学新内容并出题，学过的卡会按间隔回到这里。": "Learn new material and quiz it; learned cards return here after their interval.",
+  "先学新内容，再一起回忆；学过的卡会按间隔回到这里。": "Learn new material and recall it together; learned cards return here after their interval.",
   "去今天先学": "Go learn today",
   "按排期": "By schedule",
   "按排期 · {0}": "By schedule · {0}",
   "学习和复习发生在对话里；": "Learning and review happen in the conversation;",
   "工作台负责看路径与节奏。": "the workbench tracks your path and rhythm.",
-  "最近 28 天 · 颜色越深，当天过的卡越多": "Last 28 days · darker means more cards reviewed that day",
+  "最近 28 天 · 回忆记录次数：颜色越深，当天回忆记录越多": "Last 28 days · recall events: darker means more recall records that day",
+  "{0} · 回忆记录 {1} 次": "{0} · {1} recall events",
   "{0} 张 · {1} 分钟": "{0} cards · {1} min",
   "今天还没有学习内容": "No learning material yet today",
   "去「路径」看看下一章，或直接在对话里说「开始学习」。": "Check the next chapter on the Path screen, or just say “start learning” in the chat.",
@@ -793,20 +809,51 @@ const EN = {
   "知识库视图": "Notes view",
   "还没有知识图谱数据。": "No knowledge graph yet.",
   "还没有健康检查数据。": "No health check data yet.",
-  "错题 · 近 {0} 天": "Mistakes · last {0} days",
-  "只看错因与最近卡住的几张，不展示分数；在对话里复盘会继续积累。": "See error types and recently stuck cards without scores; reviews in chat keep building this.",
-  "练几道弱项": "Practice weak spots",
+  "常回看 · {0}": "Revisits · {0}",
+  "近 1 天": "last day",
+  "近 {0} 天": "last {0} days",
+  "{0}想再确认": "{0} to revisit",
+  "看看最近常回看的回忆线索与卡片，只陈述回忆次数；在对话里继续回忆会慢慢积累。": "See the recall notes and cards you’ve been revisiting, with counts only; continuing to recall in chat will build this up.",
+  "再看几张": "Revisit a few cards",
   "看这周节奏": "See this week's rhythm",
-  "近 30 天没答稳": "Shaky recalls · 30 days",
   "最近 7 天": "Last 7 days",
   "前 7 天": "Previous 7 days",
   "涉及卡片": "Cards involved",
-  "错因与标签": "Error types & tags",
+  "回忆线索与标签": "Recall notes & tags",
   "学习节奏": "Learning rhythm",
-  "按天看近 7 天与最近 28 天的学习、复习节奏；颜色越深代表当天过的卡越多。": "Daily learning and review rhythm for the last 7 and 28 days; darker means more cards reviewed that day.",
-  "近 7 天学习": "Learned (7d)",
-  "近 7 天新增": "New cards (7d)",
+  "按天看近 7 天与最近 28 天的学习、复习节奏；近 7 天每组柱是当天各自去重卡数（左右可重叠，不相加），近 28 天色块是当天的回忆记录次数。": "Daily learning and review rhythm for the last 7 and 28 days; the 7-day bars count distinct cards in each group (they can overlap and must not be added), while the 28-day heatmap counts recall events that day.",
   "说清「今天串起了什么」，再留一个下次可以接着想的 seed。学习内容留在知识库，明天从这里继续。": "Say what connected today and leave a seed to pick up next time. Learning stays in your knowledge base.",
+  "这段时间没有想再确认的记录：按自己的节奏来就好。": "Nothing marked for another look in this window — just keep your own rhythm.",
+  "可以先从反复回看的卡聊起：问问用户希望怎么调整，再一起决定要不要拆小问题、补参考要点或换一种问法。": "You could start with the cards you’ve been revisiting: ask how they’d like to adjust things, then decide together whether to split a question, add reference points, or try another phrasing.",
+  "最近没有让你想再听一遍的记录，按自己的节奏继续就好。": "Nothing has made you want to hear it again recently — just keep going at your own pace.",
+  "可以先看看反复让你想再听一遍的卡：一起想想是哪里还没想起来，再决定要不要拆小一点或换个问法。": "You could start with the cards you’ve wanted to hear again more than once: think together about what didn’t come back yet, then decide whether to break the question down or try another phrasing.",
+  "可以回头看看这阵子常让你想再听一遍的记录或标签，再决定下一轮想回看什么。": "You could look back at the records or tags that have often made you want to hear them again lately, then decide what you’d like to revisit next.",
+  "可以再把定义、边界和反例各记成一张小卡，先用自己的话讲一遍，再回看原文想想还有哪些可以补充。": "You could make a small card each for the definition, boundaries and counterexamples; explain it in your own words first, then look back at the source to see what else you might add.",
+  "可以把过程按顺序拆成几个小问题，一次只回想一步，慢慢来。": "You could split the process into a few questions in order and recall just one step at a time — take your time.",
+  "可以给容易混的情况各加一张对照卡，先想一想它什么时候不适用。": "You could add a contrast card for each easily confused case; first think about when it doesn’t apply.",
+  "可以先用自己的话讲一遍，再回看原文想想还有哪些可以补充，不用背原文。": "You could explain it in your own words first, then look back at the source to see what else you might add — no need to memorize it.",
+  "回忆线索按想再确认的记录计：每条记录至多一个回忆线索，未标注的按未知处理、不推断。": "Recall notes are counted per record marked for another look: each record has at most one note; a missing note stays unknown and is not inferred.",
+  "这些想再确认的记录都没有标注回忆线索，按未知处理、不推断；标签、趋势和建议仍照常统计。": "None of these records marked for another look has a recall note; they stay unknown and are not inferred. Tags, trend and suggestions are still counted as usual.",
+  "标签命中率：以 {0} 条想再确认的记录为分母；同一张卡的多个标签各命中一次，合计可超过 100%，不是构成比。": "Tag hit rate: the denominator is {0} records marked for another look; each tag on the card gets a hit, so the total can exceed 100% — these are not shares.",
+  "#{0} · {1}% 命中（{2} 次）": "#{0} · {1}% hit rate ({2} hits)",
+  "这些想再确认的记录对应的卡片没有标签。": "The cards behind these records marked for another look have no tags.",
+  "这周有 {0} 次想再确认的回忆，但这些卡没有打标签。": "{0} recalls marked for another look this week, but those cards have no tags.",
+  "标签后的 × 次数是这些记录命中标签的次数：同一条记录可因多个标签各计一次，不是构成占比。": "The × count beside a tag is how many of these records hit it: one record can hit several tags, so these are not shares.",
+  "近 7 天已回忆 {0} 张（{1} 次）": "Recalled in the last 7 days: {0} cards ({1} times)",
+  "近 7 天每天已回忆的去重卡数（张）": "Distinct cards recalled per day over the last 7 days",
+  "{0}：已回忆 {1} 张（去重）": "{0}: {1} cards recalled (distinct)",
+  "柱高是每天已回忆的去重张数（张）；同一张卡跨天可再次计数，所以柱子不能相加当近 7 天总张数。": "Bar height is the number of distinct cards recalled that day. A card can count again on another day, so do not add the bars to get the 7-day card total.",
+  "回忆次数（次）：学习 {0} 次 · 复习 {1} 次，两类相加为 {2} 次。": "Recall events (times): {0} learning · {1} review; together they make {2} events.",
+  "第一次真正用到时才会在这个工作区创建学习数据；可以点下面的按钮打开对话开始。": "Learning data is created in this workspace only when you first use it. Use the button below to open the chat and start.",
+  "当前工作区": "Current workspace",
+  "卡片、页面、目标与记录都属于这个工作区；不再按项目切换或拆分。": "Cards, pages, goals and records all belong to this workspace; there is no per-project switching or splitting.",
+  "现在该复习": "To review now",
+  "现在及今天稍后": "Due now and later today",
+  "这里列出现在及今天稍后该复习的旧卡。首柱分现在该复习和今天稍后该复习两段，后 6 天是已排期。": "Old cards to review now or later today appear here. The first bar splits cards to review now from those to review later today; the next 6 days show scheduled cards.",
+  "现在该复习（含逾期）": "To review now (including overdue)",
+  "今天稍后该复习": "To review later today",
+  "现在该复习 {0} 张 · 今天稍后该复习 {1} 张": "{0} to review now · {1} to review later today",
+  "首柱高度 = 现在该复习 {0} 张（逾期 {1} 张 + 今天已到点 {2} 张）+ 今天稍后该复习 {3} 张；后 6 天各柱仍按已排期张数计。": "First bar height = {0} to review now ({1} overdue + {2} already due today) + {3} to review later today; the next 6 bars count scheduled cards.",
 };
 const ERROR_TEXT = {
   E_VALIDATE: { zh: "参数不合法", en: "Invalid value" },
@@ -1426,6 +1473,7 @@ window.__ModuleLoader__.load({
       .cl-header { display: flex; align-items: flex-end; justify-content: space-between; gap: 14px; margin-bottom: 18px; }
       .cl-header .cl-sub { font-size: 12px; color: var(--cl-muted); margin-top: 4px; }
       .cl-controls { display: flex; align-items: center; gap: 8px; flex: none; }
+      .cl-workspace-id { display: inline-block; min-width: 0; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 550; line-height: 1.5; color: var(--cl-muted); }
       .cl-select {
         appearance: none; font: inherit; font-size: 11.5px; font-weight: 550;
         color: var(--cl-fg); background: var(--cl-surface);
@@ -1480,7 +1528,7 @@ window.__ModuleLoader__.load({
       .cl-wb-mid .cl-header { flex-wrap: wrap; }
       .cl-wb-wide .cl-header { flex-wrap: wrap; }
       @media (max-width: 940px) { .cl-kanban { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-      @media (max-width: 760px) { .cl-page-split { grid-template-columns: minmax(0, 1fr); } }
+      @media (max-width: 760px) { .cl-page-split { grid-template-columns: minmax(0, 1fr); } .cl-workspace-id { max-width: 150px; } }
       .cl-bars { display: flex; align-items: flex-end; gap: 10px; min-height: 108px; margin: 6px 0 2px; }
       .cl-bars > div { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 5px; min-width: 0; }
       .cl-bars i {
@@ -1494,9 +1542,17 @@ window.__ModuleLoader__.load({
       .cl-bars.cl-bars-split i { width: 10px; max-width: 12px; }
       .cl-bars i.is-learn { background: linear-gradient(180deg, var(--cl-accent), color-mix(in srgb, var(--cl-accent) 45%, transparent)); }
       .cl-bars i.is-review { background: linear-gradient(180deg, var(--cl-warm), color-mix(in srgb, var(--cl-warm) 45%, transparent)); }
+      .cl-bars.cl-goal-week-bars { min-height: 68px; gap: 8px; margin-top: 6px; }
+      .cl-bars.cl-goal-week-bars i { max-width: 22px; }
+      .cl-bars i.is-due-split { display: flex; flex-direction: column; gap: 1px; overflow: hidden; background: transparent; }
+      .cl-bars i.is-due-split > span { display: block; width: 100%; min-height: 3px; }
+      .cl-bars i.is-due-split > span.is-due-now { background: var(--cl-warm); }
+      .cl-bars i.is-due-split > span.is-due-later { background: repeating-linear-gradient(135deg, var(--cl-warm) 0 3px, color-mix(in srgb, var(--cl-warm) 38%, var(--cl-bg)) 3px 7px); }
       .cl-bar-dot { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 4px; vertical-align: middle; }
       .cl-bar-dot.is-learn { background: var(--cl-accent); }
       .cl-bar-dot.is-review { background: var(--cl-warm); }
+      .cl-bar-dot.is-due-now { background: var(--cl-warm); }
+      .cl-bar-dot.is-due-later { background: repeating-linear-gradient(135deg, var(--cl-warm) 0 2px, color-mix(in srgb, var(--cl-warm) 38%, var(--cl-bg)) 2px 5px); }
       .cl-heat { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; margin: 10px auto 0; width: 100%; max-width: 336px; }
       .cl-heat i { display: block; aspect-ratio: 1 / 1; border-radius: 3px; background: color-mix(in srgb, var(--cl-accent) calc(var(--d, .1) * 100%), transparent); cursor: default; }
       .cl-heat i:hover, .cl-heat i:focus-visible { outline: 1px solid var(--cl-accent); outline-offset: 1px; }
@@ -1545,6 +1601,7 @@ window.__ModuleLoader__.load({
       .cl-ring { --p: 0; width: 124px; height: 124px; border-radius: 50%; flex: 0 0 auto;
         background: conic-gradient(from -90deg, var(--cl-accent) calc(var(--p) * 1turn), color-mix(in srgb, var(--cl-fg) 8%, transparent) 0);
         display: grid; place-items: center; }
+      .cl-ring.is-neutral { background: transparent; box-shadow: inset 0 0 0 1px var(--cl-border); }
       .cl-ring-in { width: 102px; height: 102px; }
       .cl-ring-in { width: 106px; height: 106px; border-radius: 50%; background: var(--cl-surface); display: grid; place-items: center; text-align: center; border: 1px solid var(--cl-border); }
       .cl-ring-in b { font-size: 26px; letter-spacing: -.03em; line-height: 1.1; font-variant-numeric: tabular-nums; }
@@ -1779,7 +1836,7 @@ window.__ModuleLoader__.load({
       return h("span", { className: "cl-chip" + (tone ? " " + tone : ""), title: title ?? undefined }, children);
     }
 
-    // 相对日期：今天 / 昨天 / N 天前 / 具体日期。排期、逾期、错题都用它，避免满屏 ISO 时间。
+    // 相对日期：今天 / 昨天 / N 天前 / 具体日期。排期、逾期、常回看都用它，避免满屏 ISO 时间。
     function relDay(iso) {
       if (!iso) return "—";
       const then = new Date(iso);
@@ -1793,7 +1850,8 @@ window.__ModuleLoader__.load({
 
     // 按 dayStartHour 的日历天分桶：避免把逾期与未来排期都显示成「今天」。
     function dayBucketIndex(ts, dayStartHour) {
-      const hour = Number.isFinite(Number(dayStartHour)) ? Math.min(23, Math.max(0, Number(dayStartHour))) : 0;
+      const rule = SETTING_NUMBER_RULES.dayStartHour;
+      const hour = Number.isFinite(Number(dayStartHour)) ? Math.min(rule.max, Math.max(rule.min, Number(dayStartHour))) : rule.fallback;
       const d = new Date(ts);
       if (d.getHours() < hour) d.setDate(d.getDate() - 1);
       return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000);
@@ -1835,43 +1893,17 @@ window.__ModuleLoader__.load({
       );
     }
 
-    // 项目来源提示：会话绑定 / 跟随会话所属工作区 / 跟随当前目录，只有这一处文案（BUG-65）。
-    function FollowingHint({ following, size = 11 }) {
-      const text = following === "session"
-        ? t("跟随会话")
-        : following === "workspace"
-          ? t("跟随会话所属工作区")
-          : following === "cwd"
-            ? t("跟随当前目录")
-            : null;
-      return text ? h("span", { className: "cl-muted", style: { fontSize: size } }, text) : null;
-    }
-
-    function ProjectPicker({ data, project, onChange }) {
-      const raw = data?.projects ?? [];
-      const current = project || "default";
-      // 空的兜底桶不参与选择：未绑定时显示“未绑定项目”，有卡时才允许切回。
-      const list = raw.filter((name) => name !== "default" || current === "default");
-      if (!list.includes(current)) list.unshift(current);
-      const label = (item) => (item === "default" ? t("未绑定项目") : item);
-      return h(
-        "select",
-        { className: "cl-select", value: current, onChange: (event) => onChange(event.target.value) },
-        list.map((item) => h("option", { key: item, value: item }, label(item))),
-      );
-    }
-
     const TYPE_LABEL = { concept: "概念", moc: "地图", index: "索引", project: "项目", problem: "题目", review: "复盘" };
-const RATING_TEXT_4 = ["没想起来", "没想起来", "有点卡", "想起来了", "太熟了", "太熟了"];
+const RATING_TEXT_4 = ["没想起来", "没想起来", "想起了一部分", "想起来了", "很顺畅", "很顺畅"];
 
 const TIER_LABEL = { "external-verified": "已核验", "external-unverified": "未验证", local: "本地", self: "自评" };
 const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), solid: t("先验证") };
 
     // v3 组件：比例用环、构成用堆叠条、健康用横条。
-    function Ring({ value = 0, big, small }) {
+    function Ring({ value = 0, big, small, neutral = false, help = "" }) {
       const pct = Math.max(0, Math.min(1, value || 0));
-      return h("div", { className: "cl-ring", style: { "--p": String(pct) } },
-        h("div", { className: "cl-ring-in" }, h("b", null, big), h("span", null, small)));
+      return h("div", { className: "cl-ring" + (neutral ? " is-neutral" : ""), style: neutral ? undefined : { "--p": String(pct) } },
+        h("div", { className: "cl-ring-in" }, h("b", null, big), h("span", null, small, help ? h("span", { className: "cl-help", title: help, "aria-label": help }, "?") : null)));
     }
     function Tiles({ items }) {
       return h("div", { className: "cl-tiles" },
@@ -1927,9 +1959,42 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
       return { learnable, available, value: String(learnable) + " / " + String(available) };
     }
 
+    // 面板行只保留宿主给的预览子集；总数和分布一律优先用宿主全量字段，旧宿主缺字段时回退到预览行。
+    function countOr(value, fallback) {
+      return Number.isSafeInteger(value) && value >= 0 ? value : fallback;
+    }
+
+    function previewSubset(shown, total, unit) {
+      if (!(Number.isSafeInteger(total) && total > shown)) return "";
+      if (unit === "cards") return t("仅显示 {0} / 共 {1} 张", [shown, total]);
+      if (unit === "ideas") return t("仅显示 {0} / 共 {1} 条", [shown, total]);
+      if (unit === "issues") return t("仅显示 {0} / 共 {1} 项", [shown, total]);
+      return t("仅显示 {0} / 共 {1} 页", [shown, total]);
+    }
+
     // 只解释统计口径；两处展示共用同一句，避免启动屏与今天屏的含义漂移。
     function newCardHelp() {
-      return t("今日可学：今天的新卡额度里还能开始学的数量（每天新卡上限减去今天已开始学的，且不超过待学总数）。待学总数：当前项目里还没开始学的新卡总数。实际学习还受每日总上限影响。");
+      return t("今日可学：现在真正还能开始学的新卡数，取三项中最小的一个：① 新卡额度剩余（每天新卡上限减去今天已开始学的新卡）；② 待学总数（当前工作区里还没开始学的新卡，可学数不超过待学总数）；③ 每日总上限剩余（每日总上限减去今天已记录的回忆次数，包含新卡首学、旧卡回忆和想再确认后的再次回忆）。");
+    }
+
+    // D20：设置页的显示范围、默认值与悬停帮助共用这一份事实；帮助里的范围直接由同一对象填充。
+    const SETTING_NUMBER_RULES = Object.freeze({
+      dayStartHour: Object.freeze({ min: 0, max: 23, fallback: 4 }),
+      dailyCap: Object.freeze({ min: 1, max: 500, fallback: 20 }),
+      newPerDay: Object.freeze({ min: 0, max: 100, fallback: 5 }),
+    });
+    const settingRange = (key) => {
+      const rule = SETTING_NUMBER_RULES[key];
+      return [rule.min, rule.max];
+    };
+    function dayStartHourHelp() {
+      return t("几点算「新的一天」：影响该复习的卡与今日额度的切分，{0}–{1} 点。", settingRange("dayStartHour"));
+    }
+    function dailyCapHelp() {
+      return t("每天最多记录多少次回忆（含新卡首学、旧卡回忆、想再确认后的再次回忆）；每次记录都计入，不按卡片去重。总上限的剩余次数还会限制旧卡复习和今天可开始的新卡；{0}–{1}。", settingRange("dailyCap"));
+    }
+    function newPerDayHelp() {
+      return t("每天最多开始学多少张新卡：按当天首次被回忆的去重卡片数计，不是新建卡数；额度当天有效，不结转到第二天。0 表示不开放新卡额度：标准、轻度、只出新卡时不会开始新卡。深聊在没有该复习的旧卡、每日总上限还有剩余时，仍可取 1 张新卡；{0}–{1}。", settingRange("newPerDay"));
     }
 
     function Hero({ kicker, title, sub, actions, stats, aside }) {
@@ -1960,20 +2025,20 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
           h("span", null, t("今日进展")),
           h("span", null, t("新建 {0} 张 · 复习 {1} 次 · 笔记 {2} 条", [newCards, reviewed, notes]))),
         h("div", { className: "cl-progress-grid" },
-          cell(newCards, t("新建卡"), t("编码固化 · 建卡：今天新收进卡库的卡片张数（含从验收要点整理出的卡），还没学也算。"), "{0} 张"),
-          cell(reviewed, t("今天已复习"), t("间隔提取 · 回忆：今天对照来源、判据与参考要点指出差距并记录回忆程度的次数，不含只看不评。"), "{0} 次"),
-          cell(notes, t("笔记落账"), t("笔记落账 · 记录：今天用 cl_note 记下的笔记条数（含模块验收、阅读与调研记录），不进入复习排期；笔记会默认追加到知识库页草稿《学习笔记》。"), "{0} 条")));
+          cell(newCards, t("新建卡"), t("编码固化 · 建卡：今天新收进卡库的卡片张数（含从复盘要点整理出的卡），还没学也算。"), "{0} 张"),
+          cell(reviewed, t("今天已回忆"), t("间隔提取 · 回忆：今天在对话里记下的回忆次数（包括新卡首次回忆、旧卡回忆和想再确认后的再次回忆）；只看页面不记录的不计入。"), "{0} 次"),
+          cell(notes, t("笔记落账"), t("笔记落账 · 记录：今天用 cl_note 记下的笔记条数（含模块复盘、阅读与调研记录），不进入复习排期；笔记会默认追加到知识库页草稿《学习笔记》。"), "{0} 条")));
     }
 
     const FLOW_STEPS = [
       { id: "goal", label: "定目标", hint: "想学什么、学完能做什么、周期与学习时段" },
-      { id: "diagnose", label: "测起点", hint: "从零 / 有点基础 / 直接验证" },
-      { id: "plan", label: "排路径", hint: "拆成可完成的章和验收标准" },
-      { id: "learn", label: "先学", hint: "导读：背景→是什么/为什么→核心概念→例子→易错点→来源" },
+      { id: "diagnose", label: "聊聊起点", hint: "从零 / 有点基础 / 直接验证" },
+      { id: "plan", label: "排路径", hint: "拆成一步一步的学习项和参考要点" },
+      { id: "learn", label: "先学", hint: "导读：背景→是什么/为什么→核心概念→例子→常见误区→来源" },
       { id: "demo", label: "示范", hint: "用例子或新旧对照走一遍，展示思路与判据" },
-      { id: "check", label: "理解确认", hint: "1–2 个轻问题或让用户复述；懂了再出题，没懂就补讲" },
-      { id: "quiz", label: "出题反馈", hint: "闭卷回忆→作答→复述意思→逐条对照来源、判据与参考要点→指出差距" },
-      { id: "review", label: "间隔复习", hint: "按 FSRS 该复习时回忆；答错或遗忘先补讲再确认" },
+      { id: "check", label: "理解确认", hint: "1–2 个轻问题或请用户复述；听到对方的理解后再继续，想再听一遍就先补讲" },
+      { id: "quiz", label: "回忆对照", hint: "闭卷回忆 → 作答 → 试着复述 → 一起对照来源、判据与参考要点，看看哪些还可以补充" },
+      { id: "review", label: "间隔复习", hint: "按 FSRS 该复习时回忆；没想起来或想再听一遍，就先补讲再继续" },
       { id: "reflect", label: "反思沉淀", hint: "收尾串讲 + seed、笔记/知识页、趋势下一步" },
     ];
 
@@ -1987,7 +2052,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
       const reviews = data.today?.reviews ?? 0;
       const todayCards = data.today?.cards ?? [];
       const notes = data.todayPlan?.notesToday ?? 0;
-      const pagesCount = data.graphStats?.pages ?? (data.pages ?? []).length;
+      const pagesCount = countOr(data.pagesTotal, data.graphStats?.pages ?? (data.pages ?? []).length);
       const learnedToday = todayCards.some((item) => item.reviewKind === "learn" || item.reviewKind === "relearn");
       const reviewedToday = todayCards.some((item) => item.reviewKind === "review" || item.reviewKind === "relearn");
       const reflectDone = notes > 0 || pagesCount > 0;
@@ -2006,10 +2071,10 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
         if (id === "goal") return "帮我设定学习目标";
         if (id === "diagnose") return "帮我做一次起点诊断";
         if (id === "plan") return "帮我排一条学习路径";
-        if (id === "learn") return activeNode ? "开始学习，先学「" + activeNode.title + "」这一章" : "先学一张新内容，讲懂再出题";
+        if (id === "learn") return activeNode ? "开始学习，先学「" + activeNode.title + "」这一章" : "先学一张新内容，讲清楚再一起回忆";
         if (id === "demo") return "先示范一遍：用例子或新旧对照走一遍，让我确认理解";
-        if (id === "check") return "先问我 1–2 个理解问题，确认我听懂了再出题";
-        if (id === "quiz") return "出一道题检验我：我先闭卷回忆，再对照来源、判据与参考要点指出差距";
+        if (id === "check") return "先问我 1–2 个理解问题，听听我的想法，再一起往下走";
+        if (id === "quiz") return "陪我过一遍：我先闭卷回忆，再一起对照来源、判据与参考要点，看看哪些想到了、哪些还可以补充";
         if (id === "review") return dueTotal > 0 ? "开始学习，先复习 " + dueTotal + " 张" : "开始复习该复习的卡";
         return "今天先到这里，帮我收个尾";
       };
@@ -2032,7 +2097,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
         action = h(Btn, { size: "sm", variant: "primary", onClick: () => onFill(t("开始学习，先学「{0}」这一章", [activeNode.title])) }, t("先学这一章"));
       } else if (newLearnable > 0) {
         current = "learn";
-        action = h(Btn, { size: "sm", variant: "primary", onClick: () => onFill(t("先学一张新内容，讲懂再出题")) }, t("先学一张新内容"));
+        action = h(Btn, { size: "sm", variant: "primary", onClick: () => onFill(t("先学一张新内容，讲清楚再一起回忆")) }, t("先学一张新内容"));
       } else if (!reflectDone) {
         current = "reflect";
         action = h(Btn, { size: "sm", variant: "primary", onClick: () => onFill(t("今天先到这里，帮我收个尾")) }, t("收尾沉淀"));
@@ -2040,7 +2105,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
       return h("div", { className: "cl-flow" },
         h("div", { className: "cl-kicker" },
           h("span", null, t("学习闭环")),
-          h("span", null, t("先学后测，九步走完一整轮；新内容先听懂，旧卡先回忆。"))),
+          h("span", null, t("先学再回忆，九步走完一整轮；新内容先一起弄明白，旧卡先自己回想。"))),
         h("div", { className: "cl-flow-grid" }, FLOW_STEPS.map((step, index) => {
           const isDone = Boolean(done[step.id]);
           const isNow = current === step.id;
@@ -2057,7 +2122,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
             h("div", { className: "cl-flow-hint" }, t(step.hint)));
         })),
         h("div", { className: "cl-flow-foot" },
-          h("span", { className: "cl-faint" }, t("新内容走 ④–⑦，旧卡复习走 ⑦–⑧；答错或忘了先补讲再确认。")),
+          h("span", { className: "cl-faint" }, t("新内容走 ④–⑦，旧卡复习走 ⑦–⑧；没想起来或想再听一遍，就先补讲再继续。")),
           current && action
             ? h("div", { className: "cl-flow-action" }, action)
             : h(Chip, { tone: "good" }, t("这一轮走完了"))));
@@ -2068,8 +2133,9 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
       const newLearnable = data.queue?.newLearnable ?? 0;
       const newQuotaLeft = data.queue?.newQuotaLeft ?? 0;
       const newAvailable = data.queue?.newAvailable ?? 0;
+      const capped = data.queue?.capped === true;
       const oldPrompt = t("开始学习，先复习 {0} 张", [dueTotal]);
-      const newPrompt = t("先学一张新内容，讲懂再出题");
+      const newPrompt = t("先学一张新内容，讲清楚再一起回忆");
       return h("div", { className: "cl-flow-branches" },
         h("button", {
           type: "button",
@@ -2079,7 +2145,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
           title: dueTotal > 0 ? t("点一下把这一步交给对话") : undefined,
         },
           h("div", { className: "cl-flow-branch-head" }, h(Chip, { tone: "warm" }, t("旧卡复习")), h("b", null, t("先回忆再看判据"))),
-          h("div", { className: "cl-flow-hint" }, t("闭卷回想 → 作答 → 对照来源、判据与参考要点 → 指出差距；答错或忘了，再补讲并确认。")),
+          h("div", { className: "cl-flow-hint" }, t("闭卷回想 → 作答 → 一起对照来源、判据与参考要点，看看哪些还可以补充；没想起来或想再听一遍，就先补讲再继续。")),
           dueTotal > 0
             ? h("span", { className: "cl-btn sm ghost" }, t("复习 {0} 张旧卡", [dueTotal]))
             : h("span", { className: "cl-faint" }, t("今天没有该复习的旧卡，先学新内容也行。"))),
@@ -2090,12 +2156,14 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
           onClick: newLearnable > 0 ? () => onFill(newPrompt) : undefined,
           title: newLearnable > 0 ? t("点一下把这一步交给对话") : undefined,
         },
-          h("div", { className: "cl-flow-branch-head" }, h(Chip, { tone: "good" }, t("新内容")), h("b", null, t("先学再测"))),
-          h("div", { className: "cl-flow-hint" }, t("导读 → 示范 → 理解确认 → 再建卡出题；没听懂就先补讲，不急着出题。")),
+          h("div", { className: "cl-flow-branch-head" }, h(Chip, { tone: "good" }, t("新内容")), h("b", null, t("先学再回忆"))),
+          h("div", { className: "cl-flow-hint" }, t("导读 → 示范 → 理解确认 → 再收成卡一起回忆；想再听一遍就先补讲，不急着收卡。")),
           newLearnable > 0
             ? h("span", { className: "cl-btn sm ghost" }, t("先学一张新内容（今日可学 {0} / 待学总数 {1}）", [newLearnable, newAvailable]))
             : h("span", { className: "cl-faint" },
-                newAvailable <= 0 && newQuotaLeft > 0
+                capped
+                  ? t("今天的回忆次数已经达到每日总上限，暂时不能再开始新卡；明天回来就好。想先听讲解，可以直接说「先学一个新主题」，懂不懂都不急着收卡。")
+                  : newAvailable <= 0 && newQuotaLeft > 0
                   ? t("卡库里暂时没有可学的新卡；想学新内容可以直接说「先学一个新主题」，我会先讲解，确认懂了再按需收卡。")
                   : t("新卡额度用完了；想学新内容可以直接说「先学一个新主题」，我会先讲解，确认懂了再按需收卡。"))));
     }
@@ -2166,6 +2234,9 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
       const dueCards = cards.filter((item) => item.state !== "new");
       const newCards = cards.filter((item) => item.state === "new");
       const done = data.today?.cards ?? [];
+      const dueCardsTotal = Math.max(countOr(data.queue?.due?.total, dueCards.length), dueCards.length);
+      const newCardsTotal = Math.max(countOr(data.queue?.newLearnable, newCards.length), newCards.length);
+      const doneTotal = Math.max(countOr(data.today?.cardCount, done.length), done.length);
       const doneToday = data.today?.reviews ?? 0;
       const newCardDisplay = newCardCounts(data.queue, plan?.newLearnable);
       const newLearnable = newCardDisplay.learnable;
@@ -2180,13 +2251,13 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
             ? t("今日可学 {0} 张新内容，待学总数 {1} 张", [newLearnable, newAvailable])
             : t("今天没有待办");
       const dueText = due.overdue > 0
-        ? t("有 {0} 张旧卡逾期，不催，回来就好。旧卡先回忆，新内容先学再测。", [due.overdue])
+        ? t("有 {0} 张旧卡逾期，不催，回来就好。旧卡先回忆，新内容先学再一起回忆。", [due.overdue])
         : due.total > 0
-          ? t("旧卡先回忆再看判据；新内容先学懂再出题，按自己的节奏来。")
+          ? t("旧卡先自己回忆，再一起看参考要点；新内容先弄明白再回想，按自己的节奏来。")
           : newLearnable > 0
-            ? t("新内容先导读、再示范，确认懂了再出题；旧卡到时间会回到待复习。")
+            ? t("新内容先导读、再示范，等你觉得清楚再一起回忆；旧卡到时间会回到待复习。")
             : t("今天没有该复习的卡。可以回顾旧知识、记一条笔记，或去路径看看下一章。");
-      const totalToday = doneToday + due.total;
+      const ringHelp = t("圆环只作装饰，不表示完成比例；这里显示今天已记录的回忆次数（含新卡首学、想再确认与重学记录）。");
       return h("div", null,
         h("div", { className: "cl-hero" },
           h("div", { className: "cl-hero-top" },
@@ -2194,7 +2265,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
               h("div", { className: "cl-kicker" }, h("span", null, t("today · {0}", [dateText]))),
               h("div", { className: "cl-h1" }, headline),
               h("div", { className: "cl-sub" }, dueText)),
-            h(Ring, { value: totalToday > 0 ? doneToday / totalToday : 0, big: t("{0} 次", [doneToday]), small: t("今天已复习") })),
+            h(Ring, { neutral: true, big: t("{0} 次", [doneToday]), small: t("今天已回忆"), help: ringHelp })),
           h("div", { className: "cl-actions" },
             h("button", { className: "cl-btn primary", onClick: () => onFill(t("开始学习")) }, t("开始今天的学习")),
             h("button", { className: "cl-btn ghost", onClick: () => onFill(t("今天先不学")) }, t("今天先不学"))),
@@ -2205,18 +2276,18 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
             h("div", null, h("b", null, t("{0} 天", [plan?.streak?.current ?? 0])), h("span", null, t("连续"))))),
         h(TodayProgress, { plan }),
         h("div", { className: "cl-sect cl-today-flow" },
-          h("div", { className: "cl-kicker" }, h("span", null, t("今天怎么学")), h("span", null, t("两条路：旧卡先回忆，新内容先学再测"))),
+          h("div", { className: "cl-kicker" }, h("span", null, t("今天怎么学")), h("span", null, t("两条路：旧卡先回忆，新内容先学再一起回忆"))),
           h(TodayFlowGuide, { data, onFill })),
         (data.weekly?.days ?? []).length > 0
           ? h("div", { className: "cl-sect" },
               h("div", { className: "cl-kicker" },
                 h("span", null, t("近 7 天")),
-                h("span", null, t("学习 {0} 次 · 复习 {1} 次 · 新卡 {2}", [data.weekly?.totals?.learnedReviews ?? 0, data.weekly?.totals?.reviews ?? 0, data.weekly?.totals?.newCards ?? 0]))),
+                h("span", null, t("学习 {0} 次 · 复习 {1} 次 · 新卡 {2} 张", [data.weekly?.totals?.learnedReviews ?? 0, data.weekly?.totals?.reviews ?? 0, data.weekly?.totals?.newCards ?? 0]))),
               h(Spark, { days: data.weekly?.days ?? [] }))
           : null,
         dueCards.length > 0
           ? h("div", { className: "cl-sect" },
-              h("div", { className: "cl-kicker" }, h("span", null, t("旧卡复习 · {0}", [dueCards.length])), h("span", null, t("先自己答，再对照判据"))),
+              h("div", { className: "cl-kicker" }, h("span", null, t("旧卡复习 · {0}", [dueCardsTotal])), h("span", null, t("先自己答，再对照判据"), dueCardsTotal > dueCards.length ? " · " + previewSubset(dueCards.length, dueCardsTotal, "cards") : null)),
               h("div", null, dueCards.map((item, index) => h(ExpandableFlatRow, {
                 key: item.cardId ?? index,
                 item,
@@ -2227,29 +2298,29 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
           : null,
         newCards.length > 0
           ? h("div", { className: "cl-sect" },
-              h("div", { className: "cl-kicker" }, h("span", null, t("新内容 · {0}", [newCards.length])), h("span", null, t("先学再测：先讲懂，再出题"))),
+              h("div", { className: "cl-kicker" }, h("span", null, t("新内容 · {0}", [newCardsTotal])), h("span", null, t("先学再回忆：先一起弄明白，再自己回想"), newCardsTotal > newCards.length ? " · " + previewSubset(newCards.length, newCardsTotal, "cards") : null)),
               h("div", null, newCards.map((item, index) => h(ExpandableFlatRow, {
                 key: item.cardId ?? index,
                 item,
                 index,
-                extra: item.reviewedToday ? h(Chip, { tone: "good" }, t("已过")) : h(Chip, { tone: "warm" }, t("先学再测")),
+                extra: item.reviewedToday ? h(Chip, { tone: "good" }, t("已回忆")) : h(Chip, { tone: "warm" }, t("先学再回忆")),
                 stateClass: item.reviewedToday ? "is-done" : "is-pending",
               }))))
           : null,
         done.length > 0
           ? h("div", { className: "cl-sect" },
-              h("div", { className: "cl-kicker" }, h("span", null, t("今天已经过了 · {0} 张", [done.length])), h("span", null, t("点一行看完整内容"))),
+              h("div", { className: "cl-kicker" }, h("span", null, t("今天已回忆 · {0} 张", [doneTotal])), h("span", null, t("点一行看完整内容"), doneTotal > done.length ? " · " + previewSubset(done.length, doneTotal, "cards") : null)),
               h("div", null, done.map((item, index) => h(ExpandableFlatRow, {
                 key: item.cardId ?? index,
                 item,
                 index,
                 extra: h("div", { style: { display: "flex", gap: 6, alignItems: "center" } },
                   item.criteriaTotal > 0 ? h("span", { className: "cl-faint", style: { fontSize: 10.5 } }, t("判据 {0}/{1}", [Array.isArray(item.criteriaHit) ? item.criteriaHit.length : 0, item.criteriaTotal])) : null,
-                  h(Chip, { tone: (item.rating ?? 0) <= 2 ? "muted" : "good" }, t(RATING_TEXT_4[item.rating ?? 3] ?? "已过"))),
+                  h(Chip, { tone: (item.rating ?? 0) <= 2 ? "muted" : "good" }, t(RATING_TEXT_4[item.rating ?? 3] ?? "已回忆"))),
                 stateClass: "is-done",
               }))))
           : null,
-        (!dueCards.length && !newCards.length && !done.length)
+        (!dueCardsTotal && !newCardsTotal && !doneTotal)
           ? h(Card, { quiet: true },
               h("div", { className: "cl-h2", style: { marginTop: 0, fontSize: 15 } }, t("今天还没有学习内容")),
               h("div", { className: "cl-muted", style: { marginTop: 4, fontSize: 12.5 } }, t("去「路径」看看下一章，或直接在对话里说「开始学习」。")),
@@ -2262,11 +2333,11 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
     const CAP_ITEMS = [
       ["core", "今日安排", "每天开场先看该复习和额度", "看一下今天的安排"],
       ["core", "开一轮", "按模式出卡（轻 3 / 标准 8 / 深聊 1 / 新卡 1）", "开始学习，今天过 5 张"],
-      ["core", "记回忆程度", "对照来源、判据与参考要点指出差距；你也可以自己记下回忆程度", "这次按「有点卡」记"],
+      ["core", "记回忆感受", "一起对照来源、判据与参考要点，看看哪些想到了、哪些还可以补充；回忆感受由你记下", "这次按「想起了一部分」记"],
       ["core", "收尾", "一天结束，留下次的第一件事", "今天先到这里，帮我收个尾"],
       ["core", "沉淀成页", "把一段理解变成知识页草稿", "把刚才这段沉淀成知识页"],
-      ["core", "建卡", "把容易忘的点做成可复习的卡", "把刚才这段整理成 3 张卡"],
-      ["core", "错题", "看自己总卡在哪，不显示分数", "我总在哪些地方卡住"],
+      ["core", "建卡", "把刚才想再看一遍的内容做成卡", "把刚才这段整理成 3 张卡"],
+      ["core", "常回看", "回看最近常想起和想再确认的内容", "我想回看最近常想起来的内容"],
       ["core", "工作区设置", "每天新卡、提示模式、只读都在面板里改", "把每天新卡改成 8 张"],
       ["extra", "设目标 / 开课诊断 / 学习路径", "换主题、换节奏时用", "帮我重新排一下学习路径"],
       ["extra", "阶段回顾 / 周报 / 趋势", "每两周看一次节奏，别天天算", "这阵子学得怎么样"],
@@ -2298,8 +2369,70 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
         total,
         wrap: overdue > 0,
         label: overdue > 0 ? t("该复习 · 其中 {0} 张逾期", [overdue]) : t("该复习"),
-        help: overdue > 0 ? t("逾期：按你设置的一天开始时间算，复习排期早于今天、还没复习的旧卡；不是答错，也不用赶。") : null,
+        help: overdue > 0 ? t("逾期：按你设置的一天开始时间算，复习排期早于今天、还没回忆的旧卡；只表示时间到了，不用赶。") : null,
       };
+    }
+
+    // 单工作区面板只展示真正的名称/说明；内部保留键或异常文本里的控制字符一律不直接上屏。
+    function safeDisplayLabel(value, fallback = "") {
+      if (typeof value !== "string") return fallback;
+      const text = value.trim();
+      return text && !/[\u0000-\u001f\u007f-\u009f]/.test(text) ? text : fallback;
+    }
+
+    // 顶栏的工作区是固定只读标识：不恢复项目下拉，也不提供切换或新建。
+    function WorkspaceIdentity({ data }) {
+      const label = t("当前工作区");
+      const name = safeDisplayLabel(data?.project, "");
+      const text = name ? `${label} · ${name}` : label;
+      return h("span", { className: "cl-workspace-id", title: text }, text);
+    }
+
+    // D12：目标卡只展示真实近 7 天回忆活动（含今天 7 个逻辑日，与 weekly.days 同源）。
+    function goalWeekOf(goal, todayPlan) {
+      return goal?.week ?? todayPlan?.goal?.week ?? null;
+    }
+
+    function goalRecallSummary(goal, week) {
+      const totals = week?.totals ?? {};
+      const nonNegative = (value) => (typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : null);
+      const learned = nonNegative(totals.learnedReviews);
+      const reviews = nonNegative(totals.reviews);
+      const split = learned !== null && reviews !== null;
+      const events = split ? learned + reviews : (nonNegative(goal?.doneWeekReviews) ?? 0);
+      const cards = nonNegative(totals.allCards) ?? nonNegative(goal?.doneThisWeek) ?? 0;
+      return { cards, events, learned, reviews, split };
+    }
+
+    function GoalWeekActivity({ week, goal }) {
+      const days = Array.isArray(week?.days) ? week.days.slice(-7) : [];
+      const summary = goalRecallSummary(goal, week);
+      const counts = days.map((day) => Math.max(0, Number.isFinite(day?.reviewed) ? day.reviewed : 0));
+      const max = Math.max(1, ...counts);
+      return h("div", { className: "cl-goal-activity", style: { marginTop: 10 } },
+        h("div", { style: { fontSize: 13, fontWeight: 600 } },
+          t("近 7 天已回忆 {0} 张（{1} 次）", [summary.cards, summary.events])),
+        days.length
+          ? h("div", { className: "cl-bars cl-goal-week-bars", role: "img", "aria-label": t("近 7 天每天已回忆的去重卡数（张）") },
+              days.map((day, index) => {
+                const count = counts[index];
+                const dayLabel = index === days.length - 1 ? t("今天") : String(day.date ?? "").slice(5);
+                return h("div", { key: day.date ?? index },
+                  h("i", {
+                    className: count > 0 ? undefined : "is-empty",
+                    style: { height: Math.max(3, Math.round((count / max) * 38)) },
+                    title: t("{0}：已回忆 {1} 张（去重）", [dayLabel, count]),
+                  }),
+                  h("span", { className: "cl-faint", style: { fontSize: 9.5 } }, dayLabel),
+                  h("span", { className: "cl-faint cl-mono", style: { fontSize: 10 } }, String(count)));
+              }))
+          : null,
+        h("div", { className: "cl-faint", style: { fontSize: 11.5, marginTop: 5, lineHeight: 1.6 } },
+          t("柱高是每天已回忆的去重张数（张）；同一张卡跨天可再次计数，所以柱子不能相加当近 7 天总张数。")),
+        summary.split
+          ? h("div", { className: "cl-faint", style: { fontSize: 11.5, marginTop: 2, lineHeight: 1.6 } },
+              t("回忆次数（次）：学习 {0} 次 · 复习 {1} 次，两类相加为 {2} 次。", [summary.learned, summary.reviews, summary.events]))
+          : null);
     }
 
     function ScreenStart({ data, onCopy, onFill, onChat, go }) {
@@ -2309,9 +2442,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
       const node = nextPlanNode(plan);
       const dueDisplay = startDueDisplay(data.queue?.due, t);
       const newCardDisplay = newCardCounts(data.queue);
-      const progress = goal
-        ? Math.min(1, (goal.doneThisWeek ?? 0) / Math.max(1, (goal.doneThisWeek ?? 0) + (goal.dueInScope ?? 0)))
-        : 0;
+      const goalWeek = goalWeekOf(goal, data.todayPlan);
       const goalOutcome = data.goalMeta?.outcome ?? data.diagnosis?.target ?? null;
       const cardCanAdjust = Boolean(goal && (data.diagnosis?.phase || goalOutcome));
       const sessionNow = (data.sessions ?? []).find((session) => session.sessionId === data.scope?.sessionId);
@@ -2333,9 +2464,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
                 h(Kicker, null, t("目标")),
                 h("div", { className: "cl-h2", style: { fontSize: 15, marginTop: 3 } }, goal.title ?? t("学习目标"))),
               h(Chip, { tone: "warm" }, goal.daysLeft !== null && goal.daysLeft !== undefined ? t("还剩 {0} 天", [goal.daysLeft]) : t("未设截止时间"))),
-            h("div", { className: "cl-bar", style: { marginTop: 10 } }, h("i", { style: { width: Math.round(progress * 100) + "%" } })),
-            h("div", { className: "cl-faint", style: { marginTop: 6, fontSize: 11.5 } },
-              t("近 7 天过了 {0} 张（{2} 次）· 范围内该复习 {1} 张", [goal.doneThisWeek ?? 0, goal.dueInScope ?? 0, goal.doneWeekReviews ?? 0])),
+            goalWeek ? h(GoalWeekActivity, { week: goalWeek, goal }) : null,
             (data.diagnosis?.phase || goalOutcome)
               ? h("div", { style: { marginTop: 8, display: "flex", justifyContent: "space-between", gap: 10, alignItems: "center" } },
                   h("div", { style: { minWidth: 0 } },
@@ -2359,9 +2488,9 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
         h(Hero, {
           kicker: h("span", null,
             t("启动 · {0}", [new Date().toLocaleDateString(loc(), { month: "numeric", day: "numeric" })]),
-            sessionNow ? h("span", null, t("本会话进行中 · 已过 {0} 张", [sessionNow.reviewed ?? 0])) : null),
-          title: t("今天，先学再测"),
-          sub: t("先学 → 示范 → 理解确认 → 出题反馈；答错或忘了先补讲再确认。"),
+            sessionNow ? h("span", null, t("本会话进行中 · 已回忆 {0} 张（含再次回忆）", [sessionNow.reviewed ?? 0])) : null),
+          title: t("今天，先学再回忆"),
+          sub: t("先学 → 示范 → 试着复述 → 一起回忆；没想起来或想再听一遍，就先补讲再继续。"),
           actions: [
             h(Btn, { key: "go", variant: "primary", onClick: onChat ?? (() => onCopy(t("开始学习"), "chat")) }, t("开始学习")),
             cardCanAdjust ? null : h(Btn, { key: "goal", variant: "ghost", onClick: () => onFill(t("帮我调整学习目标")) }, t("调整目标")),
@@ -2370,7 +2499,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
             [dueDisplay.label, t("{0} 张", [dueDisplay.total]), dueDisplay.wrap, dueDisplay.help],
             [t("今日可学 / 待学总数"), newCardDisplay.value, true, newCardHelp()],
             [t("连续"), t("{0} 天", [data.todayPlan?.streak?.current ?? 0])],
-            [t("近 7 天复习"), t("{0} 次", [data.weekly?.totals?.reviews ?? data.goal?.doneWeekReviews ?? 0])],
+            [t("近 7 天复习（次）"), t("{0} 次", [data.weekly?.totals?.reviews ?? 0])],
           ],
         }),
         h(TodayProgress, { plan: data.todayPlan }),
@@ -2399,11 +2528,13 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
           h("summary", null, t("能力一览")),
           h("div", { className: "cl-faint", style: { fontSize: 11.5, marginTop: 8 } },
             t("{0} 个工具、十屏都走对话；点一项会把对应说法放进输入框，回车就行。没在列表里的，多半是我临时讲的，不算功能。", [TOOL_COUNT])),
+          h("div", { className: "cl-faint", style: { fontSize: 11.5, marginTop: 4 } },
+            t("这里是固定能力说明，不是学习进度，也不是使用次数。")),
           [["core", "你会用到", "每天都会碰到的几件事"], ["extra", "你可能会用到", "换主题、整理知识、维护数据时用"]].map(([tier, title, desc]) => h(
             "details",
             { key: tier, style: { marginTop: 6 } },
             h("summary", { style: { cursor: "pointer", fontSize: 12.5, color: "var(--cl-fg)" } },
-              t(title), h("span", { className: "cl-faint" }, " · " + CAP_ITEMS.filter((item) => item[0] === tier).length)),
+              t(title), h("span", { className: "cl-faint" }, t(" · {0} 项", [CAP_ITEMS.filter((item) => item[0] === tier).length]))),
             h("div", { className: "cl-faint", style: { fontSize: 11, marginTop: 4 } }, t(desc)),
             h("div", { style: { display: "flex", flexDirection: "column", gap: 5, marginTop: 6 } },
               CAP_ITEMS.filter((item) => item[0] === tier).map((item) => h("div", { key: item[1], style: { display: "flex", gap: 10, alignItems: "baseline", flexWrap: "wrap" } },
@@ -2413,9 +2544,9 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
           ))),
         h("div", { className: "cl-start-foot" },
           h("div", { className: "cl-faint", style: { display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center", fontSize: 11.5 } },
-            h("span", null, t("每天新卡 {0} 张", [data.config?.newPerDay ?? 5])),
+            h("span", null, t("每天新卡 {0} 张", [data.config?.newPerDay ?? SETTING_NUMBER_RULES.newPerDay.fallback])),
             "·",
-            h("span", null, t("每日上限 {0} 张", [data.config?.dailyCap ?? 20])),
+            h("span", null, t("每日总上限 {0} 次", [data.config?.dailyCap ?? SETTING_NUMBER_RULES.dailyCap.fallback])),
             "·",
             h("span", null, t("提示模式：{0}", [data.config?.guidance === "quiet" ? t("安静") : data.config?.guidance === "proactive" ? t("主动") : t("标准")])),
             h("button", { className: "cl-link", onClick: () => go?.("settings") }, t("去设置"))),
@@ -2802,7 +2933,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
               h("span", { className: "cl-path-stage-title" }, root.title),
               h("div", { className: "cl-wf-progress" },
                 h("div", { className: "cl-bar", "aria-hidden": true }, h("i", { style: { width: pct + "%" } })),
-                h("span", null, t("{0}/{1} 完成", [stats.done, stats.total])))),
+                h("span", null, t("{0}/{1} 个学习项已完成", [stats.done, stats.total])))),
             h("span", { className: "cl-path-stage-chevron", "aria-hidden": true }, isOpen ? "▾" : "▸"),
           ),
           isOpen
@@ -2848,7 +2979,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
         "div",
         null,
         h(Hero, {
-          kicker: t("学习路径") + " · " + t("{0} 章", [progress.total]),
+          kicker: t("学习路径") + " · " + t("{0} 个学习项", [progress.total]),
           title: activeNode ? activeNode.title : t("从全局看清阶段、分支与下一步"),
           sub: t("拖动节点可调整同一分支内的顺序；完成状态由对话里的 cl_plan 更新。"),
           actions: [
@@ -2856,9 +2987,9 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
             h(Btn, { key: "replan", variant: "ghost", onClick: () => onFill(t("帮我重新排一下学习路径")) }, t("重新排路径")),
           ],
           stats: [
-            [t("已完成"), progress.done],
-            [t("全部章节"), progress.total],
-            [t("完成度"), progress.percent + "%"],
+            [t("已完成学习项"), progress.done],
+            [t("全部学习项"), progress.total],
+            [t("学习项完成度"), progress.percent + "%"],
           ],
         }),
         h(
@@ -2907,7 +3038,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
                         h("button", { type: "button", className: "cl-path-move", disabled: saving, onClick: () => moveWithin(selected.id, 1) }, "↓ " + t("下移"))),
                       h("div", { key: "hint", className: "cl-path-detail-hint" }, t("完成状态由 cl_plan 更新，复习不会自动标记完成；排序只影响展示顺序。")),
                     ]
-                  : h("div", { className: "cl-path-detail-hint" }, t("选择左侧任一章查看详情"))),
+                  : h("div", { className: "cl-path-detail-hint" }, t("选择左侧任一节点查看详情"))),
             ),
           ),
           h("div", { className: "cl-faint", style: { marginTop: 10, fontSize: 11.5 } },
@@ -2940,7 +3071,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
       const sessions = data.sessions ?? [];
       const [sortBy, setSortBy] = useState("stage");
       const nowMs = new Date(data.now ?? Date.now()).getTime();
-      const dayStartHour = Number(data.config?.dayStartHour ?? 4);
+      const dayStartHour = Number(data.config?.dayStartHour ?? SETTING_NUMBER_RULES.dayStartHour.fallback);
       const dueLabel = (item) => relDueDay(item.due, nowMs, dayStartHour);
       const reviewState = (item) => {
         if (item.state === "new") return { label: t("新卡"), tone: "muted", cls: "" };
@@ -2950,14 +3081,31 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
         if (item.state === "scheduled" || (Number.isFinite(dueMs) && dueMs > nowMs)) return { label: t("已排期"), tone: "accent", cls: "is-reviewed" };
         return { label: t("待复习"), tone: "warm", cls: "is-pending" };
       };
-      const max = Math.max(1, ...list.map((day) => day.count));
+      // D12：首柱是「现在」与「今天稍后」两段之和；后续桶仍用 date/count。
+      const firstBucket = list[0] ?? null;
+      const firstCountRaw = Number.isFinite(firstBucket?.count) ? Math.max(0, firstBucket.count) : 0;
+      const firstOverdue = Math.max(0, Number.isFinite(firstBucket?.overdue) ? firstBucket.overdue : overdue);
+      let firstDueNow;
+      if (Number.isFinite(firstBucket?.dueNow)) firstDueNow = Math.max(0, firstBucket.dueNow);
+      else if (Number.isFinite(firstBucket?.dueToday)) firstDueNow = firstOverdue + Math.max(0, firstBucket.dueToday);
+      else firstDueNow = firstCountRaw;
+      const firstLaterToday = Number.isFinite(firstBucket?.laterToday)
+        ? Math.max(0, firstBucket.laterToday)
+        : Math.max(0, firstCountRaw - firstDueNow);
+      const firstDueToday = Number.isFinite(firstBucket?.dueToday)
+        ? Math.max(0, firstBucket.dueToday)
+        : Math.max(0, firstDueNow - firstOverdue);
+      const firstCount = firstDueNow + firstLaterToday;
+      const barCount = (day, index) => index === 0 ? firstCount : (Number.isFinite(day?.count) ? Math.max(0, day.count) : 0);
+      const max = Math.max(1, ...list.map(barCount));
       const label = (day, index) => index === 0 ? t("今天") : index === 1 ? t("明天") : (day.date ?? "").slice(5);
+      const stageCount = (key) => Math.max(countOr(stages?.counts?.[key], oldStages[key]?.length ?? 0), oldStages[key]?.length ?? 0);
       const counts = [
-        [t("学习中"), oldStages.learning.length, "color-mix(in srgb, var(--cl-accent) 45%, var(--cl-fg))"],
-        [t("待复习"), oldStages.review.length, "var(--cl-warm)"],
-        [t("已排期"), oldStages.scheduled.length, "var(--cl-accent)"],
+        [t("学习中"), stageCount("learning"), "color-mix(in srgb, var(--cl-accent) 45%, var(--cl-fg))"],
+        [t("待复习"), stageCount("review"), "var(--cl-warm)"],
+        [t("已排期"), stageCount("scheduled"), "var(--cl-accent)"],
       ];
-      const total = counts.reduce((sum, [, n]) => sum + n, 0);
+      const total = Math.max(counts.reduce((sum, [, n]) => sum + n, 0), oldCards.length);
       const activeCounts = counts.filter(([, n]) => n > 0);
       const renderReviewRow = (item, index) => {
         const rs = reviewState(item);
@@ -2971,33 +3119,37 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
               h("span", { className: "cl-faint", style: { display: "inline-flex", gap: 6, alignItems: "center", flexWrap: "wrap", fontSize: 10.5 } },
                 TIER_LABEL[item.sourceTier ?? "self"] ? h("span", { title: item.quote || item.sourceTitle || undefined }, t(TIER_LABEL[item.sourceTier ?? "self"])) : null,
                 item.criteriaTotal > 0 ? h("span", { title: t("这次对照覆盖的判据条数") }, t("判据 {0} 条", [item.criteriaTotal])) : null,
-                item.tier === "fragile" ? h("span", null, t("易忘")) : null,
-                item.tier === "stable" ? h("span", null, t("稳了")) : null)),
+                item.tier === "fragile" ? h("span", null, t("想再熟悉一下")) : null,
+                item.tier === "stable" ? h("span", null, t("最近比较顺手")) : null)),
             h("span", { className: "cl-faint", style: { fontSize: 10.5, flex: "none", whiteSpace: "nowrap", marginLeft: "auto", paddingTop: 1 }, title: formatDueTime(item.due) }, dueLabel(item))));
       };
       const groups = [
-        ["learning", "学习中", "今天刚接触，短间隔内还会再见到"],
-        ["review", "待复习", "已到约定时间"],
-        ["scheduled", "已排期", "还没到复习时间，按 FSRS 的间隔往后排"],
+        ["learning", "学习中", "还在短间隔巩固，已排好下一次回忆；不只限今天开始学的卡。"],
+        ["review", "待复习", "已到约定时间或已逾期，现在可以回忆。"],
+        ["scheduled", "已排期", "还没到约定时间，按 FSRS 排好的间隔，到约定时间后再回忆。"],
       ];
       let seq = 0;
       const blocks = groups.map(([key, labelText, hint]) => {
         const rows = oldStages[key] ?? [];
-        if (!rows.length) return null;
+        const stageTotal = stageCount(key);
+        if (!rows.length && !stageTotal) return null;
+        const subset = previewSubset(rows.length, stageTotal, "cards");
         return h("div", { key, style: { marginTop: 10 } },
-          h("div", { className: "cl-kicker" }, t("{0} · {1}", [t(labelText), rows.length])),
+          h("div", { className: "cl-kicker" }, h("span", null, t("{0} · {1}", [t(labelText), stageTotal])), subset ? h("span", null, subset) : null),
           hint ? h("div", { className: "cl-faint", style: { fontSize: 11, marginTop: 2 } }, t(hint)) : null,
-          h("ul", { className: "cl-list", style: { marginTop: 4 } },
-            rows.map((item) => {
-              seq += 1;
-              return renderReviewRow(item, seq);
-            })));
+          rows.length
+            ? h("ul", { className: "cl-list", style: { marginTop: 4 } },
+                rows.map((item) => {
+                  seq += 1;
+                  return renderReviewRow(item, seq);
+                }))
+            : null);
       }).filter(Boolean);
       return h("div", null,
         h(Hero, {
           kicker: t("旧卡复习"),
-          title: dueTotal > 0 ? t("待复习") : t("今天没有该复习的旧卡"),
-          sub: t("只列学过的旧卡；新内容先学再测，不在这里。"),
+          title: dueTotal > 0 ? t("现在该复习") : t("今天没有该复习的旧卡"),
+          sub: t("只列学过的旧卡；新内容先学再一起回忆，不在这里。"),
           actions: [
             dueTotal > 0
               ? h(Btn, { key: "start", variant: "primary", onClick: () => onFill(t("开始复习旧卡")) }, t("开始复习"))
@@ -3005,35 +3157,59 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
             h(Btn, { key: "line", variant: "ghost", onClick: () => onFill(t("帮我串讲 3 张关联的卡，然后我再逐张复述")) }, t("帮我串起来讲")),
           ],
           stats: [
-            [t("今天该过"), data.queue?.due?.total ?? 0],
+            [t("今天待回忆"), data.queue?.due?.total ?? 0],
             [t("逾期"), overdue],
             [t("未来 6 天"), futureTotal],
           ],
         }),
-        oldCards.length === 0
+        total === 0
           ? h(Card, { quiet: true },
-              h("div", { className: "cl-muted", style: { fontSize: 12.5 } }, t("先学新内容并出题，学过的卡会按间隔回到这里。")))
+              h("div", { className: "cl-muted", style: { fontSize: 12.5 } }, t("先学新内容，再一起回忆；学过的卡会按间隔回到这里。")))
           : h(Card,
               { quiet: true },
               h("div", { className: "cl-seg", role: "group", "aria-label": t("排序方式"), style: { width: 180, marginBottom: 8 } },
                 h("button", { type: "button", "data-on": sortBy === "stage" ? "1" : "0", "aria-pressed": sortBy === "stage", onClick: () => setSortBy("stage") }, t("按阶段")),
                 h("button", { type: "button", "data-on": sortBy === "due" ? "1" : "0", "aria-pressed": sortBy === "due", onClick: () => setSortBy("due") }, t("按时间"))),
               list.length > 0 ? h("div", { className: "cl-sect" },
-                h("div", { className: "cl-kicker" }, h("span", null, t("今天起 7 天")), h("span", null, t("含逾期"))),
-                h("div", { className: "cl-bars", style: { marginTop: 8 } },
-                  list.map((day, index) => h("div", { key: day.date },
-                    h("i", { className: !day.count ? "is-empty" : (index === 0 ? "is-pending" : undefined), style: { height: Math.max(3, Math.round((day.count / max) * 40)) } }),
-                    h("span", { className: "cl-faint", style: { fontSize: 9.5 } }, label(day, index)),
-                    h("span", { className: "cl-faint cl-mono", style: { fontSize: 10 } }, String(day.count)))))) : null,
+                h("div", { className: "cl-kicker" }, h("span", null, t("现在该复习")), h("span", null, t("现在及今天稍后"))),
+                h("div", { className: "cl-faint", style: { fontSize: 11.5, marginTop: 3, lineHeight: 1.6 } },
+                  t("这里列出现在及今天稍后该复习的旧卡。首柱分现在该复习和今天稍后该复习两段，后 6 天是已排期。")),
+                h("div", { className: "cl-faint", style: { display: "flex", gap: 12, flexWrap: "wrap", alignItems: "center", fontSize: 11, marginTop: 6 } },
+                  h("span", null, h("i", { className: "cl-bar-dot is-due-now" }), t("现在该复习（含逾期）")),
+                  h("span", null, h("i", { className: "cl-bar-dot is-due-later" }), t("今天稍后该复习"))),
+                h("div", { className: "cl-bars cl-bars-due", style: { marginTop: 8 } },
+                  list.map((day, index) => {
+                    const count = barCount(day, index);
+                    const height = Math.max(index === 0 && count > 0 && firstDueNow > 0 && firstLaterToday > 0 ? 6 : 3, Math.round((count / max) * 40));
+                    const firstSplit = index === 0 && count > 0;
+                    return h("div", { key: day.date },
+                      firstSplit
+                        ? h("i", {
+                            className: "is-pending is-due-split",
+                            style: { height },
+                            title: t("现在该复习 {0} 张 · 今天稍后该复习 {1} 张", [firstDueNow, firstLaterToday]),
+                          },
+                            // CSS 是纵向 column：先 now 后 later，画面上才是「上实心、下斜纹」。
+                            firstDueNow > 0 ? h("span", { className: "is-due-now", style: { flexGrow: firstDueNow } }) : null,
+                            firstLaterToday > 0 ? h("span", { className: "is-due-later", style: { flexGrow: firstLaterToday } }) : null)
+                        : h("i", { className: count ? undefined : "is-empty", style: { height } }),
+                      h("span", { className: "cl-faint", style: { fontSize: 9.5 } }, label(day, index)),
+                      h("span", { className: "cl-faint cl-mono", style: { fontSize: 10 } }, String(count)));
+                  })),
+                h("div", { className: "cl-faint", style: { fontSize: 11.5, marginTop: 6, lineHeight: 1.6 } },
+                  t("首柱高度 = 现在该复习 {0} 张（逾期 {1} 张 + 今天已到点 {2} 张）+ 今天稍后该复习 {3} 张；后 6 天各柱仍按已排期张数计。", [firstDueNow, firstOverdue, firstDueToday, firstLaterToday]))) : null,
               total > 0 && activeCounts.length > 1 ? h(StackBar, { items: counts, title: t("构成") }) : null,
               sortBy === "due"
                 ? (() => {
                     const sorted = [...oldCards].sort((a, b) => String(a.due ?? "9999").localeCompare(String(b.due ?? "9999")));
-                    if (!sorted.length) return h("div", { className: "cl-empty" }, t("还没有学过的旧卡。"));
+                    if (!total) return h("div", { className: "cl-empty" }, t("还没有学过的旧卡。"));
+                    const subset = previewSubset(sorted.length, total, "cards");
                     return h("div", null,
-                      h("div", { className: "cl-kicker" }, t("按时间 · {0}", [sorted.length])),
-                      h("ul", { className: "cl-list", style: { marginTop: 4 } },
-                        sorted.map((item, index) => renderReviewRow(item, index + 1))));
+                      h("div", { className: "cl-kicker" }, h("span", null, t("按时间 · {0}", [total])), subset ? h("span", null, subset) : null),
+                      sorted.length
+                        ? h("ul", { className: "cl-list", style: { marginTop: 4 } },
+                            sorted.map((item, index) => renderReviewRow(item, index + 1)))
+                        : null);
                   })()
                 : (blocks.length ? h("div", null, ...blocks) : h("div", { className: "cl-empty" }, t("还没有学过的旧卡。")))),
         sessions.length
@@ -3041,7 +3217,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
               Kicker({ children: t("进行中") }),
               sessions.map((session) =>
                 h("div", { key: session.sessionId, className: "cl-row" },
-                  h("span", null, t("{0} · 已过 {1}/{2} 张", [t(MODE_LABELS[session.mode] ?? session.mode), session.reviewed, session.limit])),
+                  h("span", null, t("{0} · 已回忆 {1}/{2} 张（含再次回忆）", [t(MODE_LABELS[session.mode] ?? session.mode), session.reviewed, session.limit])),
                   h(Chip, { tone: "accent" }, t("继续")))))
           : null);
     }
@@ -3056,6 +3232,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
         setTimeout(() => setCopied(false), 2000);
       };
       const todayCards = data.today?.cards ?? [];
+      const todayTotal = Math.max(countOr(data.today?.cardCount, todayCards.length), todayCards.length);
       const reviewedToday = data.today?.reviews ?? 0;
       const dueLeft = data.queue?.due?.total ?? 0;
       const streak = data.todayPlan?.streak?.current ?? data.plan?.streak?.current ?? 0;
@@ -3064,7 +3241,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
           kicker: t("收尾"),
           title: t("把今天的理解收个尾"),
           sub: t("说清「今天串起了什么」，再留一个下次可以接着想的 seed。学习内容留在知识库，明天从这里继续。"),
-          aside: h(Ring, { value: todayCards.length ? 1 : 0, big: t("{0} 张", [todayCards.length]), small: t("今天串起") }),
+          aside: h(Ring, { value: todayTotal ? 1 : 0, big: t("{0} 张", [todayTotal]), small: t("今天串起") }),
           actions: [
             h(Btn, { key: "wrap", variant: "primary", icon: "flag", onClick: () => onFill(t("帮我收尾：说清今天串起了什么，留一个 seed")) }, t("让 agent 带我收尾")),
             summary ? h(Btn, { key: "copy", icon: "copy", variant: "ghost", onClick: copySummary }, t(copied ? "已复制" : "复制收尾摘要")) : null,
@@ -3072,8 +3249,8 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
             h(Btn, { key: "week", icon: "chart", variant: "ghost", onClick: () => onFill(t("这周怎么样？帮我看看周报")) }, t("看看这一周")),
           ],
           stats: [
-            [t("今日已过"), t("{0} 次", [reviewedToday])],
-            [t("今天串起"), t("{0} 张", [todayCards.length])],
+            [t("今日已回忆"), t("{0} 次", [reviewedToday])],
+            [t("今天串起"), t("{0} 张", [todayTotal])],
             [t("连续天数"), t("{0} 天", [streak])],
             [t("待复习"), t("{0} 张", [dueLeft])],
           ],
@@ -3088,7 +3265,12 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
                     data.stageReview.weakest.map((item) =>
                       h("div", { key: item.id, className: "cl-row" },
                         h("span", { className: "cl-muted", style: { fontSize: 12 } }, item.front),
-                        h("span", { className: "cl-faint", style: { fontSize: 11 } }, t("过了 {0} 次", [item.tries])))))
+                        h("span", { className: "cl-faint", style: { fontSize: 11 } },
+                          Number.isInteger(item.passes)
+                            ? t("回忆 {0} 次 · 其中 {1} 次想起来了", [item.tries, item.passes])
+                            : t("回忆 {0} 次（想起来了的次数暂缺）", [item.tries])))),
+                    h("div", { className: "cl-faint", style: { fontSize: 11, marginTop: 4 } },
+                      t("回忆=总次数；「想起来了」包括当时自报想起来了或很顺畅的次数。仅记录当时的回忆感受，不是对你的能力判断。")))
                 : null)
           : null,
         todayCards.length
@@ -3097,6 +3279,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
               h("ul", { className: "cl-list", style: { marginTop: 4 } },
                 todayCards.map((item) => h(ExpandableListRow, { key: item.cardId, item },
                   h("span", { style: { fontSize: 12.5 } }, item.front)))),
+              todayTotal > todayCards.length ? h("div", { className: "cl-faint", style: { fontSize: 11, marginTop: 4 } }, previewSubset(todayCards.length, todayTotal, "cards")) : null,
               h("div", { className: "cl-faint", style: { fontSize: 11, marginTop: 4 } }, t("收尾时挑一条串成一句话，比逐条复述更记得住。")))
           : null);
     }
@@ -3190,8 +3373,8 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
           Card,
           null,
           h("div", { className: "cl-row" },
-            lbl(t("当前项目"), t("这个会话最近绑定的项目；卡片、页面、目标都挂在项目名下。")),
-            h("span", { className: "cl-mono" }, String(data.project ?? ""))),
+            lbl(t("当前工作区"), t("卡片、页面、目标与记录都属于这个工作区；不再按项目切换或拆分。")),
+            h("span", { className: "cl-mono" }, safeDisplayLabel(data.project, "—"))),
           h("div", { className: "cl-row", style: { alignItems: "flex-start", gap: 10 } },
             lbl(t("学习主旨"), t("目标是「学什么、要达到什么」，起点决定从哪一层讲起。也可直接在对话里说「把起点改成有点基础」。")),
             h("div", { style: { display: "flex", gap: 6, flexWrap: "wrap", maxWidth: 430 } },
@@ -3215,9 +3398,9 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
                 save("readOnly", !config.readOnly, !config.readOnly);
               },
             }, h("i", null), h("span", null, config.readOnly === true ? t("开") : armReadOnly ? t("再点一次确认") : t("关")))),
-          numberRow(t("一天开始于（点）"), "dayStartHour", config.dayStartHour ?? 4, 0, 23, t("几点算「新的一天」：影响该复习的卡与今日额度的切分，0–23 点。")),
-          numberRow(t("每日上限（张）"), "dailyCap", config.dailyCap ?? 20, 1, 500, t("一天最多复习多少张该复习的卡，防止一口气堆太多；1–500。")),
-          numberRow(t("每天新卡（张）"), "newPerDay", config.newPerDay ?? 5, 0, 100, t("每天最多引入多少张新卡；0 表示只复习、不学新卡。")),
+          numberRow(t("一天开始于（点）"), "dayStartHour", config.dayStartHour ?? SETTING_NUMBER_RULES.dayStartHour.fallback, SETTING_NUMBER_RULES.dayStartHour.min, SETTING_NUMBER_RULES.dayStartHour.max, dayStartHourHelp()),
+          numberRow(t("每日总上限（次）"), "dailyCap", config.dailyCap ?? SETTING_NUMBER_RULES.dailyCap.fallback, SETTING_NUMBER_RULES.dailyCap.min, SETTING_NUMBER_RULES.dailyCap.max, dailyCapHelp()),
+          numberRow(t("每天新卡（张）"), "newPerDay", config.newPerDay ?? SETTING_NUMBER_RULES.newPerDay.fallback, SETTING_NUMBER_RULES.newPerDay.min, SETTING_NUMBER_RULES.newPerDay.max, newPerDayHelp()),
           h("div", { className: "cl-row" },
             lbl(t("提示模式"), t("安静=只在被问时答；标准=每次会话最多一条自然提示；主动=最多两条，可随时叫停。")),
             h("div", { style: { display: "flex", gap: 6, flexWrap: "wrap" } },
@@ -3274,7 +3457,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
       ["path", "路径", "tree"],
       ["today", "今天", "sun"],
       ["review", "待复习", "layers"],
-      ["errors", "错题", "alert"],
+      ["errors", "常回看", "alert"],
       ["trends", "趋势", "chart"],
       ["pages", "知识库", "book"],
       ["ideas", "想法", "bulb"],
@@ -3320,7 +3503,11 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
 
     function ScreenIdeas({ data, onCopy, onFill, onReload, onToast }) {
       const ideas = data.ideas ?? [];
-      const open = ideas.filter((idea) => idea.status === "open").length;
+      const previewCounts = IDEA_COLUMNS.map(([status]) => ideas.filter((idea) => idea.status === status).length);
+      const counts = IDEA_COLUMNS.map(([status], index) => countOr(data.ideaCounts?.[status], previewCounts[index]));
+      const totalIdeas = Math.max(countOr(data.ideasTotal, counts.reduce((sum, n) => sum + n, 0)), ideas.length);
+      const open = counts[0];
+      const ideasSubset = totalIdeas > ideas.length ? previewSubset(ideas.length, totalIdeas, "ideas") : "";
       const [dragging, setDragging] = useState(null);
       const [over, setOver] = useState(null);
       const [preview, setPreview] = useState(null);
@@ -3350,12 +3537,11 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
         }
       };
 
-      const counts = IDEA_COLUMNS.map(([status]) => ideas.filter((idea) => idea.status === status).length);
       return h(
         "div",
         null,
         h(Hero, {
-          kicker: t("{0} 条待验证 · 共 {1} 条", [open, ideas.length]),
+          kicker: t("{0} 条待验证 · 共 {1} 条", [open, totalIdeas]) + (ideasSubset ? " · " + ideasSubset : ""),
           title: t("想法"),
           sub: t("对话里冒出的假设、灵感、待验证的判断，先记一笔；把卡片拖到对应列即可改状态，悬停或聚焦卡片可查看完整内容。"),
           actions: [
@@ -3364,18 +3550,20 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
           ],
           stats: IDEA_COLUMNS.map(([, label], index) => [label, counts[index]]),
         }),
-        ideas.length > 0
+        totalIdeas > 0
           ? h(Card, { quiet: true },
               h(StackBar, {
                 items: IDEA_COLUMNS.map(([, label], index) => [t(label), counts[index]]),
                 title: t("状态构成"),
               }))
           : null,
-        ideas.length === 0
+        totalIdeas === 0
           ? h(Card, { quiet: true }, h("div", { className: "cl-faint" }, t("还没有想法。看到一个值得记住的念头时，在对话里说「记一条想法」即可。")))
           : h("div", { className: "cl-kanban" },
-              IDEA_COLUMNS.map(([status, label]) =>
-                h("section", {
+              IDEA_COLUMNS.map(([status, label], index) => {
+                const laneIdeas = ideas.filter((idea) => idea.status === status);
+                const laneCount = counts[index];
+                return h("section", {
                   key: status,
                   className: "cl-lane" + (over === status ? " is-over" : ""),
                   onDragOver: (event) => { event.preventDefault(); if (over !== status) setOver(status); },
@@ -3387,8 +3575,8 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
                     if (id) move(id, status);
                   },
                 },
-                  h("div", { className: "cl-lane-h" }, h("span", null, t(label)), h("span", null, String(ideas.filter((idea) => idea.status === status).length))),
-                  ideas.filter((idea) => idea.status === status).map((idea) =>
+                  h("div", { className: "cl-lane-h" }, h("span", null, t(label)), h("span", null, String(laneCount))),
+                  laneIdeas.map((idea) =>
                     h("article", {
                       key: idea.id,
                       className: "cl-idea" + (dragging === idea.id ? " dragging" : "") + (preview?.id === idea.id ? " is-previewing" : ""),
@@ -3403,9 +3591,12 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
                     },
                       h("div", { className: "cl-idea-t" }, idea.title),
                       idea.body ? h("div", { className: "cl-idea-b" }, idea.body) : null)),
-                  ideas.filter((idea) => idea.status === status).length === 0
+                  laneCount === 0
                     ? h("div", { className: "cl-lane-empty" }, t("拖到这里"))
-                    : null)),
+                    : laneCount > laneIdeas.length
+                      ? h("div", { className: "cl-lane-empty" }, previewSubset(laneIdeas.length, laneCount, "ideas"))
+                    : null);
+              }),
             ),
         preview
           ? (() => {
@@ -3754,13 +3945,38 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
           setBusy((prev) => ({ ...prev, [slug]: "" }));
         }
       };
-      const pageTotal = pages.filter((page) => page.draft !== true).length;
+      const pageCounts = data.pageCounts ?? null;
+      const pageTotal = countOr(data.pagesTotal, pages.filter((page) => page.draft !== true).length);
+      const previewDraftOnly = pages.filter((page) => page.draft === true).length;
+      const draftTotal = countOr(data.drafts, countOr(pageCounts?.drafts, previewDraftOnly));
+      const draftOnlyTotal = countOr(pageCounts?.draftOnly, Math.max(0, draftTotal - countOr(pageCounts?.draftsOnPublished, 0)));
+      const inventoryTotal = Math.max(pageCounts ? countOr(pageCounts.total, pageTotal + draftOnlyTotal) : pages.length, pageTotal, pages.length);
+      const pagesSubset = previewSubset(pages.length, inventoryTotal, "pages");
       const graphStats = data.graphStats ?? null;
+      const graphNodes = graphStats?.nodes ?? [];
+      const graphSubset = graphStats ? previewSubset(graphNodes.length, countOr(graphStats.pages, graphNodes.length), "pages") : "";
       const tree = pageTreeOf(pages, graphStats);
-      const healthCount = healthTotals
+      const healthOldSum = healthTotals
         ? (healthTotals.orphanPages ?? 0) + (healthTotals.brokenLinks ?? 0) + (healthTotals.stalePages ?? 0) + (healthTotals.orphanCards ?? 0) +
-          (healthTotals.projectionMissing ?? 0) + (healthTotals.projectionStale ?? 0) + (healthTotals.projectionOutdated ?? 0)
+          (healthTotals.projectionMissing ?? 0) + (healthTotals.projectionStale ?? 0) + (healthTotals.projectionOutdated ?? 0) +
+          (healthTotals.projectionRootMissing ?? 0)
         : 0;
+      const healthProblemCount = healthTotals ? countOr(healthTotals.problems, healthOldSum) : 0;
+      const healthIssueLine = (label, rows, listedKey, total) => {
+        const shown = countOr(health?.listed?.[listedKey], rows.length);
+        const subset = previewSubset(shown, total ?? rows.length, "issues");
+        if (!rows.length && !subset) return null;
+        return h("div", { className: "cl-faint", style: { fontSize: 11.5, marginTop: 4 } },
+          rows.length ? label + rows.join(" · ") : null,
+          rows.length && subset ? " " : null,
+          subset ? h("span", null, subset) : null);
+      };
+      const orphanIssueRows = (health?.orphanPages ?? []).map((row) => row.title ?? row.slug);
+      const brokenIssueRows = (health?.brokenLinks ?? []).map((row) => `${row.from?.slug ?? "?"} → [[${row.slug}]]`);
+      const staleIssueRows = (health?.stalePages ?? []).map((row) => `${row.title ?? row.slug}（${relDay(row.updatedAt)}）`);
+      const missingIssueRows = (health?.projection?.missing ?? []).map((row) => row.path ?? row.slug);
+      const outdatedIssueRows = (health?.projection?.outdated ?? []).map((row) => row.path ?? row.slug);
+      const staleProjectionRows = (health?.projection?.stale ?? []).map((row) => row.path ?? row.slug);
       const renderPageNode = (page, depth) => {
         const revisions = page.revisions ?? [];
         const isOpen = expanded === page.slug;
@@ -3916,9 +4132,9 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
           ],
           stats: [
             [t("已发布"), pageTotal],
-            [t("待审草稿"), data.drafts ?? 0],
+            [t("待审草稿"), draftTotal],
             [t("知识链接"), graphStats?.links ?? 0],
-            [t("健康提醒"), healthCount],
+            [t("健康提醒"), healthProblemCount],
           ],
         }),
         h("div", { className: "cl-seg cl-seg-tabs", role: "tablist", "aria-label": t("知识库视图") },
@@ -3926,7 +4142,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
             key, type: "button", role: "tab", "aria-selected": tab === key, "data-on": tab === key ? "1" : "0",
             onClick: () => setTab(key),
           }, label))),
-        tab === "pages" ? h(Card, null, pages.length === 0
+        tab === "pages" ? h(Card, null, inventoryTotal === 0
           ? h("div", { className: "cl-empty" }, t("还没有页面。让 agent 整理一段内容时会先起草，你确认后再发布。"))
           : h("div", { className: "cl-page-tree" },
               h("div", { className: "cl-page-tree-head", "aria-hidden": "true" },
@@ -3937,6 +4153,9 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
                 h("span", null, t("状态"))),
               h("div", { className: "cl-page-tree-hint" },
                 t("按引用关系分层：基础页在上，引用它的页缩在下方；点箭头折叠，点标题查看正文。")),
+              h("div", { className: "cl-page-tree-hint" },
+                (pagesSubset ? pagesSubset + " · " : "") +
+                t("列表为预览：最多 20 个已发布页 + 20 个纯草稿；已发布页的新修订不单独占行，部分行带「待审」标记；待审草稿总数以上方统计为准。")),
               h("ul", { className: "cl-page-tree-root" },
                 tree.roots.map((page) => renderPageNode(page, 0))))) : null,
         tab === "graph"
@@ -3949,6 +4168,8 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
                   graphStats.isolated ?? 0,
                   graphStats.unresolved ?? 0,
                 ])),
+              h("div", { className: "cl-faint", style: { fontSize: 11.5, marginTop: 4 } },
+                t("图谱与统计仅取已发布页，不含待审草稿。") + (graphSubset ? " · " + graphSubset : "")),
               (graphStats.hubs ?? []).length
                 ? h("div", { className: "cl-faint", style: { fontSize: 11.5, marginTop: 4 } },
                     t("被引用最多：") + graphStats.hubs.map((hub) => `${hub.slug} × ${hub.backlinks}`).join(" · "))
@@ -4012,50 +4233,34 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
           : null,
         tab === "health"
           ? h("div", null,
-              healthTotals ? h(Card, null,         healthTotals
-          ? h("div", null,
-              h(Kicker, null, t("知识健康")),
-              h(HBars, { items: [
-                [t("孤儿页"), healthTotals.orphanPages ?? 0],
-                [t("断链"), healthTotals.brokenLinks ?? 0],
-                [t("久未更新"), healthTotals.stalePages ?? 0],
-                [t("孤儿卡"), healthTotals.orphanCards ?? 0],
-                [t("草稿"), healthTotals.drafts ?? 0],
-                [t("投影缺失"), healthTotals.projectionMissing ?? 0],
-                [t("投影过期"), healthTotals.projectionOutdated ?? 0],
-                [t("投影残留"), healthTotals.projectionStale ?? 0],
-              ] }),
-              (data.health?.projection?.rootMissing ?? []).length
-                ? h("div", { className: "cl-faint", style: { fontSize: 11.5, marginTop: 4 } },
-                    t("根脚手架缺失：") + data.health.projection.rootMissing.join(" · "))
-                : null,
-              (data.health?.projection?.missing ?? []).length
-                ? h("div", { className: "cl-faint", style: { fontSize: 11.5, marginTop: 4 } },
-                    t("投影缺失：") + data.health.projection.missing.map((row) => row.path ?? row.slug).join(" · "))
-                : null,
-              (data.health?.projection?.outdated ?? []).length
-                ? h("div", { className: "cl-faint", style: { fontSize: 11.5, marginTop: 4 } },
-                    t("投影过期/被改：") + data.health.projection.outdated.map((row) => row.path ?? row.slug).join(" · "))
-                : null,
-              (data.health?.projection?.stale ?? []).length
-                ? h("div", { className: "cl-faint", style: { fontSize: 11.5, marginTop: 4 } },
-                    t("投影残留：") + data.health.projection.stale.map((row) => row.path ?? row.slug).join(" · "))
-                : null,
-              (healthTotals.orphanPages ?? 0) > 0 && (data.health?.orphanPages ?? []).length
-                ? h("div", { className: "cl-faint", style: { fontSize: 11.5, marginTop: 4 } },
-                    t("孤页：") + data.health.orphanPages.map((row) => row.title ?? row.slug).join(" · "))
-                : null,
-              (healthTotals.brokenLinks ?? 0) > 0 && (data.health?.brokenLinks ?? []).length
-                ? h("div", { className: "cl-faint", style: { fontSize: 11.5, marginTop: 4 } },
-                    t("断链：") + data.health.brokenLinks.map((row) => `${row.from?.slug ?? "?"} → [[${row.slug}]]`).join(" · "))
-                : null,
-              (healthTotals.stalePages ?? 0) > 0 && (data.health?.stalePages ?? []).length
-                ? h("div", { className: "cl-faint", style: { fontSize: 11.5, marginTop: 4 } },
-                    t("久未更新：") + data.health.stalePages.map((row) => `${row.title ?? row.slug}（${relDay(row.updatedAt)}）`).join(" · "))
-                : null,
-              h("div", { className: "cl-row", style: { marginTop: 8, gap: 8 } },
-                h("button", { className: "cl-btn ghost", onClick: () => onCopy?.(healthPrompt) }, t("复制健康检查指令"))))
-          : null) : h(Card, { quiet: true }, h("div", { className: "cl-empty" }, t("还没有健康检查数据。"))),
+              healthTotals
+                ? h(Card, null,
+                    h("div", null,
+                      h(Kicker, null, t("知识健康")),
+                      h("div", { className: "cl-faint", style: { fontSize: 11.5, marginTop: 4 } },
+                        t("只统计当前项目的已发布页，不含待审草稿；「草稿」单列供参考，不计入健康提醒。")),
+                      h("div", { className: "cl-faint", style: { fontSize: 11.5, marginTop: 2 } },
+                        t("健康提醒按问题项累计，同一页可能跨多类重复计入，所以不是页数。")),
+                      h(HBars, { items: [
+                        [t("孤儿页"), healthTotals.orphanPages ?? 0],
+                        [t("断链"), healthTotals.brokenLinks ?? 0],
+                        [t("久未更新"), healthTotals.stalePages ?? 0],
+                        [t("孤儿卡"), healthTotals.orphanCards ?? 0],
+                        [t("草稿"), healthTotals.drafts ?? 0],
+                        [t("投影缺失"), healthTotals.projectionMissing ?? 0],
+                        [t("投影过期"), healthTotals.projectionOutdated ?? 0],
+                        [t("投影残留"), healthTotals.projectionStale ?? 0],
+                      ] }),
+                      healthIssueLine(t("根脚手架缺失："), data.health?.projection?.rootMissing ?? [], "projectionRootMissing", healthTotals.projectionRootMissing),
+                      healthIssueLine(t("投影缺失："), missingIssueRows, "projectionMissing", healthTotals.projectionMissing),
+                      healthIssueLine(t("投影过期/被改："), outdatedIssueRows, "projectionOutdated", healthTotals.projectionOutdated),
+                      healthIssueLine(t("投影残留："), staleProjectionRows, "projectionStale", healthTotals.projectionStale),
+                      healthIssueLine(t("孤页："), orphanIssueRows, "orphanPages", healthTotals.orphanPages),
+                      healthIssueLine(t("断链："), brokenIssueRows, "brokenLinks", healthTotals.brokenLinks),
+                      healthIssueLine(t("久未更新："), staleIssueRows, "stalePages", healthTotals.stalePages),
+                      h("div", { className: "cl-row", style: { marginTop: 8, gap: 8 } },
+                        h("button", { className: "cl-btn ghost", onClick: () => onCopy?.(healthPrompt) }, t("复制健康检查指令")))))
+                : h(Card, { quiet: true }, h("div", { className: "cl-empty" }, t("还没有健康检查数据。"))),
               data.ui?.debugUiLog === true && data.toolTrace && data.toolTrace.total > 0
           ? h("div", { className: "cl-inset", style: { marginTop: 10 } },
               h(Kicker, null, t("错误与延迟")),
@@ -4091,6 +4296,12 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
 
     function ScreenErrors({ data, onFill }) {
       const errors = data.errors ?? { total: 0, byType: {}, byTag: {}, recent: [] };
+      const total = errors.total ?? 0;
+      const windowDays = typeof errors.windowDays === "number" && Number.isFinite(errors.windowDays) ? errors.windowDays : 30;
+      const shortRange = windowDays === 1 ? t("近 1 天") : t("近 {0} 天", [windowDays]);
+      const rangeText = windowDays === 1 ? t("最近 1 天") : t("最近 {0} 天", [windowDays]);
+      const shakyText = total === 1 ? t("1 次想再确认") : t("{0} 次想再确认", [total]);
+      const recent = errors.recent ?? [];
       const typeEntries = Object.entries(errors.byType ?? {});
       const tagEntries = Object.entries(errors.byTag ?? {}).slice(0, 8);
       const byCard = new Map((errors.byCard ?? []).map((row) => [row.cardId, row]));
@@ -4101,15 +4312,15 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
         "div",
         null,
         h(Hero, {
-          kicker: t("错题 · 近 {0} 天", [errors.windowDays ?? 30]),
-          title: errors.total > 0 ? t("最近 30 天有 {0} 次没答稳", [errors.total]) : t("最近 30 天没有明显卡点"),
-          sub: t("只看错因与最近卡住的几张，不展示分数；在对话里复盘会继续积累。"),
+          kicker: t("常回看 · {0}", [shortRange]),
+          title: total > 0 ? t("{0}有 {1}", [rangeText, shakyText]) : t("{0}没有想再确认的记录", [rangeText]),
+          sub: t("看看最近常回看的回忆线索与卡片，只陈述回忆次数；在对话里继续回忆会慢慢积累。"),
           actions: [
-            h(Btn, { key: "weak", variant: "primary", icon: "spark", onClick: () => onFill?.(t("按我的弱项出 5 张")) }, t("练几道弱项")),
+            h(Btn, { key: "weak", variant: "primary", icon: "spark", onClick: () => onFill?.(t("从最近常回看的内容里取 5 张")) }, t("再看几张")),
             h(Btn, { key: "week", variant: "ghost", icon: "chart", onClick: () => onFill?.(t("这周怎么样？帮我看看周报")) }, t("看这周节奏")),
           ],
           stats: [
-            [t("近 30 天没答稳"), errors.total ?? 0],
+            [t("{0}想再确认", [shortRange]), total],
             [t("最近 7 天"), last7],
             [t("前 7 天"), prev7],
             [t("涉及卡片"), (errors.byCard ?? []).length],
@@ -4118,26 +4329,39 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
         h(
           Card,
           null,
-          Kicker({ children: t("错因与标签") }),
+          Kicker({ children: t("回忆线索与标签") }),
           typeEntries.length
             ? h("div", null,
                 h("div", { style: { display: "flex", gap: 6, flexWrap: "wrap", marginTop: 8 } },
                   typeEntries.map(([type, count]) => h(Chip, { key: type, tone: "warm" }, `${type} × ${count}`))),
-                h(StackBar, { items: typeEntries.map(([type, count]) => [type, count]), title: t("错因") }))
-            : h("div", { className: "cl-faint", style: { fontSize: 12, marginTop: 6 } }, t("继续按节奏走就好；卡点会自然积累出来。")),
+                h(StackBar, { items: typeEntries.map(([type, count]) => [type, count]), title: t("回忆线索") }),
+                h("div", { className: "cl-faint", style: { fontSize: 11, marginTop: 6 } },
+                  t("回忆线索按想再确认的记录计：每条记录至多一个回忆线索，未标注的按未知处理、不推断。")))
+            : h("div", { className: "cl-faint", style: { fontSize: 12, marginTop: 6 } },
+                total > 0
+                  ? t("这些想再确认的记录都没有标注回忆线索，按未知处理、不推断；标签、趋势和建议仍照常统计。")
+                  : t("继续按自己的节奏走就好；记录会慢慢积累起来。")),
           tagEntries.length
-            ? h("div", { style: { display: "flex", gap: 6, flexWrap: "wrap", marginTop: 6 } },
-                tagEntries.map(([tag, count]) => h(Chip, { key: tag }, `#${tag} × ${count}`)))
-            : null,
+            ? h("div", null,
+                h("div", { className: "cl-faint", style: { fontSize: 11, marginTop: 10 } },
+                  t("标签命中率：以 {0} 条想再确认的记录为分母；同一张卡的多个标签各命中一次，合计可超过 100%，不是构成比。", [total])),
+                h("div", { style: { display: "flex", gap: 6, flexWrap: "wrap", marginTop: 6 } },
+                  tagEntries.map(([tag, count]) => h(Chip, { key: tag }, t("#{0} · {1}% 命中（{2} 次）", [tag, total > 0 ? Math.round((count / total) * 100) : 0, count])))))
+            : total > 0
+              ? h("div", { className: "cl-faint", style: { fontSize: 11, marginTop: 10 } }, t("这些想再确认的记录对应的卡片没有标签。"))
+              : null,
         ),
         h(
           Card,
           null,
-          Kicker({ children: t("最近卡住的几张") }),
-          (errors.recent ?? []).length === 0
+          Kicker({ children: t("最近想再确认的几张") }),
+          recent.length < total
+            ? h("div", { className: "cl-faint", style: { fontSize: 11, marginTop: 4 } }, t("仅显示 {0} / 共 {1} 条", [recent.length, total]))
+            : null,
+          recent.length === 0
             ? h("div", { className: "cl-empty" }, t("还没有记录。"))
             : h("ul", { className: "cl-list" },
-                (errors.recent ?? []).map((item, index) =>
+                recent.map((item, index) =>
                   h(ExpandableListRow, { key: item.cardId + index, item },
                     h("div", null,
                       h("div", { style: { fontSize: 12.5 } }, item.front),
@@ -4148,7 +4372,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
                           byCard.get(item.cardId) ? t("×{0} · 上次 {1}", [byCard.get(item.cardId).count, relDay(byCard.get(item.cardId).lastAt)]) : null,
                         ].filter(Boolean).join(" · ")))))),
           errors.nextStep
-            ? h("div", { className: "cl-muted", style: { fontSize: 12.5, marginTop: 8 } }, t("下一步：{0}", [errors.nextStep]))
+            ? h("div", { className: "cl-muted", style: { fontSize: 12.5, marginTop: 8 } }, t("下一步：{0}", [t(errors.nextStep)]))
             : null,
         ),
       );
@@ -4157,9 +4381,9 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
     function localizeRec(line) {
       const text = String(line ?? "");
       if (text.startsWith("这周还没复习")) return t("这周还没复习；从 3 张该复习的卡开始就够了。");
-      if (text.startsWith("这周比较均匀")) return t("这周比较均匀；保持节奏即可。");
+      if (text.startsWith("这周没有特别反复回看的主题")) return t("这周没有特别反复回看的主题；按自己的节奏来就好。");
       const match = /「(.+?)」/.exec(text);
-      if (text.startsWith("弱项集中在") && match) return t("弱项集中在「{0}」，下周优先复习。", [match[1]]);
+      if (text.startsWith("这周你常回看") && match) return t("这周你常回看「{0}」；想的话，下周也可以再翻翻这些内容。", [match[1]]);
       return text;
     }
 
@@ -4176,16 +4400,16 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
         h(Hero, {
           kicker: t("趋势"),
           title: t("学习节奏"),
-          sub: t("按天看近 7 天与最近 28 天的学习、复习节奏；颜色越深代表当天过的卡越多。"),
+          sub: t("按天看近 7 天与最近 28 天的学习、复习节奏；近 7 天每组柱是当天各自去重卡数（左右可重叠，不相加），近 28 天色块是当天的回忆记录次数。"),
           actions: [
-            h(Btn, { key: "errors", variant: "primary", icon: "alert", onClick: () => onFill?.(t("我总在哪些地方卡住")) }, t("看错题")),
+            h(Btn, { key: "errors", variant: "primary", icon: "alert", onClick: () => onFill?.(t("我想回看最近常想起来的内容")) }, t("去回看")),
             h(Btn, { key: "stage", variant: "ghost", icon: "chart", onClick: () => onFill?.("这阵子学得怎么样") }, t("阶段回顾")),
           ],
           stats: [
-            [t("近 7 天学习"), totals.learnedReviews ?? 0],
-            [t("近 7 天复习"), totals.reviews ?? 0],
-            [t("近 7 天新增"), totals.newCards ?? 0],
-            [t("涉及卡片"), totals.allCards ?? totals.cards ?? 0],
+            [t("近 7 天学习（次）"), totals.learnedReviews ?? 0],
+            [t("近 7 天复习（次）"), totals.reviews ?? 0],
+            [t("近 7 天新增（张）"), totals.newCards ?? 0],
+            [t("近 7 天涉及卡片（张）"), totals.allCards ?? totals.cards ?? 0],
           ],
         }),
         h(
@@ -4193,8 +4417,8 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
           null,
           h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "baseline" } },
             h(Kicker, null, t("近 7 天")),
-            h("span", { className: "cl-faint cl-mono", style: { fontSize: 11 } }, t("学习 {0} 次 · 复习 {1} 次 · 新卡 {2}", [weekly.totals?.learnedReviews ?? 0, weekly.totals?.reviews ?? 0, weekly.totals?.newCards ?? 0]))),
-          h("div", { className: "cl-sub" }, t("按天看节奏：每组左柱是当天学习张数，右柱是复习张数，空白是休息日。")),
+            h("span", { className: "cl-faint cl-mono", style: { fontSize: 11 } }, t("学习 {0} 次 · 复习 {1} 次 · 新卡 {2} 张", [weekly.totals?.learnedReviews ?? 0, weekly.totals?.reviews ?? 0, weekly.totals?.newCards ?? 0]))),
+          h("div", { className: "cl-sub" }, t("按天看节奏：每组左柱是当天学习去重张数，右柱是当天复习去重张数；同一张卡两组可各计一次，不能相加当总数；空白是休息日。")),
           h("div", { style: { display: "flex", gap: 12, alignItems: "center", fontSize: 11, margin: "8px 0 2px" } },
             h("span", { className: "cl-faint" }, h("span", { className: "cl-bar-dot is-learn" }), t("学习")),
             h("span", { className: "cl-faint" }, h("span", { className: "cl-bar-dot is-review" }), t("复习"))),
@@ -4204,8 +4428,8 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
               const reviewed = day.reviewedOnly ?? 0;
               return h("div", { key: day.date },
                 h("div", { className: "cl-bar-pair" },
-                  h("i", { className: "is-learn", title: t("学习 {0} 张", [learned]), style: { height: Math.max(3, Math.round((learned / max) * 72)), opacity: learned ? 1 : 0.18 } }),
-                  h("i", { className: "is-review", title: t("复习 {0} 张", [reviewed]), style: { height: Math.max(3, Math.round((reviewed / max) * 72)), opacity: reviewed ? 1 : 0.18 } })),
+                  h("i", { className: "is-learn", title: t("学习 {0} 张（当天去重）", [learned]), style: { height: Math.max(3, Math.round((learned / max) * 72)), opacity: learned ? 1 : 0.18 } }),
+                  h("i", { className: "is-review", title: t("复习 {0} 张（当天去重）", [reviewed]), style: { height: Math.max(3, Math.round((reviewed / max) * 72)), opacity: reviewed ? 1 : 0.18 } })),
                 h("span", { className: "cl-faint cl-mono", style: { fontSize: 9.5 } }, `${learned} · ${reviewed}`),
                 h("span", { className: "cl-faint", style: { fontSize: 10 } }, (day.date ?? "").slice(5)));
             })),
@@ -4214,29 +4438,35 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
                 h("div", { className: "cl-heat" },
                   (data.history ?? []).map((day) => h("i", {
                     key: day.date,
-                    title: t("{0} · {1} 次", [day.date, day.count]),
+                    title: t("{0} · 回忆记录 {1} 次", [day.date, day.count]),
                     "data-date": day.date,
                     tabIndex: 0,
-                    "aria-label": t("{0} · {1} 次", [day.date, day.count]),
+                    "aria-label": t("{0} · 回忆记录 {1} 次", [day.date, day.count]),
                     onMouseEnter: () => setHeatHover(day),
                     onMouseLeave: () => setHeatHover(null),
                     onFocus: () => setHeatHover(day),
                     onBlur: () => setHeatHover(null),
                     style: { "--d": String(Math.max(0.06, Math.min(1, day.count / heatMax))) },
                   }))),
-                h("div", { className: "cl-faint", role: "status", "aria-live": "polite", style: { fontSize: 10.5, marginTop: 6, maxWidth: 336, marginLeft: "auto", marginRight: "auto", textAlign: "center" } }, heatHover ? t("{0} · {1} 次", [heatHover.date, heatHover.count]) : t("最近 28 天 · 颜色越深，当天过的卡越多")))
+                h("div", { className: "cl-faint", role: "status", "aria-live": "polite", style: { fontSize: 10.5, marginTop: 6, maxWidth: 336, marginLeft: "auto", marginRight: "auto", textAlign: "center" } }, heatHover ? t("{0} · 回忆记录 {1} 次", [heatHover.date, heatHover.count]) : t("最近 28 天 · 回忆记录次数：颜色越深，当天回忆记录越多")))
             : null,
           h("div", { className: "cl-muted", style: { fontSize: 12, marginTop: 8 } },
-            t("涉及 {0} 张卡 · {1} 轮", [weekly.totals?.allCards ?? weekly.totals?.cards ?? 0, weekly.totals?.sessions ?? 0])),
+            t("本周（含今天）涉及 {0} 张去重卡 · 已收尾轮次 {1} 轮（含主动结束）", [weekly.totals?.allCards ?? weekly.totals?.cards ?? 0, weekly.totals?.sessions ?? 0])),
         ),
         h(
           Card,
           null,
-          Kicker({ children: t("弱项与建议") }),
+          Kicker({ children: t("接下来可以怎么走") }),
           (weekly.weakTags ?? []).length === 0
-            ? h("div", { className: "cl-faint", style: { fontSize: 12, marginTop: 6 } }, t("这周还没有明显弱项。"))
-            : h("div", { style: { display: "flex", gap: 6, flexWrap: "wrap", margin: "8px 0 10px" } },
-                (weekly.weakTags ?? []).map((item) => h(Chip, { key: item.tag, tone: "warm" }, `#${item.tag} × ${item.count}`))),
+            ? h("div", { className: "cl-faint", style: { fontSize: 12, marginTop: 6 } },
+                (weekly.totals?.weakReviews ?? 0) > 0
+                  ? t("这周有 {0} 次想再确认的回忆，但这些卡没有打标签。", [weekly.totals.weakReviews])
+                  : t("这周还没有反复回看的主题。"))
+            : h("div", null,
+                h("div", { style: { display: "flex", gap: 6, flexWrap: "wrap", margin: "8px 0 4px" } },
+                  (weekly.weakTags ?? []).map((item) => h(Chip, { key: item.tag, tone: "warm" }, `#${item.tag} × ${item.count}`))),
+                h("div", { className: "cl-faint", style: { fontSize: 11, marginBottom: 8 } },
+                  t("标签后的 × 次数是这些记录命中标签的次数：同一条记录可因多个标签各计一次，不是构成占比。"))),
           (weekly.recommendations ?? []).map((line, index) =>
             h("div", { key: index, className: "cl-muted", style: { fontSize: 12.5, padding: "3px 0 3px 16px", position: "relative" } },
               h("span", { style: { position: "absolute", left: 0, color: "var(--cl-accent)" } }, "·"), localizeRec(line))),
@@ -4266,8 +4496,6 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
       })();
       const initialKey = initialSession.sessionId ?? "";
       const seed = (initialKey && wbStateCache.get(initialKey)) || wbLastState;
-      const [project, setProject] = useState(seed?.project ?? "");
-      const [following, setFollowing] = useState(seed?.following ?? "");
       const [state, setState] = useState(() => (
         seed?.state
           ? { loading: true, error: null, data: seed.state.data }
@@ -4281,7 +4509,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
         setTimeout(() => setToast(""), ms ?? 2500);
       };
 
-      const load = useCallback(async (nextProject) => {
+      const load = useCallback(async () => {
         setState((prev) => ({ ...prev, loading: true, error: null }));
         try {
           const session = readSession();
@@ -4299,7 +4527,6 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
             method: "POST",
             headers: { "content-type": "application/json" },
             body: JSON.stringify({
-              project: nextProject ?? "",
               sessionId,
               cwd: session.cwd,
             }),
@@ -4309,14 +4536,8 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
             throw Object.assign(new Error(payload?.error?.message ?? "state"), { code: payload?.error?.code });
           }
           const nextState = { loading: false, error: null, data: payload.value };
-          const resolvedProject = payload.value.project ?? "";
-          const nextFollowing = payload.value.scope?.source ?? "";
           setState(nextState);
-          setProject(resolvedProject);
-          setFollowing(nextFollowing);
           cacheLearningState(sessionId || readSession().sessionId || "", {
-            project: resolvedProject,
-            following: nextFollowing,
             state: nextState,
           });
         } catch (error) {
@@ -4327,13 +4548,13 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
       }, [explicitSessionId]);
 
       useEffect(() => {
-        load("");
+        load();
         // 自动刷新：可见时 10 秒轮询，窗口回到前台立即刷新。
         const timer = setInterval(() => {
           if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
-          load("");
+          load();
         }, 10000);
-        const onFocus = () => load("");
+        const onFocus = () => load();
         if (typeof window !== "undefined") window.addEventListener("focus", onFocus);
         return () => {
           clearInterval(timer);
@@ -4345,7 +4566,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
         fillComposerPrompt(value, raise);
       }, []);
 
-      return { project, following, setProject, state, toast, load, onCopy };
+      return { state, toast, load, onCopy };
     }
 
     // 兼容旧调用点：统一走 prefillComposer，避免出现第二套注入逻辑。
@@ -4617,9 +4838,8 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
       const LEGACY_SCREEN_STORAGE_KEY = "cl-screen";
       const screenValues = new Set([...WB_NAV.map(([key]) => key), "look"]);
       const screenScopeKey = (data) => {
-        const workspace = data?.workspace?.dir ?? "";
-        const project = data?.project ?? "";
-        return workspace || project ? `${workspace}::${project}` : "";
+        const workspace = safeDisplayLabel(data?.workspace?.dir, "");
+        return workspace ? `workspace::${workspace}` : "";
       };
       const readScreenMap = () => {
         try {
@@ -4669,7 +4889,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
         setTimeout(() => setToast(""), ms ?? 2600);
       };
       useEffect(() => { promptNotifier = notify; return () => { promptNotifier = null; }; });
-      const { project, following, state, load, onCopy } = useLearningState(sessionId, notify);
+      const { state, load, onCopy } = useLearningState(sessionId, notify);
       // 切回对话，并把一句起步话放进输入框（用户自己按发送）。
       const goChat = (text) => {
         try { openView?.("chat"); } catch { /* 右栏面板里可能没有 openView */ }
@@ -4696,14 +4916,15 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
           uiLog("enable-error", String(error));
         }
         window.dispatchEvent(new CustomEvent("cl-enabled-changed", { detail: { cwd: session.cwd ?? null, enabled: true } }));
-        load("");
+        load();
       };
       useEffect(() => {
-        const refresh = () => load("");
+        const refresh = () => load();
         window.addEventListener("cl-refresh", refresh);
         return () => window.removeEventListener("cl-refresh", refresh);
       }, [load]);
       const data = state.data;
+      const emptyStatusMessage = safeDisplayLabel(data?.message, "");
       const screenScope = screenScopeKey(data);
       const [screenState, setScreenState] = useState({ scope: "", value: "start" });
       // 作用域就绪的同一帧直接解析出上次页面，避免先渲染「启动」再跳走（BUG-153）。
@@ -4865,16 +5086,16 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
       const navBadges = {
         today: data?.todayPlan?.due?.total ?? 0,
         review: data?.queue?.due?.total ?? 0,
-        pages: (data?.pages ?? []).filter((page) => page.draft !== true).length,
-        ideas: (data?.ideas ?? []).filter((row) => (row.status ?? "open") === "open").length,
+        pages: countOr(data?.pagesTotal, (data?.pages ?? []).filter((page) => page.draft !== true).length),
+        ideas: countOr(data?.ideaCounts?.open, (data?.ideas ?? []).filter((row) => (row.status ?? "open") === "open").length),
       };
       const subs = {
         path: t("从全局看清阶段、分支与下一步"),
         today: t("今天该复习多少、目标到哪了"),
         review: t("在对话里一张张过"),
         pages: t("已发布的理解与来源"),
-        errors: t("总卡住的地方"),
-        trends: t("这周的节奏与弱项"),
+        errors: t("最近常回看"),
+        trends: t("这周的节奏与常回看的主题"),
         look: t("主题与背景"),
         settings: t("全部经由对话修改"),
         finish: t("把今天串起来"),
@@ -4890,9 +5111,8 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
                 h(
                   "div",
                   { className: "cl-controls", style: { marginLeft: "auto" } },
-                  h(ProjectPicker, { data, project, onChange: (value) => load(value) }),
-                  h(FollowingHint, { following, size: 11 }),
-                  h(Btn, { variant: "ghost", icon: "refresh", onClick: () => load("") }, t("刷新")),
+                  h(WorkspaceIdentity, { data }),
+                  h(Btn, { variant: "ghost", icon: "refresh", onClick: () => load() }, t("刷新")),
                   h(Btn, { variant: "ghost", icon: "spark", onClick: () => setScreen("look") }, t("全局设置")),
                 )),
               h("div", { className: "cl-wb-nav" },
@@ -4940,9 +5160,8 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
               h(
                 "div",
                 { className: "cl-controls" },
-                h(ProjectPicker, { data, project, onChange: (value) => load(value) }),
-                h(FollowingHint, { following, size: 11.5 }),
-                h(Btn, { variant: "ghost", icon: "refresh", onClick: () => load("") }, t("刷新")),
+                h(WorkspaceIdentity, { data }),
+                h(Btn, { variant: "ghost", icon: "refresh", onClick: () => load() }, t("刷新")),
                 h(Btn, { variant: "ghost", icon: "spark", onClick: () => setScreen("look") }, t("全局设置")),
               ),
             ),
@@ -4965,11 +5184,12 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
                     Card,
                     { quiet: true },
                     h("div", { className: "cl-h1", style: { fontSize: 16 } }, t("这个工作区还没有开始")),
-                    h("div", { className: "cl-muted", style: { margin: "6px 0 10px" } }, t(data.message ?? "")),
+                    h("div", { className: "cl-muted", style: { margin: "6px 0 10px" } },
+                      t(emptyStatusMessage || "第一次真正用到时才会在这个工作区创建学习数据；可以点下面的按钮打开对话开始。")),
                     h(Btn, { variant: "primary", onClick: () => goChat(t("开始学习")) }, t("打开对话开始")),
                   )
               : state.error
-              ? h(Card, { quiet: true }, h("div", { style: { color: "var(--cl-danger)" } }, state.error))
+              ? h(Card, { quiet: true }, h("div", { style: { color: "var(--cl-danger)" } }, safeDisplayLabel(state.error, t("出了点问题"))))
               : state.loading && !data
                 ? h("div", { className: "cl-empty" }, t("读取中…"))
                 : data
@@ -4978,15 +5198,15 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
                       null,
                       screen === "start" ? h(ScreenStart, { data, onCopy, onFill: goChat, onChat: () => goChat(t("开始学习")), go: setScreen })
                           : (screen === "today" ? h(ScreenToday, { data, onCopy, onFill: goChat, onChat: () => goChat(t("开始学习")) }) : null),
-                        screen === "path" ? h(ScreenPath, { data, onCopy, onFill: goChat, onReload: () => load(""), onToast: (msg) => { setToast(msg); setTimeout(() => setToast(""), 2500); } }) : null,
+                        screen === "path" ? h(ScreenPath, { data, onCopy, onFill: goChat, onReload: () => load(), onToast: (msg) => { setToast(msg); setTimeout(() => setToast(""), 2500); } }) : null,
                         h(ScreenHint, { screen, data, onCopy: (text) => onCopy(text, "hint") }),
                       screen === "review" ? h(ScreenReview, { data, onCopy, onFill: goChat, go: setScreen }) : null,
-                      screen === "pages" ? h(ScreenPages, { data, onCopy, onReload: () => load(""), onToast: (msg) => { setToast(msg); setTimeout(() => setToast(""), 3000); } }) : null,
-                      screen === "ideas" ? h(ScreenIdeas, { data, onCopy, onFill: goChat, onReload: () => load(""), onToast: (msg) => { setToast(msg); setTimeout(() => setToast(""), 2500); } }) : null,
+                      screen === "pages" ? h(ScreenPages, { data, onCopy, onReload: () => load(), onToast: (msg) => { setToast(msg); setTimeout(() => setToast(""), 3000); } }) : null,
+                      screen === "ideas" ? h(ScreenIdeas, { data, onCopy, onFill: goChat, onReload: () => load(), onToast: (msg) => { setToast(msg); setTimeout(() => setToast(""), 2500); } }) : null,
                       screen === "errors" ? h(ScreenErrors, { data, onFill: goChat }) : null,
                       screen === "trends" ? h(ScreenTrends, { data, onFill: goChat }) : null,
-                      screen === "look" ? h(ScreenAppearance, { data, onSaved: () => load("") }) : null,
-                      screen === "settings" ? h(ScreenSettings, { data, sessionId, onToast: (msg) => { setToast(msg); setTimeout(() => setToast(""), 2500); }, onSaved: () => load("") }) : null,
+                      screen === "look" ? h(ScreenAppearance, { data, onSaved: () => load() }) : null,
+                      screen === "settings" ? h(ScreenSettings, { data, sessionId, onToast: (msg) => { setToast(msg); setTimeout(() => setToast(""), 2500); }, onSaved: () => load() }) : null,
                       screen === "finish" ? h(ScreenFinish, { data, onCopy, onFill: goChat }) : null,
                     )
                   : null,

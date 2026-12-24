@@ -180,6 +180,6 @@ test("plan：阶段/章节容器不计入完成度，三级树只统计叶子（
   const pathEnd = client.indexOf("function ScreenHint(", pathStart);
   const block = client.slice(pathStart, pathEnd);
   assert.ok(block.includes("total: leaves.length") && block.includes("done: leaves.filter((node) => node.status === \"done\").length"), "面板阶段/全局进度同样只统计叶子");
-  assert.ok(block.includes("t(\"{0} 章\", [progress.total])"), "顶部章数使用叶子总数");
+  assert.ok(block.includes("t(\"{0} 个学习项\", [progress.total])"), "顶部学习项数使用叶子总数");
   assert.ok(block.includes("节 {0}"), "第三级节点详情使用节标签");
 });

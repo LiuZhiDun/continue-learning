@@ -8,11 +8,10 @@ import { cardFixture, tempStore } from "./helpers.mjs";
 test("设置项校验并持久化", async () => {
   const { dir, store } = await tempStore();
   setConfigValue(store, { key: "dayStartHour", value: 5 });
-  setConfigValue(store, { key: "project.default", value: "p1" });
   setConfigValue(store, { key: "goals", value: { title: "系统设计冲刺", target: "2026-12-31", scope: "p1" } });
   const reloaded = await openStore(dir, { fsync: false });
   assert.equal(reloaded.config.dayStartHour, 5);
-  assert.equal(reloaded.config.project.default, "p1");
+  assert.equal(reloaded.config.project.default, undefined);
   assert.deepEqual(reloaded.config.goals, { title: "系统设计冲刺", target: "2026-12-31", scope: "p1" });
 });
 

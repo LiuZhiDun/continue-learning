@@ -1,4 +1,4 @@
-// 全局插件配置（跨工作区共享）：外观、语言、显示记忆、背景图、调试开关。
+// 全局插件配置（跨工作区共享）：外观、语言、背景图、调试开关。
 // 只有这里的东西不随工作区隔离；学习数据（卡片/复习/页面）永远在工作区状态目录。
 // 文件：~/.continue-learning/global.json；背景图：background.bin + background.json。
 
@@ -28,7 +28,6 @@ export const DEFAULT_GLOBAL = Object.freeze({
   schemaVersion: GLOBAL_SCHEMA_VERSION,
   appearance: DEFAULT_APPEARANCE,
   language: "zh",
-  display: { lastProject: null, lastProjectAt: null },
   debug: { uiLog: false },
   workspaces: {},
   // 座位按钮是全局项：工作区还没解析出来时，先按会话记住开关，解析出目录后再落进 workspaces。
@@ -259,20 +258,13 @@ export function clearGlobalBackground() {
   }
 }
 
-/* ---------------- 显示记忆（全局，仅用于 UI 兜底） ---------------- */
+/* ---------------- 旧接口：最近项目不再跨工作区记忆 ---------------- */
 
-export function readLastProject({ maxAgeMs = 30 * 24 * 60 * 60 * 1000, now = new Date() } = {}) {
-  const display = readGlobal().display ?? {};
-  const project = typeof display.lastProject === "string" ? display.lastProject.trim() : "";
-  if (project === "") return null;
-  const at = Date.parse(display.lastProjectAt ?? "");
-  if (Number.isFinite(at) && now.getTime() - at > maxAgeMs) return null;
-  return project;
+// 保留导出仅用于尚未迁移的调用方安全降级；不读取/写入旧 display.lastProject。
+export function readLastProject() {
+  return null;
 }
 
-export function rememberLastProject(project, { now = new Date() } = {}) {
-  const value = typeof project === "string" ? project.trim() : "";
-  if (value === "") return false;
-  updateGlobal({ display: { lastProject: value, lastProjectAt: now.toISOString() } });
-  return true;
+export function rememberLastProject() {
+  return false;
 }

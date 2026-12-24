@@ -1,6 +1,6 @@
 {
   "name": "continue-learning",
-  "version": "0.5.16",
+  "version": "0.5.17",
   "description": "A local-first DSH plugin that stays with you while you learn: your agent explains and demonstrates in conversation, then asks you to try to recall first before pointing out gaps against sources. FSRS schedules reviews, and what you understand becomes portable Markdown knowledge pages you can keep. No rankings or scorekeeping, and no anxiety-driven engagement; all state stays local and the plugin makes no network requests at runtime.",
   "type": "module",
   "main": "src/hosts/dsh/index.mjs",

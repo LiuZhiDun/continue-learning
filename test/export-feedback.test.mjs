@@ -216,7 +216,7 @@ test("BUG-161 面板 toast：noop 用新文案并含路径，其余成功/旧宿
 
 test("BUG-161 面板导出成功按 noop 选择 toast，失败仍走原有 mark 错误提示；宿主导出响应带真实 noop", () => {
   const start = src.indexOf("const exportPage = async (slug) => {");
-  const end = src.indexOf("const pageTotal = pages.filter", start);
+  const end = src.indexOf("const pageCounts = data.pageCounts ?? null;", start);
   assert.ok(start > 0 && end > start);
   const fn = src.slice(start, end);
   assert.match(fn, /onToast\?\.\(panelExportToast\(value, target, t\)\)/, "成功分支需按本次导出的 noop 选择提示");

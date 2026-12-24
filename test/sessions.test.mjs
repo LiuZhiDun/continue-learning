@@ -33,14 +33,17 @@ test("完整会话：出题 → 评分 → 下一张 → 收尾", async () => {
   const done = sessions.finish({ sessionId: s.sessionId });
   assert.equal(done.reviewed, 2);
   assert.equal(done.passed, 1);
+  assert.equal(done.metStandard, 1);
   assert.equal(done.pendingShortReview, 1);
+  assert.equal(done.scheduledNextReview, 1);
+  assert.equal(done.pendingShortReview + done.scheduledNextReview, done.reviewed);
   assert.equal(done.weakPoints.length, 1);
   assert.ok(done.seed.length > 0);
   assert.equal(store.reviews.length, 2);
 });
 
 
-test("BUG-134 收尾区分已过与待短复习：全过时待短复习为 0", async () => {
+test("D02 收尾区分回忆达标与真实排期：旧卡评 4 分达到标准且进入后续复习", async () => {
   const { sessions } = await setup();
   const s = sessions.create({ mode: "deep", project: "p1" });
   const first = sessions.next({ sessionId: s.sessionId });
@@ -48,7 +51,10 @@ test("BUG-134 收尾区分已过与待短复习：全过时待短复习为 0", a
   const done = sessions.finish({ sessionId: s.sessionId });
   assert.equal(done.reviewed, 1);
   assert.equal(done.passed, 1);
+  assert.equal(done.metStandard, 1);
   assert.equal(done.pendingShortReview, 0);
+  assert.equal(done.scheduledNextReview, 1);
+  assert.equal(done.pendingShortReview + done.scheduledNextReview, done.reviewed);
 });
 
 test("判分审计：criteriaHit 落库并校验越界", async () => {
@@ -77,11 +83,11 @@ test("判分审计：criteriaHit 落库并校验越界", async () => {
   );
 });
 
-test("上一张未评分时再取卡报错", async () => {
+test("上一张未记录回忆感受时再取卡报错", async () => {
   const { sessions } = await setup();
   const s = sessions.create({ mode: "standard", project: "p1" });
   sessions.next({ sessionId: s.sessionId });
-  assert.throws(() => sessions.next({ sessionId: s.sessionId }), /还没评分/);
+  assert.throws(() => sessions.next({ sessionId: s.sessionId }), /回忆感受还没记录/);
 });
 
 test("skip 跳过后继续，不计数", async () => {
@@ -153,7 +159,7 @@ test("BUG-69 渲染层按 card.shortReview 取短复习标记", async () => {
 test("BUG-71 出题时把四键用法说出来（可感知）", async () => {
   const fs = await import("node:fs/promises");
   const source = await fs.readFile(new URL("../src/hosts/dsh/index.mjs", import.meta.url), "utf8");
-  assert.match(source, /想自己定档，回一句「没想起来 \/ 有点卡 \/ 想起来了 \/ 太熟了」/, "出题文案要提示四键可覆盖 agent 判断");
+  assert.match(source, /想自己记下感受，回一句「没想起来 \/ 想起了一部分 \/ 想起来了 \/ 很顺畅」/, "出题文案要提示四键可覆盖 agent 判断");
 });
 
 test("BUG-95 连续重出达上限按跳过处理，本轮继续（不误报本轮结束）", async () => {
@@ -198,7 +204,8 @@ test("会话断点恢复：落盘后重启可续轮（served 卡引用重建）"
   assert.equal(restoredSession.served.id, first.card.cardId, "重启后当前出题卡应重建");
   assert.equal(restored.unfinished("p1").length, 1);
   assert.equal(restored.unfinished("p1")[0].currentCardId, first.card.cardId);
-  assert.equal(restored.unfinished("other").length, 0);
+  assert.equal(restored.unfinished("other").length, 1);
+  assert.equal(restored.unfinished("other")[0].currentCardId, first.card.cardId, "旧标签也恢复同一工作区未完成轮次");
 
   // 续轮：不传 cardId 记录评分仍认当前题；再取下一张、收尾都照常。
   const rated = restored.review({ sessionId: created.sessionId, rating: 3, answerSummary: "重启后续轮" });

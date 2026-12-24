@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { parseLinks, appendNoteToKnowledge, draftPage, findPageByContent, getPage, listPages, mergePages, reviewPage, backlinks, resolveLinks, pageMarkdown, pageRevisions } from "../src/core/pages.mjs";
 import { tempStore } from "./helpers.mjs";
 import { setConfigValue } from "../src/core/config.mjs";
+import { WORKSPACE_PROJECT_KEY } from "../src/contracts.mjs";
 
 test("起草 → 发布需确认 → 发布后可搜到", async () => {
   const { store } = await tempStore();
@@ -17,7 +18,7 @@ test("起草 → 发布需确认 → 发布后可搜到", async () => {
   assert.equal(found.total, 1);
 });
 
-test("中文标题自动得到稳定 slug；重复 slug 冲突", async () => {
+test("中文标题自动得到稳定 slug；整个工作区共享唯一 slug 命名空间", async () => {
   const { store } = await tempStore();
   // 中文标题不再报错：ASCII 弱 slug 退化为稳定短哈希，同一标题永远同一个 slug。
   const zh = draftPage(store, { title: "中文标题", project: "p1", body: "x" });
@@ -29,8 +30,11 @@ test("中文标题自动得到稳定 slug；重复 slug 冲突", async () => {
     () => draftPage(store, { title: "B", slug: "rag", project: "p1", body: "2" }),
     /E_CONFLICT/,
   );
-  // 不同项目允许同 slug
-  draftPage(store, { title: "C", slug: "rag", project: "p2", body: "3" });
+  // 旧标签只作历史来源，不再获得第二套 slug 命名空间。
+  assert.throws(
+    () => draftPage(store, { title: "C", slug: "rag", project: "p2", body: "3" }),
+    /E_CONFLICT/,
+  );
 });
 
 test("草稿每写一次修订号递增（BUG-4）", async () => {
@@ -123,22 +127,22 @@ test("slug 唯一：同项目草稿也占用 slug；按 slug 查询优先已发�
   assert.equal(found.body, "v1");
 });
 
-test("findPageByContent：同项目同标题同正文可定位（cl_capture 幂等依据）", async () => {
+test("findPageByContent：工作区同标题同正文可定位，历史标签不妨碍幂等", async () => {
   const { store } = await tempStore();
   const a = draftPage(store, { title: "X", slug: "x", project: "p1", body: "同一段" });
   assert.equal(findPageByContent(store, { project: "p1", title: "X", body: "同一段" }).id, a.id);
-  assert.equal(findPageByContent(store, { project: "p2", title: "X", body: "同一段" }), null);
+  assert.equal(findPageByContent(store, { project: "p2", title: "X", body: "同一段" }).id, a.id);
 });
 
 test("修订已有页面时省略 project 不会把项目冲成 null（BUG-46）", async () => {
   const { store } = await tempStore();
   const created = draftPage(store, { title: "r46", body: "一", project: "proj-a" });
   const revised = draftPage(store, { id: created.id, title: "r46", body: "二" });
-  assert.equal(revised.project, "proj-a");
-  assert.equal(getPage(store, { id: created.id }).project, "proj-a");
+  assert.equal(revised.project, WORKSPACE_PROJECT_KEY);
+  assert.equal(getPage(store, { id: created.id }).project, WORKSPACE_PROJECT_KEY);
   reviewPage(store, { id: created.id, action: "publish", confirm: true });
   const published = listPages(store, { project: "proj-a" }).items[0];
-  assert.equal(published.project, "proj-a");
+  assert.equal(published.project, WORKSPACE_PROJECT_KEY);
 });
 
 
@@ -160,10 +164,10 @@ test("appendNoteToKnowledge：笔记默认追加到知识库页草稿《学习�
   assert.match(page.body, /module1 已验收，3 题待建卡/);
   assert.match(page.body, /## 2026-12-15 11:30/);
   assert.match(page.body, /第二条笔记/);
-  // 项目隔离
+  // 单工作区：旧 project 字符串只作来源标记，笔记仍进入同一工作区页，不再拆成两页。
   const other = appendNoteToKnowledge(store, { text: "别的项目笔记", project: "p2", at: "2026-12-15T12:00:00" });
-  assert.notEqual(other.id, first.id, "不同项目各自一页，不串内容");
-  assert.equal(getPage(store, { id: other.id }).body.includes("module1"), false);
+  assert.equal(other.id, first.id, "当前工作区复用同一页《学习笔记》");
+  assert.match(getPage(store, { id: other.id }).body, /module1/);
   assert.match(getPage(store, { id: other.id }).body, /别的项目笔记/);
   // 只读拒绝
   const { store: ro } = await tempStore();

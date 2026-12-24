@@ -85,10 +85,11 @@ test("回归 BUG-166：今日可学与待学总数的中英文同步，旧文案
 test("回归 BUG-166 补充：两处新卡统计都用 ? 图标说明今日额度与待学总数", () => {
   const { newCardHelp } = loadNewCardDisplay();
   const help = newCardHelp();
-  for (const phrase of ["今日可学", "每天新卡上限", "今天已开始学", "不超过待学总数", "待学总数", "当前项目", "还没开始学", "每日总上限"]) {
+  for (const phrase of ["今日可学", "每天新卡上限", "今天已开始学", "不超过待学总数", "待学总数", "当前工作区", "还没开始学", "每日总上限", "取三项中最小的一个", "每日总上限剩余", "想再确认后的再次回忆"]) {
     assert.ok(help.includes(phrase), `? 说明缺少口径：${phrase}`);
   }
-  for (const phrase of ["Available today", "daily new-card limit", "already started today", "Total waiting", "not started yet", "overall daily cap"]) {
+  assert.ok(!help.includes("实际学习还受每日总上限影响") && !help.includes("当前项目"), "帮助不再保留已过期的每日总上限提示或旧项目语义");
+  for (const phrase of ["Available today", "daily new-card limit", "already started today", "total waiting", "not started yet", "overall daily cap", "smallest of three limits", "another look after wanting to revisit"]) {
     assert.ok(src.includes(phrase), `英文 ? 说明缺少口径：${phrase}`);
   }
 

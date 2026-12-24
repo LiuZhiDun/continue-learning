@@ -83,7 +83,7 @@ test("错题视图：同一张卡反复卡住给出改进建议（只读，不�
   assert.equal(view.suggestions[0].cardId, "c1");
   assert.equal(view.suggestions[0].front, "卡 A");
   assert.equal(view.suggestions[0].count, 2);
-  assert.match(view.suggestions[0].hint, /用户确认后再用 cl_add_cards 改卡/);
+  assert.match(view.suggestions[0].hint, /想改卡的话先问过你，不会自动改。/);
   assert.equal(store.cards.get("c1").front, "卡 A", "只读视图不应改卡");
 });
 
@@ -100,5 +100,5 @@ test("错题视图：占比/趋势/下一步字段齐全且趋势按 7 天窗口
   assert.equal(view.byTypeShare.step, 0.333);
   assert.equal(view.byTagShare["地图"], 1);
   assert.deepEqual(view.trend, { last7: 2, prev7: 1, direction: "up" });
-  assert.match(view.nextStep, /先处理反复卡住的卡|优先补概念|占比最高的错因/);
+  assert.match(view.nextStep, /可以先看看反复让你想再听一遍的卡/);
 });
