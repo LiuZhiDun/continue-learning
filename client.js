@@ -1028,17 +1028,27 @@ window.__ModuleLoader__.load({
       }
     };
 
-    const readSession = () => {
+    // explicitSessionId / sessionsSnapshot 来自宿主槽位 props；显式会话只认它自己的快照，
+    // 只有旧宿主（无 props）才读全局 current / localStorage。具体宿主实现不属于本插件契约。
+    const readSession = (explicitSessionId = null, sessionsSnapshot = null) => {
+      const explicitId = typeof explicitSessionId === "string" && explicitSessionId.trim() !== ""
+        ? explicitSessionId.trim()
+        : null;
       try {
-        const snapshot = sessionsService?.list?.getSnapshot?.();
+        let snapshot = sessionsSnapshot;
+        if (!snapshot) {
+          try { snapshot = sessionsService?.list?.getSnapshot?.(); } catch { snapshot = null; }
+        }
         const byId = snapshot?.byId;
-        const liveId = typeof sessionsService?.current === "string" && sessionsService.current !== ""
-          ? sessionsService.current
-          : typeof snapshot?.current === "string" && snapshot.current !== "" ? snapshot.current : null;
+        const snapshotCurrent = typeof snapshot?.current === "string" && snapshot.current !== "" ? snapshot.current : null;
+        const serviceCurrent = typeof sessionsService?.current === "string" && sessionsService.current !== "" ? sessionsService.current : null;
+        const liveId = explicitId === null ? (snapshotCurrent ?? serviceCurrent) : null;
         // 当前会话未知（sessions 服务还没就绪）时才读存储 id；若会话已知但缺 cwd，
         // 下面的 entry 分支会返回 null，不会串到别的会话。
-        const id = liveId ?? readStoredSessionId();
-        const entry = id && byId && typeof byId === "object" ? byId[id] : null;
+        const id = explicitId ?? liveId ?? readStoredSessionId();
+        const entry = id && byId && typeof byId === "object"
+          ? (typeof byId.get === "function" ? byId.get(id) : byId[id]) ?? null
+          : null;
         const cwd = entry?.cwd ?? entry?.header?.cwd ?? entry?.workspace?.cwd ?? null;
         // 会话存在但拿不到 cwd 时，不能退回到「上次记录的会话」——那是另一个会话的工作区。
         const resolved = {
@@ -1064,7 +1074,7 @@ window.__ModuleLoader__.load({
         if (!resolved.cwd) uiLog("session-cwd-missing", JSON.stringify({ id, hasBy: Boolean(byId), hasEntry: Boolean(entry) }));
         return resolved;
       } catch {
-        return { sessionId: readStoredSessionId(), cwd: null };
+        return { sessionId: explicitId ?? readStoredSessionId(), cwd: null };
       }
     };
     const { useState, useEffect, useCallback, useRef } = React;
@@ -2641,7 +2651,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
       return left < right ? -1 : left > right ? 1 : 0;
     }
 
-    function ScreenPath({ data, onCopy, onFill, onReload, onToast }) {
+    function ScreenPath({ data, onCopy, onFill, onReload, onToast, session: sessionFromParent }) {
       const plan = data.plan;
       const nodes = plan?.nodes ?? [];
       const [dragging, setDragging] = useState(null);
@@ -2738,7 +2748,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
         if (saving) return;
         setSaving(true);
         try {
-          const session = readSession();
+          const session = sessionFromParent ?? readSession();
           const uiCwd = workspaceDirForUi(data, session);
           const archivedIds = nodes.filter((node) => node.status === "archived").map((node) => node.id);
           const fullIds = [...ids, ...archivedIds.filter((id) => !ids.includes(id))];
@@ -3284,7 +3294,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
           : null);
     }
 
-    function ScreenSettings({ data, sessionId, onSaved, onToast }) {
+    function ScreenSettings({ data, sessionId, onSaved, onToast, session: sessionFromParent }) {
       const [copiedPath, setCopiedPath] = useState(false);
       const config = data.config ?? {};
       const [busy, setBusy] = useState("");
@@ -3292,7 +3302,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
       const [numberErrors, setNumberErrors] = useState({});
       const [armReadOnly, setArmReadOnly] = useState(false);
       const save = async (key, value, confirm = false) => {
-        const session = readSession();
+        const session = sessionFromParent ?? readSession();
         const uiCwd = workspaceDirForUi(data, session);
         if (!uiCwd && !sessionId) { setError(t("这个会话还没有工作区目录，无法保存设置")); return; }
         setBusy(key);
@@ -3501,7 +3511,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
       ["done", "已归档"],
     ];
 
-    function ScreenIdeas({ data, onCopy, onFill, onReload, onToast }) {
+    function ScreenIdeas({ data, onCopy, onFill, onReload, onToast, session: sessionFromParent }) {
       const ideas = data.ideas ?? [];
       const previewCounts = IDEA_COLUMNS.map(([status]) => ideas.filter((idea) => idea.status === status).length);
       const counts = IDEA_COLUMNS.map(([status], index) => countOr(data.ideaCounts?.[status], previewCounts[index]));
@@ -3520,7 +3530,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
       const move = async (id, status) => {
         const idea = ideas.find((entry) => entry.id === id);
         if (!idea || idea.status === status) return;
-        const session = readSession();
+        const session = sessionFromParent ?? readSession();
         const uiCwd = workspaceDirForUi(data, session);
         try {
           const res = await fetch("/api/continue-learning/idea-status", {
@@ -3801,9 +3811,10 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
       return { roots, childrenOf, parentOf };
     }
 
-    function ScreenPages({ data, onCopy, onReload, onToast }) {
+    function ScreenPages({ data, onCopy, onReload, onToast, session: sessionFromParent }) {
       const pages = data.pages ?? [];
-      const uiCwd = workspaceDirForUi(data, readSession());
+      const session = sessionFromParent ?? readSession();
+      const uiCwd = workspaceDirForUi(data, session);
       const health = data.health ?? null;
       const healthTotals = health?.totals ?? null;
       const [expanded, setExpanded] = useState(() => latestDraftForUi(pages)?.slug ?? null);
@@ -3827,7 +3838,6 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
       const detailReq = useRef({});
       const loadDetail = async (slug, view) => {
         const switchStart = Date.now();
-        const session = readSession();
         const sig = pagesSigRef.current;
         const reqId = (detailReq.current[slug] ?? 0) + 1;
         detailReq.current[slug] = reqId;
@@ -3908,7 +3918,6 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
       const exportPage = async (slug) => {
         const info = detail[slug];
         if (!info?.page?.id) return;
-        const session = readSession();
         setBusy((prev) => ({ ...prev, [slug]: "export" }));
         try {
           // 同源本地接口：直接用字面量路径，静态能力扫描才能确认不联网（0.5.7）。
@@ -4489,13 +4498,15 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
       wbLastState = entry;
     };
 
-    function useLearningState(explicitSessionId, notify) {
+    function useLearningState(explicitSessionId, notify, explicitCwd) {
+      const hasExplicitSession = typeof explicitSessionId === "string" && explicitSessionId !== "";
       const initialSession = (() => {
-        if (typeof explicitSessionId === "string" && explicitSessionId !== "") return { sessionId: explicitSessionId };
+        if (hasExplicitSession) return { sessionId: explicitSessionId, cwd: explicitCwd ?? null };
         try { return readSession(); } catch { return { sessionId: null }; }
       })();
       const initialKey = initialSession.sessionId ?? "";
-      const seed = (initialKey && wbStateCache.get(initialKey)) || wbLastState;
+      // 只复用同一会话的缓存；旧宿主没有显式会话时才允许用最近状态兜底，不能把旧会话状态闪给新会话。
+      const seed = (initialKey && wbStateCache.get(initialKey)) || (hasExplicitSession ? null : wbLastState);
       const [state, setState] = useState(() => (
         seed?.state
           ? { loading: true, error: null, data: seed.state.data }
@@ -4512,7 +4523,9 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
       const load = useCallback(async () => {
         setState((prev) => ({ ...prev, loading: true, error: null }));
         try {
-          const session = readSession();
+          const session = typeof explicitSessionId === "string" && explicitSessionId !== ""
+            ? { sessionId: explicitSessionId, cwd: explicitCwd ?? null }
+            : readSession();
           uiLog("session", JSON.stringify(session) + " keys=" + Object.keys(sessionsService ?? {}).join(","));
           if (!session.sessionId) {
             try {
@@ -4545,7 +4558,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
           const detail = [error?.code, error?.message].filter(Boolean).join(": ");
           setState({ loading: false, error: detail ? t("出了点问题") + "（" + detail + "）" : t("出了点问题"), data: null });
         }
-      }, [explicitSessionId]);
+      }, [explicitSessionId, explicitCwd]);
 
       useEffect(() => {
         load();
@@ -4833,7 +4846,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
 
     let bgBlobUrl = null;
     let bgKey = 0;
-    function Workbench({ openView, variant, sessionId }) {
+    function Workbench({ openView, variant, sessionId, useSessions }) {
       const SCREEN_STORAGE_KEY = "cl-screens";
       const LEGACY_SCREEN_STORAGE_KEY = "cl-screen";
       const screenValues = new Set([...WB_NAV.map(([key]) => key), "look"]);
@@ -4883,13 +4896,16 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
       };
       useLangTick();
       const narrow = variant === "sidebar";
+      // 宿主把当前会话作为 props 传入时，以它和实时会话快照为准；旧宿主没有这两个 props 时才走旧存储。
+      const sessionsSnapshot = typeof useSessions === "function" ? useSessions((value) => value) : null;
+      const currentSession = readSession(sessionId, sessionsSnapshot);
       const [toast, setToast] = useState("");
       const notify = (message, ms) => {
         setToast(message);
         setTimeout(() => setToast(""), ms ?? 2600);
       };
       useEffect(() => { promptNotifier = notify; return () => { promptNotifier = null; }; });
-      const { state, load, onCopy } = useLearningState(sessionId, notify);
+      const { state, load, onCopy } = useLearningState(sessionId, notify, currentSession.cwd);
       // 切回对话，并把一句起步话放进输入框（用户自己按发送）。
       const goChat = (text) => {
         try { openView?.("chat"); } catch { /* 右栏面板里可能没有 openView */ }
@@ -4897,7 +4913,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
         fillComposerPrompt(text, notify);
       };
       const enableHere = async () => {
-        const session = readSession();
+        const session = currentSession;
         // 重启后经常只剩 sessionId（cwd 为空）：交给宿主用绑定关系解析工作区，不再静默返回。
         if (!session.cwd && !session.sessionId) {
           uiLog("enable-no-target", "no cwd and no sessionId");
@@ -5198,15 +5214,15 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
                       null,
                       screen === "start" ? h(ScreenStart, { data, onCopy, onFill: goChat, onChat: () => goChat(t("开始学习")), go: setScreen })
                           : (screen === "today" ? h(ScreenToday, { data, onCopy, onFill: goChat, onChat: () => goChat(t("开始学习")) }) : null),
-                        screen === "path" ? h(ScreenPath, { data, onCopy, onFill: goChat, onReload: () => load(), onToast: (msg) => { setToast(msg); setTimeout(() => setToast(""), 2500); } }) : null,
+                        screen === "path" ? h(ScreenPath, { data, session: currentSession, onCopy, onFill: goChat, onReload: () => load(), onToast: (msg) => { setToast(msg); setTimeout(() => setToast(""), 2500); } }) : null,
                         h(ScreenHint, { screen, data, onCopy: (text) => onCopy(text, "hint") }),
                       screen === "review" ? h(ScreenReview, { data, onCopy, onFill: goChat, go: setScreen }) : null,
-                      screen === "pages" ? h(ScreenPages, { data, onCopy, onReload: () => load(), onToast: (msg) => { setToast(msg); setTimeout(() => setToast(""), 3000); } }) : null,
-                      screen === "ideas" ? h(ScreenIdeas, { data, onCopy, onFill: goChat, onReload: () => load(), onToast: (msg) => { setToast(msg); setTimeout(() => setToast(""), 2500); } }) : null,
+                      screen === "pages" ? h(ScreenPages, { data, session: currentSession, onCopy, onReload: () => load(), onToast: (msg) => { setToast(msg); setTimeout(() => setToast(""), 3000); } }) : null,
+                      screen === "ideas" ? h(ScreenIdeas, { data, session: currentSession, onCopy, onFill: goChat, onReload: () => load(), onToast: (msg) => { setToast(msg); setTimeout(() => setToast(""), 2500); } }) : null,
                       screen === "errors" ? h(ScreenErrors, { data, onFill: goChat }) : null,
                       screen === "trends" ? h(ScreenTrends, { data, onFill: goChat }) : null,
                       screen === "look" ? h(ScreenAppearance, { data, onSaved: () => load() }) : null,
-                      screen === "settings" ? h(ScreenSettings, { data, sessionId, onToast: (msg) => { setToast(msg); setTimeout(() => setToast(""), 2500); }, onSaved: () => load() }) : null,
+                      screen === "settings" ? h(ScreenSettings, { data, sessionId, session: currentSession, onToast: (msg) => { setToast(msg); setTimeout(() => setToast(""), 2500); }, onSaved: () => load() }) : null,
                       screen === "finish" ? h(ScreenFinish, { data, onCopy, onFill: goChat }) : null,
                     )
                   : null,
@@ -5217,19 +5233,27 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
     }
 
     // 输入框左侧的「学习」开关（参考设计台）：按工作区记录启用/关闭，不删除数据。
-    function ToggleButton() {
+    function ToggleButton({ sessionId, useSessions }) {
       const [enabled, setEnabled] = useState(null);
       const [busy, setBusy] = useState(false);
       const cwdRef = useRef(null);
       const sidRef = useRef(null);
       // 状态接口回传的判定结果（BUG-35）：开关点下去就作用在这个目录上，不再自己推导。
       const dirRef = useRef(null);
+      // 输入框开关同样以槽位 props 的会话 + 实时快照为准；只保留对旧宿主的 cwdRef/sidRef 兜底。
+      const sessionsSnapshot = typeof useSessions === "function" ? useSessions((value) => value) : null;
+      const sessionSignature = readSession(sessionId, sessionsSnapshot);
       useEffect(() => {
+        let alive = true;
+        dirRef.current = null;
+        cwdRef.current = null;
+        sidRef.current = null;
         // 会话快照可能晚于按钮挂载：最多重试 10 次（约 4 秒），拿到 cwd/sessionId 为止。
         let tries = 0;
         let timer = null;
         const attempt = () => {
-          const session = readSession();
+          if (!alive) return;
+          const session = readSession(sessionId, sessionsSnapshot);
           cwdRef.current = session.cwd;
           sidRef.current = session.sessionId;
           if (!session.cwd && !session.sessionId && tries < 10) {
@@ -5245,14 +5269,15 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
           })
             .then((res) => res.json())
             .then((body) => {
+              if (!alive) return;
               dirRef.current = body?.value?.workspace?.dir ?? null;
               setEnabled(body?.value?.enabled !== false);
             })
-            .catch(() => setEnabled(false));
+            .catch(() => { if (alive) setEnabled(false); });
         };
         attempt();
-        return () => { if (timer) clearTimeout(timer); };
-      }, []);
+        return () => { alive = false; if (timer) clearTimeout(timer); };
+      }, [sessionId, sessionSignature.sessionId, sessionSignature.cwd]);
       useEffect(() => {
         const onEnabled = (event) => {
           const detail = event?.detail;
@@ -5265,19 +5290,19 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
       const toggle = async () => {
         uiLog("toggle-enter", JSON.stringify({ busy, enabled }));
         if (busy) return;
-        const session = readSession();
-        const cwd = dirRef.current ?? session.cwd ?? cwdRef.current;
-        const sessionId = session.sessionId ?? sidRef.current;
-        uiLog("toggle-resolve", JSON.stringify({ cwd: cwd ?? null, sessionId: sessionId ?? null }));
-        if (!cwd && !sessionId) return;
+        const session = readSession(sessionId, sessionsSnapshot);
+        const cwd = session.cwd ?? dirRef.current ?? cwdRef.current;
+        const activeSessionId = session.sessionId ?? sidRef.current ?? null;
+        uiLog("toggle-resolve", JSON.stringify({ cwd: cwd ?? null, sessionId: activeSessionId }));
+        if (!cwd && !activeSessionId) return;
         setBusy(true);
         const next = !enabled;
-        uiLog("toggle-click", JSON.stringify({ cwd: cwd ?? null, sessionId: sessionId ?? null, next }));
+        uiLog("toggle-click", JSON.stringify({ cwd: cwd ?? null, sessionId: activeSessionId, next }));
         try {
           const res = await fetch("/api/continue-learning/toggle", {
             method: "POST",
             headers: { "content-type": "application/json" },
-            body: JSON.stringify({ cwd, sessionId: sessionId ?? null, enabled: next }),
+            body: JSON.stringify({ cwd, sessionId: activeSessionId, enabled: next }),
           });
           const body = await res.json().catch(() => null);
           const resolvedCwd = body?.value?.cwd ?? cwd;
@@ -5339,9 +5364,11 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
       }, (props) => {
         rememberComposerActions(props);
         return h(Workbench, {
+          key: typeof props?.sessionId === "string" && props.sessionId !== "" ? props.sessionId : "legacy",
           variant: "view",
           openView: props?.openView,
           sessionId: typeof props?.sessionId === "string" && props.sessionId !== "" ? props.sessionId : null,
+          useSessions: props?.useSessions,
         });
       })));
       // 右侧栏 tab：与「上下文」「文件」等并列，在侧边栏指南页里可选一个「学习」面板。
@@ -5367,7 +5394,12 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
         disposers.push(scope.slots.inject("sidebar.right.pane.tab", () => scope.slots.register({
           name: "sidebar.right.pane.tab",
           key: "continue-learning",
-        }, () => h(Workbench, { variant: "sidebar" }))));
+        }, (props) => h(Workbench, {
+          key: typeof props?.sessionId === "string" && props.sessionId !== "" ? props.sessionId : "legacy",
+          variant: "sidebar",
+          sessionId: typeof props?.sessionId === "string" && props.sessionId !== "" ? props.sessionId : null,
+          useSessions: props?.useSessions,
+        }))));
         disposers.push(scope.slots.inject("sidebar.right.pane.tab.title", () => scope.slots.register({
           name: "sidebar.right.pane.tab.title",
           key: "continue-learning",
@@ -5391,7 +5423,11 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
         name: "conversation.input.left",
         id: "continue-learning-toggle",
         order: 40,
-      }, () => h(ToggleButton))));
+      }, (props) => h(ToggleButton, {
+        key: typeof props?.sessionId === "string" && props.sessionId !== "" ? props.sessionId : "legacy",
+        sessionId: typeof props?.sessionId === "string" && props.sessionId !== "" ? props.sessionId : null,
+        useSessions: props?.useSessions,
+      }))));
       attempt("command", () => ctx.inject(["commandUi"], (scope) => {
         const command = scope.get?.("commandUi") ?? scope.commandUi;
         if (!command || typeof command.register !== "function") {

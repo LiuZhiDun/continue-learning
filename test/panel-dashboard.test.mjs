@@ -218,11 +218,12 @@ test("BUG-93 回归：kicker 左右两段要两端对齐，不能粘连成一句
 });
 
 test("BUG-94 回归：设置页保存成功要弹「已保存」（复用工作台 toast，不再静默）", () => {
-  assert.ok(src.includes("function ScreenSettings({ data, sessionId, onSaved, onToast })"), "ScreenSettings 要接收 onToast");
+  assert.match(src, /function ScreenSettings\(\{ data, sessionId, onSaved, onToast, session: sessionFromParent \}\)/, "ScreenSettings 要接收 onToast");
   assert.ok(src.includes('onToast?.(t("已保存"));'), "保存成功后要提示「已保存」");
-  assert.ok(
-    src.includes('screen === "settings" ? h(ScreenSettings, { data, sessionId, onToast: (msg) => { setToast(msg); setTimeout(() => setToast(""), 2500); }, onSaved: () => load() }) : null,'),
-    "工作台要把 onToast 传给设置屏（复用 cl-toast 渲染）",
+  assert.match(
+    src,
+    /screen === "settings" \? h\(ScreenSettings, \{ data, sessionId, session: currentSession, onToast: \(msg\) => \{ setToast\(msg\); setTimeout\(\(\) => setToast\(""\), 2500\); \}, onSaved: \(\) => load\(\) \}\) : null,/,
+    "工作台要把 onToast 和当前会话传给设置屏（复用 cl-toast 渲染）",
   );
   const toastAt = src.indexOf('onToast?.(t("已保存"));');
   const reloadAt = src.indexOf("onSaved?.();", toastAt);
@@ -922,7 +923,7 @@ test("BUG-154 回归：切换会话/工作区时先用缓存状态渲染，不�
   const block = src.slice(hookStart, hookEnd);
   assert.ok(block.includes("let wbLastState = null;"), "缓存要保留最近一次成功状态作为兜底");
   assert.ok(block.includes("const cacheLearningState = (key, entry) => {") && block.includes("wbStateCache.set(key, entry);"), "加载成功后要把项目与状态写入缓存");
-  assert.ok(block.includes("const seed = (initialKey && wbStateCache.get(initialKey)) || wbLastState;"), "重挂载时优先按会话取缓存，未命中再退回最近状态");
+  assert.ok(block.includes("const seed = (initialKey && wbStateCache.get(initialKey)) || (hasExplicitSession ? null : wbLastState);"), "重挂载时只复用同一会话缓存；旧宿主无显式会话时才退回最近状态");
   assert.ok(block.includes("seed?.state") && block.includes("? { loading: true, error: null, data: seed.state.data }"), "有缓存时初始 state 必须带上缓存数据，不能回到 data: null");
   assert.ok(block.includes("cacheLearningState(sessionId || readSession().sessionId || \"\", {"), "加载完成后按会话 id 缓存状态");
   assert.ok(!block.includes("setState({ loading: false, error: null, data: payload.value });\n          setProject"), "加载结果需同步写入缓存而不是只 setState");
@@ -933,15 +934,16 @@ test("BUG-154 回归：状态加载回调只缓存状态，不再依赖 nextProj
   const hookEnd = src.indexOf("// 兼容旧调用点：统一走 prefillComposer", hookStart);
   const block = src.slice(hookStart, hookEnd);
   const callStart = block.indexOf("const load = useCallback(");
-  const callEnd = block.indexOf("}, [explicitSessionId]);", callStart) + "}, [explicitSessionId]);".length;
+  const callSuffix = "}, [explicitSessionId, explicitCwd]);";
+  const callEnd = block.indexOf(callSuffix, callStart) + callSuffix.length;
   assert.ok(callStart >= 0 && callEnd > callStart, "找不到状态加载回调");
   const arrow = block.slice(callStart, callEnd)
     .replace("const load = useCallback(", "")
-    .replace(/,\s*\[explicitSessionId\]\);\s*$/, "");
+    .replace(/,\s*\[explicitSessionId, explicitCwd\]\);\s*$/, "");
   let loaded = null;
   const fetchStub = async () => ({ json: async () => ({ ok: true, value: { project: "demo-project", scope: { source: "workspace" }, queue: { due: { total: 0 } } } }) });
-  const load = new Function("useCallback", "readSession", "fetch", "uiLog", "sessionsService", "explicitSessionId", "setState", "setProject", "setFollowing", "cacheLearningState", "t", `return (${arrow});`)(
-    (fn) => fn, () => ({ sessionId: "s1", cwd: "/tmp" }), fetchStub, () => {}, null, "s1",
+  const load = new Function("useCallback", "readSession", "fetch", "uiLog", "sessionsService", "explicitSessionId", "explicitCwd", "setState", "setProject", "setFollowing", "cacheLearningState", "t", `return (${arrow});`)(
+    (fn) => fn, () => ({ sessionId: "s1", cwd: "/tmp" }), fetchStub, () => {}, null, "s1", "/tmp",
     () => {}, () => {}, () => {}, (key, entry) => { loaded = { key, entry }; }, (text) => text,
   );
   await load();

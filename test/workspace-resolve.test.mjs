@@ -29,14 +29,14 @@ test("绑定工作区被显式关闭时以关闭为准", () => {
   assert.deepEqual(resolveWorkspaceTarget({ rawCwd: "/w/b", boundDir: "/w/b", registry }), { dir: "/w/b", enabled: false, reason: "closed" });
 });
 
-test("cwd 指向别的工作区时绑定优先（不再各说各话）", () => {
+test("真实 cwd 指向别的工作区时以 cwd 为准，过期绑定不能带走新会话", () => {
   const out = resolveWorkspaceTarget({ rawCwd: "/w/b", boundDir: "/w/a", registry });
-  assert.deepEqual(out, { dir: "/w/a", enabled: true, reason: "bound-over-cwd" });
-  assert.equal(out.dir, "/w/a");
+  assert.deepEqual(out, { dir: "/w/b", enabled: false, reason: "cwd" });
+  assert.equal(out.dir, "/w/b");
 });
 
-test("cwd 是状态目录也能和绑定对上", () => {
+test("cwd 是状态目录也能归一化，并仍以真实 cwd 为准", () => {
   const out = resolveWorkspaceTarget({ rawCwd: "/w/a/.continue-learning", boundDir: "/w/a", registry });
-  assert.equal(out.reason, "bound");
+  assert.equal(out.reason, "cwd");
   assert.equal(out.dir, "/w/a");
 });

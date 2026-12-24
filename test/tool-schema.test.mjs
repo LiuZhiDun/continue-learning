@@ -241,7 +241,7 @@ test("面板只读：编辑/保存/发布/导入端点都已移除（BUG-21/BUG-
 test("工作区开关在客户端拿不到 cwd 时按会话反查（BUG-25/BUG-35）", () => {
   const client = fs.readFileSync(path.join(here, "..", "client.js"), "utf8");
   const src = fs.readFileSync(path.join(here, "..", "src", "hosts", "dsh", "index.mjs"), "utf8");
-  assert.match(client, /JSON\.stringify\(\{ cwd, sessionId: sessionId \?\? null, enabled: next \}\)/, "开关请求应带 sessionId 兜底");
+  assert.match(client, /const activeSessionId = session\.sessionId \?\? sidRef\.current \?\? null;[\s\S]{0,700}body: JSON\.stringify\(\{ cwd, sessionId: activeSessionId, enabled: next \}\)/, "开关请求应带 sessionId 兜底");
   assert.match(client, /if \(!cwdRef\.current && !sidRef\.current\) return null;/, "有 sessionId 时就应显示开关");
   assert.match(src, /const context = await resolveContext\(body, \{ init: false, allowActivityFallback: true \}\)/, "宿主 toggle 应走唯一的 resolveContext");
 });
@@ -355,7 +355,7 @@ test("单工作区架构：面板不再渲染项目选择器或项目来源提�
   assert.doesNotMatch(src, /h\((FollowingHint|ProjectPicker),/);
   assert.equal(src.includes('following === "cwd" ?'), false);
   assert.doesNotMatch(src, /__generic__|nextProject/);
-  assert.match(src, /const \{ state, load, onCopy \} = useLearningState\(sessionId, notify\);/);
+  assert.match(src, /const \{ state, load, onCopy \} = useLearningState\(sessionId, notify, currentSession\.cwd\);/);
 });
 
 test("BUG-72 状态接口用 getCard 取卡（避免方法不存在导致面板 500）", async () => {

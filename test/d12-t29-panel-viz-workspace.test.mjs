@@ -190,7 +190,7 @@ test("D12-viz 接线：目标卡不再用混合比例条或旧近7天文案，�
 test("t29 架构收口：单工作区面板不渲染项目选择/来源提示，空态与工作区名过滤控制字符", () => {
   assert.doesNotMatch(client, /function ProjectPicker\(|function FollowingHint\(|h\(ProjectPicker|h\(FollowingHint|__generic__|\bnextProject\b/);
   assert.ok(!client.includes('load("")'), "刷新状态不再携带空项目覆盖值");
-  assert.ok(client.includes("const { state, load, onCopy } = useLearningState(sessionId, notify);"));
+  assert.ok(client.includes("const { state, load, onCopy } = useLearningState(sessionId, notify, currentSession.cwd);"));
   const hook = client.slice(client.indexOf("    function useLearningState("), client.indexOf("    function insertComposerText("));
   assert.match(hook, /body: JSON\.stringify\(\{\s*sessionId,\s*cwd: session\.cwd,\s*\}\)/s);
   assert.ok(!hook.includes("project") && !hook.includes("following"), "状态请求与缓存只保留会话/工作区");

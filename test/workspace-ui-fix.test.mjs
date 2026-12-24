@@ -62,13 +62,13 @@ test("BUG-157：Desktop Next 的 cwd=null 不再阻断图片、设置与其余�
   const settings = componentBlock("ScreenSettings");
   const pathScreen = componentBlock("ScreenPath");
   const ideas = componentBlock("ScreenIdeas");
-  assert.match(pages, /workspaceDirForUi\(data, readSession\(\)\)/, "ScreenPages 要使用统一目录解析");
+  assert.match(pages, /const session = sessionFromParent \?\? readSession\(\);\s*\n\s*const uiCwd = workspaceDirForUi\(data, session\);/, "ScreenPages 要优先使用父级透传的当前会话，并用统一目录解析");
   for (const [label, block] of [["ScreenSettings", settings], ["ScreenPath", pathScreen], ["ScreenIdeas", ideas]]) {
     assert.match(block, /workspaceDirForUi\(data, session\)/, `${label} 要使用统一目录解析`);
     assert.doesNotMatch(block, /\bsession\.cwd\b/, `${label} 不得再直接读 session.cwd`);
   }
   assert.doesNotMatch(pages, /\bsession\.cwd\b/, "ScreenPages 不得再直接读 session.cwd");
-  assert.match(pages, /const uiCwd = workspaceDirForUi\(data, readSession\(\)\);/, "知识页组件应一次解析当前目录");
+  assert.match(pages, /const uiCwd = workspaceDirForUi\(data, session\);/, "知识页组件应一次解析当前目录");
   assert.match(pages, /h\(MdBody, \{ text: bodyNow, cwd: uiCwd,/, "正文插图必须拿到宿主解析出的工作区目录");
   assert.match(pages, /body: JSON\.stringify\(\{ cwd: uiCwd, sessionId: session\.sessionId, slug, view \}\)/, "详情请求继续带目录与会话");
   assert.match(pages, /cwd: uiCwd,\n\s+sessionId: session\.sessionId,\n\s+id: info\.page\.id/, "单页导出继续带解析后的目录");
