@@ -5,6 +5,7 @@ import path from "node:path";
 import { openStore } from "../src/core/store.mjs";
 import { draftPage, reviewPage } from "../src/core/pages.mjs";
 import { buildToday } from "../src/core/today.mjs";
+import { localIso } from "../src/core/time.mjs";
 import { queueSummary } from "../src/core/tool-view.mjs";
 import { tempStore } from "./helpers.mjs";
 
@@ -79,8 +80,8 @@ test("今日新建知识页：坏 createdAt 不拖垮今日视图，回退事件
   store.now = () => now;
 
   // 首次写入时 createdAt 损坏，但事件本身带合法 at：回退到事件时间，仍计入今天。
-  store.appendPageEvent("page_drafted", { id: "bad-created-at", title: "坏创建时间", body: "x", createdAt: "not-a-date" }, { at: "2026-12-25T04:30:00+08:00" });
-  assert.equal(store.pageCreatedAt.get("bad-created-at"), "2026-12-25T04:30:00+08:00");
+  store.appendPageEvent("page_drafted", { id: "bad-created-at", title: "坏创建时间", body: "x", createdAt: "not-a-date" }, { at: localIso(at(25, 4, 30)) });
+  assert.equal(store.pageCreatedAt.get("bad-created-at"), localIso(at(25, 4, 30)));
   assert.equal(buildToday(store, { now }).pagesCreatedToday, 1, "坏 createdAt 应回退到事件 at，不能占位成坏值");
 
   // 模拟外部损坏的旧 JSONL：第一条页面事件既无 createdAt 也无 at，稍后才有合法 createdAt 的修订。
@@ -96,7 +97,7 @@ test("今日新建知识页：坏 createdAt 不拖垮今日视图，回退事件
   assert.doesNotThrow(() => buildToday(reopened, { now }));
   assert.equal(buildToday(reopened, { now }).pagesCreatedToday, 1);
 
-  reopened.appendPageEvent("page_drafted", { id: "missing-both-times", title: "缺时间旧页", body: "后续修复事件带合法 createdAt", createdAt: "2026-12-25T06:00:00+08:00" }, { at: "2026-12-25T10:00:00+08:00" });
-  assert.equal(reopened.pageCreatedAt.get("missing-both-times"), "2026-12-25T06:00:00+08:00", "后续事件应补登记首次有效 createdAt");
+  reopened.appendPageEvent("page_drafted", { id: "missing-both-times", title: "缺时间旧页", body: "后续修复事件带合法 createdAt", createdAt: localIso(at(25, 6, 0)) }, { at: localIso(at(25, 10, 0)) });
+  assert.equal(reopened.pageCreatedAt.get("missing-both-times"), localIso(at(25, 6, 0)), "后续事件应补登记首次有效 createdAt");
   assert.equal(buildToday(reopened, { now }).pagesCreatedToday, 2);
 });
