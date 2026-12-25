@@ -429,17 +429,20 @@ test("面板回归：插件版本只在「全局设置」显示，工作区屏�
   assert.ok(host.includes("const PLUGIN_VERSION ="), "宿主需要统一的插件版本读取");
 });
 
-test("面板回归：今天屏与启动屏把今日进展做成显著区块（新建卡 / 今天已复习 / 笔记落账）", () => {
+test("面板回归：今天屏与启动屏把今日进展做成显著区块（新建卡 / 今天已回忆 / 新建知识页）", () => {
   assert.ok(src.includes('function TodayProgress({ plan })'), "缺少今日进展组件 TodayProgress");
   assert.ok(src.includes('h(TodayProgress, { plan })'), "今天屏要渲染显著今日进展区块");
   assert.ok(src.includes('h(TodayProgress, { plan: data.todayPlan })'), "启动屏要渲染同样的今日进展区块");
-  assert.ok(src.includes('t("新建卡")') && src.includes('t("今天已回忆")') && src.includes('t("笔记落账")'), "进展区块要分别露出新建卡、今天已复习、笔记落账");
+  assert.ok(src.includes('t("新建卡")') && src.includes('t("今天已回忆")') && src.includes('t("新建知识页")'), "进展区块要露出新建卡、今天已回忆、新建知识页");
+  assert.ok(!src.includes('t("笔记落账")') && !src.includes("notesToday"), "退休的随记计数不再出现在面板");
   assert.ok(!src.includes('t("新学卡")'), "进展区块不再把当天新建卡误写成新学卡");
   assert.ok(src.includes('.cl-progress-grid b {') && src.includes('font-size: 23px'), "进展区块要用与复习同等视觉权重的大数字");
-  assert.ok(src.includes('createdToday ?? 0') && src.includes('reviewedToday ?? 0') && src.includes('notesToday ?? 0'), "进展区块要读 todayPlan 的新建 / 复习 / 笔记数字");
-  assert.ok(src.includes('className: "cl-help", title: helpText'), "进展三格每项要带 ? 说明（helpText）");
-  assert.ok(src.includes('编码固化 · 建卡') && src.includes('间隔提取 · 回忆') && src.includes('笔记落账 · 记录'), "? 说明要写清对应学习方法阶段");
-  assert.ok(src.includes('t("新建 {0} 张 · 复习 {1} 次 · 笔记 {2} 条"') && !src.includes("验收 {2}"), "进展区块右上角摘要文案也要用「笔记」而不是旧称，并统一带张 / 次 / 条");
+  assert.ok(src.includes('createdToday ?? 0') && src.includes('reviewedToday ?? 0') && src.includes('pagesCreatedToday ?? 0'), "进展区块只读 todayPlan 的新建卡 / 今天已回忆 / 新建知识页数字");
+  assert.ok(src.includes('if (newCards === 0 && reviewed === 0 && newPages === 0) return null;'), "三项全为 0 时不显示进展区块");
+  assert.ok(src.includes('className: "cl-help", title: helpText'), "进展每项要带 ? 说明（helpText）");
+  assert.ok(src.includes('编码固化 · 建卡') && src.includes('间隔提取 · 回忆') && src.includes('编码固化 · 沉淀'), "? 说明要写清对应学习方法阶段与知识页口径");
+  assert.ok(src.includes('t("编码固化 · 沉淀：今天首次新建的知识页数（草稿和已发布都算；同一页继续修改、再次发布只算一次；只修订旧页不计；按学习的逻辑日统计）。")'), "新建知识页的 ? 说明要讲明首次创建、去重与逻辑日口径");
+  assert.ok(src.includes('t("新建 {0} 张卡 · 复习 {1} 次 · 新页 {2} 张", [newCards, reviewed, newPages])'), "进展区块右上角摘要统一带张 / 次 / 页");
 });
 
 test("回归：待复习屏柱图不重叠、导航徽标与阶段计数口径一致", () => {

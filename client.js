@@ -57,7 +57,7 @@ const detectLang = () => {
 };
 let LANG = detectLang();
 // 面板「能力一览」展示的工具数；必须与 src/hosts/dsh/index.mjs 注册的 cl_* 数量一致（test/panel-dashboard.test.mjs 守护）。
-const TOOL_COUNT = 42;
+const TOOL_COUNT = 41;
 
 const EN = {
   "{0} 章": "{0} chapters",
@@ -362,16 +362,15 @@ const EN = {
   "今天只复习，不加新卡": "Review only today, no new cards",
   "今天学不动，把卡推后不惩罚": "Can't study today? Pushing cards back carries no penalty",
   "今天已回忆 · {0} 张": "Recalled today · {0} cards",
-  "今日进展：新收 {0} 张卡 · 笔记落账 {1} 条": "Today's progress: {0} new cards · {1} notes logged",
   "今日进展": "Today's progress",
-  "新建 {0} 张 · 复习 {1} 次 · 笔记 {2} 条": "Added {0} cards · Reviewed {1} times · Notes {2}",
+  "新建 {0} 张卡 · 复习 {1} 次 · 新页 {2} 张": "Added {0} cards · Reviewed {1} times · {2} new pages",
   "新建卡": "Cards added",
+  "新建知识页": "New knowledge pages",
   "今天已回忆": "Recalled today",
   "圆环只作装饰，不表示完成比例；这里显示今天已记录的回忆次数（含新卡首学、想再确认与重学记录）。": "The ring is decorative only and does not show a completion ratio; the number is how many recall records were logged today (including first recalls of new cards, another look, and relearning).",
-  "笔记落账": "Notes logged",
   "编码固化 · 建卡：今天新收进卡库的卡片张数（含从复盘要点整理出的卡），还没学也算。": "Encoding · cards: cards newly added to the library today (including cards built from review takeaways), even before first study.",
+  "编码固化 · 沉淀：今天首次新建的知识页数（草稿和已发布都算；同一页继续修改、再次发布只算一次；只修订旧页不计；按学习的逻辑日统计）。": "Encoding · creating pages: knowledge pages first created today (drafts and published pages both count); further edits or republishing the same page count once; edits to an existing page from before today don’t count. Counted by the study-day boundary.",
   "间隔提取 · 回忆：今天在对话里记下的回忆次数（包括新卡首次回忆、旧卡回忆和想再确认后的再次回忆）；只看页面不记录的不计入。": "Spaced retrieval · recall: times logged today when you recalled in chat (first recalls of new cards, due-card reviews, and another look); viewing without recording doesn’t count.",
-  "笔记落账 · 记录：今天用 cl_note 记下的笔记条数（含模块复盘、阅读与调研记录），不进入复习排期；笔记会默认追加到知识库页草稿《学习笔记》。": "Notes log · notes: notes recorded with cl_note today (module reviews, reading and research), not scheduled for review; notes are appended to the knowledge page draft \"学习笔记\" by default.",
   "今天想学点新的也行，新卡额度在下面。": "Feel like something new? New-card allowance is below.",
   "今天待回忆": "Due today",
   "今天轻一点，只出 3 张": "Lighter today — just 3 cards",
@@ -720,7 +719,7 @@ const EN = {
   "间隔复习": "Spaced review",
   "按 FSRS 该复习时回忆；没想起来或想再听一遍，就先补讲再继续": "Recall when due by FSRS; if it doesn’t come or you want to hear it again, re-explain first and continue",
   "反思沉淀": "Reflect & sediment",
-  "收尾串讲 + seed、笔记/知识页、趋势下一步": "Wrap-up thread + seed, notes/pages, next step from trends",
+  "收尾串讲 + seed、知识页、趋势下一步": "Wrap-up thread + seed, pages, next step from trends",
   "新内容走 ④–⑦，旧卡复习走 ⑦–⑧；没想起来或想再听一遍，就先补讲再继续。": "New material follows ④–⑦; old-card review follows ⑦–⑧; if it doesn’t come or you want to hear it again, re-explain first and continue.",
   "下一步": "Next step",
   "点一下把这一步交给对话": "Click to start this step in chat",
@@ -772,7 +771,7 @@ const EN = {
   "有 {0} 张旧卡逾期，不催，回来就好。旧卡先回忆，新内容先学再一起回忆。": "{0} old cards are overdue — no pressure, welcome back. Recall old cards first; learn new material and then recall it together.",
   "旧卡先自己回忆，再一起看参考要点；新内容先弄明白再回想，按自己的节奏来。": "Recall old cards yourself first, then look at reference points together; make sense of new material before recalling it — take your own pace.",
   "新内容先导读、再示范，等你觉得清楚再一起回忆；旧卡到时间会回到待复习。": "New material starts with a guide and demo; recall it together once it feels clear to you. Old cards return when due.",
-  "今天没有该复习的卡。可以回顾旧知识、记一条笔记，或去路径看看下一章。": "No cards due today. Review old knowledge, write a note, or check the next chapter on the path.",
+  "今天没有该复习的卡。可以回顾旧知识、整理一张知识页，或去路径看看下一章。": "No cards due today. Review old knowledge, tend a knowledge page, or check the next chapter on the path.",
   "旧卡先回忆": "Recall old cards first",
   "新内容先学再回忆": "Learn new material, then recall together",
   "旧卡复习 · {0} 张": "Old-card review · {0}",
@@ -2025,19 +2024,19 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
     function TodayProgress({ plan }) {
       const newCards = plan?.createdToday ?? 0;
       const reviewed = plan?.reviewedToday ?? 0;
-      const notes = plan?.notesToday ?? 0;
-      if (newCards === 0 && reviewed === 0 && notes === 0) return null;
+      const newPages = plan?.pagesCreatedToday ?? 0;
+      if (newCards === 0 && reviewed === 0 && newPages === 0) return null;
       const cell = (value, label, helpText, unitKey) => h("div", { className: value > 0 ? "is-on" : "" },
         h("b", null, t(unitKey, [value])),
         h("span", null, label, h("span", { className: "cl-help", title: helpText, "aria-label": helpText }, "?")));
       return h("div", { className: "cl-progress" },
         h("div", { className: "cl-kicker" },
           h("span", null, t("今日进展")),
-          h("span", null, t("新建 {0} 张 · 复习 {1} 次 · 笔记 {2} 条", [newCards, reviewed, notes]))),
+          h("span", null, t("新建 {0} 张卡 · 复习 {1} 次 · 新页 {2} 张", [newCards, reviewed, newPages]))),
         h("div", { className: "cl-progress-grid" },
           cell(newCards, t("新建卡"), t("编码固化 · 建卡：今天新收进卡库的卡片张数（含从复盘要点整理出的卡），还没学也算。"), "{0} 张"),
           cell(reviewed, t("今天已回忆"), t("间隔提取 · 回忆：今天在对话里记下的回忆次数（包括新卡首次回忆、旧卡回忆和想再确认后的再次回忆）；只看页面不记录的不计入。"), "{0} 次"),
-          cell(notes, t("笔记落账"), t("笔记落账 · 记录：今天用 cl_note 记下的笔记条数（含模块复盘、阅读与调研记录），不进入复习排期；笔记会默认追加到知识库页草稿《学习笔记》。"), "{0} 条")));
+          cell(newPages, t("新建知识页"), t("编码固化 · 沉淀：今天首次新建的知识页数（草稿和已发布都算；同一页继续修改、再次发布只算一次；只修订旧页不计；按学习的逻辑日统计）。"), "{0} 页")));
     }
 
     const FLOW_STEPS = [
@@ -2049,7 +2048,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
       { id: "check", label: "理解确认", hint: "1–2 个轻问题或请用户复述；听到对方的理解后再继续，想再听一遍就先补讲" },
       { id: "quiz", label: "回忆对照", hint: "闭卷回忆 → 作答 → 试着复述 → 一起对照来源、判据与参考要点，看看哪些还可以补充" },
       { id: "review", label: "间隔复习", hint: "按 FSRS 该复习时回忆；没想起来或想再听一遍，就先补讲再继续" },
-      { id: "reflect", label: "反思沉淀", hint: "收尾串讲 + seed、笔记/知识页、趋势下一步" },
+      { id: "reflect", label: "反思沉淀", hint: "收尾串讲 + seed、知识页、趋势下一步" },
     ];
 
     function LearningFlow({ data, onFill }) {
@@ -2061,11 +2060,10 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
       const newLearnable = data.queue?.newLearnable ?? 0;
       const reviews = data.today?.reviews ?? 0;
       const todayCards = data.today?.cards ?? [];
-      const notes = data.todayPlan?.notesToday ?? 0;
       const pagesCount = countOr(data.pagesTotal, data.graphStats?.pages ?? (data.pages ?? []).length);
       const learnedToday = todayCards.some((item) => item.reviewKind === "learn" || item.reviewKind === "relearn");
       const reviewedToday = todayCards.some((item) => item.reviewKind === "review" || item.reviewKind === "relearn");
-      const reflectDone = notes > 0 || pagesCount > 0;
+      const reflectDone = pagesCount > 0;
       const done = {
         goal: Boolean(goal?.title),
         diagnose: Boolean(data.diagnosis?.phase),
@@ -2266,7 +2264,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
           ? t("旧卡先自己回忆，再一起看参考要点；新内容先弄明白再回想，按自己的节奏来。")
           : newLearnable > 0
             ? t("新内容先导读、再示范，等你觉得清楚再一起回忆；旧卡到时间会回到待复习。")
-            : t("今天没有该复习的卡。可以回顾旧知识、记一条笔记，或去路径看看下一章。");
+            : t("今天没有该复习的卡。可以回顾旧知识、整理一张知识页，或去路径看看下一章。");
       const ringHelp = t("圆环只作装饰，不表示完成比例；这里显示今天已记录的回忆次数（含新卡首学、想再确认与重学记录）。");
       return h("div", null,
         h("div", { className: "cl-hero" },
@@ -5226,6 +5224,9 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
                       screen === "finish" ? h(ScreenFinish, { data, onCopy, onFill: goChat }) : null,
                     )
                   : null,
+            data?.retirementWarnings?.length
+              ? h(Card, { quiet: true }, ...data.retirementWarnings.map((item) => h("div", { style: { color: "var(--cl-danger)" } }, item.message)))
+              : null,
             toast ? h("div", { className: "cl-toast" + (toastAnchor() ? " is-anchored" : ""), style: toastAnchor() || undefined }, toast) : null,
           ),
         ),

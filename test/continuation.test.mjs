@@ -13,11 +13,10 @@ test("协议与宿主：断点恢复 / 交接卡 / 反思建议 / 发布合并�
   assert.match(prompt, /发布\/合并前摘要：.*用户确认后再执行/s, "协议要要求发布/合并前先给变更摘要");
   assert.match(prompt, /学完一节 \/ 口头验收后立刻沉淀：.*收成 N 张卡.*不要等用户问/s, "协议要要求验收后立刻主动收卡");
   assert.match(prompt, /列卡前先回看刚验收的要点：.*还没进卡库.*再列现有卡/s, "协议要要求列卡前提示未入库要点");
-  assert.match(prompt, /进度落账：.*cl_note 记一句/s, "协议要要求过完模块后 cl_note 落账");
+  assert.doesNotMatch(prompt, /cl_note|进度落账|《学习笔记》/, "学习随记退休后协议不再要求写随记");
   assert.match(prompt, /禁止只聊不建卡.*cl_add_cards.*cl_start_session/s, "协议要禁止只在聊天里过新题：先建卡再开轮");
   assert.match(prompt, /用户已明确确认整份清单.*视为该批题面的建卡确认/s, "用户同意整批清单即可直接落库建卡");
   assert.match(prompt, /口头出的题只要没走 cl_next_card.*立刻把这轮新题收成卡/s, "口头题不算入库，过完一轮要立刻收卡");
-  assert.match(prompt, /cl_note 只记进度，不等于建卡/s, "cl_note 不能代替建卡");
   assert.match(prompt, /口径统一说「该复习」，不用其他旧词替代/s, "话术要统一说「该复习」");
   assert.match(hostDoc, /该复习.*不用其他旧词替代/s, "DESIGN 协议要同步话术口径");
   assert.match(prompt, /页面（M3 起）与主动沉淀：.*学完一个模块或一轮验收、累计 3 张以上相关卡.*不等用户先提「整理」.*查重.*cl_capture\(\{kind:"page"\}\).*cl_page_upsert.*告知用户.*发布\/合并.*用户确认/s, "协议要要求模块验收后主动查重起草知识页草稿并告知，发布/合并仍确认");
@@ -62,9 +61,6 @@ test("协议与宿主：断点恢复 / 交接卡 / 反思建议 / 发布合并�
   assert.doesNotMatch(prompt, /只在用户明确要求整理时/, "旧限制应移除");
   assert.match(source, /unfinishedSessions: sessions\.unfinished\(project\)/, "cl_today 要返回未完成轮次");
   assert.match(source, /planViewOf\(updated, store\.config\.goals \?\? null\)/, "cl_plan 写后直接用内存 goals 过滤回执，不应二次读盘");
-  assert.ok(
-    source.includes("const note = `[project:${projectLabel(store)}] ${value}`;"),
-    "cl_note 用工作区显示名打标，不把内部保留键或旧项目标签写进笔记",
-  );
-  assert.doesNotMatch(source, /\[project:\$\{project\}\]/, "cl_note 不应把内部 project 常量直接写进笔记前缀");
+  assert.doesNotMatch(source, /name:\s*"cl_note"/, "退休后不再注册 cl_note");
+  assert.doesNotMatch(source, /\[project:\$\{project\}\]/, "不再生成带项目前缀的随记文本");
 });

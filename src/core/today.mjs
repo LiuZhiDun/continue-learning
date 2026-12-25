@@ -1,7 +1,7 @@
 // 学习闭环 P1：今日安排与 streak 推导（工作区级，只读计算，不写盘）。
 // 口径：streak 按「当天完成至少一次复习」计；graceDays 内断签不清零，只打宽限标记。
 
-import { dayKey, startOfDay, toDate } from "./time.mjs";
+import { dayKey, isValidDate, startOfDay, toDate } from "./time.mjs";
 import {
   cardInProject,
   distinctReviewedCards,
@@ -13,7 +13,7 @@ import {
 } from "./queue.mjs";
 import { daysLeftFor } from "./goal-days.mjs";
 import { goalWeekProgress } from "./goal-progress.mjs";
-import { projectMatches, projectForWrite } from "../contracts.mjs";
+import { projectForWrite } from "../contracts.mjs";
 
 /**
  * 连续复习天数。今天还没复习但宽限未用完时，从昨天继续数。
@@ -111,9 +111,11 @@ export function buildToday(store, opts = {}) {
     const created = toDate(card.createdAt);
     return !Number.isNaN(created.getTime()) && dayKey(created, dayStartHour) === todayKey;
   }).length;
-  const notesToday = (typeof store.listNotes === "function" ? store.listNotes({ dayStartHour }) : []).filter(
-    (note) => note.day === todayKey && projectMatches(note.project, project),
-  ).length;
+  // 新知识页按页面 id 去重、按首次创建时刻归入逻辑日；草稿/发布/驳回/删除不重复计数也不回扣。
+  const pagesCreatedToday = [...(store.pageCreatedAt?.values() ?? [])].filter((at) => {
+    // 正常路径只登记有效时间；这里仍防御旧/损坏状态，坏值跳过而不是让今日视图整体报错。
+    return isValidDate(at) && dayKey(at, dayStartHour) === todayKey;
+  }).length;
   const goal = cfg.goals ?? null;
   const weeklyMinutes = Number(goal?.weeklyMinutes ?? 0);
   const budgetMinutes = weeklyMinutes > 0 ? Math.max(5, Math.round(weeklyMinutes / 7)) : 15;
@@ -141,7 +143,7 @@ export function buildToday(store, opts = {}) {
     reviewedToday,
     reviewedCardsToday,
     createdToday,
-    notesToday,
+    pagesCreatedToday,
     planned,
     budgetMinutes,
     minutes,

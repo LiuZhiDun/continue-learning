@@ -5,9 +5,16 @@ export function queueSummary(value = {}) {
   const fresh = value.new ?? {};
   const freshQuota = fresh.learnable ?? fresh.quotaLeft ?? today.newLearnable ?? today.newAvailable ?? today.newQuota ?? 0;
   const streakDays = (value.streak ?? today.streak)?.days ?? 0;
-  const hasProgress = value.createdToday !== undefined || value.notesToday !== undefined || today.createdToday !== undefined || today.notesToday !== undefined;
+  const hasProgress =
+    value.createdToday !== undefined ||
+    today.createdToday !== undefined ||
+    value.pagesCreatedToday !== undefined ||
+    today.pagesCreatedToday !== undefined;
   const progress = hasProgress
-    ? { createdToday: value.createdToday ?? today.createdToday ?? 0, notesToday: value.notesToday ?? today.notesToday ?? 0 }
+    ? {
+        createdToday: value.createdToday ?? today.createdToday ?? 0,
+        pagesCreatedToday: value.pagesCreatedToday ?? today.pagesCreatedToday ?? 0,
+      }
     : null;
   const reviewedToday = value.todayDone ?? value.reviewedToday ?? today.todayDone ?? today.reviewedToday ?? 0;
   const reviewedCardsToday = value.reviewedCardsToday ?? today.reviewedCardsToday ?? null;

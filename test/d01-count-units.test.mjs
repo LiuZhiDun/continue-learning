@@ -61,20 +61,22 @@ test("D01：回执同时给出今日复习次数与去重卡数，不再把次�
   assert.ok(!host.includes("今天已复习 ${summary.reviewedToday} 张"), "旧「次数当张数」回执不能残留");
 });
 
-test("D01：今日进展三格与摘要用同一种单位（去重卡写张、次数写次、笔记写条）", () => {
+test("D01：随记退休后今日进展保留新建卡、今天已回忆、新建知识页（去重张数、次数、页数）", () => {
   const t = (key, args = []) => key.replace(/\{(\d+)\}/g, (_, i) => String(args[Number(i)]));
   const h = (tag, props, ...children) => ({ tag, props: props ?? {}, children });
   const start = client.indexOf("function TodayProgress(");
   const end = client.indexOf("const FLOW_STEPS", start);
   assert.ok(start >= 0 && end > start, "TodayProgress 抽取边界缺失");
   const TodayProgress = new Function("t", "h", `${client.slice(start, end)}\nreturn TodayProgress;`)(t, h);
-  const tree = TodayProgress({ plan: { createdToday: 2, reviewedToday: 3, notesToday: 1 } });
-  assert.equal(tree.children[0].children[1].children[0], "新建 2 张 · 复习 3 次 · 笔记 1 条");
+  const tree = TodayProgress({ plan: { createdToday: 2, reviewedToday: 3, pagesCreatedToday: 4, notesToday: 1 } });
+  assert.equal(tree.children[0].children[1].children[0], "新建 2 张卡 · 复习 3 次 · 新页 4 张");
   const cells = tree.children[1].children.map((cell) => [cell.children[0].children[0], cell.children[1].children[0]]);
-  assert.deepEqual(cells, [["2 张", "新建卡"], ["3 次", "今天已回忆"], ["1 条", "笔记落账"]]);
-  assert.equal(TodayProgress({ plan: { createdToday: 0, reviewedToday: 0, notesToday: 0 } }), null);
-  assert.ok(client.includes('"新建 {0} 张 · 复习 {1} 次 · 笔记 {2} 条"'), "英文文案表也应有带单位摘要 key");
-  assert.ok(client.includes("t(\"新建 {0} 张 · 复习 {1} 次 · 笔记 {2} 条\""), "摘要要用带单位的本地化文案");
+  assert.deepEqual(cells, [["2 张", "新建卡"], ["3 次", "今天已回忆"], ["4 页", "新建知识页"]]);
+  assert.notEqual(TodayProgress({ plan: { createdToday: 0, reviewedToday: 0, pagesCreatedToday: 1 } }), null, "只有新建知识页也是今天的进展");
+  assert.equal(TodayProgress({ plan: { createdToday: 0, reviewedToday: 0, pagesCreatedToday: 0, notesToday: 99 } }), null, "只有旧随记计数不能撑出进展区块");
+  assert.ok(client.includes('"新建 {0} 张卡 · 复习 {1} 次 · 新页 {2} 张": "Added {0} cards · Reviewed {1} times · {2} new pages"'), "英文文案表应同步三格摘要");
+  assert.ok(client.includes('t("新建 {0} 张卡 · 复习 {1} 次 · 新页 {2} 张", [newCards, reviewed, newPages])'), "摘要要用带单位的本地化文案");
+  assert.ok(!client.includes("笔记落账") && !client.includes("notesToday"), "今日进展不再露出随记计数");
 });
 
 test("D01：启动/今天/收尾的计数与环标签不再把事件次数冒称旧卡过线", () => {

@@ -61,7 +61,7 @@ test("buildToday：预算与目标倒计时", async () => {
   assert.ok(Array.isArray(today.forecast) && today.forecast.length === 7);
 });
 
-test("buildToday：今日进展计入新收卡（createdToday）与笔记落账（notesToday）", async () => {
+test("buildToday：今日进展只计入新收卡，旧随记文件不再计入也不提供 notesToday", async () => {
   const { store } = await tempStore();
   const now = new Date("2026-12-15T13:30:00+08:00");
   store.now = () => now;
@@ -72,19 +72,17 @@ test("buildToday：今日进展计入新收卡（createdToday）与笔记落账�
       { front: "新收卡二", source: { kind: "self" } },
     ],
   });
-  store.appendNote("[project:p] module1 已验收，3 题待建卡");
-  store.appendNote("[project:q] 别的项目落账");
+  // 旧版遗留文件即使还在，也不再被读取为今日进展。
+  const fs = await import("node:fs");
+  const path = await import("node:path");
+  fs.writeFileSync(path.join(store.dir, "learning_notes.md"), "## 2026-12-15 13:00\n[project:p] 旧随记\n");
   const today = buildToday(store, { now, project: "p" });
   assert.equal(today.reviewedToday, 0, "建卡不等于复习次数");
   assert.equal(today.createdToday, 2);
-  assert.equal(today.notesToday, 2, "全工作区今日笔记都计入");
+  assert.ok(!("notesToday" in today), "旧随记计数字段已退休");
   const other = buildToday(store, { now, project: "q" });
   assert.equal(other.createdToday, 2, "显式历史标签不隐藏工作区新卡");
-  assert.equal(other.notesToday, 2, "显式历史标签不隐藏工作区笔记");
-  const notes = store.listNotes({ dayStartHour: 4 });
-  assert.equal(notes.length, 2);
-  assert.equal(notes[0].project, "p");
-  assert.match(notes[0].text, /已验收/);
+  assert.ok(!("notesToday" in other), "旧随记文件不影响任何标签的今日回执");
 });
 
 test("buildToday：可学新卡 = min(额度, 库存)，空库不虚报", async () => {

@@ -27,7 +27,8 @@ import { Sessions } from "../../core/sessions.mjs";
 import { coachStatus, errorView, goalStatus, reminderCheck } from "../../core/status.mjs";
 import { scaffoldLearningDir } from "../../core/knowledge-layout.mjs";
 import { graphMindmap as pageGraphMindmap, graphMermaidBy, TEMPLATES as pageTemplates } from "../../core/pages.mjs";
-import { addReading, appendNoteToKnowledge, backlinks as pageBacklinks, cardsChangedSince, draftPage, exportPage, exportPages, findPageByContent, getPage, listPages, mergeCandidates, mergePages, migrateArtifactsDir, pageCounts, pageExportPath, pageHealth, pageLinkIndex, pageQuality, pageRevisions, pageRevisionsMap, resolveLinks, reviewPage, slugify } from "../../core/pages.mjs";
+import { addReading, backlinks as pageBacklinks, cardsChangedSince, draftPage, exportPage, exportPages, findPageByContent, getPage, listPages, mergeCandidates, mergePages, migrateArtifactsDir, pageCounts, pageExportPath, pageHealth, pageLinkIndex, pageQuality, pageRevisions, pageRevisionsMap, resolveLinks, reviewPage, slugify } from "../../core/pages.mjs";
+import { retireLearningNotes } from "../../core/retire-notes.mjs";
 import { parseObsidianFlashcards } from "../../core/obsidian.mjs";
 import { buildContextBrief } from "../../core/context-brief.mjs";
 import { searchDocs, collectDocuments } from "../../core/retrieval.mjs";
@@ -47,7 +48,7 @@ const PROMPT_TEXT = `学习协议（continue-learning）：
 - 入口就在对话里：用户用任何「想学」的说法（开始学习、继续学、过一遍、复习一下、来几张、考考我、带我过一过……）就直接开始，不问「是否学习」，也不要让用户复制任何指令。
 - 开场：先 cl_today（无需传 project）看今日安排（该复习的卡 / 新卡 / 预算 / 分钟 / 连续天数），再按它的建议开始；没有目标且用户说「想学 X」时，先调 cl_goal（不带参数）拿到 ask.fields 与 ask.instruction，再**结合当前工作区与用户诉求自己拟题**用 ask_user_question 逐条问（覆盖必填字段 title/outcome/weeklyMinutes，可选 target/when；题目和选项必须贴合当前主题，不要用固定占位或照搬示例，每题允许自填；不增减无关问题）；拿到答案后把 title/outcome/weeklyMinutes/target/when 传给 cl_goal 落库；「现在到哪一步」单独用 cl_diagnose 问。
 - 开课：路径还空且用户要学新主题时，先 cl_diagnose 问「现在到哪一步」（从零 / 有点基础 / 直接验证），再按它给的建议路径用 cl_plan 落成章与节；用户不想建计划就直接开一轮，但仍要先讲清楚这一课解决什么、为什么学、会用在哪里，示范并确认理解后再进入「先学」流程。
-- 学习闭环（先学再回忆，九步）：①定目标 ②了解起点 ③排路径 ④先学（导读：背景→是什么/为什么→核心概念→例子→常见误区→来源）⑤示范（用例子或新旧对照走一遍，展示思路与参考要点）⑥理解确认（1–2 个轻问题或让用户复述；听懂后再一起回想，没懂先补讲）⑦回忆对照（闭卷回想→作答→复述理解→一起对照来源、判据与参考要点，看看哪些想到了、哪些还可以补充；只陈述事实和可选补充，不给分数、等级、通过或不通过）⑧间隔回忆（按 FSRS 该复习时回想；没想起来或想再听一遍，先补讲再继续）⑨反思沉淀（收尾串讲与 seed、笔记/知识页、下一步）。新内容走 ④–⑦，旧卡复习直接走 ⑦–⑧；任何时候先一起弄明白，再自己回想。
+- 学习闭环（先学再回忆，九步）：①定目标 ②了解起点 ③排路径 ④先学（导读：背景→是什么/为什么→核心概念→例子→常见误区→来源）⑤示范（用例子或新旧对照走一遍，展示思路与参考要点）⑥理解确认（1–2 个轻问题或让用户复述；听懂后再一起回想，没懂先补讲）⑦回忆对照（闭卷回想→作答→复述理解→一起对照来源、判据与参考要点，看看哪些想到了、哪些还可以补充；只陈述事实和可选补充，不给分数、等级、通过或不通过）⑧间隔回忆（按 FSRS 该复习时回想；没想起来或想再听一遍，先补讲再继续）⑨反思沉淀（收尾串讲与 seed、知识页、下一步）。新内容走 ④–⑦，旧卡复习直接走 ⑦–⑧；任何时候先一起弄明白，再自己回想。
 - 开始：cl_today 后按闭环建议推进。有该复习的旧卡时问「今天过几张：3 / 8 / 1 张深聊」；新内容按 ④–⑦ 先导读、示范、理解确认，懂了再收成卡（用户确认后 cl_add_cards）并用 cl_start_session({mode:"new", limit:1}) 出刚学的新卡；用户要新卡（「再来一张新的」「新学一张」「学一个新的」）时，用 cl_start_session({mode:"new", limit:1}) 只出新卡，不要用 light/deep 或靠 skip 旧卡去找新卡；新卡额度用完或库内没有新卡时说明原因，不要脱离会话直接口头出题；不要在 0 卡或不懂时硬考——先走先学流程，或说明需要建卡。**禁止只聊不建卡**：用户选了一批还没入库的新题/新内容要「过一遍」时（如回复「4+5 全部过」「这 9 条都过」），先把每条的题面、参考答案、判据（来源标好）一次 cl_add_cards 落库，再 cl_start_session 顺序出题；用户已明确确认整份清单（如「都过 / 全过 / 开始」）即视为该批题面的建卡确认，可直接落库并在对话里说一句「已收成 N 张卡」，不得只在聊天里一问一答把新题过完。落库前自检：cl_start_session / cl_record_review / cl_plan 写盘前先核对参数与上一步结果（返回 sessionId、是否已记录、计划摘要），再向用户确认或继续。
 - 断点恢复：cl_today 会返回 unfinishedSessions（上次还没收尾的轮次：sessionId / 当前题 / 进度）；用户说「继续 / 接着上次」或有未完成轮次时，先用它接着那轮（用原 sessionId 继续 cl_next_card / cl_record_review），不要另开一轮；会话已落盘，重启或重开工作区后可续。
 - 交流姿态：先复述用户的意思（「你说的 X 是…吗」），再一起看哪些想到了、哪些还可以补充；定义不清就追问定义；不确定就说不确定，不编造「你应该记得」。只描述回忆里的内容和可选的补充，不给分数、等级、通过或不通过，也不对用户的能力下结论。
@@ -75,9 +76,8 @@ const PROMPT_TEXT = `学习协议（continue-learning）：
 - 代码地图：项目理解先用 cl_code_map（只读：目录树/语言/入口/顶层符号），再 cl_page_upsert 起草 overview 页；path 省略时用绑定的 source。
 - 导出：cl_page_export 属于知识库导出，也可传 slug（可配 view:"draft"）单独导出知识页；单页与整包共用同一 manifest、冲突处理与根 index/log/graph/.cards，单页导出不会回收其他投影，后续整包导出按 manifest 跳过未变页，二者完全兼容。省略 dir 时增量导出到知识库目录并按桶分文件；manifest（.continue-learning-export.json）记录哈希，未变化的文件跳过，用户手改的文件默认不覆盖并给出冲突提示与备份（用户确认后才传 force:true），已删除/改名的旧投影在 merge 模式下移入 .trash-export/；显式 dir 仅在 merge:true 时允许非空目录。
 - 检索与快照：开场可用 cl_context_brief 拿 ≤300 字今日快照（该复习 / 目标 / 上次 / 常卡），不必反复读状态；用户问「之前学的 / 哪张卡的原话 / 找一下旧知识」用 cl_recall（本地 BM25 + 向量混合检索，返回卡片 id 与页面 slug，不联网），拿到候选后按覆盖度挑 3–5 条。
-- 学完一节 / 口头验收后立刻沉淀：先做示范与 1–2 个理解确认问题（或让用户复述），听懂后再出题；对照结束就主动给出「收成 N 张卡」的题面 + 判据（来源标好）并问一句要不要建；不要等用户问「最近有哪些卡」才补。口头出的题只要没走 cl_next_card，就还不算进卡库；每过完一条或一轮，立刻把这轮新题收成卡（用户确认后 cl_add_cards），并确认 cl_today 的今日进展里能看到新学卡数；不能只聊天不建卡，也不能用 cl_note 代替建卡。学完一个模块或一轮验收、累计 3 张以上相关卡后，按「页面与主动沉淀」一条主动查重并起草系统性知识页草稿。
+- 学完一节 / 口头验收后立刻沉淀：先做示范与 1–2 个理解确认问题（或让用户复述），听懂后再出题；对照结束就主动给出「收成 N 张卡」的题面 + 判据（来源标好）并问一句要不要建；不要等用户问「最近有哪些卡」才补。口头出的题只要没走 cl_next_card，就还不算进卡库；每过完一条或一轮，立刻把这轮新题收成卡（用户确认后 cl_add_cards），并确认 cl_today 的今日进展里能看到新学卡数；不能只聊天不建卡。学完一个模块或一轮验收、累计 3 张以上相关卡后，按「页面与主动沉淀」一条主动查重并起草系统性知识页草稿。
 - 列卡前先回看刚验收的要点：用户问「看看有哪些卡 / 今天学什么」前，若对话里刚口头过完但未入库，先提示「刚聊的 X 条还没进卡库，要不要先收进去」，再列现有卡。
-- 进度落账：过完课程模块后顺手用 cl_note 记一句（如「module1 已验收，3 题待建卡」），避免下次只看到旧卡；笔记会默认追加到知识库页草稿《学习笔记》。cl_note 只记进度，不等于建卡；新学内容仍按上一条收成卡。
 - 建卡：用户确认后才调 cl_add_cards；web/skill/preset 来源必须带 criteria（缺了会被拒），并尽量带 evidence {url, quote, fetchedAt}；一卡一题、必须带 source（无来源 kind=self）；一次 ≤10 张；建完邀请复习。工具返回 warnings 时（缺 criteria / 自评来源）要在对话里如实转述一句，不要吞掉。直接 cl_add_cards 建的卡不绑定学习路径节点、不推进章节进度；已有学习路径时在章/节内学习请用 cl_start_session({nodeId}) 限定出卡范围。
 - 话术：只用事实、感受自报和可选的下一步，不使用评判性或给人贴标签的词；说「过一遍 / 聊一轮 / 一起回想」；口径统一说「该复习」，不用其他旧词替代；断档不施压，用户回来第一句是「回来就好」。
 - 目标：config.goals 存在时队列会返回 goal 进度；可展示倒计时，但目标不改变该复习的口径。
@@ -90,7 +90,7 @@ const PROMPT_TEXT = `学习协议（continue-learning）：
 - 设置：面板「工作区设置」可直接改（数字/开关/提示模式），也可用 cl_settings_set；两边同一份 config.json；readOnly=true 需用户确认。
 - 周报/趋势：用户问「这周怎么样」用 cl_weekly；统计含今天的 7 个逻辑日。新学、回看、当时没想起来的次数都是回忆记录条数；括号里的张数是各组去重卡数，同一张卡可在新学与回看两组各计一次；新增是收卡张数，不是回忆次数。totals.sessions 是已收尾轮次（含主动结束），只是那轮聊天结束了，和想起多少无关；只陈述次数、张数和日期等事实。
 - 每周维护：周报出现「待整理」时先跑 cl_page_health 列清单（孤儿页/断链/久未更新/孤儿卡/磁盘投影缺失·过期·残留），问用户整理哪一类，不擅自批量改页；整理稿先给用户看。面板/工具返回页面质量提示（缺图示等）时如实转述，不阻断写入。
-- 增量阅读：用户边读边说「记一段 / 摘录一下 / 加进笔记」时，用 cl_reading_add 追加到草稿并带来源；发布前先给用户看。
+- 增量阅读：用户边读边说「记一段 / 摘录一下 / 加进知识页」时，用 cl_reading_add 追加到草稿并带来源；发布前先给用户看。
 - 回看视图（工具名仍为 cl_errors）：用户问「最近哪些内容常想再听一遍 / 总在哪些地方反复回看」时用 cl_errors，按回忆线索与标签陈述实际次数，不展示分数、不给能力贴标签。返回 suggestions（同一张卡近来多次想再听一遍）时，先向用户说明记录里看到的事实，提议拆小问题 / 补判据 / 换问法，用户确认后才用 cl_add_cards 改卡，不要自动改。口径：byTypeShare 是回忆线索在 rating≤2 的记录中的构成占比（每条至多一个线索，缺线索按未知且不推断）；byTagShare 是标签命中率——同一张卡有多个标签会各命中一次，分母是 rating≤2 的记录条数，合计可超过 100%，不是构成比；trend 是近 7 天与前 7 天中 rating≤2 的记录条数。只陈述这些实际观察和可选 nextStep，不下评价性结论；按「两段式」回答：先说事实观察（线索占比/标签命中率/记录趋势/近来常想再听一遍的内容），再给一句可选的下一步。
 - 合并与导出：相似页先用 cl_merge_candidates 给候选，cl_page_merge 必须用户确认；cl_page_export 增量导出 OKF 知识包到设置里的知识库目录（默认 merge：变更页更新、冲突页不覆盖并提示、旧投影移入 .trash-export/、根 index/log/graph 增量维护；force:true 才覆盖手改文件；prune:false 保留旧文件），也支持 slug 单页导出（知识库导出的子集，与整包共用 manifest/根索引/日志/图谱/.cards，面板页面详情的「导出」走同一通道），不回写状态。
 - 图谱与导入：cl_graph 只读派生 Mermaid（by 支持 page/project/tag；dir 写 graph.md 时也按 by）；cl_import_obsidian 只产候选，确认后用 cl_add_cards 写入。
@@ -263,7 +263,7 @@ function renderQueue(args, value) {
   const freshQuota = summary.freshQuota;
   const streak = summary.streakDays ? `\n连续 ${summary.streakDays} 天` : "";
   const progress = summary.progress
-    ? `\n今日进展：新收 **${summary.progress.createdToday}** 张卡 · 笔记落账 **${summary.progress.notesToday}** 条`
+    ? `\n今日进展：新收 **${summary.progress.createdToday}** 张卡 · 新建 **${summary.progress.pagesCreatedToday}** 张知识页`
     : "";
   const unfinished = Array.isArray(value.unfinishedSessions) ? value.unfinishedSessions.filter((item) => item && item.sessionId) : [];
   const pending = unfinished.length
@@ -548,6 +548,24 @@ function createService(config = {}) {
     let entry = entries.get(dir);
     if (!entry) {
       const store = await openStore(dir, { now });
+      if (!store.config.readOnly) {
+        try {
+          const retired = retireLearningNotes(store, { dryRun: false });
+          if (retired.cleaned) {
+            store.warnings.push({
+              code: "W_LEGACY_NOTES_RETIRED",
+              message: retired.warnings.length
+                ? `旧版学习随记已停止使用；原随记与旧《学习笔记》页已在清理前备份到 ${retired.backupDir}。注意：${retired.warnings.join("；")}。`
+                : `旧版学习随记已停止使用；原随记与旧《学习笔记》页已在清理前备份到 ${retired.backupDir}，清理结果：${retired.removed.length} 个旧投影已回收。`,
+            });
+          }
+        } catch (error) {
+          store.warnings.push({
+            code: "W_LEGACY_NOTES_NOT_RETIRED",
+            message: `旧版学习随记已停止新增和展示，但本次清理未完成（不会继续删除）；请检查备份与文件权限后重开工作区。原因：${error.message}`,
+          });
+        }
+      }
       const scheduler = createScheduler({ requestRetention: store.config.requestRetention ?? 0.9 });
       scheduler.scale = store.config.fsrsParams?.stabilityScale ?? 1;
       entry = { store, sessions: new Sessions({ store, now, scheduler }) };
@@ -696,12 +714,6 @@ const TOOL_GUIDES = {
     "notWhen": "只是查看今日安排或普通队列时（用 cl_today）",
     "returns": "近来常想再听一遍的记录（rating≤2）的回忆线索、标签与可选下一步。byTypeShare 是回忆线索在这些记录中的构成占比（缺 errorType 按未知、不推断）；byTagShare 是标签命中率：同一张卡多个标签各命中一次，分母是 rating≤2 的记录条数，合计可>100%，不是构成比；trend 是近 7 天/前 7 天中 rating≤2 的记录条数；另给 nextStep、近来常想再听一遍的卡。缺 errorType 不影响标签命中率、趋势和建议",
     "example": "cl_errors({windowDays:30})"
-  },
-  "cl_note": {
-    "when": "给教练或未来的自己留一句笔记时",
-    "notWhen": "要改卡片/页面/计划等状态时（用对应工具）",
-    "returns": "笔记文件路径",
-    "example": "cl_note({text:\"...\"})"
   },
   "cl_capture": {
     "when": "把一段理解沉淀成知识页草稿或一条想法时（含模块验收后主动查重沉淀；知识页按图文并茂要求配图（必要时可加动图 GIF）、每个小点尽量配图示、必要时，例如软件类的知识可以加上 Python 伪代码、表格/例子与记忆钩子；草稿创建后面板「知识库 → 页面」会自动刷新并按最新草稿/待审状态默认打开草稿，直接请用户去那看即可，无需让用户刷新整页或手动切换草稿）",
@@ -1205,7 +1217,7 @@ function registerTools(sctx, service) {
     register({
       name: "cl_today",
       description:
-        "今日安排：该复习的卡/新卡额度/每日预算/一句理由/预计分钟/连续天数/未来 7 天负载/目标倒计时/今日进展（新收卡 createdToday、笔记落账 notesToday）/未完成轮次（unfinishedSessions，断点恢复用）。会话开场先调用；用户问「今天学什么」也调用。",
+        "今日安排：该复习的卡/新卡额度/每日预算/一句理由/预计分钟/连续天数/未来 7 天负载/目标倒计时/今日进展（新收卡 createdToday、新建知识页 pagesCreatedToday）/未完成轮次（unfinishedSessions，断点恢复用）。会话开场先调用；用户问「今天学什么」也调用。",
       parameters: {
         project: { type: "string", description: PROJECT_PARAM_DESC },
       },
@@ -1550,32 +1562,6 @@ function registerTools(sctx, service) {
     });
 
     register({
-      name: "cl_note",
-      description: "给教练/未来的自己留一句笔记（写入 learning_notes.md，不参与调度；同时默认追加到知识库页草稿《学习笔记》，发布仍走 cl_page_review）。",
-      parameters: {
-        text: { type: "string", description: "笔记内容，≤2000 字" },
-        project: { type: "string", description: PROJECT_PARAM_DESC },
-      },
-      output: { schema: { type: "object", additionalProperties: true }, render: renderJson },
-      async execute(args, exec) {
-        try {
-          const { store } = await service.ready(exec);
-          if (store.config.readOnly) throw new ClError("E_READ_ONLY", "当前是只读模式，未写入笔记");
-          const value = String(args.text ?? "").trim();
-          if (!value) throw new ClError("E_VALIDATE", "text 不能为空");
-          if (value.length > 2000) throw new ClError("E_VALIDATE", "text 超过 2000 字");
-          const project = resolveProjectFor(store, exec, args.project);
-          const note = `[project:${projectLabel(store)}] ${value}`;
-          const path = store.appendNote(note);
-          const page = appendNoteToKnowledge(store, { text: value, project });
-          return { ok: true, path, page };
-        } catch (error) {
-          throw toolError(error);
-        }
-      },
-    });
-
-    register({
       name: "cl_list_cards",
       description: "列卡（只读，M2/P1）：列出当前工作区全部卡（可按状态过滤），返回摘要与分页；不返回会话控制。",
       parameters: {
@@ -1673,7 +1659,7 @@ function registerTools(sctx, service) {
 
     register({
       name: "cl_export",
-      description: "导出状态到空目录（M2）：manifest.json + cards/reviews/config/notes 等，可用 cl_import 导入。",
+      description: "导出状态到空目录（M2）：manifest.json + cards/reviews/config/candidates/pages 等，可用 cl_import 导入。",
       parameters: { dir: { type: "string", description: "目标目录（必须为空或不存在）" } },
       output: { schema: { type: "object", additionalProperties: true }, render: renderJson },
       async execute(args, exec) {
@@ -2446,7 +2432,6 @@ function registerUiRoute(sctx, service) {
     "reviews.jsonl",
     "config.json",
     "candidates.json",
-    "learning_notes.md",
     "pages.jsonl",
     "page-revisions.jsonl",
     "plan.json",
@@ -2956,6 +2941,9 @@ function registerUiRoute(sctx, service) {
               return last ?? store.config.updatedAt ?? null;
             })(),
           },
+          retirementWarnings: store.warnings
+            .filter((item) => String(item?.code ?? "").startsWith("W_LEGACY_NOTES"))
+            .map((item) => ({ code: item.code, message: item.message })),
           config: {
             readOnly: store.config.readOnly === true,
             dayStartHour: store.config.dayStartHour ?? 4,

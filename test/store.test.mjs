@@ -53,31 +53,16 @@ test("重复事件按 id+at 幂等", async () => {
   assert.equal(reloaded.listCards().length, 1);
 });
 
-test("readOnly 时拒绝写入", async () => {
+test("学习随记 API 已退休；旧文件默认不进备份，只有显式留档才包含", async () => {
   const { store } = await tempStore();
-  store.config.readOnly = true;
-  assert.throws(() => store.appendNote("x"), /只读/);
-});
-
-test("笔记追加", async () => {
-  const { store } = await tempStore();
-  const target = store.appendNote("今天想通了闭包");
-  const { readFile } = await import("node:fs/promises");
-  const body = await readFile(target, "utf8");
-  assert.match(body, /闭包/);
-});
-
-test("笔记解析：listNotes 读出时间、项目前缀与正文", async () => {
-  const { store } = await tempStore();
-  const now = new Date("2026-12-15T09:00:00");
-  store.now = () => now;
-  store.appendNote("[project:p] 第一条");
-  store.appendNote("无项目笔记");
-  const notes = store.listNotes({ dayStartHour: 4 });
-  assert.equal(notes.length, 2);
-  assert.equal(notes[0].project, "p");
-  assert.equal(notes[0].day, "2026-12-15");
-  assert.equal(notes[0].text, "第一条");
-  assert.equal(notes[1].project, null);
-  assert.equal(notes[1].text, "无项目笔记");
+  assert.equal(typeof store.appendNote, "undefined");
+  assert.equal(typeof store.listNotes, "undefined");
+  const fs = await import("node:fs");
+  const path = await import("node:path");
+  const legacy = path.join(store.dir, "learning_notes.md");
+  fs.writeFileSync(legacy, "旧随记只用于清理留档\n");
+  const regular = store.backup("manual");
+  assert.ok(!fs.existsSync(path.join(regular, "learning_notes.md")), "普通备份不应重新携带已退休的随记文件");
+  const archived = store.backup("retire-notes", { includeLegacyNotes: true });
+  assert.equal(fs.readFileSync(path.join(archived, "learning_notes.md"), "utf8"), "旧随记只用于清理留档\n");
 });

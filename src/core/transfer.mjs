@@ -6,7 +6,7 @@ import { ERROR_CODES, ClError, fail } from "../contracts.mjs";
 import { localIso } from "./time.mjs";
 
 export const MANIFEST = "manifest.json";
-export const EXPORT_FILES = ["cards.jsonl", "reviews.jsonl", "config.json", "candidates.json", "learning_notes.md", "pages.jsonl"];
+export const EXPORT_FILES = ["cards.jsonl", "reviews.jsonl", "config.json", "candidates.json", "pages.jsonl"];
 export const APP_ID = "continue-learning";
 
 /**

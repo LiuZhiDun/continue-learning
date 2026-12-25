@@ -11,7 +11,7 @@
 
 你的 AI 学习伙伴，在 DSH里陪你学。Agent 会讲清、示范，带你主动回忆、对照来源查漏补缺；FSRS 间隔重复安排复习，学懂的内容沉淀为可带走的 Markdown知识库。本地运行。不比较、不催促、不焦虑，以人为本，陪你慢慢学。
 
-> 状态：`0.5.20`（正式发布版）。42 个工具 · 10 个屏 + 全局设置 · 2 个入口 · 584 条单元回归 + 68 条验收用例 · MIT · 数据只存本地 · 不联网。
+> 状态：`0.5.21`（正式发布版）。41 个工具 · 10 个屏 + 全局设置 · 2 个入口 · 588 条单元回归 + 66 条验收用例 · MIT · 数据只存本地 · 不联网。
 
 ![启动](https://raw.githubusercontent.com/LiuZhiDun/continue-learning/main/docs/screenshots/01-start-dark.jpg)
 
@@ -170,7 +170,7 @@ flowchart LR
 
 另有**全局设置**（主题/语言/背景图/运行日志调试/关于）与**当前工作区设置**（学习项目只读显示工作区名，另有学习主线、节奏、提示模式、知识库目录、只读、提醒等）；学习数据与提醒始终归工作区，全局设置不保存学习记录。
 
-### 42 个工具，按闭环分组（节选）
+### 41 个工具，按闭环分组（节选）
 
 | 场景 | 代表工具 |
 |---|---|
@@ -178,7 +178,7 @@ flowchart LR
 | 今日与学习会话 | `cl_today` `cl_review_queue` `cl_start_session` `cl_next_card` `cl_record_review` `cl_finish_session` |
 | 卡片与检索 | `cl_add_cards` `cl_list_cards` `cl_search_cards` `cl_recall` `cl_context_brief` |
 | 复习管理 | `cl_reschedule` `cl_errors` `cl_weekly` `cl_coach_status` `cl_optimize` `cl_reminder` |
-| 沉淀与知识库 | `cl_capture` `cl_note` `cl_page_get` `cl_page_list` `cl_page_upsert` `cl_page_review` `cl_page_health` `cl_page_export` `cl_graph` |
+| 沉淀与知识库 | `cl_capture` `cl_page_get` `cl_page_list` `cl_page_upsert` `cl_page_review` `cl_page_health` `cl_page_export` `cl_graph` |
 | 想法与备份 | `cl_ideas` `cl_export` `cl_import` `cl_import_obsidian` |
 | 设置与环境 | `cl_settings_set` `cl_learning_home` `cl_code_map` `cl_check_sources` |
 

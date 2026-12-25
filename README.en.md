@@ -11,7 +11,7 @@ English | [简体中文](https://github.com/LiuZhiDun/continue-learning/blob/mai
 
 Your AI learning companion, here to learn with you in DSH. Your agent explains and demonstrates, guides you through active recall, and helps you check your understanding against sources to fill the gaps. FSRS spaced repetition schedules reviews, and what you understand becomes a portable Markdown knowledge base you can take with you. Runs locally. No comparisons, no rushing, no anxiety—learning at your pace, with people at the heart.
 
-> Status: `0.5.20` (stable release). 42 tools · 10 screens + global settings · 2 entry points · 584 unit regression tests + 68 acceptance cases · MIT · local-only data · no network access.
+> Status: `0.5.21` (stable release). 41 tools · 10 screens + global settings · 2 entry points · 588 unit regression tests + 66 acceptance cases · MIT · local-only data · no network access.
 
 ![Start](https://raw.githubusercontent.com/LiuZhiDun/continue-learning/main/docs/screenshots/01-start-dark.jpg)
 
@@ -170,7 +170,7 @@ flowchart LR
 
 Global settings hold appearance (theme, language, background), runtime-log debugging, and about info. Guidance mode, learning path, pacing, knowledge-base directory, read-only mode, and reminders belong to the current workspace. Learning data and reminders always stay with the workspace; global settings never store learning records.
 
-### 42 tools, grouped by loop stage (excerpt)
+### 41 tools, grouped by loop stage (excerpt)
 
 | Area | Representative tools |
 |---|---|
@@ -178,7 +178,7 @@ Global settings hold appearance (theme, language, background), runtime-log debug
 | Today and learning sessions | `cl_today` `cl_review_queue` `cl_start_session` `cl_next_card` `cl_record_review` `cl_finish_session` |
 | Cards and search | `cl_add_cards` `cl_list_cards` `cl_search_cards` `cl_recall` `cl_context_brief` |
 | Review management | `cl_reschedule` `cl_errors` `cl_weekly` `cl_coach_status` `cl_optimize` `cl_reminder` |
-| Distillation and knowledge base | `cl_capture` `cl_note` `cl_page_get` `cl_page_list` `cl_page_upsert` `cl_page_review` `cl_page_health` `cl_page_export` `cl_graph` |
+| Distillation and knowledge base | `cl_capture` `cl_page_get` `cl_page_list` `cl_page_upsert` `cl_page_review` `cl_page_health` `cl_page_export` `cl_graph` |
 | Ideas and backup | `cl_ideas` `cl_export` `cl_import` `cl_import_obsidian` |
 | Settings and environment | `cl_settings_set` `cl_learning_home` `cl_code_map` `cl_check_sources` |
 

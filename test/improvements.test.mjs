@@ -137,13 +137,14 @@ test("工具 trace 按工具给错误率与 p95，并给出最差组件", () => 
   assert.equal(empty.worst, null);
 });
 
-test("宿主：42 个工具都有四段式描述指引，协议含新段落，高风险确认与报表接入齐全", () => {
+test("宿主：41 个工具都有四段式描述指引，协议含新段落，高风险确认与报表接入齐全", () => {
   const source = fs.readFileSync(new URL("../src/hosts/dsh/index.mjs", import.meta.url), "utf8");
   const block = source.split("const TOOL_GUIDES = ")[1]?.split(";\n\nfunction buildToolDescription")[0] ?? "";
   const guides = JSON.parse(block);
   const toolNames = [...new Set([...source.matchAll(/name: "(cl_[a-z_]+)"/g)].map((m) => m[1]))];
-  assert.equal(toolNames.length, 42);
-  assert.equal(Object.keys(guides).length, 42);
+  assert.equal(toolNames.length, 41);
+  assert.equal(Object.keys(guides).length, 41);
+  assert.ok(!toolNames.includes("cl_note"), "退休的学习随记工具不再注册，也不再有指引");
   for (const name of toolNames) {
     const guide = guides[name];
     assert.ok(guide, `缺少四段式指引：${name}`);

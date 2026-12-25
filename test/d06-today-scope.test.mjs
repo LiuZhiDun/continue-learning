@@ -21,9 +21,6 @@ test("D06 core：今日屏/队列/连续天数/笔记统一覆盖整个工作区
   for (const [project, id] of [["p1", "r-p1"], ["p2", "r-p2"], [null, "r-gen"]]) {
     store.appendReview({ id, cardId: `c-${project === null ? "gen" : project}`, project, reviewedAt: today, rating: 3 });
   }
-  store.appendNote("[project:p1] p1 笔记");
-  store.appendNote("[project:p2] p2 笔记");
-  store.appendNote("通用区无标签笔记");
   for (const [project, label] of [["p1", "p1"], ["p2", "p2"], [null, "通用区"]]) {
     const t = buildToday(store, { now, project });
     assert.equal(t.reviewedToday, 3, `${label} 今日次数覆盖全工作区旧来源`);
@@ -31,7 +28,7 @@ test("D06 core：今日屏/队列/连续天数/笔记统一覆盖整个工作区
     assert.equal(t.due.total, 3, `${label} 待复习覆盖全工作区旧来源`);
     assert.equal(t.streak.current, 1, `${label} 连续天数只算自己`);
     assert.equal(t.createdToday, 3, `${label} 今日新收卡覆盖全工作区`);
-    assert.equal(t.notesToday, 3, `${label} 今日笔记含旧标签与无标签历史记录`);
+    assert.ok(!("notesToday" in t), `${label} 不再返回随记计数`);
     assert.equal(t.project, WORKSPACE_PROJECT_KEY);
     assert.equal(buildQueue(store, { now, project }).due.total, 3, `${label} 队列覆盖全工作区`);
     assert.equal(reviewStatus(store, { now, project }).todayDone, 3, `${label} 队列摘要覆盖全工作区`);
@@ -65,9 +62,6 @@ test("D06 宿主：/state 的 today/todayPlan/history/future7 与 cl_today/cl_re
     store.appendCardEvent(cardFixture({ id: `c-${tag}`, project, front: `card-${tag}`, back: `back-${tag}`, state: "review", due, createdAt: due, updatedAt: due }), "card_created");
     store.appendReview({ id: `r-${tag}`, cardId: `c-${tag}`, project, reviewedAt: reviewTimes[tag], rating: 3 });
   }
-  store.appendNote("[project:workspace-x] wx 今日笔记");
-  store.appendNote("[project:p1] p1 今日笔记");
-  store.appendNote("通用区今日笔记");
   const route = routes.get("/api/continue-learning/state");
   const call = (name, args, cwd = wcwd, sessionId = "d06-session") => tools.get(name).execute(args, { agent: { session: { id: sessionId, header: { cwd } } } });
   const state = async (project, sessionId = "d06-session") => (await (await route({ json: async () => ({ cwd: wcwd, ...(project === undefined ? {} : { project }), sessionId }) })).json()).value;
@@ -90,7 +84,7 @@ test("D06 宿主：/state 的 today/todayPlan/history/future7 与 cl_today/cl_re
     assert.equal(s.todayPlan.due.total, 4, `${label}: todayPlan 待复习覆盖全工作区`);
     assert.equal(s.todayPlan.streak.current, 1, `${label}: todayPlan 连续天数按全工作区算`);
     assert.equal(s.todayPlan.createdToday, 4, `${label}: todayPlan 今日收卡覆盖全工作区`);
-    assert.equal(s.todayPlan.notesToday, 3, `${label}: todayPlan 今日笔记含旧标签与无标签记录`);
+    assert.ok(!("notesToday" in s.todayPlan), `${label}: todayPlan 不再返回随记计数`);
     assert.equal(s.queue.due.total, 4, `${label}: state.queue 待复习覆盖全工作区`);
     assert.deepEqual(new Set(s.queue.cards.map((row) => row.cardId)), new Set(allCards), `${label}: state.queue 列表含全工作区卡片`);
     assert.equal(s.history.at(-1).count, 4, `${label}: 近28天今日覆盖全工作区`);
@@ -104,7 +98,7 @@ test("D06 宿主：/state 的 today/todayPlan/history/future7 与 cl_today/cl_re
     assert.equal(today.due.total, 4, `${label}: cl_today 待复习覆盖全工作区`);
     assert.equal(today.streak.current, 1, `${label}: cl_today 连续天数按全工作区算`);
     assert.equal(today.createdToday, 4, `${label}: cl_today 今日收卡覆盖全工作区`);
-    assert.equal(today.notesToday, 3, `${label}: cl_today 今日笔记含旧标签与无标签记录`);
+    assert.ok(!("notesToday" in today), `${label}: cl_today 不再返回随记计数`);
     const q = await call("cl_review_queue", args, wcwd, "d06-session");
     assert.equal(q.todayDone, 4, `${label}: cl_review_queue 今日次数覆盖全工作区`);
     assert.equal(q.reviewedCardsToday, 4, `${label}: cl_review_queue 去重卡覆盖全工作区`);

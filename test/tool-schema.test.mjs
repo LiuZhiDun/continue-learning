@@ -49,9 +49,10 @@ test("每个 type:\"object\" 都显式声明 additionalProperties", () => {
   assert.deepEqual(failures, [], `缺少 additionalProperties 的对象: ${failures.join("、")}`);
 });
 
-test("42 个 cl_* 工具都注册了", () => {
+test("41 个 cl_* 工具都注册了，退休的 cl_note 不再注册", () => {
   const names = new Set([...source.matchAll(/name:\s*"(cl_[a-z_]+)"/g)].map((m) => m[1]));
-  assert.equal(names.size, 42, `实际 ${names.size} 个：${[...names].join(",")}`);
+  assert.equal(names.size, 41, `实际 ${names.size} 个：${[...names].join(",")}`);
+  assert.ok(!names.has("cl_note"), "cl_note 已退休");
   for (const name of ["cl_recall", "cl_context_brief"]) {
     assert.ok(names.has(name), `缺少 ${name}`);
   }
@@ -268,9 +269,10 @@ test("今天已复习同时兼容 buildToday.reviewedToday 与 reviewStatus.toda
     "cl_today / cl_review_queue 的「今天已复习」必须两个字段都能读",
   );
   assert.ok(
-    source.includes("今日进展：新收") && source.includes("笔记落账"),
-    "cl_today 的今日进展要把建卡与笔记落账一起露出",
+    source.includes("今日进展：新收") && source.includes("summary.progress.createdToday"),
+    "cl_today 的今日进展只露出今天新收卡",
   );
+  assert.ok(!source.includes("笔记落账") && !source.includes("notesToday"), "cl_today 不再露出已退休的随记计数");
 });
 
 test("面板不再自行加载 vendor 渲染库（BUG-28）", () => {

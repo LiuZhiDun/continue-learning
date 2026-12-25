@@ -29,6 +29,18 @@ export function toDate(value) {
   return date;
 }
 
+/**
+ * 安全判断一个日期字符串/Date 是否可解析（不抛异常）。
+ * 用于外部可损坏的 JSONL 重放与只读统计：坏值应被忽略或回退，不能拖垮整个今日视图。
+ * @param {unknown} value
+ * @returns {boolean}
+ */
+export function isValidDate(value) {
+  if (value instanceof Date) return Number.isFinite(value.getTime());
+  if (typeof value !== "string" || value.length === 0) return false;
+  return Number.isFinite(Date.parse(value));
+}
+
 /** 按 dayStartHour 切分自然日，返回 YYYY-MM-DD。 */
 export function dayKey(value = new Date(), dayStartHour = 4) {
   const date = toDate(value);

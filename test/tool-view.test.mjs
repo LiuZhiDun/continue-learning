@@ -26,6 +26,7 @@ test("cl_goal：读取 today 嵌套的 due / reviewedToday / 进展 / 目标 / �
       newLearnable: 5,
       reviewedToday: 1,
       createdToday: 12,
+      pagesCreatedToday: 4,
       notesToday: 10,
       streak: { days: 2 },
     },
@@ -34,6 +35,8 @@ test("cl_goal：读取 today 嵌套的 due / reviewedToday / 进展 / 目标 / �
   assert.equal(s.freshQuota, 5);
   assert.equal(s.reviewedToday, 1);
   assert.equal(s.streakDays, 2);
-  assert.deepEqual(s.progress, { createdToday: 12, notesToday: 10 });
+  assert.deepEqual(s.progress, { createdToday: 12, pagesCreatedToday: 4 }, "旧 notesToday 输入被忽略，progress 报告新收卡与新建知识页");
+  assert.deepEqual(queueSummary({ createdToday: 2, reviewedToday: 1 }).progress, { createdToday: 2, pagesCreatedToday: 0 }, "旧载荷没有新建页字段时补 0，不返回 NaN 或 undefined");
+  assert.deepEqual(queueSummary({ pagesCreatedToday: 3 }).progress, { createdToday: 0, pagesCreatedToday: 3 }, "只有新建知识页时也保留进展");
   assert.equal(s.goal.title, "学习闭环最小验证");
 });

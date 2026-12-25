@@ -6,12 +6,11 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { ERROR_CODES, ClError, fail, WORKSPACE_PROJECT_KEY, projectMatches } from "../contracts.mjs";
 import { defaultArtifactsDir, loadConfig, saveConfig, MARKER } from "./config.mjs";
-import { dayKey, localIso, toDate } from "./time.mjs";
+import { isValidDate, localIso } from "./time.mjs";
 
 export const CARDS_FILE = "cards.jsonl";
 export const REVIEWS_FILE = "reviews.jsonl";
 export const CANDIDATES_FILE = "candidates.json";
-export const NOTES_FILE = "learning_notes.md";
 export const PAGES_FILE = "pages.jsonl";
 export const REMINDERS_FILE = "reminders.jsonl";
 export const SCOPE_FILE = "scope.jsonl";
@@ -46,6 +45,8 @@ export class Store {
     this.draftPages = new Map();
     /** @type {Map<string, object>} 被驳回的草稿（保留以便再改） */
     this.rejectedPages = new Map();
+    /** @type {Map<string, string>} 页面 id → 首次创建时刻（墓碑/驳回后仍保留，仅用于今日新建页统计） */
+    this.pageCreatedAt = new Map();
     this.applied = new Set(); // 幂等：type|id|at
     /** @type {Map<string, string>} 会话 id → 项目名（侧栏展示用，不参与调度） */
     this.scopes = new Map();
@@ -80,10 +81,6 @@ export class Store {
 
   get reviewsPath() {
     return path.join(this.dir, REVIEWS_FILE);
-  }
-
-  get notesPath() {
-    return path.join(this.dir, NOTES_FILE);
   }
 
   get pagePath() {
@@ -246,6 +243,7 @@ export class Store {
     const data = page ? { page: clone(page) } : { id: extra.id };
     this.#appendLine(this.pagePath, { v: SCHEMA_VERSION, type, at, data });
     const id = page?.id ?? extra.id;
+    this.#rememberPageCreatedAt(id, page, at);
     if (type === "page_drafted") this.draftPages.set(id, clone(page));
     else if (type === "page_published" || type === "page_merged") {
       this.publishedPages.set(id, clone(page));
@@ -257,8 +255,22 @@ export class Store {
     } else if (type === "page_deleted") {
       this.publishedPages.delete(id);
       this.draftPages.delete(id);
+      this.rejectedPages.delete(id);
     }
     return at;
+  }
+
+  /**
+   * 只登记第一个有效创建时刻：坏 createdAt 回退到事件时间；两者都坏则跳过，
+   * 留给该页后续有效事件，避免坏值占位或让今日统计抛异常。
+   * @param {string|undefined} id
+   * @param {object|null} page
+   * @param {unknown} at
+   */
+  #rememberPageCreatedAt(id, page, at) {
+    if (!id || !page || typeof page !== "object" || this.pageCreatedAt.has(id)) return;
+    const stamp = isValidDate(page.createdAt) ? page.createdAt : isValidDate(at) ? at : null;
+    if (stamp) this.pageCreatedAt.set(id, stamp);
   }
 
   #readJsonl(file) {
@@ -357,6 +369,7 @@ export class Store {
       const key = `${type}|${id}|${event.at ?? ""}`;
       if (this.applied.has(key)) continue;
       this.applied.add(key);
+      this.#rememberPageCreatedAt(id, page, event.at);
       if (type === "page_drafted") {
         if (page && typeof page === "object") this.draftPages.set(page.id, page);
       } else if (type === "page_published" || type === "page_merged") {
@@ -370,6 +383,7 @@ export class Store {
       } else if (type === "page_deleted") {
         this.publishedPages.delete(id);
         this.draftPages.delete(id);
+        this.rejectedPages.delete(id);
       }
     }
   }
@@ -440,51 +454,6 @@ export class Store {
     this.reviewsByCard.set(log.cardId, list);
   }
 
-  /**
-   * 解析 learning_notes.md 的笔记条目（只读）。
-   * @param {{dayStartHour?: number}} [opts]
-   * @returns {Array<{at: string, day: string|null, project: string|null, text: string}>}
-   */
-  listNotes({ dayStartHour = 4 } = {}) {
-    let raw = "";
-    try {
-      raw = fs.readFileSync(this.notesPath, "utf8");
-    } catch {
-      return [];
-    }
-    const notes = [];
-    for (const block of raw.split(/\n---\n/)) {
-      const match = block.match(/^\s*##\s+(\S+)\s*\n+([\s\S]*)$/);
-      if (!match) continue;
-      const at = match[1].trim();
-      let text = match[2].trim();
-      let project = null;
-      const tagged = text.match(/^\[project:([^\]]+)\]\s*([\s\S]*)$/);
-      if (tagged) {
-        project = tagged[1].trim();
-        text = tagged[2].trim();
-      }
-      const when = toDate(at);
-      notes.push({ at, day: Number.isNaN(when.getTime()) ? null : dayKey(when, dayStartHour), project, text });
-    }
-    return notes;
-  }
-
-  /** @param {string} text */
-  appendNote(text) {
-    if (this.config.readOnly) fail(ERROR_CODES.READ_ONLY, "当前是只读模式，未写入笔记");
-    const at = localIso(this.now());
-    const header = `\n---\n\n## ${at}\n\n`;
-    try {
-      fs.appendFileSync(this.notesPath, header + text.trim() + "\n", { mode: 0o600 });
-    } catch (error) {
-      throw new ClError(ERROR_CODES.STORE, `写入 learning_notes.md 失败：${error.message}`, {
-        retryable: true,
-      });
-    }
-    return this.notesPath;
-  }
-
   /** 主题背景图：存在状态目录，避免把图片塞进 config.json。 */
   get backgroundPath() {
     return path.join(this.dir, "background.bin");
@@ -530,13 +499,18 @@ export class Store {
     }
   }
 
-  /** 备份状态（导入/删除/迁移前）。 */
-  backup(label = "manual") {
+  /**
+   * 备份状态（导入/删除/迁移前）。旧版随记文件默认不再参与备份；
+   * 仅退休清理显式要求时，才把仍存在的 learning_notes.md 一并留档后再删除。
+   */
+  backup(label = "manual", { includeLegacyNotes = false } = {}) {
     const stamp = localIso(this.now()).replace(/[:+]/g, "-");
     const target = path.join(this.dir, BACKUPS_DIR, `${stamp}-${label}`);
+    const files = [CARDS_FILE, REVIEWS_FILE, "config.json", CANDIDATES_FILE, PAGES_FILE, SCOPE_FILE, WORKSPACES_FILE, SESSIONS_FILE];
+    if (includeLegacyNotes) files.push("learning_notes.md");
     try {
       fs.mkdirSync(target, { recursive: true, mode: 0o700 });
-      for (const file of [CARDS_FILE, REVIEWS_FILE, "config.json", CANDIDATES_FILE, NOTES_FILE, PAGES_FILE, SCOPE_FILE, WORKSPACES_FILE, SESSIONS_FILE]) {
+      for (const file of files) {
         const source = path.join(this.dir, file);
         if (fs.existsSync(source)) fs.copyFileSync(source, path.join(target, file));
       }
