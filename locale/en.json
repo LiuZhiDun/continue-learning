@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Continue Learning",
-    "description": "A local-first DSH plugin that stays with you while you learn: your agent explains and demonstrates in conversation, then asks you to try to recall first before pointing out gaps against sources. FSRS schedules reviews, and what you understand becomes portable Markdown knowledge pages you can keep. No rankings or scorekeeping, and no anxiety-driven engagement; all state stays local and the plugin makes no network requests at runtime."
+    "description": "Your AI learning companion, here to learn with you in DSH. Your agent explains and demonstrates, guides you through active recall, and helps you check your understanding against sources to fill the gaps. FSRS spaced repetition schedules reviews, and what you understand becomes a portable Markdown knowledge base you can take with you. Runs locally. No comparisons, no rushing, no anxiety—learning at your pace, with people at the heart."
   }
 }
