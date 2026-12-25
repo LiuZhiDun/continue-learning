@@ -145,7 +145,7 @@ flowchart LR
 - **Four steps of the loop**: Capture (create cards with a question, source, and evidence; external sources must include criteria) → Compare (recall first, then the agent restates your meaning and looks at what came up and what you may want to add, referring back to the source, criteria, and key points) → Schedule (FSRS decides when to show the card again) → Distill (knowledge pages, ideas, and the knowledge base).
 - **Every card must be traceable**: It comes from conversation, code, a page, or an article. If there is no source, write `self` (self-assessment).
 - **One page, one concept**: Knowledge pages have draft and published states, revision history, and line-level diffs. They combine text and visuals, adding small diagrams, examples, pitfalls, memory hooks, and — when useful, such as for software topics — [Python](https://www.python.org/) pseudocode.
-- **Nine-step self-check**: `cl_loop_check` reads the workspace back and tells you which step of the loop you have reached and which is missing.
+- **Seven recorded steps + two read-only checks**: `cl_loop_check` checks seven steps against real learning records: set a goal, diagnose your starting point, plan a path, start learning, record how recall felt, wrap up, and distill. Stage review and knowledge-base maintenance are read-only checks you can do at any time; they are not completion marks and do not block the next step.
 - **Light gamification**: Streaks with grace days, chapter/section progress, and one daily reason for the plan. No leaderboards, coins, point deductions, or broken-streak punishments.
 - **Appearance and themes**: Nine themes + custom colors + background images, with light/dark following the agent. Instant Chinese/English switching. Global settings and workspace settings are kept separate.
 - **Knowledge pages**: Markdown rendering (tables, task lists, code, workspace images including SVG/PNG and GIF when needed), clickable `[[slug]]` links and backlinks, a knowledge-relationship data view (to visualize the graph, export the knowledge package and open it in [Obsidian](https://obsidian.md/)), line-level revision diffs, incremental OKF export, and health checks. The panel is read-only; drafting, publishing, and merging all happen in conversation through `cl_page_*`.
@@ -157,7 +157,7 @@ flowchart LR
 
 | Screen | What it helps with | What you see |
 |---|---|---|
-| Start | Where do I begin today? | Goals and progress, today's overview, the nine-step learning loop, and a capability overview |
+| Start | Where do I begin today? | Goals and progress, today's overview, the learning loop, and a capability overview |
 | Path | Which chapters do I need to learn, and where am I now? | A stage → chapter → section tree, completion, and details for nodes within a chapter; reorder nodes at the same level |
 | Today | What should I learn today, and why? | Today's suggestion (cards/minutes/reason), today's progress, the learn-first-recall-next entry point, the old-card list, and the past 7 days' rhythm |
 | To review | Which old cards are due to come back? | Due today / overdue / next 6 days, a 7-day schedule starting today, a breakdown bar, and sorting by stage or time |
@@ -343,10 +343,10 @@ The interface switches instantly between Chinese and English. There are nine bui
 ## Development
 
 ```bash
-node --test test/*.test.mjs   # unit regression (581 cases)
+node --test test/*.test.mjs   # unit regression (584 cases)
 node node_modules/eslint/bin/eslint.js .   # eslint
 bash scripts/acceptance.sh   # smoke acceptance (68 cases)
-node scripts/selftest-loop.mjs   # nine-step loop self-check
+node scripts/selftest-loop.mjs   # seven recorded steps + two read-only checks self-test
 ```
 
 Project management: development uses the [my-ai-pm](https://github.com/LiuZhiDun/my-ai-pm) skill suite for project management.

@@ -73,4 +73,33 @@ test("D15 host：cl_stage_review 严格只读，不写 lastStageAt/活动/最近
   assert.ok(review.reviewed >= 1);
   assert.ok(review.reviewedEvents >= 1);
   assert.deepEqual(snapshot(wcwd), before, "阶段回顾不得改写任何状态文件（含 lastStageAt、活动与最近项目）");
+
+  // BUG-167：真实调用阶段回顾之后，闭环自检不能把它当未完成项或继续催做。
+  const check = await call("cl_loop_check", { project: "workspace-x" });
+  for (const id of ["stage", "maintain"]) {
+    const stage = check.stages.find((item) => item.id === id);
+    assert.equal(stage.readOnly, true);
+    assert.equal(stage.done, null);
+  }
+  assert.notEqual(check.next?.readOnly, true, "下一步应是仍有学习事实可留下的步骤");
+  assert.doesNotMatch(check.sentence, /九步都走过|下一步：阶段回顾|下一步：维护知识库/);
+  assert.match(tools.get("cl_loop_check").description, /不记为完成、不阻塞下一步/);
+  const rendered = tools.get("cl_loop_check").output.render({}, check).map((part) => part.text ?? "").join("\n");
+  assert.match(rendered, /阶段回顾（只读检查，可随时进行，不计完成）/);
+  assert.match(rendered, /维护知识库（只读检查，可随时进行，不计完成）/);
+  assert.doesNotMatch(rendered, /九步都走过了/);
+  // BUG-167：七项都留下真实记录时，宿主使用完成态标题与收束句，两个只读检查仍是空心标记。
+  const completed = {
+    ...check,
+    complete: true,
+    next: null,
+    stages: check.stages.map((stage) => (stage.readOnly ? stage : { ...stage, done: true })),
+  };
+  const renderedComplete = tools.get("cl_loop_check").output.render({}, completed).map((part) => part.text ?? "").join("\n");
+  assert.match(renderedComplete, /^## 自学闭环：留下过学习记录的七项都已齐$/m);
+  assert.equal((renderedComplete.match(/✅/g) ?? []).length, 7, "七个有记录的步骤都显示完成");
+  assert.equal((renderedComplete.match(/◻/g) ?? []).length, 2, "两个只读检查不计完成，也不显示成已完成");
+  assert.match(renderedComplete, /有持久学习记录的七项都已完成；阶段回顾和维护知识库可以随时进行，不计完成。接下来按自己的节奏继续就好。/);
+  assert.doesNotMatch(renderedComplete, /九步都走过了/);
+  assert.deepEqual(snapshot(wcwd), before, "闭环自检必须继续严格只读");
 });

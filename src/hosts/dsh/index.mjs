@@ -490,10 +490,16 @@ function renderStage(args, value) {
 
 /** 会话内卡片：自学闭环自检（M5）。 */
 function renderLoop(args, value) {
-  const lines = [value.complete ? "## 自学闭环：九步都走过了" : "## 自学闭环：还差几步"];
-  for (const stage of value.stages ?? []) lines.push(`- ${stage.done ? "✅" : "⬜"} ${stage.label}`);
+  const stages = value.stages ?? [];
+  const missing = stages.filter((stage) => !stage.readOnly && !stage.done).length;
+  const lines = [value.complete ? "## 自学闭环：留下过学习记录的七项都已齐" : `## 自学闭环：还有 ${missing} 项可以留下学习记录`];
+  for (const stage of stages) {
+    const marker = stage.readOnly ? "◻" : stage.done ? "✅" : "⬜";
+    const suffix = stage.readOnly ? "（只读检查，可随时进行，不计完成）" : "";
+    lines.push(`- ${marker} ${stage.label}${suffix}`);
+  }
   const next = value.next ?? null;
-  lines.push("", next?.label ? `下一步：${next.label}——${next.hint ?? ""}` : "闭环九步都走过了，接下来按自己的节奏继续就行。");
+  lines.push("", next?.label ? `下一步：${next.label}——${next.hint ?? ""}` : loopSentence(value));
   return text(lines.join("\n"));
 }
 
@@ -772,7 +778,7 @@ const TOOL_GUIDES = {
   "cl_loop_check": {
     "when": "自查学习闭环走到哪一步、下一步做什么时",
     "notWhen": "只想看今日队列时（用 cl_today）",
-    "returns": "九步闭环状态与下一步",
+    "returns": "有学习记录的前七项完成情况、两个随时可进行的只读检查与下一步",
     "example": "cl_loop_check({project:\"demo-project\"})"
   },
   "cl_merge_candidates": {
@@ -1108,7 +1114,7 @@ function registerTools(sctx, service) {
     register({
       name: "cl_loop_check",
       description:
-        "自学闭环自检：按 SOP 九步（目标/诊断/计划/学习/复习/收尾/沉淀/阶段回顾/维护）列出哪一步已走、下一步该做什么。只读。",
+        "自学闭环自检：按 SOP 九步列出进度。前七项（目标/诊断/计划/学习/复习/收尾/沉淀）只在已有真实学习记录时记为已完成；阶段回顾与维护知识库是随时可进行的只读检查，不记为完成、不阻塞下一步。只读。",
       parameters: {
         project: { type: "string", description: PROJECT_PARAM_DESC },
       },

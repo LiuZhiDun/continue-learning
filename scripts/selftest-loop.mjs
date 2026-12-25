@@ -1,11 +1,11 @@
-// 学习闭环自检：不经过宿主，直接用 core 模块把 SOP 九步跑一遍。
+// 学习闭环自测：不经过宿主，直接调用 core 模块走完七项记录 + 两个只读检查。
 // 用于验收与回归；不写真实 ~/.continue-learning，全部落在临时目录。
 import assert from "node:assert/strict";
 import { mkdtemp } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { openStore } from "../src/core/store.mjs";
-import { setConfigValue, patchConfig } from "../src/core/config.mjs";
+import { setConfigValue } from "../src/core/config.mjs";
 import { buildDiagnosis } from "../src/core/diagnose.mjs";
 import { updatePlan } from "../src/core/plan.mjs";
 import { addCards } from "../src/core/cards.mjs";
@@ -66,20 +66,24 @@ step("沉淀迭代", () => {
 step("阶段回顾", () => {
   const review = buildStageReview(store, { project: PROJECT, now: NOW });
   assert.ok(review.reviewed >= 2);
-  patchConfig(store, { loop: { ...(store.config.loop ?? {}), lastStageAt: NOW.toISOString() } });
   return stageSentence(review);
 });
 
 step("维护知识库", () => {
   pageHealth(store, { project: PROJECT, now: NOW });
-  patchConfig(store, { loop: { ...(store.config.loop ?? {}), lastMaintainAt: NOW.toISOString() } });
 });
 
 const progress = loopProgress(store, { project: PROJECT, now: NOW });
 for (const stage of progress.stages) {
-  report.push(`  ${stage.done ? "✓" : "○"} ${stage.label}`);
+  report.push(`  ${stage.readOnly ? "— 只读检查，可随时进行" : stage.done ? "✓" : "○"} ${stage.label}`);
 }
-assert.equal(progress.complete, true, "九步应全部走完");
+assert.equal(progress.complete, true, "有真实学习记录的七项齐全后应完成");
+assert.equal(progress.next, null, "只读检查不应成为未完成的下一步");
+for (const id of ["stage", "maintain"]) {
+  const stage = progress.stages.find((item) => item.id === id);
+  assert.equal(stage.readOnly, true, `${id} 应标为只读检查`);
+  assert.equal(stage.done, null, `${id} 不应被记为已完成`);
+}
 console.log(report.join("\n"));
 console.log(`\n闭环自检通过：${loopSentence(progress)}`);
 console.log(`临时状态目录：${dir}（可直接删除）`);

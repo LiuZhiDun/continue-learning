@@ -123,7 +123,7 @@
 
 - 作为 Agent bundle 安装（`dsh.bundle.patch` 指向 `cordis.patch.yml`）。
 - 插件 `apply(ctx, config)` 中通过 `ctx.effect()` 管理注册与清理；配置用 `Config` schema。
-- 暴露：42 个工具（8 个状态/会话 + 8 个 M2 + 5 个页面 + 11 个 M4/M5 + 8 个闭环与沉淀（目标/今日/诊断/计划/阶段回顾/沉淀/想法/九步自检）+ 2 个检索与快照（`cl_recall` / `cl_context_brief`）），见 §7）；一段 `systemPrompt.section`；两个 UI 入口（会话顶部 `conversation.view`、右栏 tab）渲染同一工作台（左栏 panellist 已于 2026-12-12 移除）（十屏 + 全局设置），见 [ui-design.md](ui-design.md)。
+- 暴露：42 个工具（8 个状态/会话 + 8 个 M2 + 5 个页面 + 11 个 M4/M5 + 8 个闭环与沉淀（目标/今日/诊断/计划/阶段回顾/沉淀/想法/闭环自检）+ 2 个检索与快照（`cl_recall` / `cl_context_brief`）），见 §7）；一段 `systemPrompt.section`；两个 UI 入口（会话顶部 `conversation.view`、右栏 tab）渲染同一工作台（左栏 panellist 已于 2026-12-12 移除）（十屏 + 全局设置），见 [ui-design.md](ui-design.md)。
 - 生命周期钩子只用于注入提示与温和提醒，不读取会话内容。
 
 ### 3.2.1 会话框按钮链路
@@ -542,7 +542,7 @@ R(t,S) = (1 + FACTOR · t / S) ^ DECAY
 | `cl_stage_review` | M6 | 阶段回顾（严格只读，不写 `lastStageAt` 或闭环状态）：含今天的 14 个逻辑日节奏、两个最卡的点（同工作区、窗口内 `tries>=2`，各给 `tries` 总尝试与精确 `passes` 回忆程度≥3 次数）、下一步；`get` 语义 | `project?` |
 | `cl_capture` | M6 | 沉淀：页面草稿（带修订）或想法，来源可选；页面修订保留 diff | `kind?(page/idea)` `title` `body` `tags?` `source?` `id?` `slug?` `project?` |
 | `cl_ideas` | M6 | 列想法 / 改状态 / 改正文 / 删除（追加删除记录，需 confirm:true）；列表回执的 `total` 是按 project+filter 过滤后的全量条数（不受 `limit` 截断），`counts` 是该 project 四态全量计数（不受 filter 影响），`ideas` 仍是原默认 20 条的截断子集 | `action?(list/status/update/delete)` `id?` `status?` `title?` `body?` `delete?` `confirm?` `limit?` `project?` |
-| `cl_loop_check` | M6 | 九步闭环自检：回读工作区，指出每步是否走完与下一步 | `project?` |
+| `cl_loop_check` | M6 | 闭环自检：回读工作区，前七项只按真实学习记录判完成，阶段回顾与维护知识库是两个可随时进行的只读检查（`readOnly:true`、`done:null`，不计完成、不阻塞下一步） | `project?` |
 | `cl_weekly` | M4 | 周摘要：含今天的 7 个逻辑日；学习/复习/没想起来按回忆记录次数（`learnedReviews`/`reviews`/`weakReviews`），括号与按天柱为各组去重卡数（`learnedCards`/`cards`，同卡可两组各计一次、不能相加），新增是收卡张数，`totals.sessions` 为窗口内已收尾轮次（含主动结束，不等于已全部学会）；另含常回看的主题标签/建议/维护提示（口径见 §8.9） | `project?` |
 | `cl_errors` | M4 | 常回看视图（只读）：窗口内回忆程度≤2 的想再确认的回忆记录按回忆线索/标签分组；`byTypeShare` 回忆线索事件占比（缺回忆线索按未知不推断），`byTagShare` 标签命中率（分母为想再确认的回忆记录条数，同一张卡多标签各命中一次，合计可超过 100%，不是构成比），`trend` 为近 7 天/前 7 天想再确认的回忆记录条数；另给 `nextStep` 与反复回想不起来建议 | `windowDays?` `limit?` `project?` |
 | `cl_reminder` | M4 | 每日提醒：每工作区每个逻辑日（按 `dayStartHour`）至多一条、只检查当前工作区（含旧标签记录）、可静音、空库不打扰；使用与今日计划同一份剩余额度/今日可学；投递写 `reminders.jsonl`（记录归当前工作区） | `project?` |
@@ -758,7 +758,7 @@ v1 实现前 8 个；M2 加设置/改期/列表/检索/导出/导入/拟合/来�
 
 - `guidance`（工作区级设置，默认 `standard`）三档：`quiet` 只在被问时答；`standard` 每次会话最多一条自然提示、一句话可忽略；`proactive` 在缺目标/诊断/计划时可提一次，最多两条，用户叫停即停。
 - 不主动弹窗、不追问断签、不重复提示；开启插件不等于想天天学。
-- `cl_loop_check` 按 [SOP](SOP.md) 九步（目标/诊断/计划/学习/复习/收尾/沉淀/阶段回顾/维护）回读整个当前工作区的数据，输出每步是否走完与下一步。只有收尾会把完成时间写入 `config.loop`（`lastFinishAt` 等，兼容旧字段）；`cl_stage_review` 与知识健康检查严格只读，不写 `config.loop`。阶段回顾步的完成标记 `config.loop.lastStageAt` 仅来自旧数据，新版本不再写入，不能用它推断本轮是否已做阶段回顾。
+- `cl_loop_check` 按 [SOP](SOP.md) 列出九个活动阶段，但只有前七项（设定目标、诊断起点、排一条路径、开始学习、记录回忆感受、收尾总结、沉淀迭代）按当前工作区真实数据判完成；「阶段回顾」「维护知识库」是两个只读检查，始终 `readOnly:true`、`done:null`，不计完成、不阻塞 `next` 或 `complete`。前七项都由真实记录满足时 `complete:true`、`next:null`；回执与宿主渲染不再声称「九步都走过了」。只有收尾会把完成时间写入 `config.loop`（`lastFinishAt` 等，兼容旧字段）；`cl_stage_review` 与知识健康检查严格只读，不写 `config.loop`。旧 `config.loop.lastStageAt`/`lastMaintainAt` 原样保留但不再参与判断；不能用它们推断本轮是否已做阶段回顾或维护。无只读调用历史、无新状态写入、无数据迁移。
 - 收尾屏展示「阶段回顾」一句话（近 14 天节奏、两个最卡的点、下一步），不展示等级或能力百分比标签。
 
 ### 8.9 学习闭环与沉淀
@@ -777,7 +777,7 @@ v1 实现前 8 个；M2 加设置/改期/列表/检索/导出/导入/拟合/来�
 | 阶段回顾 | `cl_stage_review` | 严格只读（`track:false`，不写 `lastStageAt` 或任何闭环/复习状态）；窗口 = 含今天的 14 个逻辑日：起点 `startOfDay(shiftDay(dayKey(now, dayStartHour), -13), dayStartHour)`、终点 `now`，两端闭合、排除未来，`dayStartHour` 取工作区配置（0 也保留）。`reviewed`/`reviewedEvents` 为窗口内同工作区（含旧标签）的回忆去重卡数与事件次数；`weakest` 只含当前工作区、同一窗口内 `tries>=2` 的卡，`tries`=窗口内总回忆次数，`passes`=窗口内 `rating>=3` 的精确次数（不是由 `passRate` 四舍五入反推），`passRate` 仅保留展示/排序。回执写「近 14 天最常回想不起来的两个点」「回忆 N 次 · 通过 M 次（回忆程度≥3）」并解释「回忆=总尝试次数；通过=回忆程度≥3（达到回忆标准）的次数」；旧载荷缺 `passes` 显示「通过次数暂缺」（不反推为已通过）；空态「近 N 天没有反复回想不起来的卡」；`context-brief` 写「近 14 天常卡」。展示在收尾屏/阶段页 |
 | 沉淀 | `cl_capture` | 页面草稿（带修订）/ 想法；页面修订可看行级 diff |
 | 想法管理 | `cl_ideas` + `idea-status` 路由 | 状态机 open/verified/refuted/done；看板拖拽；删除追加 `idea_deleted` 墓碑事件，列表/面板/计数隐藏（不物理删 JSONL） |
-| 自检 | `cl_loop_check` | 回读九步、指出缺哪步；工作区级统计（不按旧 project 拆）。阶段步的 `done` 仍只认旧 `config.loop.lastStageAt`，新版本不再写该字段；`node scripts/selftest-loop.mjs` 可回归 |
+| 自检 | `cl_loop_check` | 回读七项有持久学习记录的步骤与两个只读检查、指出下一个可留下记录的步骤；工作区级统计（不按旧 project 拆）。「阶段回顾」「维护知识库」始终 `readOnly:true`、`done:null`，不阻塞 `next`/`complete`；旧 `lastStageAt`/`lastMaintainAt` 保留但不参与判断。`node scripts/selftest-loop.mjs` 直接调用核心模块做流程回归（不经宿主），不补写标记 |
 
 游戏化只取轻/中度：连续天数带 `graceDays` 宽限、单元进度、每日一句理由、自主节奏；不设排行榜/金币/扣分/断签惩罚。提示策略见 §8.8。
 

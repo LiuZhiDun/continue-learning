@@ -1,5 +1,5 @@
-// 学习闭环 SOP 自检：按 SOP 九阶段检查哪些走完了、下一步该在哪。
-// 只看工作区里已经落下的数据，不猜测、不写状态。
+// 学习闭环 SOP 自检：七项有持久学习事实的步骤判完成，两项只读检查随时可做。
+// 只看工作区里已经落下的数据，不猜测、不写状态，也不把只读调用当完成证据。
 
 import { listPages } from "./pages.mjs";
 import { listIdeas } from "./ideas.mjs";
@@ -15,8 +15,8 @@ export const LOOP_STAGES = Object.freeze([
   { id: "review", label: "记录回忆感受", hint: "按自己此刻的真实感受选 1–4（想再听一遍到很顺畅），5 可选" },
   { id: "finish", label: "收尾总结", hint: "说清今天串起了什么，留一个 seed" },
   { id: "sediment", label: "沉淀迭代", hint: "把一段理解落成页或想法" },
-  { id: "stage", label: "阶段回顾", hint: "回看近两周的节奏与常想再听一遍的内容" },
-  { id: "maintain", label: "维护知识库", hint: "整理页面、合并重复" },
+  { id: "stage", label: "阶段回顾", hint: "回看近两周的节奏与常想再听一遍的内容", readOnly: true },
+  { id: "maintain", label: "维护知识库", hint: "整理页面、合并重复", readOnly: true },
 ]);
 
 /** @param {object} store @param {object} opts */
@@ -31,7 +31,6 @@ export function loopProgress(store, { project = null, now = new Date(), dayStart
   const ideas = listIdeas(store, { project, limit: 5 });
   const loop = config.loop ?? null;
   const completed = loop?.lastFinishAt != null;
-  const maintained = loop?.lastMaintainAt != null;
 
   const done = {
     goal: Boolean(goal?.title),
@@ -41,15 +40,13 @@ export function loopProgress(store, { project = null, now = new Date(), dayStart
     review: reviews.length > 0,
     finish: completed,
     sediment: pageCount > 0 || ideas.length > 0,
-    stage: Boolean(loop?.lastStageAt),
-    maintain: maintained,
   };
 
   const stages = LOOP_STAGES.map((stage) => ({
     ...stage,
-    done: done[stage.id],
+    done: stage.readOnly ? null : done[stage.id],
   }));
-  const next = stages.find((stage) => !stage.done) ?? null;
+  const next = stages.find((stage) => !stage.readOnly && !stage.done) ?? null;
   const streak = computeStreak(reviews, { now, dayStartHour, graceDays: goal?.graceDays ?? 0 });
 
   return {
@@ -64,6 +61,6 @@ export function loopProgress(store, { project = null, now = new Date(), dayStart
 /** 一句话：下一步该做什么。 */
 export function loopSentence(progress) {
   if (!progress) return "";
-  if (progress.complete) return "闭环九步都走过了，接下来按自己的节奏继续就行。";
+  if (progress.complete) return "有持久学习记录的七项都已完成；阶段回顾和维护知识库可以随时进行，不计完成。接下来按自己的节奏继续就好。";
   return `下一步：${progress.next.label}——${progress.next.hint}`;
 }
