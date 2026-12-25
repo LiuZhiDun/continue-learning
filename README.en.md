@@ -11,7 +11,7 @@ English | [简体中文](https://github.com/LiuZhiDun/continue-learning/blob/mai
 
 Your AI learning companion, here to learn with you in DSH. Your agent explains and demonstrates, guides you through active recall, and helps you check your understanding against sources to fill the gaps. FSRS spaced repetition schedules reviews, and what you understand becomes a portable Markdown knowledge base you can take with you. Runs locally. No comparisons, no rushing, no anxiety—learning at your pace, with people at the heart.
 
-> Status: `0.5.21` (stable release). 41 tools · 10 screens + global settings · 2 entry points · 588 unit regression tests + 66 acceptance cases · MIT · local-only data · no network access.
+> Status: `0.5.22` (stable release). 41 tools · 10 screens + global settings · 2 entry points · 588 unit regression tests + 66 acceptance cases · MIT · local-only data · no network access.
 
 ![Start](https://raw.githubusercontent.com/LiuZhiDun/continue-learning/main/docs/screenshots/01-start-dark.jpg)
 
