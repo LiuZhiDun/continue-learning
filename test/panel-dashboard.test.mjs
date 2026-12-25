@@ -365,7 +365,8 @@ test("BUG-106 回归：路径单元全量列表归路径屏，启动页只保留
   assert.ok(!/nodes\.slice\(\s*0\s*,\s*4\s*\)/.test(pathBlock), "路径屏不能截断为前 4 个单元（BUG-106 不回退）");
   assert.ok(!startBlock.includes("data.plan.nodes.map("), "启动页不再重复渲染完整学习路径列表");
   assert.ok(startBlock.includes('t("查看路径图")') && startBlock.includes('go?.("path")'), "启动页保留通往路径屏的入口");
-  assert.ok(startBlock.includes('t("{0}/{1} 章", [plan.progress.done, plan.progress.total])'), "下一步摘要继续显示全部单元进度 total");
+  assert.ok(startBlock.includes('t("{0}/{1} 个学习项", [plan.progress.done, plan.progress.total])'), "下一步摘要继续按学习项显示全部单元进度 total");
+  assert.ok(!startBlock.includes('t("{0}/{1} 章"'), "启动页不应再把叶子学习项误称为章");
 });
 
 test("BUG-124 回归：启动页合并摘要卡并把低频内容折叠，不再堆叠十个区块", () => {
