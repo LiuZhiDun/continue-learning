@@ -1,6 +1,6 @@
 # continue-learning · 方案设计
 
-> 版本 0.5.22 · 2026-12-25 · 状态：生效
+> 版本 0.5.23 · 2026-12-26 · 状态：生效
 > 版本约定：文档与项目**共用同一个版本号**（npm semver：`MAJOR.MINOR.PATCH`）；发布时同步更新全部文档头，文档不单独递增。0.x 阶段 minor 视为不兼容变更，patch 为修订；进入 1.0.0 表示公开契约与数据格式稳定，破坏性变更须升 major。详见 §17.3。
 > 界面级设计见 [ui-design.md](ui-design.md)；定位与边界见 [POSITIONING.md](POSITIONING.md)。本文是唯一设计主文档，其他文档以本文为准。
 > 文案边界（2026-12-24）：面向学习者的界面、工具说明、注入协议与回执统一用中性事实和自报感受，不贴评判性标签；界面词语以 [ui-design.md](ui-design.md) 为准。下文是技术方案，历史字段/算法/内部键（`rating`、`mastery`、`weakReviews`、`errorType`、`metStandard` 等）与 FSRS 参数名原样保留，提到内部计算时用中性技术表述，不直接当作界面文案。
@@ -138,7 +138,7 @@
 6. **点击**：`POST /api/continue-learning/toggle` → `toggleHandler` 写全局 `global.json` 的 `workspaces[dir].enabled`，并落 `toggle-args` 日志；**工作区还没解析出来时（刚重启、会话未绑定）不报错**，先写 `global.json` 的 `sessionToggles[sessionId]` 并回 `{pending:true}`，等下一次状态请求解析出目录后落地到 `workspaces[dir].enabled` 再清掉会话开关（日志 `toggle-materialized`）。客户端开关处理内用独立命名的 `activeSessionId` 保存解析结果，不遮蔽槽位入参 `sessionId`；请求优先带 `session.cwd`，旧宿主或快照未到时才用 effect 回填的 ref 兜底。开关状态没有会话级默认值：它读取当前工作区的 `enabled`，由用户在任一会话里显式切换。
 7. **回刷**：toggle 成功后立即重拉 state；另有 15s 轮询兜底。
 8. **视图联动**：`conversation.view` 注册给 `body` 打 `data-cl-view`，CSS 在页签态铺满并收起起草位；关闭后回默认布局。
-9. **生效/失效**：`runtimeGate` 按「是否有任一工作区开启」决定注册还是释放 42 个 `cl_*` 工具与协议段 `continue-learning:protocol`；释放时宿主提示「工具已更新」「协议不再适用」。
+9. **生效/失效**：`runtimeGate` 按「是否有任一工作区开启」决定注册还是释放 41 个 `cl_*` 工具与协议段 `continue-learning:protocol`；释放时宿主提示「工具已更新」「协议不再适用」。
 
 ### 3.3 技术栈与关键决策
 
@@ -559,7 +559,7 @@ R(t,S) = (1 + FACTOR · t / S) ^ DECAY
 | `cl_optimize` | M2 | 拟合 stability 缩放系数并写回配置 | — |
 | `cl_check_sources` | M2 | 来源失效检测（只查显式 ref）；`checked` 与 `counts` 只统计实际检查的前 `limit` 张（最多 200），`total` 是当前工作区范围内可检查来源的全量数，`truncated = total > checked` | `root?` `project?` `limit?` |
 
-v1 实现前 8 个；M2 加设置/改期/列表/检索/导出/导入/拟合/来源检测；M3 加 5 个页面工具；M4/M5 加周摘要/常回看视图/合并候选/页面导出/图谱/健康/阅读/代码地图/知识库目录/Obsidian 导入；M6 加闭环与沉淀 8 个（`cl_goal`/`cl_today`/`cl_diagnose`/`cl_plan`/`cl_stage_review`/`cl_capture`/`cl_ideas`/`cl_loop_check`），合计 42 个（M7 检索与快照 2 个）。
+v1 实现前 8 个；M2 加设置/改期/列表/检索/导出/导入/拟合/来源检测；M3 加 5 个页面工具；M4/M5 加周摘要/常回看视图/合并候选/页面导出/图谱/健康/阅读/代码地图/知识库目录/Obsidian 导入；M6 加闭环与沉淀 8 个（`cl_goal`/`cl_today`/`cl_diagnose`/`cl_plan`/`cl_stage_review`/`cl_capture`/`cl_ideas`/`cl_loop_check`），当时合计 42 个（M7 检索与快照 2 个）；学习随记子系统退休后当前为 41 个。
 
 项目与工作区（最终架构，2026-12-24 用户确认）：**一个工作区 = 一个学习项目**。工具/面板解析 `project` 一律得到当前工作区的内部保留键（`contracts.mjs#WORKSPACE_PROJECT_KEY = "\u0001default"`）；`projectMatches(recordProject, filter)` 对省略、`null`、空串、`"default"` 或任意历史项目名统一返回「属于当前工作区全部来源」，所以旧记录不会因标签不同被隐藏、重复或单独计数。`allProjects` 不再是有效选项：只读工具接收也不改变范围（本来就是全工作区），写工具/会话工具传 `allProjects` 报参数错误；不再有项目覆盖层（每请求按 project 覆盖列表/设置的概念已删除）。`cl_start_session` / 轮次开始与收尾：`startedProject`、记录落盘的 `project` 都是当前工作区保留键；轮次查找、`unfinishedSessions`、`sessionStatus`、`listSessions`、`finish.nextDueAt`、`weakPoints` 一律只看本工作区，不因旧 project 标签失配；`session.nextDueAt` 只取本工作区非 `new` 卡的最早有效未来 `due`（`Number.isFinite` 过滤，坏日期忽略；无有效值/null）。每日新卡额度、每日总上限、提醒门、周/阶段/目标/教练统计/健康检查全部按整个工作区计算，不能靠传旧 project 绕过额度。旧数据里字面 `project:"default"`/`""`/项目名原样保留，仅作历史来源元数据展示（如 `sourceProjectLabel`），打开旧库不迁移/不归一/不合并/不改写、不因读取而备份或改 schema；真实工作区目录名恰为 `default` 也存内部保留键，展示仍用工作区显示名。旧 `scope.jsonl`/`projects.json`/`config.project.default`/`display.lastProject` 不再写入，也不参与解析；`config.project.artifactsDir`、`autoTag` 仍是知识库产物工作区设置。改卡与删卡不新增工具，复用 `cl_add_cards` 的 `mode`；页面删除复用 `cl_page_review` 的 `delete`（写 tombstone）。工具只经插件持久化，不直接读写文件。面板展示与写回的工作区目录以宿主 `/state` 返回的 `workspace.dir` 为准（宿主已按 `sessionId` 解析并校验）；会话对象的 `cwd` 仅作旧宿主回退，不能假设 Desktop 总是提供它。
 
@@ -1099,6 +1099,7 @@ M3 收敛时为"今日 + 复习 + 收尾 + 设置"四屏 + 知识页审阅最小
 
 | 版本 | 日期 | 变更 |
 |---|---|---|
+| 0.5.23 | 2026-12-26 | 对外文档口径校准：README、FEATURES、DESIGN 与 LEARNING-LOOP 的工具数对齐当前 41，README 单元回归 588、验收 66，隐私 FAQ 改为实际本地数据范围并移除已退休随记口径；仅版本元数据与文档，无运行时、数据、调度或依赖变化 |
 | 0.5.22 | 2026-12-25 | 学习反馈减负：整套退休学习笔记子系统，停用 `cl_note` 与随记《学习笔记》镜像，旧文件/旧页先备份后清理；今日进展改为「新建卡 / 今天已回忆 / 新建知识页」，新建页按首次创建逻辑日计数。无新依赖，不改卡片、复习、FSRS、额度、目标、路径或其他知识页 |
 | 0.5.20 | 2026-12-25 | 文案补丁：中英文 locale 简介与两版 README 开篇更新为「AI 学习伙伴」定位，README 单元回归数量校准为 584；启动页下一步进度单位统一为「学习项」。只改文案、元数据与文档，不改工具、数据、调度或运行行为 |
 | 0.5.19 | 2026-12-24 | 会话工作区跟随与开关修复：新会话优先读取宿主传入的真实会话与工作目录，不再被旧会话、旧工作区绑定遮住或闪现上一会话统计，旧版宿主保留兼容回退；输入框「持续学习」开关改用当前会话与真实工作区提交请求并更新状态，不再误用旧会话记录，开关仍按工作区持久记忆。新增对应回归；无新增依赖、数据格式或调度变更 |
@@ -1285,7 +1286,7 @@ M3 收敛时为"今日 + 复习 + 收尾 + 设置"四屏 + 知识页审阅最小
 
 ### 19.9 工具描述与学习协议
 
-- 42 个 `cl_*` 工具统一用 `TOOL_GUIDES` + `buildToolDescription(base, guide)` 生成四段式描述：何时用 / 何时不用 / 返回 / 示例。
+- 41 个 `cl_*` 工具统一用 `TOOL_GUIDES` + `buildToolDescription(base, guide)` 生成四段式描述：何时用 / 何时不用 / 返回 / 示例。
 - 协议文本补充：落库前自检、先学再回忆（新内容先导读/示范/理解确认，确认后再建卡，禁止只聊不建卡）、四模式取卡（含 `new` 只出新卡）、两段式复习、高风险确认（提案 → `confirm:true`）、子代理并行（提取要点出处，不传原文）、代码执行交宿主、知识页图示与知识库导出/健康检查约定。
 
 ### 19.10 离线评测与 trace 报表

@@ -11,7 +11,7 @@ English | [简体中文](https://github.com/LiuZhiDun/continue-learning/blob/mai
 
 Your AI learning companion, here to learn with you in DSH. Your agent explains and demonstrates, guides you through active recall, and helps you check your understanding against sources to fill the gaps. FSRS spaced repetition schedules reviews, and what you understand becomes a portable Markdown knowledge base you can take with you. Runs locally. No comparisons, no rushing, no anxiety—learning at your pace, with people at the heart.
 
-> Status: `0.5.22` (stable release). 41 tools · 10 screens + global settings · 2 entry points · 588 unit regression tests + 66 acceptance cases · MIT · local-only data · no network access.
+> Status: `0.5.23` (stable release). 41 tools · 10 screens + global settings · 2 entry points · 588 unit regression tests + 66 acceptance cases · MIT · local-only data · no network access.
 
 ![Start](https://raw.githubusercontent.com/LiuZhiDun/continue-learning/main/docs/screenshots/01-start-dark.jpg)
 
@@ -63,7 +63,7 @@ Cards remember individual points; knowledge pages remember the bigger picture. A
 
 ### How we build it: thin plugin, strong protocol; explainable and reversible
 
-The plugin provides only 42 single-purpose tools and a readable protocol. The actual teaching judgment happens in conversation with the agent. Data formats are simple, diffable, and easy to back up. Every new feature has to answer three questions first: which part of the core loop it serves, whether it crosses a hard boundary, and what we would lose without it. We would rather do less than let complexity take over.
+The plugin provides only 41 single-purpose tools and a readable protocol. The actual teaching judgment happens in conversation with the agent. Data formats are simple, diffable, and easy to back up. Every new feature has to answer three questions first: which part of the core loop it serves, whether it crosses a hard boundary, and what we would lose without it. We would rather do less than let complexity take over.
 
 ---
 
@@ -284,7 +284,7 @@ Real screenshots from the `demo-project` demo workspace (one set each for dark/l
 No. The plugin itself does not access the network and has no telemetry or external services. Just use the model in your agent as usual.
 
 **Q: Will my conversation content be uploaded or used for training?**
-The plugin does not read full conversation transcripts. It stores only what you or the agent explicitly pass to the learning tools (cards, criteria, source information, notes, and so on), all locally in the workspace.
+The plugin does not read full conversation transcripts. It stores only what you or the agent explicitly pass to the learning tools (cards, review records, knowledge pages, goals, learning paths, ideas, and so on), all locally in the workspace.
 
 **Q: How should I choose between this and card tools like [Anki](https://apps.ankiweb.net/)?**
 If you already have a deck library and need shared decks or complex deck management, those tools remain a great fit. If you want to turn something you just understood in conversation into recallable, traceable cards on the spot and distill it into knowledge pages, `continue-learning` is more direct. Knowledge pages can also be exported in OKF structure to [Obsidian](https://obsidian.md/).
@@ -343,9 +343,9 @@ The interface switches instantly between Chinese and English. There are nine bui
 ## Development
 
 ```bash
-node --test test/*.test.mjs   # unit regression (584 cases)
+node --test test/*.test.mjs   # unit regression (588 cases)
 node node_modules/eslint/bin/eslint.js .   # eslint
-bash scripts/acceptance.sh   # smoke acceptance (68 cases)
+bash scripts/acceptance.sh   # smoke acceptance (66 cases)
 node scripts/selftest-loop.mjs   # seven recorded steps + two read-only checks self-test
 ```
 
