@@ -52,6 +52,135 @@ export function listIdeas(store, { project = null, status = null, limit = 20 } =
     .slice(0, Math.max(1, Math.min(100, limit)));
 }
 
+// 线索只做保守的「关键词重叠」：中文取相邻两字，英文/数字取词；常见虚词不作为依据。
+// 这不是语义模型，也不写入标签或图谱；宁可不提示，也不把泛泛而谈当成关联。
+const KEYWORD_STOP_BIGRAMS = new Set([
+  "一个", "一些", "一种", "一次", "一定", "一直", "一起", "一样", "一边", "一般", "一边",
+  "我们", "你们", "他们", "它们", "自己", "这个", "那个", "这些", "那些", "这样", "那样", "这里", "那里",
+  "什么", "怎么", "怎样", "为什", "为何", "可以", "可能", "能够", "需要", "就是", "不是", "只是", "还是",
+  "也是", "都是", "没有", "如果", "因为", "所以", "但是", "然而", "然后", "而且", "或者", "以及", "并且",
+  "此外", "另外", "比如", "例如", "其实", "当然", "已经", "曾经", "正在", "将要", "应该", "必须", "不妨",
+  "不如", "不要", "不会", "不能", "只有", "只要", "还有", "有关", "对于", "关于", "通过", "进行", "成为",
+  "作为", "觉得", "知道", "看到", "发现", "认为", "今天", "明天", "昨天", "时候", "现在", "以前", "以后",
+  "之后", "之前", "当时", "其中", "之一", "方面", "问题", "地方", "东西", "事情", "方式", "办法",
+]);
+const KEYWORD_STOP_WORDS = new Set([
+  "the", "and", "for", "with", "that", "this", "from", "are", "was", "were", "will", "would", "can", "could",
+  "should", "have", "has", "had", "not", "but", "you", "your", "yours", "its", "into", "about", "when", "then",
+  "than", "they", "them", "their", "there", "here", "what", "which", "who", "how", "why", "also", "just", "more",
+  "most", "very", "been", "being", "some", "any", "our", "ours", "is", "to", "of", "in", "on", "at", "as", "by",
+  "or", "if", "an", "do", "does", "did", "done", "be", "we", "us", "me", "my", "he", "she", "his", "her",
+]);
+
+/** @param {string} text @returns {Map<string, number>} 关键词 → 基础权重（中文两字1；英文越长略高） */
+export function ideaKeywords(text) {
+  const normalized = String(text ?? "").normalize("NFKC").toLowerCase();
+  const words = new Map();
+  for (const match of normalized.matchAll(/[a-z0-9][a-z0-9_+#-]*/g)) {
+    const word = match[0];
+    if (word.length < 2 || /^\d+$/.test(word) || KEYWORD_STOP_WORDS.has(word)) continue;
+    words.set(word, word.length >= 6 ? 3 : word.length >= 4 ? 2 : 1);
+  }
+  for (const match of normalized.matchAll(/\p{Script=Han}+/gu)) {
+    const chars = Array.from(match[0]);
+    for (let index = 0; index + 1 < chars.length; index += 1) {
+      const bigram = chars[index] + chars[index + 1];
+      if (!KEYWORD_STOP_BIGRAMS.has(bigram)) words.set(bigram, 1);
+    }
+  }
+  return words;
+}
+
+/**
+ * 把相邻命中的中文两字片段接回原句里的连续短语，英文则保留完整词。
+ * 仅用于线索的可读展示；原始 `matchedKeywords` 仍保留，不推断词义、不改权重。
+ */
+function readablePhrases(evidence, sources) {
+  const found = new Map();
+  const trailingParticles = new Set(Array.from("的地得之了着过吗呢吧啊呀嘛"));
+  const fillerChars = new Set(Array.from("的了之里地得着过吗呢吧啊呀嘛和与及或而并且把被在从到向于以为所是有"));
+  const add = (phrase, weight) => {
+    const length = Array.from(phrase).length;
+    if (length < 2 || Array.from(phrase).every((char) => fillerChars.has(char))) return;
+    found.set(phrase, (found.get(phrase) ?? 0) + weight);
+  };
+  for (const { text, isTitle } of sources) {
+    const normalized = String(text ?? "").normalize("NFKC").toLowerCase();
+    const sourceWeight = isTitle ? 1.5 : 1;
+    for (const match of normalized.matchAll(/\p{Script=Han}+/gu)) {
+      const chars = Array.from(match[0]);
+      let index = 0;
+      while (index + 1 < chars.length) {
+        if (!evidence.has(chars[index] + chars[index + 1])) {
+          index += 1;
+          continue;
+        }
+        let end = index;
+        while (end + 2 < chars.length && evidence.has(chars[end + 1] + chars[end + 2])) end += 1;
+        let weight = 0;
+        for (let at = index; at <= end; at += 1) weight += evidence.get(chars[at] + chars[at + 1]) ?? 0;
+        const phrase = chars.slice(index, end + 2);
+        while (phrase.length > 2 && trailingParticles.has(phrase[phrase.length - 1])) phrase.pop();
+        add(phrase.join(""), weight * sourceWeight);
+        index = end + 1;
+      }
+    }
+    for (const match of normalized.matchAll(/[a-z0-9][a-z0-9_+#-]*/g)) {
+      if (evidence.has(match[0])) add(match[0], evidence.get(match[0]) * sourceWeight);
+    }
+  }
+  return [...found.entries()]
+    .sort((a, b) => b[1] - a[1] || Array.from(b[0]).length - Array.from(a[0]).length || a[0].localeCompare(b[0]))
+    .filter(([phrase], index, entries) => !entries.some(([other], otherIndex) =>
+      otherIndex !== index && Array.from(other).length > Array.from(phrase).length && other.includes(phrase)))
+    .slice(0, 4).map(([phrase]) => phrase);
+}
+
+/**
+ * 只读线索：从当前工作区想法里挑出与页面的标题/正文有关键词重叠的 open 想法，最多两条。
+ * 标题之间权重最高，标题—正文次之，正文之间仅做弱证据；至少达到 4 分才展示，避免把通用词当关联。
+ * 返回原想法的浅拷贝，附 `matchedKeywords` 原始证据与 `matchedPhrases` 可读短语；不改想法、不写标签或关系。
+ * @param {{title?:string, body?:string}|null} page
+ * @param {Array<object>} ideas 完整想法列表（含非 open 也可，函数只取 open）
+ * @param {{limit?:number}} [options]
+ * @returns {Array<object>}
+ */
+export function relatedIdeasForPage(page, ideas, { limit = 2 } = {}) {
+  const pageTitle = ideaKeywords(page?.title);
+  const pageBody = ideaKeywords(page?.body);
+  if (!pageTitle.size && !pageBody.size) return [];
+  const cap = Math.max(1, Math.min(5, Math.trunc(Number(limit)) || 2));
+  const ranked = [];
+  for (const idea of Array.isArray(ideas) ? ideas : []) {
+    if (!idea || idea.status !== "open" || !String(idea.title ?? "").trim()) continue;
+    const ideaTitle = ideaKeywords(idea.title);
+    const ideaBody = ideaKeywords(idea.body);
+    const evidence = new Map();
+    const add = (term, amount) => evidence.set(term, (evidence.get(term) ?? 0) + amount);
+    for (const [term, weight] of pageTitle) {
+      if (ideaTitle.has(term)) add(term, weight * 3);
+      if (ideaBody.has(term)) add(term, weight * 2);
+    }
+    for (const [term, weight] of pageBody) {
+      if (ideaTitle.has(term)) add(term, weight * 2);
+      if (ideaBody.has(term)) add(term, weight);
+    }
+    const score = [...evidence.values()].reduce((sum, value) => sum + value, 0);
+    if (score < 4) continue;
+    const matchedKeywords = [...evidence.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 6).map(([term]) => term);
+    const matchedPhrases = readablePhrases(evidence, [
+      { text: idea.title, isTitle: true },
+      { text: idea.body, isTitle: false },
+      { text: page?.title, isTitle: true },
+      { text: page?.body, isTitle: false },
+    ]);
+    ranked.push({ idea, score, matchedKeywords, matchedPhrases });
+  }
+  ranked.sort((a, b) => b.score - a.score || b.matchedKeywords.length - a.matchedKeywords.length
+    || String(b.idea.updatedAt ?? "").localeCompare(String(a.idea.updatedAt ?? "")) || String(a.idea.id ?? "").localeCompare(String(b.idea.id ?? "")));
+  return ranked.slice(0, cap).map(({ idea, matchedKeywords, matchedPhrases }) => ({ ...idea, matchedKeywords, matchedPhrases }));
+}
+
 /**
  * 想法全量口径：total 按 project + status 过滤并**不截断**；counts 是该项目各状态的全量计数（不受 status 过滤影响）。
  * @returns {{total: number, counts: Record<string, number>}}

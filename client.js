@@ -207,11 +207,16 @@ const EN = {
   "拖到这里": "Drop here",
   "修订历史": "Revision history",
   "还没有修订记录。": "No revisions yet.",
-  "与当前版本一致，没有差异。": "No differences from the current version.",
+  "两版正文一致，没有差异。": "Both versions have the same body; no differences.",
+  "查看旧正文与下一版的差异": "View the old body and its diff with the next revision",
+  "收起旧正文与差异": "Hide the old body and diff",
+  "正在对照修订 {0}": "Comparing with revision {0}",
+  "点开看旧正文与下一版的差异": "Open the old body and diff with the next revision",
+  "修订 {0} 的旧正文 · 只读": "Old body of revision {0} · read-only",
+  "从修订 {0} 到修订 {1} 的变化": "Changes from revision {0} to revision {1}",
   "草稿（新）": "Draft (new)",
   "待审": "Pending review",
   "已发布": "Published",
-  "对比：所选版本 → 当前": "Diff: selected revision → current",
   "复制恢复指令": "Copy restore prompt",
   "修订 {0}": "Rev {0}",
   "修订": "Rev",
@@ -853,7 +858,231 @@ const EN = {
   "今天稍后该复习": "To review later today",
   "现在该复习 {0} 张 · 今天稍后该复习 {1} 张": "{0} to review now · {1} to review later today",
   "首柱高度 = 现在该复习 {0} 张（逾期 {1} 张 + 今天已到点 {2} 张）+ 今天稍后该复习 {3} 张；后 6 天各柱仍按已排期张数计。": "First bar height = {0} to review now ({1} overdue + {2} already due today) + {3} to review later today; the next 6 bars count scheduled cards.",
+
+  "今天 ": "Today ",
+  "请继续完善知识页草稿《{0}》（slug：{1}，id：{2}）。先读草稿，再告诉我你想补什么、怎么组织，等我确认后再用 cl_page_upsert 写入；先不要发布。": "Please continue improving the knowledge-page draft “{0}” (slug: {1}, id: {2}). Read the draft first, then tell me what you would add or reorganize. Wait for my confirmation before writing with cl_page_upsert; do not publish yet.",
+  "请在对话里和我一起改知识页《{0}》（slug：{1}，id：{2}）。先告诉我你建议改哪几处以及为什么，等我确认后再用 cl_page_upsert 写成新草稿；先不要发布，也不要改其他页面。": "Work with me in chat to revise the knowledge page “{0}” (slug: {1}, id: {2}). First tell me which parts you suggest changing and why. Wait for my confirmation before writing a new draft with cl_page_upsert; do not publish or change other pages yet.",
+  "我把知识页《{0}》和想法「{1}」放在一起想到：{2}。请只围绕这条线索和我聊聊，看看是否值得再验证或补进页面；先不要改页面或想法状态。": "I put the knowledge page “{0}” next to the idea “{1}” and wondered: {2}. Let’s talk only about this possible connection: is it worth checking further or adding to the page? Do not change the page or the idea’s status yet.",
+  "知识库视图": "Knowledge views",
+  "页面": "Pages",
+  "关系图": "Relations",
+  "健康": "Health",
+  "RELATIONS · 知识关系": "RELATIONS · Knowledge",
+  "让知识，彼此照亮。": "Let knowledge illuminate each other.",
+  "看清一篇知识和哪些内容真正相连。这里只呈现你在正文里亲手写下的链接——不猜测，不自动补线。": "See what a page truly connects to. Only the links you wrote in the body appear here — nothing guessed, nothing auto-completed.",
+  "KNOWLEDGE HEALTH · 知识健康": "KNOWLEDGE HEALTH",
+  "知道哪里需要照顾。": "Know where care is needed.",
+  "只检查当前项目的已发布页，让每一篇都有来处、有回响；需要整理的地方列出来，由你决定。": "Checks only published pages in this project, so every page has a source and an echo. Anything worth tidying is listed for you to decide.",
+  "KNOWLEDGE · 知识库": "KNOWLEDGE · Library",
+  "把理解，留在这里。": "Leave understanding here.",
+  "写下的页面在这里生长。先看还在等待确认的草稿，再读已经发布的知识，以及它们之间真实的联系。": "Pages grow as you write. Review drafts awaiting your confirmation first, then read what has been published — and the real connections between them.",
+  "把刚才这段理解整理成一页知识页草稿，先给我看草稿。": "Turn that piece of understanding into a knowledge-page draft and show me the draft first.",
+  "整理成知识页": "Organize as a page",
+  "把知识页导出成知识包（cl_page_export），写进设置里的知识库目录，并告诉我导出到哪里。": "Export the knowledge pages as a knowledge bundle (cl_page_export) into the knowledge directory in settings, and tell me where it was written.",
+  "导出知识包": "Export bundle",
+  "知识库概览": "Knowledge overview",
+  "已发布": "Published",
+  "篇": "pages",
+  "待审草稿": "Drafts to review",
+  "知识链接": "Knowledge links",
+  "条": "links",
+  "健康提醒": "Health reminders",
+  "项": "items",
+  "待你过目的草稿": "Drafts awaiting your review",
+  "待你过目": "Needs your review",
+  "{0} 篇草稿": "{0} draft(s)",
+  "发布前，先给你看草稿": "You see drafts before anything is published",
+  "草稿 · 未发布": "Draft · Unpublished",
+  "新草稿 · 更新于 {0} · 尚未发布": "New draft · updated {0} · not yet published",
+  "页面更新草稿 · 更新于 {0} · 原页已发布": "Update draft · updated {0} · published version still live",
+  "新页面": "New page",
+  "查看草稿": "View draft",
+  "草稿暂时没有正文预览，可在对话里继续完善。": "No body preview for this draft yet. Continue shaping it in chat.",
+  "这是一张全新页面的草稿。发布后才会进入知识库、被引用并出现在关系视图。": "This is a draft for a brand-new page. It joins the library, can be referenced, and appears in relations only after it is published.",
+  "这是一张已发布页的新草稿。旧版继续在线；发布前不会替换原文，也不会改变现有关系。": "This is a new draft for a published page. The old version stays live; nothing is replaced and no current relation changes until you publish.",
+  "草稿只在对话里修改与发布 · 工作台只读预览": "Drafts are edited and published only in chat · read-only preview here",
+  "在对话里继续完善": "Keep refining in chat",
+  "已发布的知识页": "Published pages",
+  "{0} 篇": "{0} pages",
+  "按最近更新排序": "Most recently updated first",
+  "还没有已发布的知识页": "No published pages yet",
+  "让 agent 和你一起把一段理解写成草稿，确认后再发布；它会出现在这里，也会成为知识关系的一部分。": "Ask the agent to shape a piece of understanding into a draft with you and publish it after you confirm. It will appear here and become part of your knowledge relations.",
+  "查看《{0}》": "Open “{0}”",
+  "这一页还没有正文摘要。": "This page has no body summary yet.",
+  "更新于 {0}": "Updated {0}",
+  "被其他已发布页引用": "Referenced by other published pages",
+  "被引": "In",
+  "正文里引用了其他已发布页": "Links from the body to other published pages",
+  "出链": "Out",
+  "工作台只读呈现。起草、修订与发布，都在对话里由你确认后完成。": "Read-only here. Drafting, revising and publishing all happen in chat after you confirm.",
+  "还没有已发布页面，暂无关系图。": "No published pages yet, so there is no relation map.",
+  "先发布一页知识，它就会在这里出现。": "Publish a knowledge page and it will appear here.",
+  "局部关系图": "Local relation map",
+  "从一篇出发，只看它和直接相连的一跳邻居。": "Start from one page and see only its directly linked one-hop neighbors.",
+  "当前焦点": "Focus",
+  "回到 {0}": "Back to {0}",
+  "局部关系图，可横向滚动": "Local relation map, scrolls horizontally",
+  "当前焦点：{0}。显示 {1} 个直接相连的一跳邻居。点击任一邻居可重新聚焦。": "Current focus: {0}. Showing {1} directly linked one-hop neighbors. Click any neighbor to refocus.",
+  "当前焦点 {0}": "Current focus: {0}",
+  "聚焦 {0}": "Focus on {0}",
+  "互相引用（双向箭头）": "Mutual links (two-way arrows)",
+  "单向链接（箭头指向被引用页）": "One-way link (arrow points to the referenced page)",
+  "悬停高亮 · 点击任一页，以它为中心重看": "Hover to highlight · click any page to recenter",
+  "另有 {0} 个直接相连的页面，见下方完整文字关系": "{0} more directly linked page(s) are listed in the full text relations below",
+  "只画已发布页 · 草稿、建议、未解析链接不入图": "Published pages only · drafts, suggestions and unresolved links stay off the map",
+  "知识关系统计": "Knowledge relation totals",
+  "{0} 篇已发布": "{0} published",
+  "{0} 条知识链接": "{0} knowledge links",
+  "{0} 个孤页": "{0} isolated",
+  "{0} 条未解析": "{0} unresolved",
+  "{0} 项健康提醒": "{0} health notes",
+  "有没有被落下的页面？": "Any page left behind?",
+  "健康提醒 {0}": "Health notes {0}",
+  "没有孤页，也没有未解析的链接。": "No isolated pages and no unresolved links.",
+  "每一篇已发布页都至少有一条连接。需要留意的页面会单独列在这里，不混进正式关系。": "Every published page has at least one connection. Pages worth another look are listed separately, never mixed into the actual relations.",
+  "有些地方值得回去看一眼；提醒只列出来，不会自动改页面。": "A few places may be worth another look. Notes are listed only; no page is changed automatically.",
+  "孤页": "Isolated pages",
+  "断链": "Broken links",
+  "久未更新": "Not updated recently",
+  "孤儿卡": "Unattached cards",
+  "投影缺失": "Missing projections",
+  "投影过期": "Stale projections",
+  "投影残留": "Residual projections",
+  "根脚手架缺失": "Missing root scaffold",
+  "去健康页看看": "Look at health",
+  "不用看图，也能读懂的关系": "Readable relations, even without the map",
+  "完整文字版：每一条都来自正文里的显式链接，不混入未链接建议。": "Full text version: every relation comes from an explicit link in a page body; unlinked suggestions are never mixed in.",
+  "互相照亮": "Mutual references",
+  "{0} 组互引": "{0} mutual pair(s)",
+  "两篇都在正文里提到了对方。读其中一篇时，另一篇也值得顺手打开。": "Both pages mention each other in their bodies. When you read one, the other is worth opening too.",
+  "还没有两篇已发布页在正文里互相引用。": "No two published pages reference each other yet.",
+  "被引用最多": "Most referenced",
+  "按被引次数": "By incoming references",
+  "数的是「其他已发布页的正文里有多少个链接指向它」；同一页多次提及只算一条链接。": "Counts links from other published pages’ bodies that point to the page. Mentioning it several times on one page still counts as one link.",
+  "还没有页面被其他已发布页引用。": "No page is referenced by another published page yet.",
+  "{0} 次": "{0}",
+  "单向的提及": "One-way mentions",
+  "{0} 条单向": "{0} one-way",
+  "箭头从写下链接的页面指向被引用的页面。被提到一次，也已经是值得回看的线索。": "Arrows point from the page that wrote the link to the referenced page. Even one mention is a worthwhile thread to revisit.",
+  "还没有单向的提及。": "No one-way mentions yet.",
+  "提到了": "mentions",
+  "真正的关系只来自已发布页的正文。想让两篇相连，就在正文里写下一个显式的 [[链接]]，或在对话里确认一次修订。": "Actual relations come only from published page bodies. To connect two pages, write an explicit [[link]] in the body or confirm a revision in chat.",
+  "孤儿页": "Orphan pages",
+  "草稿": "Drafts",
+  "投影过期或被改": "Stale or hand-edited projections",
+  "跑一下知识健康检查（cl_page_health），列出孤儿页、断链、久未更新页、没挂页的卡、待审草稿和磁盘投影（缺失/过期/已删残留/根脚手架），先问我整理哪一类；清理前先给我看清单和确认。": "Run the knowledge health check (cl_page_health): list orphan pages, broken links, stale pages, cards not attached to pages, pending drafts and disk projections (missing/stale/residual/root scaffold). Ask which group I want to tidy first; show me the list and get my confirmation before cleaning anything.",
+  "知识健康检查": "Knowledge health check",
+  "只统计当前项目的已发布页，不含待审草稿；「草稿」单列供参考，不计入健康提醒。": "Counts only published pages in this project, not pending drafts. Drafts are listed separately for reference and do not count as health reminders.",
+  "健康提醒按问题项累计，同一页可能跨多类重复计入，所以不是页数。": "Health reminders add up issue items. One page may appear in several categories, so this is not a page count.",
+  "共有 {0} 项需要留意": "{0} item(s) worth a look",
+  "健康提醒 0 项": "No health reminders",
+  "复制健康检查指令": "Copy health-check prompt",
+  "{0} 次调用 · 错误 {1} · 错误率 {2}% · p50 {3}ms · p95 {4}ms": "{0} calls · {1} errors · {2}% error rate · p50 {3}ms · p95 {4}ms",
+  "（错 {0}）": " ({0} errors)",
+  "每次工具调用落一行 trace，存在本工作区 runtime/ 下；只读。": "Each tool call leaves one trace line under this workspace’s runtime/; read-only.",
+  "还没有健康检查数据。": "No health-check data yet.",
+  "刷新一下，或让我在对话里跑一次知识健康检查。": "Refresh, or ask me to run a knowledge health check in chat.",
+  "返回知识库": "Back to library",
+  "草稿预览": "Draft preview",
+  "尚未发布": "Not published yet",
+  "草稿更新于 {0}": "Draft updated {0}",
+  "最近修订 {0}": "Last revised {0}",
+  "有新版等待过目": "A new version awaits your review",
+  "导出中…": "Exporting…",
+  "导出这页": "Export this page",
+  "关系图当前只收到部分已发布页，统计仍用全量值": "The graph received only some published pages; totals still use the full counts",
+  "在对话里改这篇": "Revise in chat",
+  "选择查看版本": "Choose version to view",
+  "草稿（新）": "Draft (new)",
+  "旧版继续在线；发布前不会替换原文，也不会改变现有关系。": "The old version stays live. Nothing is replaced and no current relation changes until you publish.",
+  "正文没加载出来，点「重试」再试一次。": "The page body did not load. Try Retry.",
+  "重试": "Retry",
+  "正文加载中…": "Loading page body…",
+  "修订 {0} · 当前": "Revision {0} · Current",
+  "修订 1 · 首次发布": "Revision 1 · First published",
+  "修订 {0} · 草稿快照": "Revision {0} · Draft snapshot",
+  "修订 {0} · 未发布快照": "Revision {0} · Unpublished snapshot",
+  "修订 {0} · 已发布历史": "Revision {0} · Previously published",
+  "修订 {0} · 历史版本": "Revision {0} · Earlier version",
+  "草稿预览，尚未发布。下面的正文是待确认的新内容；发布前请以旧版为准。": "Draft preview, not yet published. The body below is the new content awaiting confirmation; until published, the old version remains authoritative.",
+  "正文引用出处": "Sources referenced in the body",
+  "出处 · 正文引用": "Sources · Body links",
+  "这篇从哪些内容出发": "What this page builds on",
+  "正文里的显式链接": "Explicit links in the body",
+  "打开《{0}》": "Open “{0}”",
+  "{0} 篇都已发布": "All {0} are published",
+  "关系脉络": "Relations",
+  "关系脉络 · 仅已发布页": "Relations · Published pages only",
+  "这篇知识，和谁相连": "What this knowledge connects to",
+  "只展示正文中的显式提及": "Only explicit mentions in page bodies",
+  "这篇引用了 {0} 篇 · 出链": "This page references {0} · Outgoing",
+  "这篇正文还没有引用其他已发布页。": "This body does not reference other published pages yet.",
+  "本篇引用了它 · 来自正文的显式链接": "Referenced by this page · Explicit body link",
+  "有 {0} 篇提到了这篇 · 被引用": "{0} page(s) mention this one · Incoming",
+  "还没有其他已发布页在正文里提到这篇。": "No other published page mentions this one yet.",
+  "未命名页面": "Untitled page",
+  "引用了本篇 · 来自正文的显式链接": "References this page · Explicit body link",
+  "收起其余提及": "Show fewer mentions",
+  "展开其余 {0} 条提及": "Show {0} more mention(s)",
+  "也许还可以连到": "You might also connect to",
+  "也许还可以连到…": "You might also connect to…",
+  "仅作线索": "Clue only",
+  "这些是尚未写进正文的可能关联，只是提醒你回头看看，不会自动加入页面，也不会画进关系图。": "These are possible connections not yet written into any body. They are only a reminder to look back — never added to a page or drawn on the relation map automatically.",
+  "想法板里有一个还在验证的念头：": "An idea still being explored on the ideas board: ",
+  "两边都提到了：{0}": "Both mention: {0}",
+  "未加入知识图谱 · 不计入链接": "Not on the knowledge graph · not counted as a link",
+  "在对话里聊聊这条线索": "Talk through this clue in chat",
+  "修订记录": "Revision history",
+  "当前是草稿第 {0} 次修订 · 草稿更新于 {1} · 修改前的内容仍然保留": "This is draft revision {0} · draft updated {1} · earlier content is still kept",
+  "当前是第 {0} 次修订 · 最近修订 {1} · 修改前的内容仍然保留": "Current revision is {0} · last revised {1} · earlier content is still kept",
+  "{0} 次修订": "{0} revisions",
+  "收起修订历史": "Hide revision history",
+  "查看修订历史": "View revision history",
+  "未命名修订": "Untitled revision",
+  "正文只读展示。草稿、修订建议与关系确认，都在对话里由你决定。": "The body is read-only here. Drafts, revision suggestions and relation confirmations are all decided by you in chat.",
+  "正在读取这篇的检查结果…": "Reading this page’s check results…",
+  "这篇还是草稿，尚未发布。草稿不参与全库健康检查，也不会进入关系图或生成磁盘投影；发布后这里会给出这篇的检查结果。": "This page is still a draft and has not been published. Drafts do not take part in the library health check, do not enter the relationship graph, and do not produce disk projections. Once published, its check results will appear here.",
+  "投影已同步": "Projection is in sync",
+  "未启用知识库投影": "Knowledge-base projection is not enabled",
+  "已写入知识库投影：{0}": "Written to the knowledge-base projection: {0}",
+  "知识库目录已启用，但还没有写入投影文件：{0}": "The knowledge-base folder is enabled, but this page has not been written to disk yet: {0}",
+  "投影文件与导出记录不一致，可能被手改或过期：{0}": "The projection file no longer matches the export record; it may have been edited or expired: {0}",
+  "磁盘上有这个文件，但不在导出清单里：{0}": "The file is on disk but is not in the export manifest: {0}",
+  "导出记录对应的是另一版页面：{0}": "The export record belongs to a different version of this page: {0}",
+  "还没有可用的知识库目录，投影检查暂未启用。": "No knowledge-base folder is available yet, so projection checks are not enabled.",
+  "不是孤儿页": "Not an orphan page",
+  "还没有挂卡，也没有其他已发布页在正文里引用它。": "It has no linked cards, and no other published page mentions it in its text.",
+  "已挂 {0} 张卡，被 {1} 篇已发布页在正文里提到。": "{0} linked cards; mentioned in the text of {1} published pages.",
+  "已挂 {0} 张卡，所以不算孤儿页；目前还没有其他已发布页引用它。": "It has {0} linked cards, so it is not an orphan; no other published page references it yet.",
+  "已有 {0} 篇已发布页在正文里提到它，所以不算孤儿页。": "{0} published pages mention it in their text, so it is not an orphan.",
+  "有 {0} 条未解析链接": "{0} unresolved links",
+  "没有断链": "No broken links",
+  "这些链接还找不到已发布页：{0}": "These links do not resolve to a published page yet: {0}",
+  "正文里引用的链接都能找到已发布页。": "Every link in the text resolves to a published page.",
+  "没有标记为久未更新": "Not flagged as stale",
+  "上次更新于 {0}，已超过 {1} 天的检查线。": "Last updated {0}, beyond the {1}-day check threshold.",
+  "上次更新于 {0}，在 {1} 天的检查线内。": "Last updated {0}, within the {1}-day check threshold.",
+  "这篇没有可用的更新时间，未能按久未更新规则判断。": "This page has no usable update time, so it could not be checked for staleness.",
+  "当前知识页 · 只读检查": "CURRENT PAGE · READ-ONLY CHECK",
+  "《{0}》的健康": "Health of “{0}”",
+  "检查的是这篇的已发布版本；结果只读，不会自动改页面或覆盖磁盘文件。": "This checks the published version of this page. Results are read-only; nothing edits the page or overwrites files on disk.",
+  "这篇有 {0} 项需要留意": "{0} things to note on this page",
+  "这篇没有需要留意的地方": "Nothing needs attention on this page",
+  "《{0}》的逐项健康结果": "Individual health results for “{0}”",
+  "正文出链 {0} · 被引 {1} · 关联卡 {2}": "Outgoing links {0} · Cited by {1} · Linked cards {2}",
+  "另有新版草稿等待过目；上面的检查仍针对已发布版本。": "A newer draft is also waiting for review; the checks above still apply to the published version.",
+  "回到《{0}》": "Back to “{0}”",
+  "正在带着这篇知识页看": "Viewing with this page in focus",
+  "《{0}》": "“{0}”",
+  "焦点先落在它身上；点任一邻居可以换中心，不会改动任何关系。": "The focus starts on this page. Click any neighbor to move the center; no relationships are changed.",
+  "当前中心是《{0}》；可以回到它以它为中心重看。": "The current center is “{0}”. You can return to this page and center on it again.",
+  "它还没有发布，暂未进入关系图；下面先展示全库关系。": "It is not published yet, so it is not in the relationship graph. The full-library relations are shown below.",
+  "下面先给出这篇的检查结果，再列全库健康概览；不会改动任何页面。": "This page’s results come first, followed by the full-library health overview. No page will be changed.",
+  "退出这篇的上下文": "Leave this page context",
+  "返回《{0}》详情": "Back to “{0}” details",
+  "当前宿主版本暂不提供单页健康检查；下面仍保留全库健康概览。": "This host version does not provide per-page health checks yet; the full-library health overview is shown below.",
 };
+
 const ERROR_TEXT = {
   E_VALIDATE: { zh: "参数不合法", en: "Invalid value" },
   E_NOT_FOUND: { zh: "没有找到", en: "Not found" },
@@ -1719,6 +1948,356 @@ window.__ModuleLoader__.load({
         .cl-statflat > div:nth-child(3) { border-left: 0; padding-left: 0; }
       }
 
+      /* ---- P10 知识库：把理解留在这里（页面 / 关系 / 健康） ---- */
+      .clp-root { --clp-line: color-mix(in srgb, var(--cl-border) 82%, var(--cl-accent) 18%); --clp-soft: color-mix(in srgb, var(--cl-surface2) 76%, transparent); --clp-blue: color-mix(in srgb, var(--cl-accent) 36%, var(--cl-muted)); width: 100%; max-width: 1180px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; color: var(--cl-fg); font-size: 13.5px; line-height: 1.6; }
+      .clp-root * { box-sizing: border-box; }
+      .clp-root button { font-family: inherit; }
+      .clp-eyebrow { color: var(--cl-accent); font-size: 11.5px; font-weight: 680; letter-spacing: .16em; text-transform: uppercase; }
+      .clp-hero { display: flex; align-items: flex-end; justify-content: space-between; gap: 28px; padding-top: 8px; }
+      .clp-hero-copy { min-width: 0; }
+      .clp-hero h1 { margin: 10px 0 10px; color: var(--cl-fg); font-size: clamp(30px, 3.3vw, 44px); line-height: 1.12; font-weight: 760; letter-spacing: -.045em; }
+      .clp-lead { margin: 0; max-width: 660px; color: var(--cl-muted); font-size: 14px; line-height: 1.9; }
+      .clp-hero-actions { display: flex; align-items: center; gap: 10px; flex-shrink: 0; padding-bottom: 2px; }
+      .clp-btn { min-height: 38px; padding: 0 17px; border: 1px solid var(--cl-border); border-radius: 12px; background: color-mix(in srgb, var(--cl-surface) 72%, transparent); color: var(--cl-fg); display: inline-flex; align-items: center; justify-content: center; gap: 8px; font: inherit; font-size: 12.5px; font-weight: 650; line-height: 1.2; white-space: nowrap; cursor: pointer; transition: border-color .16s, background .16s, transform .16s; }
+      .clp-btn:hover { border-color: color-mix(in srgb, var(--cl-accent) 56%, var(--cl-border)); background: color-mix(in srgb, var(--cl-accent) 7%, var(--cl-surface)); }
+      .clp-btn:active { transform: translateY(1px); }
+      .clp-btn:focus-visible, .clp-tabs button:focus-visible, .clp-draft-head:focus-visible, .clp-page-row:focus-visible, .clp-linkbtn:focus-visible, .clp-map-node:focus-visible, .clp-ctx-item:focus-visible, .clp-back:focus-visible { outline: 2px solid var(--cl-accent); outline-offset: 2px; }
+      .clp-btn:disabled { opacity: .55; cursor: default; transform: none; }
+      .clp-btn-primary { background: var(--cl-accent); border-color: transparent; color: var(--cl-accent-ink); box-shadow: 0 8px 24px color-mix(in srgb, var(--cl-accent) 18%, transparent); }
+      .clp-btn-primary:hover { background: color-mix(in srgb, var(--cl-accent) 88%, white); border-color: transparent; }
+      .clp-btn-sm { min-height: 32px; padding: 0 12px; border-radius: 9px; font-size: 11.5px; }
+      .clp-btn-quiet { min-height: 26px; padding: 2px 0; border-color: transparent; background: none; color: var(--cl-accent); font-weight: 570; box-shadow: none; }
+      .clp-btn-quiet:hover { background: none; border-color: transparent; color: var(--cl-fg); }
+      .clp-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border: 1px solid var(--cl-border); border-radius: 18px; background: linear-gradient(120deg, color-mix(in srgb, var(--cl-surface2) 65%, var(--cl-surface)), var(--cl-surface) 72%); overflow: hidden; }
+      .clp-sum-item { min-width: 0; padding: 17px 24px 15px; display: flex; flex-direction: column; gap: 1px; }
+      .clp-sum-item + .clp-sum-item { border-left: 1px solid var(--cl-border); }
+      .clp-sum-label { display: flex; align-items: center; gap: 7px; color: var(--cl-muted); font-size: 11.5px; }
+      .clp-sum-label::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--cl-accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--cl-accent) 13%, transparent); flex: none; }
+      .clp-sum-item:nth-child(2) .clp-sum-label::before { background: var(--cl-warm); box-shadow: 0 0 0 3px color-mix(in srgb, var(--cl-warm) 13%, transparent); }
+      .clp-sum-value { display: flex; align-items: baseline; gap: 5px; color: var(--cl-fg); font-size: 27px; font-weight: 720; line-height: 1.35; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+      .clp-sum-value small { color: var(--cl-muted); font-size: 11.5px; font-weight: 450; letter-spacing: 0; }
+      .clp-tabs { align-self: flex-start; display: inline-flex; align-items: center; gap: 3px; padding: 4px; border: 1px solid var(--cl-border); border-radius: 12px; background: var(--cl-surface2); }
+      .clp-tabs button { min-height: 32px; padding: 0 15px; border: 0; border-radius: 8px; background: transparent; color: var(--cl-muted); display: inline-flex; align-items: center; gap: 7px; font: inherit; font-size: 12.5px; font-weight: 560; cursor: pointer; transition: background .15s, color .15s; }
+      .clp-tabs button:hover { color: var(--cl-fg); }
+      .clp-tabs button[data-on="1"] { background: color-mix(in srgb, var(--cl-accent) 14%, var(--cl-surface)); color: var(--cl-fg); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cl-accent) 24%, var(--cl-border)); }
+      .clp-tab-count { min-width: 19px; height: 18px; padding: 0 5px; border-radius: 5px; background: color-mix(in srgb, var(--cl-accent) 17%, transparent); color: var(--cl-accent); display: inline-flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 680; line-height: 1; font-variant-numeric: tabular-nums; }
+      .clp-section-head { display: flex; align-items: center; gap: 10px; margin: 4px 0 -4px; }
+      .clp-section-head h2 { margin: 0; color: var(--cl-fg); font-size: 18px; font-weight: 720; letter-spacing: -.02em; }
+      .clp-section-note { margin-left: auto; color: var(--cl-faint); font-size: 11.5px; }
+      .clp-count-badge { padding: 2px 9px; border: 1px solid color-mix(in srgb, var(--cl-accent) 20%, var(--cl-border)); border-radius: 999px; background: color-mix(in srgb, var(--cl-accent) 9%, transparent); color: var(--cl-accent); font-size: 11px; font-weight: 620; white-space: nowrap; }
+      .clp-count-badge.is-warm { border-color: color-mix(in srgb, var(--cl-warm) 25%, var(--cl-border)); background: color-mix(in srgb, var(--cl-warm) 9%, transparent); color: var(--cl-warm); }
+      .clp-drafts { display: flex; flex-direction: column; gap: 12px; }
+      .clp-draft { border: 1px solid color-mix(in srgb, var(--cl-warm) 22%, var(--cl-border)); border-radius: 17px; background: linear-gradient(135deg, color-mix(in srgb, var(--cl-warm) 6%, var(--cl-surface)), var(--cl-surface) 66%); overflow: hidden; transition: border-color .18s; }
+      .clp-draft.is-open { border-color: color-mix(in srgb, var(--cl-warm) 34%, var(--cl-border)); }
+      .clp-draft-head { width: 100%; display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; gap: 15px; padding: 17px 20px; border: 0; border-bottom: 1px solid transparent; background: transparent; color: inherit; text-align: left; cursor: pointer; }
+      .clp-draft.is-open .clp-draft-head { border-bottom-color: color-mix(in srgb, var(--cl-warm) 14%, var(--cl-border)); }
+      .clp-draft-glyph { width: 36px; height: 36px; border: 1px solid color-mix(in srgb, var(--cl-warm) 22%, var(--cl-border)); border-radius: 10px; background: color-mix(in srgb, var(--cl-warm) 8%, var(--cl-surface2)); color: var(--cl-warm); display: inline-flex; align-items: center; justify-content: center; }
+      .clp-draft-copy { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+      .clp-draft-topline { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; }
+      .clp-pill { display: inline-flex; align-items: center; min-height: 21px; padding: 1px 8px; border-radius: 999px; font-size: 10.5px; font-weight: 620; line-height: 1.25; white-space: nowrap; }
+      .clp-pill-warm { background: color-mix(in srgb, var(--cl-warm) 11%, transparent); color: var(--cl-warm); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cl-warm) 18%, transparent); }
+      .clp-pill-neutral { background: color-mix(in srgb, var(--cl-surface2) 72%, transparent); color: var(--cl-muted); box-shadow: inset 0 0 0 1px var(--cl-border); }
+      .clp-pill-mint { background: color-mix(in srgb, var(--cl-accent) 12%, transparent); color: var(--cl-accent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cl-accent) 16%, transparent); }
+      .clp-draft-title { color: var(--cl-fg); font-size: 16.5px; font-weight: 690; line-height: 1.45; letter-spacing: -.01em; }
+      .clp-draft-meta { color: var(--cl-faint); font-size: 11px; line-height: 1.5; }
+      .clp-draft-side { display: inline-flex; align-items: center; gap: 12px; color: var(--cl-faint); }
+      .clp-diff-badge { padding: 3px 9px; border: 1px solid var(--cl-border); border-radius: 7px; background: color-mix(in srgb, var(--cl-surface2) 55%, transparent); color: var(--cl-muted); font-size: 10.5px; white-space: nowrap; }
+      .clp-chev { display: inline-flex; align-items: center; justify-content: center; color: var(--cl-faint); transition: transform .18s ease; }
+      .clp-chev.is-open { transform: rotate(90deg); }
+      .clp-draft-body { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .22s ease; }
+      .clp-draft.is-open .clp-draft-body { grid-template-rows: 1fr; }
+      .clp-draft-inner { min-height: 0; overflow: hidden; padding: 0 22px; }
+      .clp-draft.is-open .clp-draft-inner { padding-bottom: 18px; }
+      .clp-draft-excerpt { max-width: 880px; margin: 5px 0 0 55px; padding-left: 17px; border-left: 2px solid color-mix(in srgb, var(--cl-accent) 55%, var(--cl-border)); color: var(--cl-muted); font-size: 13.5px; line-height: 1.95; }
+      .clp-draft-notice { max-width: max-content; margin: 13px 0 0 74px; padding: 8px 12px; border-radius: 9px; background: color-mix(in srgb, var(--cl-surface2) 56%, transparent); color: var(--cl-muted); display: flex; align-items: flex-start; gap: 8px; font-size: 11.5px; line-height: 1.65; }
+      .clp-notice-mark { flex: none; width: 15px; height: 15px; margin-top: 1px; border: 1px solid color-mix(in srgb, var(--cl-accent) 55%, var(--cl-border)); border-radius: 50%; color: var(--cl-accent); display: inline-flex; align-items: center; justify-content: center; font-size: 9px; font-weight: 700; line-height: 1; }
+      .clp-draft-foot { margin: 15px 0 0 74px; display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
+      .clp-source-tag { color: var(--cl-faint); display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; }
+      .clp-pages-card { border: 1px solid var(--cl-border); border-radius: 18px; background: color-mix(in srgb, var(--cl-surface) 90%, transparent); overflow: hidden; }
+      .clp-page-item + .clp-page-item { border-top: 1px solid color-mix(in srgb, var(--cl-border) 82%, transparent); }
+      .clp-page-row { width: 100%; min-height: 96px; padding: 16px 21px; display: grid; grid-template-columns: 42px minmax(0, 1fr) auto 18px; align-items: center; gap: 16px; border: 0; border-radius: 0; background: transparent; color: inherit; text-align: left; cursor: pointer; transition: background .16s; }
+      .clp-page-row:hover { background: color-mix(in srgb, var(--cl-accent) 5%, transparent); }
+      .clp-glyph { width: 42px; height: 42px; border: 1px solid color-mix(in srgb, var(--cl-accent) 18%, var(--cl-border)); border-radius: 12px; background: color-mix(in srgb, var(--cl-accent) 8%, var(--cl-surface2)); color: var(--cl-accent); display: inline-flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 720; flex: none; }
+      .clp-page-main { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+      .clp-page-heading { display: flex; align-items: center; gap: 8px; min-width: 0; }
+      .clp-page-title { min-width: 0; color: var(--cl-fg); font-size: 16px; font-weight: 690; line-height: 1.45; letter-spacing: -.012em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .clp-page-preview { margin: 0; color: var(--cl-muted); font-size: 12.5px; line-height: 1.55; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .clp-page-sub { display: flex; align-items: center; gap: 8px; color: var(--cl-faint); font-size: 10.5px; line-height: 1.4; white-space: nowrap; overflow: hidden; }
+      .clp-slug { color: color-mix(in srgb, var(--cl-accent) 76%, var(--cl-faint)); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; letter-spacing: -.02em; overflow: hidden; text-overflow: ellipsis; }
+      .clp-meta-sep { width: 3px; height: 3px; border-radius: 50%; background: currentColor; flex: none; opacity: .7; }
+      .clp-page-rel { display: flex; align-items: center; gap: 7px; }
+      .clp-rel-chip { min-height: 25px; padding: 2px 8px; border: 1px solid var(--cl-border); border-radius: 7px; background: color-mix(in srgb, var(--cl-surface2) 42%, transparent); color: var(--cl-faint); display: inline-flex; align-items: center; gap: 4px; font-size: 10.5px; white-space: nowrap; }
+      .clp-rel-chip strong { color: var(--cl-muted); font-weight: 620; font-variant-numeric: tabular-nums; }
+      .clp-page-chev { color: var(--cl-faint); display: inline-flex; align-items: center; justify-content: center; }
+      .clp-empty { padding: 38px 24px; color: var(--cl-muted); text-align: center; font-size: 13px; }
+      .clp-empty strong { display: block; margin-bottom: 5px; color: var(--cl-fg); font-size: 15px; font-weight: 650; }
+      .clp-pages-foot { margin: 0; padding: 15px 4px 0; color: var(--cl-faint); display: flex; align-items: flex-start; gap: 7px; font-size: 11px; line-height: 1.65; }
+      .clp-foot-icon { flex: none; width: 14px; height: 14px; margin-top: 1px; border: 1px solid currentColor; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 9px; font-weight: 680; line-height: 1; opacity: .85; }
+
+      /* detail */
+      .clp-detail-head { display: flex; flex-direction: column; gap: 13px; padding-top: 8px; }
+      .clp-back { align-self: flex-start; padding: 3px 0; border: 0; background: transparent; color: var(--cl-muted); display: inline-flex; align-items: center; gap: 5px; font: inherit; font-size: 12px; cursor: pointer; }
+      .clp-back:hover { color: var(--cl-accent); }
+      .clp-title-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; flex-wrap: wrap; }
+      .clp-title-wrap { min-width: 0; flex: 1 1 420px; display: flex; align-items: flex-start; gap: 16px; }
+      .clp-detail-glyph { width: 48px; height: 48px; margin-top: 3px; border-radius: 15px; font-size: 18px; }
+      .clp-detail-titlebox { min-width: 0; }
+      .clp-detail-titlebox h1 { margin: 0; color: var(--cl-fg); font-size: clamp(26px, 2.7vw, 35px); font-weight: 770; line-height: 1.25; letter-spacing: -.035em; overflow-wrap: anywhere; }
+      .clp-detail-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 11px; margin-top: 9px; color: var(--cl-faint); font-size: 11.5px; line-height: 1.55; }
+      .clp-detail-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding-top: 9px; }
+      .clp-article { border: 1px solid var(--cl-border); border-radius: 20px; background: linear-gradient(155deg, color-mix(in srgb, var(--cl-surface) 92%, var(--cl-accent) 8%), var(--cl-surface) 44%); box-shadow: 0 22px 54px color-mix(in srgb, var(--cl-accent) 11%, transparent); overflow: hidden; }
+      .clp-article-inner { padding: 32px clamp(22px, 4vw, 46px) 24px; }
+      .clp-reading { color: color-mix(in srgb, var(--cl-fg) 93%, var(--cl-muted)); font-size: 14.5px; line-height: 1.92; overflow-wrap: anywhere; }
+      .clp-reading h1, .clp-reading h2, .clp-reading h3 { color: var(--cl-fg); font-weight: 720; letter-spacing: -.02em; line-height: 1.4; }
+      .clp-reading h2, .clp-reading h3 { margin-top: 1.35em; }
+      .clp-reading p { margin: .72em 0; }
+      .clp-reading a { color: var(--cl-accent); text-underline-offset: 3px; }
+      .clp-reading :not(pre) > code { border: 1px solid var(--cl-border); border-radius: 5px; background: var(--cl-surface2); padding: 1px 5px; color: var(--cl-fg); font-size: .9em; }
+      .clp-reading pre { max-width: 100%; overflow-x: auto; border: 1px solid var(--cl-border); border-radius: 11px; background: color-mix(in srgb, var(--cl-surface2) 84%, var(--cl-bg)); padding: 14px 16px; color: var(--cl-fg); }
+      .clp-reading blockquote { margin: 1em 0; padding: .1em 0 .1em 17px; border-left: 2px solid var(--cl-accent); color: var(--cl-muted); }
+      .clp-reading img, .clp-reading svg { max-width: 100%; height: auto; border-radius: 10px; }
+      .clp-reading table { border-collapse: collapse; max-width: 100%; }
+      .clp-reading th, .clp-reading td { border: 1px solid var(--cl-border); padding: 7px 10px; }
+      .clp-draft-banner { max-width: max-content; margin: 0 0 20px; padding: 7px 12px; border: 1px solid color-mix(in srgb, var(--cl-warm) 23%, var(--cl-border)); border-radius: 9px; background: color-mix(in srgb, var(--cl-warm) 7%, transparent); color: var(--cl-warm); display: flex; align-items: center; gap: 8px; font-size: 11.5px; line-height: 1.6; }
+      .clp-reading-loading { padding: 48px 5px; color: var(--cl-muted); text-align: center; font-size: 13px; }
+      .clp-article-segment { margin-top: 26px; padding-top: 22px; border-top: 1px solid color-mix(in srgb, var(--cl-border) 84%, transparent); }
+      .clp-seg-kicker { color: var(--cl-accent); font-size: 10.5px; font-weight: 620; letter-spacing: .1em; }
+      .clp-seg-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 14px; flex-wrap: wrap; margin: 4px 0 12px; }
+      .clp-seg-head h2 { margin: 0; color: var(--cl-fg); font-size: 18px; font-weight: 720; line-height: 1.4; letter-spacing: -.02em; }
+      .clp-scope-note { color: var(--cl-faint); display: inline-flex; align-items: center; gap: 6px; font-size: 11px; white-space: nowrap; }
+      .clp-sourcechips { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+      .clp-sourcechip { min-height: 29px; padding: 3px 10px; border: 1px solid color-mix(in srgb, var(--cl-accent) 14%, var(--cl-border)); border-radius: 8px; background: color-mix(in srgb, var(--cl-surface2) 42%, transparent); color: var(--cl-muted); display: inline-flex; align-items: center; gap: 6px; font: inherit; font-size: 11.5px; cursor: pointer; }
+      .clp-sourcechip:hover { color: var(--cl-fg); border-color: color-mix(in srgb, var(--cl-accent) 42%, var(--cl-border)); }
+      .clp-source-count { margin-left: 2px; color: var(--cl-faint); font-size: 11px; }
+      .clp-context-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 30px; align-items: start; }
+      .clp-context-col { min-width: 0; }
+      .clp-context-label { margin: 0 0 8px; display: flex; align-items: center; gap: 7px; color: var(--cl-muted); font-size: 12px; font-weight: 560; }
+      .clp-dir-mark { flex: none; width: 18px; height: 18px; border-radius: 5px; background: color-mix(in srgb, var(--cl-accent) 10%, transparent); color: var(--cl-accent); display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 650; line-height: 1; }
+      .clp-dir-mark.is-blue { background: color-mix(in srgb, var(--clp-blue) 14%, transparent); color: var(--clp-blue); }
+      .clp-ctx-list { display: flex; flex-direction: column; gap: 3px; }
+      .clp-ctx-item { width: 100%; padding: 9px 10px 10px; border: 0; border-radius: 9px; background: transparent; color: inherit; display: flex; align-items: flex-start; gap: 9px; text-align: left; cursor: pointer; transition: background .15s; }
+      .clp-ctx-item:hover { background: color-mix(in srgb, var(--cl-accent) 6%, transparent); }
+      .clp-ctx-copy { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 3px; }
+      .clp-ctx-title { color: var(--cl-fg); font-size: 12.5px; font-weight: 620; line-height: 1.5; }
+      .clp-ctx-snippet { margin: 0; color: var(--cl-muted); font-size: 12px; line-height: 1.75; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+      .clp-ctx-source { color: var(--cl-faint); display: flex; align-items: center; flex-wrap: wrap; gap: 3px; font-size: 10.5px; line-height: 1.55; }
+      .clp-ctx-source .clp-chev { font-size: 8px; opacity: .8; }
+      .clp-ctx-empty { margin: 0; padding: 9px 10px; color: var(--cl-faint); font-size: 11.5px; line-height: 1.7; }
+      .clp-more-context { margin: 7px 0 0 19px; padding: 3px 0; border: 0; background: transparent; color: var(--cl-accent); display: inline-flex; align-items: center; gap: 4px; font: inherit; font-size: 11.5px; font-weight: 570; cursor: pointer; }
+      .clp-more-context:hover { color: var(--cl-fg); }
+      .clp-suggestions { margin-top: 25px; padding: 19px 21px 17px; border: 1px solid color-mix(in srgb, var(--cl-warm) 17%, var(--cl-border)); border-radius: 15px; background: color-mix(in srgb, var(--cl-surface2) 30%, transparent); }
+      .clp-suggestion-lead { display: flex; align-items: flex-start; gap: 11px; margin-bottom: 13px; }
+      .clp-suggestion-bulb { width: 25px; height: 25px; border: 1px solid color-mix(in srgb, var(--cl-warm) 25%, var(--cl-border)); border-radius: 7px; background: color-mix(in srgb, var(--cl-warm) 8%, transparent); color: var(--cl-warm); display: inline-flex; align-items: center; justify-content: center; flex: none; }
+      .clp-suggestion-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; color: var(--cl-fg); font-size: 15px; font-weight: 690; line-height: 1.4; }
+      .clp-suggestion-sub { margin: 2px 0 0; color: var(--cl-muted); font-size: 11px; line-height: 1.65; }
+      .clp-suggestion-list { display: flex; flex-direction: column; gap: 9px; }
+      .clp-suggestion-item { padding: 12px 14px 10px; border: 1px solid var(--cl-border); border-radius: 10px; background: color-mix(in srgb, var(--cl-surface) 42%, transparent); }
+      .clp-suggestion-title { margin: 0; color: var(--cl-fg); font-size: 12px; line-height: 1.7; }
+      .clp-suggestion-quote { margin: 3px 0 8px 10px; padding-left: 11px; border-left: 1px solid var(--cl-border); color: var(--cl-muted); font-size: 11.5px; line-height: 1.8; }
+      .clp-suggestion-quote mark { padding: 1px 4px; border-radius: 4px; background: color-mix(in srgb, var(--cl-warm) 14%, transparent); color: color-mix(in srgb, var(--cl-warm) 82%, var(--cl-fg)); }
+      .clp-suggestion-why { margin: 0 0 7px 10px; color: var(--cl-accent); font-size: 11px; line-height: 1.7; }
+      .clp-suggestion-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 3px; }
+      .clp-not-relation { color: var(--cl-faint); display: inline-flex; align-items: center; gap: 5px; font-size: 10px; line-height: 1.5; }
+      .clp-suggestion-foot .clp-btn-quiet { font-size: 11px; }
+      .clp-revisions { margin-top: 25px; border-top: 1px solid color-mix(in srgb, var(--cl-border) 84%, transparent); padding-top: 16px; }
+      .clp-rev-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+      .clp-rev-mark { width: 28px; height: 28px; border: 1px solid var(--cl-border); border-radius: 8px; background: color-mix(in srgb, var(--cl-surface2) 42%, transparent); color: var(--cl-muted); display: inline-flex; align-items: center; justify-content: center; flex: none; font-size: 14px; }
+      .clp-rev-copy { min-width: 0; flex: 1 1 220px; }
+      .clp-rev-title { color: var(--cl-fg); font-size: 12.5px; font-weight: 650; line-height: 1.5; }
+      .clp-rev-desc { margin-top: 1px; color: var(--cl-faint); font-size: 10.5px; line-height: 1.6; }
+      .clp-rev-count { color: var(--cl-faint); font-size: 10.5px; white-space: nowrap; }
+      .clp-rev-toggle { min-height: 31px; padding: 0 11px; }
+      .clp-rev-toggle .clp-chev { color: currentColor; font-size: 10px; }
+      .clp-rev-toggle .clp-chev.is-open { transform: rotate(90deg); }
+      .clp-rev-history { margin-top: 12px; padding-top: 5px; border-top: 1px dashed var(--cl-border); }
+      .clp-rev-entry + .clp-rev-entry { border-top: 1px solid color-mix(in srgb, var(--cl-border) 68%, transparent); }
+      .clp-rev-item { width: 100%; display: grid; grid-template-columns: 128px minmax(0, 1fr) auto; gap: 12px; align-items: baseline; padding: 10px 3px; border: 0; border-radius: 0; background: transparent; color: inherit; text-align: left; font: inherit; cursor: pointer; }
+      .clp-rev-item:disabled { cursor: default; opacity: 1; }
+      .clp-rev-item:not(:disabled):hover { background: color-mix(in srgb, var(--cl-surface2) 70%, transparent); }
+      .clp-rev-item.is-picked { background: color-mix(in srgb, var(--cl-accent) 7%, transparent); }
+      .clp-rev-cmp-hint { color: var(--cl-muted); font-size: 10.5px; font-weight: 400; transition: color .15s ease; }
+      .clp-rev-item:not(:disabled):hover .clp-rev-cmp-hint, .clp-rev-item.is-picked .clp-rev-cmp-hint { color: var(--cl-accent); }
+      .clp-rev-detail { margin: 0 3px 13px; }
+      .clp-rev-detail-label { margin: 4px 0 6px; color: var(--cl-faint); font-size: 10.5px; line-height: 1.6; }
+      .clp-rev-oldbody { margin: 0 0 12px; padding: 11px 13px; max-height: 240px; overflow: auto; border: 1px solid var(--cl-border); border-radius: 9px; background: color-mix(in srgb, var(--cl-surface) 86%, transparent); color: var(--cl-fg); font-family: inherit; font-size: 11.5px; line-height: 1.85; white-space: pre-wrap; overflow-wrap: anywhere; }
+      .clp-rev-diff { margin: 0; max-height: 290px; }
+      .clp-diff-same { margin: 0 3px 12px; padding: 7px 11px; border: 1px dashed var(--cl-border); border-radius: 8px; color: var(--cl-muted); font-size: 11px; }
+      .clp-rev-version { color: var(--cl-accent); font-size: 11px; font-weight: 610; white-space: nowrap; }
+      .clp-rev-summary { min-width: 0; color: var(--cl-fg); font-size: 12px; line-height: 1.65; overflow-wrap: anywhere; }
+      .clp-rev-summary small { display: block; color: var(--cl-faint); font-size: 10.5px; }
+      .clp-rev-when { color: var(--cl-faint); font-size: 10.5px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+      .clp-reading-note { padding: 13px 4px 0; color: var(--cl-faint); display: flex; align-items: flex-start; gap: 7px; font-size: 10.5px; line-height: 1.65; }
+
+      /* relations */
+      .clp-fact-pills { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; }
+      .clp-fact-pill { min-height: 26px; padding: 2px 10px; border: 1px solid var(--cl-border); border-radius: 8px; background: color-mix(in srgb, var(--cl-surface2) 34%, transparent); color: var(--cl-muted); display: inline-flex; align-items: center; gap: 5px; font-size: 10.5px; line-height: 1.4; white-space: nowrap; }
+      .clp-fact-pill b { color: var(--cl-fg); font-weight: 650; font-variant-numeric: tabular-nums; }
+      .clp-fact-pill.is-warm { border-style: dashed; color: var(--cl-warm); background: color-mix(in srgb, var(--cl-warm) 7%, transparent); }
+      .clp-map-card { border: 1px solid var(--cl-border); border-radius: 18px; background: color-mix(in srgb, var(--cl-surface) 88%, transparent); overflow: hidden; }
+      .clp-map-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding: 19px 22px 5px; }
+      .clp-map-head h2 { margin: 0; color: var(--cl-fg); display: flex; align-items: center; gap: 7px; font-size: 15.5px; font-weight: 680; line-height: 1.45; }
+      .clp-map-head h2 span { color: var(--cl-accent); display: inline-flex; }
+      .clp-map-sub { margin: 3px 0 0; color: var(--cl-muted); font-size: 11.5px; line-height: 1.6; }
+      .clp-map-focusline { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 9px; color: var(--cl-faint); font-size: 10.5px; line-height: 1.6; }
+      .clp-map-focusline strong { color: var(--cl-fg); font-weight: 560; }
+      .clp-map-reset { min-height: 26px; padding: 0 9px; border: 1px solid var(--cl-border); border-radius: 8px; background: color-mix(in srgb, var(--cl-surface2) 36%, transparent); color: var(--cl-muted); display: inline-flex; align-items: center; gap: 4px; font: inherit; font-size: 10.5px; cursor: pointer; }
+      .clp-map-reset:hover { border-color: color-mix(in srgb, var(--cl-accent) 42%, var(--cl-border)); color: var(--cl-fg); }
+      .clp-map-scroll { width: 100%; overflow-x: auto; padding: 0 10px; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--cl-accent) 25%, transparent) transparent; }
+      .clp-map-stage { position: relative; width: 1040px; height: 416px; margin: 0 auto; }
+      .clp-map-stage::before { content: ""; position: absolute; inset: 22px 32px 32px; border-radius: 42%; background: radial-gradient(ellipse at center, color-mix(in srgb, var(--cl-accent) 9%, transparent) 0%, transparent 64%); pointer-events: none; }
+      .clp-map-aura { position: absolute; left: 360px; top: 162px; width: 320px; height: 96px; border-radius: 50%; border: 1px solid color-mix(in srgb, var(--cl-accent) 9%, transparent); background: radial-gradient(ellipse, color-mix(in srgb, var(--cl-accent) 9%, transparent), transparent 68%); pointer-events: none; }
+      .clp-map-aura.is-outer { left: 317px; top: 138px; width: 406px; height: 144px; border-color: color-mix(in srgb, var(--cl-accent) 6%, transparent); background: transparent; }
+      .clp-map-edges { position: absolute; inset: 0; overflow: visible; pointer-events: none; }
+      .clp-map-edges .is-mutual { stroke: color-mix(in srgb, var(--cl-accent) 86%, transparent); stroke-width: 1.35; fill: none; }
+      .clp-map-edges .is-single { stroke: var(--clp-blue); stroke-width: 1.2; opacity: .7; fill: none; }
+      .clp-map-node { position: absolute; padding: 0 13px; border: 1px solid color-mix(in srgb, var(--cl-border) 86%, var(--cl-accent) 14%); border-radius: 13px; background: color-mix(in srgb, var(--cl-surface) 88%, var(--cl-accent) 12%); color: inherit; display: flex; align-items: center; gap: 10px; text-align: left; cursor: pointer; font: inherit; z-index: 2; box-shadow: 0 8px 22px color-mix(in srgb, var(--cl-accent) 9%, transparent); transition: border-color .18s, background .18s, transform .18s; }
+      .clp-map-node:hover { border-color: color-mix(in srgb, var(--cl-accent) 55%, var(--cl-border)); background: color-mix(in srgb, var(--cl-surface) 82%, var(--cl-accent) 18%); transform: translateY(-1px); }
+      .clp-map-node .clp-node-glyph { width: 27px; height: 27px; border-radius: 7px; background: color-mix(in srgb, var(--cl-accent) 12%, transparent); color: var(--cl-accent); display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 690; flex: none; }
+      .clp-node-copy { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+      .clp-node-title { color: var(--cl-fg); font-size: 12px; font-weight: 610; line-height: 1.45; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .clp-node-sub { color: var(--cl-faint); font-size: 10px; line-height: 1.4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 214px; }
+      .clp-map-center { position: absolute; left: 370px; top: 173px; width: 300px; height: 74px; border: 1px solid color-mix(in srgb, var(--cl-accent) 56%, var(--cl-border)); border-radius: 15px; background: linear-gradient(135deg, color-mix(in srgb, var(--cl-accent) 15%, var(--cl-surface)), color-mix(in srgb, var(--cl-accent) 7%, var(--cl-surface))); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; z-index: 3; box-shadow: 0 0 0 6px color-mix(in srgb, var(--cl-accent) 4%, transparent), 0 12px 30px color-mix(in srgb, var(--cl-accent) 13%, transparent); }
+      .clp-map-center .clp-node-title { color: var(--cl-fg); font-size: 16px; font-weight: 680; letter-spacing: -.015em; max-width: 264px; }
+      .clp-map-center .clp-node-sub { max-width: 260px; font-size: 10.5px; }
+      .clp-map-legend { display: flex; align-items: center; flex-wrap: wrap; gap: 9px 22px; padding: 6px 22px 18px; color: var(--cl-faint); font-size: 10px; line-height: 1.6; }
+      .clp-legend-item { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+      .clp-legend-line { width: 26px; height: 0; border-top: 1.5px solid var(--cl-accent); position: relative; display: inline-block; }
+      .clp-legend-line.is-mutual::before, .clp-legend-line.is-mutual::after { content: ""; position: absolute; top: -4px; width: 5px; height: 5px; border-top: 1.3px solid var(--cl-accent); border-left: 1.3px solid var(--cl-accent); }
+      .clp-legend-line.is-mutual::before { left: 0; transform: rotate(-45deg); }
+      .clp-legend-line.is-mutual::after { right: 0; transform: rotate(135deg); }
+      .clp-legend-line.is-single { border-color: var(--clp-blue); opacity: .9; }
+      .clp-legend-line.is-single::after { content: ""; position: absolute; right: 0; top: -4px; width: 5px; height: 5px; border-top: 1.3px solid var(--clp-blue); border-left: 1.3px solid var(--clp-blue); transform: rotate(135deg); }
+      .clp-legend-spacer { margin-left: auto; }
+      .clp-related-title { margin: 3px 4px -3px; }
+      .clp-related-title h2 { margin: 0; color: var(--cl-fg); font-size: 20px; font-weight: 730; letter-spacing: -.025em; line-height: 1.45; }
+      .clp-related-title p { margin: 4px 0 0; color: var(--cl-muted); font-size: 11.5px; line-height: 1.65; }
+      .clp-related-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+      .clp-related-stack { min-width: 0; display: flex; flex-direction: column; gap: 16px; }
+      .clp-related-card { border: 1px solid var(--cl-border); border-radius: 16px; background: color-mix(in srgb, var(--cl-surface) 78%, transparent); padding: 17px 19px 16px; min-width: 0; }
+      .clp-related-head { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; margin-bottom: 8px; }
+      .clp-related-icon { width: 26px; height: 26px; border: 1px solid color-mix(in srgb, var(--cl-accent) 16%, var(--cl-border)); border-radius: 8px; background: color-mix(in srgb, var(--cl-accent) 7%, transparent); color: var(--cl-accent); display: inline-flex; align-items: center; justify-content: center; flex: none; font-size: 13px; }
+      .clp-related-card h3 { margin: 0; color: var(--cl-fg); font-size: 13px; font-weight: 680; line-height: 1.45; }
+      .clp-related-count { margin-left: auto; color: var(--cl-faint); font-size: 10.5px; white-space: nowrap; }
+      .clp-related-desc { margin: 0 0 10px; color: var(--cl-muted); font-size: 10.5px; line-height: 1.75; }
+      .clp-pair-list, .clp-single-list { display: flex; flex-direction: column; }
+      .clp-pair-row { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 7px; padding: 9px 0; border-top: 1px solid color-mix(in srgb, var(--cl-border) 70%, transparent); color: var(--cl-muted); font-size: 11px; line-height: 1.65; }
+      .clp-pair-mark { color: var(--cl-accent); font-size: 12px; line-height: 1; }
+      .clp-linkbtn { padding: 0; border: 0; background: transparent; color: var(--cl-fg); font: inherit; font-size: inherit; font-weight: 540; text-align: left; cursor: pointer; }
+      .clp-linkbtn:hover { color: var(--cl-accent); text-decoration: underline; text-underline-offset: 3px; }
+      .clp-linkbtn.is-accent { color: var(--cl-accent); }
+      .clp-pair-dot { color: var(--cl-faint); }
+      .clp-single-row { display: flex; align-items: flex-start; gap: 8px; padding: 8px 0; border-top: 1px solid color-mix(in srgb, var(--cl-border) 70%, transparent); color: var(--cl-faint); font-size: 11px; line-height: 1.65; }
+      .clp-single-arrow { color: var(--clp-blue); flex: none; width: 13px; line-height: 1.65; }
+      .clp-single-copy { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+      .clp-single-copy .clp-linkbtn.is-accent { font-weight: 450; }
+      .clp-single-target { color: var(--cl-faint); font-size: 10.5px; }
+      .clp-hub-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 5px 12px; align-items: center; padding: 8px 0 7px; }
+      .clp-hub-row + .clp-hub-row { border-top: 1px solid color-mix(in srgb, var(--cl-border) 55%, transparent); }
+      .clp-hub-row .clp-linkbtn { font-size: 11px; font-weight: 520; }
+      .clp-hub-count { color: var(--cl-muted); font-size: 11px; font-weight: 650; white-space: nowrap; font-variant-numeric: tabular-nums; }
+      .clp-hub-bar { grid-column: 1 / -1; height: 3px; border-radius: 999px; background: color-mix(in srgb, var(--cl-surface2) 68%, var(--cl-border)); overflow: hidden; }
+      .clp-hub-bar i { display: block; height: 100%; border-radius: inherit; background: var(--cl-accent); opacity: .85; }
+      .clp-health-ok { display: flex; align-items: flex-start; gap: 10px; padding-top: 4px; color: var(--cl-muted); font-size: 11px; line-height: 1.8; }
+      .clp-health-check { width: 25px; height: 25px; border: 1px solid color-mix(in srgb, var(--cl-accent) 28%, var(--cl-border)); border-radius: 50%; background: color-mix(in srgb, var(--cl-accent) 7%, transparent); color: var(--cl-accent); display: inline-flex; align-items: center; justify-content: center; flex: none; font-weight: 720; font-size: 12px; }
+      .clp-health-issue-list { margin: 9px 0 0; padding-left: 17px; color: var(--cl-muted); font-size: 11px; line-height: 1.8; }
+      .clp-related-foot { margin: 0; padding: 3px 4px 0; color: var(--cl-faint); display: flex; align-items: flex-start; gap: 7px; font-size: 10.5px; line-height: 1.65; }
+
+      /* health */
+      .clp-health-card { border: 1px solid var(--cl-border); border-radius: 18px; background: color-mix(in srgb, var(--cl-surface) 86%, transparent); padding: 22px 24px; }
+      .clp-health-card h2 { margin: 0 0 4px; color: var(--cl-fg); font-size: 17px; font-weight: 690; letter-spacing: -.01em; }
+      .clp-health-card p { margin: 0; color: var(--cl-muted); font-size: 12px; line-height: 1.8; }
+      .clp-hbars { margin: 15px 0 4px; display: flex; flex-direction: column; gap: 7px; }
+      .clp-hbar-row { display: grid; grid-template-columns: minmax(86px, 140px) minmax(0, 1fr) 30px; align-items: center; gap: 12px; color: var(--cl-muted); font-size: 11.5px; line-height: 1.75; }
+      .clp-hbar-track { height: 3px; border-radius: 999px; background: color-mix(in srgb, var(--cl-surface2) 76%, var(--cl-border)); overflow: hidden; }
+      .clp-hbar-track i { display: block; height: 100%; border-radius: inherit; background: var(--cl-accent); opacity: .82; }
+      .clp-hbar-row b { color: var(--cl-fg); font-weight: 650; text-align: right; font-variant-numeric: tabular-nums; }
+      .clp-hbar-row.is-warm .clp-hbar-track i { background: var(--cl-warm); }
+      .clp-health-details { margin-top: 13px; display: flex; flex-direction: column; gap: 7px; }
+      .clp-health-detail { color: var(--cl-muted); font-size: 11.5px; line-height: 1.75; overflow-wrap: anywhere; }
+      .clp-health-detail b { color: var(--cl-fg); font-weight: 620; margin-right: 6px; }
+      .clp-health-subset { margin-left: 8px; color: var(--cl-warm); font-variant-numeric: tabular-nums; }
+      .clp-health-prompt { margin-top: 15px; }
+      .clp-health-debug { margin-top: 16px; padding-top: 13px; border-top: 1px dashed var(--cl-border); color: var(--cl-faint); font-size: 10.5px; line-height: 1.8; overflow-wrap: anywhere; }
+      .clp-context-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px 18px; padding: 11px 13px 11px 16px; border: 1px solid color-mix(in srgb, var(--cl-accent) 27%, var(--cl-border)); border-radius: 13px; background: linear-gradient(90deg, color-mix(in srgb, var(--cl-accent) 8%, transparent), color-mix(in srgb, var(--cl-surface) 72%, transparent) 68%); box-shadow: inset 3px 0 0 color-mix(in srgb, var(--cl-accent) 74%, transparent); }
+      .clp-context-bar-copy { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; min-width: 0; }
+      .clp-context-bar-kicker { display: inline-flex; align-items: center; gap: 7px; color: var(--cl-accent); font-size: 10.5px; font-weight: 680; letter-spacing: .025em; white-space: nowrap; }
+      .clp-context-bar-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--cl-accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--cl-accent) 14%, transparent); flex: none; }
+      .clp-context-bar-copy strong { color: var(--cl-fg); font-size: 12px; font-weight: 650; }
+      .clp-context-bar-note { color: var(--cl-muted); font-size: 10.5px; line-height: 1.65; }
+      .clp-context-bar-actions { display: flex; align-items: center; gap: 6px; flex: none; flex-wrap: wrap; }
+      .clp-context-btn { border: 1px solid var(--cl-border); border-radius: 8px; background: color-mix(in srgb, var(--cl-surface2) 52%, transparent); color: var(--cl-muted); padding: 6px 9px; font: inherit; font-size: 10.5px; line-height: 1.4; white-space: nowrap; cursor: pointer; transition: color .16s ease, border-color .16s ease, background .16s ease; }
+      .clp-context-btn:hover { color: var(--cl-accent); border-color: color-mix(in srgb, var(--cl-accent) 35%, var(--cl-border)); background: color-mix(in srgb, var(--cl-accent) 7%, transparent); }
+      .clp-page-health-card { border-color: color-mix(in srgb, var(--cl-accent) 24%, var(--cl-border)); background: linear-gradient(135deg, color-mix(in srgb, var(--cl-accent) 4%, var(--cl-surface)) 0%, color-mix(in srgb, var(--cl-surface) 90%, transparent) 56%); }
+      .clp-page-health-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px 20px; flex-wrap: wrap; }
+      .clp-page-health-copy { min-width: 0; flex: 1 1 300px; }
+      .clp-page-health-kicker { margin-bottom: 5px; color: var(--cl-accent); font-size: 10px; font-weight: 690; letter-spacing: .1em; }
+      .clp-page-health-card h2 { font-size: 19px; line-height: 1.45; letter-spacing: -.015em; overflow-wrap: anywhere; }
+      .clp-page-health-verdict { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border: 1px solid var(--cl-border); border-radius: 999px; font-size: 10.5px; font-weight: 620; line-height: 1.45; white-space: nowrap; }
+      .clp-page-health-verdict::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+      .clp-page-health-verdict.is-ok { color: var(--cl-accent); border-color: color-mix(in srgb, var(--cl-accent) 25%, var(--cl-border)); background: color-mix(in srgb, var(--cl-accent) 7%, transparent); }
+      .clp-page-health-verdict.is-warn { color: var(--cl-warm); border-color: color-mix(in srgb, var(--cl-warm) 26%, var(--cl-border)); background: color-mix(in srgb, var(--cl-warm) 7%, transparent); }
+      .clp-page-health-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 16px; }
+      .clp-page-health-fact { display: flex; align-items: flex-start; gap: 9px; min-width: 0; padding: 11px 12px; border: 1px solid color-mix(in srgb, var(--cl-border) 78%, transparent); border-radius: 11px; background: color-mix(in srgb, var(--cl-bg) 34%, transparent); }
+      .clp-page-health-mark { width: 20px; height: 20px; flex: none; display: inline-flex; align-items: center; justify-content: center; border: 1px solid currentColor; border-radius: 50%; font-size: 10px; font-weight: 740; line-height: 1; margin-top: 1px; }
+      .clp-page-health-fact.is-ok .clp-page-health-mark { color: var(--cl-accent); background: color-mix(in srgb, var(--cl-accent) 7%, transparent); }
+      .clp-page-health-fact.is-warn .clp-page-health-mark { color: var(--cl-warm); background: color-mix(in srgb, var(--cl-warm) 8%, transparent); }
+      .clp-page-health-fact.is-neutral .clp-page-health-mark { color: var(--cl-faint); }
+      .clp-page-health-fact > div { min-width: 0; }
+      .clp-page-health-fact strong { display: block; color: var(--cl-fg); font-size: 11.5px; font-weight: 650; line-height: 1.55; }
+      .clp-page-health-card .clp-page-health-fact p { margin-top: 2px; color: var(--cl-muted); font-size: 10.5px; line-height: 1.7; overflow-wrap: anywhere; }
+      .clp-page-health-foot { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin-top: 13px; padding-top: 12px; border-top: 1px solid color-mix(in srgb, var(--cl-border) 65%, transparent); color: var(--cl-faint); font-size: 10.5px; line-height: 1.65; }
+      .clp-page-health-foot .clp-btn { margin-left: auto; }
+      .clp-page-health-draft { color: var(--cl-warm); }
+      .clp-page-health-loading { padding: 8px 0 3px; color: var(--cl-muted); font-size: 11.5px; }
+      .clp-page-health-unpublished { display: flex; align-items: center; justify-content: space-between; gap: 12px 18px; flex-wrap: wrap; }
+      .clp-page-health-unpublished p { flex: 1 1 320px; margin: 0; color: var(--cl-muted); font-size: 11.5px; line-height: 1.8; }
+
+      @media (max-width: 860px) {
+        .clp-hero { align-items: flex-start; flex-direction: column; gap: 15px; }
+        .clp-hero-actions { flex-wrap: wrap; }
+        .clp-sum-item { padding: 14px 17px 13px; }
+        .clp-context-cols { gap: 16px; }
+      }
+      @media (max-width: 680px) {
+        .clp-root { gap: 16px; }
+        .clp-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .clp-sum-item:nth-child(3) { border-left: 0; border-top: 1px solid var(--cl-border); }
+        .clp-sum-item:nth-child(4) { border-top: 1px solid var(--cl-border); }
+        .clp-draft-head { grid-template-columns: 34px minmax(0, 1fr) auto; gap: 10px; padding: 14px 14px; }
+        .clp-draft-glyph { width: 32px; height: 32px; }
+        .clp-draft-side .clp-diff-badge { display: none; }
+        .clp-draft-excerpt { margin-left: 4px; }
+        .clp-draft-notice, .clp-draft-foot { margin-left: 4px; }
+        .clp-draft-inner { padding: 0 15px; }
+        .clp-page-row { grid-template-columns: 38px minmax(0, 1fr) 16px; gap: 10px 12px; padding: 14px 14px; }
+        .clp-page-row .clp-glyph { width: 38px; height: 38px; border-radius: 11px; }
+        .clp-page-rel { grid-column: 2 / 4; grid-row: 2; justify-content: flex-start; flex-wrap: wrap; }
+        .clp-page-chev { grid-column: 3; grid-row: 1; }
+        .clp-page-title { font-size: 14px; }
+        .clp-section-note { display: none; }
+        .clp-context-cols, .clp-related-cols { grid-template-columns: minmax(0, 1fr); }
+        .clp-related-cols { gap: 14px; }
+        .clp-title-row { gap: 6px; }
+        .clp-detail-actions { padding-top: 0; }
+        .clp-article-inner { padding: 23px 18px 19px; }
+        .clp-seg-head { align-items: flex-start; flex-direction: column; gap: 5px; }
+        .clp-rev-item { grid-template-columns: minmax(0, 1fr) auto; gap: 3px 10px; }
+        .clp-rev-version { grid-column: 1; }
+        .clp-rev-summary { grid-column: 1 / -1; }
+        .clp-rev-when { grid-column: 2; grid-row: 1; }
+        .clp-map-head { padding: 16px 16px 4px; }
+        .clp-map-legend { padding: 5px 16px 15px; }
+        .clp-legend-spacer { display: none; }
+        .clp-health-card { padding: 18px 16px; }
+        .clp-context-bar { align-items: flex-start; flex-direction: column; padding: 11px 12px 11px 14px; }
+        .clp-context-bar-actions { width: 100%; }
+        .clp-page-health-grid { grid-template-columns: minmax(0, 1fr); }
+        .clp-page-health-verdict { white-space: normal; }
+        .clp-page-health-foot .clp-btn { margin-left: 0; }
+        .clp-hbar-row { grid-template-columns: 84px minmax(0, 1fr) 26px; gap: 8px; }
+      }
+      @media (prefers-reduced-motion: reduce) { .clp-root *, .clp-root *::before, .clp-root *::after { transition-duration: .001ms !important; animation-duration: .001ms !important; } }
+
     `;
 
     function Icon({ name, size = 14 }) {
@@ -1952,16 +2531,6 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
             return h("span", { key: label }, h("i", { style: { background: toneOf(item, index) } }), `${label} ${value}`);
           })));
     }
-    function HBars({ items }) {
-      const max = Math.max(1, ...items.map(([, value]) => value || 0));
-      return h("div", { className: "cl-hbars" },
-        items.map(([label, value]) =>
-          h("div", { key: label, className: "cl-hbar" },
-            h("span", null, label),
-            h("i", { style: { "--p": `${Math.round(((value || 0) / max) * 100)}%` } }),
-            h("b", null, String(value ?? 0)))));
-    }
-
     function newCardCounts(queue, fallbackLearnable) {
       const learnable = queue?.newLearnable ?? fallbackLearnable ?? 0;
       const available = queue?.newAvailable ?? 0;
@@ -3473,35 +4042,6 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
       ["settings", "设置", "sliders"],
     ];
 
-    // 行级 diff：页面修订对比用；行数过大时退化为整段展示，避免卡死。
-    function diffLines(previous, next) {
-      const a = String(previous ?? "").split("\n");
-      const b = String(next ?? "").split("\n");
-      if (a.length * b.length > 250000) {
-        return [
-          ...a.map((line) => ({ kind: "-", text: line })),
-          ...b.map((line) => ({ kind: "+", text: line })),
-        ];
-      }
-      const dp = Array.from({ length: a.length + 1 }, () => new Array(b.length + 1).fill(0));
-      for (let i = a.length - 1; i >= 0; i -= 1) {
-        for (let j = b.length - 1; j >= 0; j -= 1) {
-          dp[i][j] = a[i] === b[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
-        }
-      }
-      const rows = [];
-      let i = 0;
-      let j = 0;
-      while (i < a.length && j < b.length) {
-        if (a[i] === b[j]) { rows.push({ kind: " ", text: a[i] }); i += 1; j += 1; }
-        else if (dp[i + 1][j] >= dp[i][j + 1]) { rows.push({ kind: "-", text: a[i] }); i += 1; }
-        else { rows.push({ kind: "+", text: b[j] }); j += 1; }
-      }
-      while (i < a.length) { rows.push({ kind: "-", text: a[i] }); i += 1; }
-      while (j < b.length) { rows.push({ kind: "+", text: b[j] }); j += 1; }
-      return rows;
-    }
-
     const IDEA_COLUMNS = [
       ["open", "待验证"],
       ["verified", "已证实"],
@@ -3809,31 +4349,189 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
       return { roots, childrenOf, parentOf };
     }
 
+    const CLP_SLOTS = {
+      1: [{ left: 370, top: 52, width: 300, height: 64 }],
+      2: [{ left: 150, top: 56, width: 300, height: 64 }, { left: 590, top: 294, width: 300, height: 64 }],
+      3: [{ left: 92, top: 38, width: 280, height: 62 }, { left: 710, top: 38, width: 254, height: 62 }, { left: 96, top: 312, width: 300, height: 64 }],
+      4: [{ left: 92, top: 45, width: 280, height: 62 }, { left: 710, top: 45, width: 254, height: 62 }, { left: 92, top: 309, width: 272, height: 64 }, { left: 690, top: 309, width: 270, height: 64 }],
+      5: [{ left: 92, top: 34, width: 280, height: 62 }, { left: 700, top: 34, width: 256, height: 62 }, { left: 47, top: 199, width: 230, height: 64 }, { left: 143, top: 316, width: 272, height: 64 }, { left: 647, top: 316, width: 270, height: 64 }],
+    };
+    const CLP_CENTER = { left: 370, top: 173, width: 300, height: 74 };
+    const CLP_STAGE = { width: 1040, height: 420 };
+
+    function clpGlyph(title) {
+      const chars = Array.from(String(title ?? "").trim());
+      return chars[0] ?? "知";
+    }
+    function clpShortTitle(title) {
+      const full = String(title ?? "").trim();
+      const short = full.split(/[：:]/)[0].trim();
+      return short.length >= 2 ? short : full;
+    }
+    function clpShortTime(value, withToday = false) {
+      if (!value) return "";
+      const date = new Date(value);
+      if (Number.isNaN(date.getTime())) return String(value).slice(0, 16);
+      const now = new Date();
+      const pad = (n) => String(n).padStart(2, "0");
+      const hm = pad(date.getHours()) + ":" + pad(date.getMinutes());
+      const sameDay = date.getFullYear() === now.getFullYear() && date.getMonth() === now.getMonth() && date.getDate() === now.getDate();
+      if (sameDay) return (withToday ? t("今天 ") : "") + hm;
+      const md = pad(date.getMonth() + 1) + "-" + pad(date.getDate());
+      if (date.getFullYear() === now.getFullYear()) return md + " " + hm;
+      return date.getFullYear() + "-" + md;
+    }
+    // 宿主给的是正文纯文本摘要，正文常以一级标题开头；卡片已显示标题，摘要里不再重复一遍。
+    function clpPreviewText(title, summary) {
+      const heading = String(title ?? "").trim();
+      let text = String(summary ?? "").trim();
+      if (heading && text.startsWith(heading)) text = text.slice(heading.length).trim();
+      return text;
+    }
+    function clpEdge(from, to, gap) {
+      const dx = to.x - from.x, dy = to.y - from.y;
+      if (!dx && !dy) return { x: from.x, y: from.y };
+      const len = Math.hypot(dx, dy) || 1;
+      const tx = dx ? from.hw / Math.abs(dx) : Infinity;
+      const ty = dy ? from.hh / Math.abs(dy) : Infinity;
+      const ratio = Math.min(tx, ty);
+      return { x: from.x + dx * ratio + (dx / len) * gap, y: from.y + dy * ratio + (dy / len) * gap };
+    }
+
+    function clpEscAction({ expanded = null, tab = "pages", focusSlug = null, pageContextSlug = null } = {}) {
+      if (expanded) return "exit-detail";
+      if (tab === "relations" && focusSlug) return "clear-focus";
+      if (pageContextSlug) return "exit-context";
+      return "none";
+    }
+
+    // Esc 与上下文按钮共用的状态迁移：清焦点不丢来源页；回到来源页或重置焦点也不退出上下文。
+    function clpFocusTransition({ action, focusSlug = null, pageContextSlug = null } = {}) {
+      if (action === "clear-focus" || action === "reset-default") return { focusSlug: null, pageContextSlug };
+      if (action === "return-context") return { focusSlug: pageContextSlug, pageContextSlug };
+      if (action === "exit-context") return { focusSlug: null, pageContextSlug: null };
+      return { focusSlug, pageContextSlug };
+    }
+
+    // 从详情进入关系图 / 健康时的页签状态迁移：保留来源页作为上下文；
+    // 离开到全库页面时清空；已经处在关系图时切换页签不丢焦点。
+    function clpTabTransition({ key, expanded = null, pageContextSlug = null, focusSlug = null } = {}) {
+      if (key === "pages") return { pageContextSlug: null, focusSlug: null };
+      if (expanded) return { pageContextSlug: expanded, focusSlug: key === "relations" ? expanded : null };
+      if (key === "relations") return { pageContextSlug, focusSlug: focusSlug ?? pageContextSlug ?? null };
+      return { pageContextSlug, focusSlug: null };
+    }
+
+    function clpRevisionKind(row) {
+      if (row?.current) return "current";
+      if (row?.status === "draft") return "draft";
+      if (row?.status === "rejected") return "unpublished";
+      if (Number(row?.revision) === 1 && row?.status === "published") return "first-published";
+      if (row?.status === "published") return "published";
+      return "other";
+    }
+
+    // 修订链只认 revision，当前显示版永远在最前；同号的历史快照可能是已发布页仍带着的旧稿，不重复列出。
+    function clpRevisionChain(currentRow, storedRevisions) {
+      const rows = [];
+      const seen = new Set();
+      const ordered = [currentRow, ...(Array.isArray(storedRevisions) ? storedRevisions.filter((row) => row && Number.isFinite(Number(row.revision))).slice().sort((a, b) => Number(b.revision) - Number(a.revision) || String(b.at ?? "").localeCompare(String(a.at ?? ""))) : [])];
+      for (const row of ordered) {
+        if (!row || !Number.isFinite(Number(row.revision))) continue;
+        const revision = Number(row.revision);
+        if (seen.has(revision)) continue;
+        seen.add(revision);
+        rows.push(row);
+      }
+      return rows;
+    }
+
     function ScreenPages({ data, onCopy, onReload, onToast, session: sessionFromParent }) {
+      // 行级 diff：修订与当前正文对比用；行数过大时退化为整段展示，避免卡死。
+      function diffLines(previous, next) {
+        const a = String(previous ?? "").split("\n");
+        const b = String(next ?? "").split("\n");
+        if (a.length * b.length > 250000) {
+          return [
+            ...a.map((line) => ({ kind: "-", text: line })),
+            ...b.map((line) => ({ kind: "+", text: line })),
+          ];
+        }
+        const dp = Array.from({ length: a.length + 1 }, () => new Array(b.length + 1).fill(0));
+        for (let i = a.length - 1; i >= 0; i -= 1) {
+          for (let j = b.length - 1; j >= 0; j -= 1) {
+            dp[i][j] = a[i] === b[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+          }
+        }
+        const rows = [];
+        let i = 0;
+        let j = 0;
+        while (i < a.length && j < b.length) {
+          if (a[i] === b[j]) { rows.push({ kind: " ", text: a[i] }); i += 1; j += 1; }
+          else if (dp[i + 1][j] >= dp[i][j + 1]) { rows.push({ kind: "-", text: a[i] }); i += 1; }
+          else { rows.push({ kind: "+", text: b[j] }); j += 1; }
+        }
+        while (i < a.length) { rows.push({ kind: "-", text: a[i] }); i += 1; }
+        while (j < b.length) { rows.push({ kind: "+", text: b[j] }); j += 1; }
+        return rows;
+      }
       const pages = data.pages ?? [];
-      const session = sessionFromParent ?? readSession();
-      const uiCwd = workspaceDirForUi(data, session);
+      const graphStats = data.graphStats ?? null;
       const health = data.health ?? null;
       const healthTotals = health?.totals ?? null;
-      const [expanded, setExpanded] = useState(() => latestDraftForUi(pages)?.slug ?? null);
-      const [tab, setTab] = useState("pages");
-      const autoDraftRef = useRef(null);
-      const [detail, setDetail] = useState({});
-      const [pageView, setPageView] = useState({});
-      const [picked, setPicked] = useState({});
-      const [foldedPages, setFoldedPages] = useState({});
-      const healthPrompt = t("跑一下知识健康检查（cl_page_health），列出孤儿页、断链、久未更新页、没挂页的卡、待审草稿和磁盘投影（缺失/过期/已删残留/根脚手架），先问我整理哪一类；清理前先给我看清单和确认。");
-      const pageDefaultView = (page) => ((page?.draft === true || page?.hasDraft === true) ? "draft" : "published");
+      const session = sessionFromParent ?? readSession();
+      const uiCwd = workspaceDirForUi(data, session);
+      const defaultViewOf = (page) => ((page?.draft === true || page?.hasDraft === true) ? "draft" : "published");
       const pagesSig = pages.map((page) => [
         page.slug,
+        page.title ?? "",
         page.draft === true ? 1 : 0,
         page.hasDraft === true ? 1 : 0,
         page.updatedAt ?? "",
         page.draftUpdatedAt ?? "",
+        page.draftTitle ?? "",
+        page.summary ?? "",
+        page.draftSummary ?? "",
         (page.revisions ?? []).length,
       ].join(":")).join("|");
+      const [tab, setTab] = useState("pages");
+      const [expanded, setExpanded] = useState(null);
+      const [pageView, setPageView] = useState({});
+      const [detail, setDetail] = useState({});
+      const [openDraft, setOpenDraft] = useState(() => latestDraftForUi(pages)?.slug ?? null);
+      const [busy, setBusy] = useState({});
+      const [showAllContext, setShowAllContext] = useState(false);
+      const [showRevisions, setShowRevisions] = useState(false);
+      const [revisionPick, setRevisionPick] = useState({});
+      const [focusSlug, setFocusSlug] = useState(null);
+      const [pageContextSlug, setPageContextSlug] = useState(null);
       const pagesSigRef = useRef(pagesSig);
       const detailReq = useRef({});
+      const autoDraftRef = useRef((() => { const draft = latestDraftForUi(pages); return draft ? [draft.slug, draft.draftUpdatedAt ?? draft.updatedAt ?? ""].join("@") : ""; })());
+
+      useEffect(() => {
+        const onEscape = (event) => {
+          if (event.key !== "Escape" || event.defaultPrevented || event.isComposing) return;
+          const target = event.target;
+          if (target && typeof target.closest === "function" && target.closest("input,textarea,select,[contenteditable='true'],[role='textbox']")) return;
+          const action = clpEscAction({ expanded, tab, focusSlug, pageContextSlug });
+          if (action === "exit-detail") {
+            setExpanded(null);
+            setShowAllContext(false);
+            setShowRevisions(false);
+            setRevisionPick({});
+          } else {
+            if (action === "none") return;
+            const nextFocus = clpFocusTransition({ action, focusSlug, pageContextSlug });
+            setFocusSlug(nextFocus.focusSlug);
+            setPageContextSlug(nextFocus.pageContextSlug);
+          }
+          event.preventDefault();
+        };
+        document.addEventListener("keydown", onEscape);
+        return () => document.removeEventListener("keydown", onEscape);
+      }, [expanded, tab, focusSlug, pageContextSlug]);
+
       const loadDetail = async (slug, view) => {
         const switchStart = Date.now();
         const sig = pagesSigRef.current;
@@ -3866,68 +4564,78 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
         if (!expanded) return;
         const page = pages.find((item) => item.slug === expanded);
         if (!page) return;
-        const view = pageView[expanded] ?? pageDefaultView(page);
+        const view = pageView[expanded] ?? defaultViewOf(page);
         loadDetail(expanded, view);
       }, [pagesSig, expanded]);
       useEffect(() => {
+        if (!pageContextSlug) return;
+        const info = detail[pageContextSlug];
+        if (info && !info.error && info.sig === pagesSigRef.current) return;
+        const page = pages.find((item) => item.slug === pageContextSlug);
+        loadDetail(pageContextSlug, info?.view ?? (page ? defaultViewOf(page) : "published"));
+      }, [pageContextSlug, pagesSig]);
+      useEffect(() => {
         const draft = latestDraftForUi(pages);
-        const draftKey = draft ? [draft.slug, draft.draftUpdatedAt ?? draft.updatedAt ?? ""].join("@") : "";
-        if (autoDraftRef.current === draftKey) return;
-        autoDraftRef.current = draftKey;
-        if (!draft) return;
-        setTab("pages");
-        setExpanded(draft.slug);
-        loadDetail(draft.slug, pageView[draft.slug] ?? pageDefaultView(draft));
+        const key = draft ? [draft.slug, draft.draftUpdatedAt ?? draft.updatedAt ?? ""].join("@") : "";
+        if (autoDraftRef.current === key) return;
+        autoDraftRef.current = key;
+        if (draft) setOpenDraft(draft.slug);
       }, [pagesSig]);
-      const openPage = async (slug, defaultView = "published") => {
-        if (expanded === slug) { setExpanded(null); return; }
-        setExpanded(slug);
-        const view = pageView[slug] ?? defaultView;
-        const info = detail[slug];
-        if (info && info.view === view && info.sig === pagesSigRef.current) return;
-        await loadDetail(slug, view);
-      };
-      const jumpPage = async (slug, view) => {
-        const targetSlug = String(slug ?? "").trim();
-        const page = pages.find((item) => item.slug === targetSlug);
-        if (!page) {
-          if (onToast) onToast(t("页面「{0}」还不存在（可能未发布或未解析）。", [targetSlug]));
-          return;
-        }
-        setTab("pages");
-        setExpanded(targetSlug);
-        const nextView = view ?? pageView[targetSlug] ?? pageDefaultView(page);
-        const info = detail[targetSlug];
-        if (info && info.view === nextView && info.sig === pagesSigRef.current) return;
-        await loadDetail(targetSlug, nextView);
-      };
-      const [busy, setBusy] = useState({});
-      const [note, setNote] = useState({});
-      const mark = (slug, text) => { setNote((prev) => ({ ...prev, [slug]: text })); if (onToast) onToast(text); setTimeout(() => setNote((prev) => ({ ...prev, [slug]: "" })), 3000); };
-      const patchDetail = (slug, changes) => setDetail((prev) => ({ ...prev, [slug]: { ...(prev[slug] ?? {}), page: { ...(prev[slug]?.page ?? {}), ...changes } } }));
-      const expandPage = (page) => {
-        const prompt = t(
-          "把知识页《{0}》（slug：{1}，id：{2}）扩写成图文并茂、更好懂也更好记的一页：保留现有结构与观点，补充定义、关键机制、一个具体例子或生活化类比、适用边界与常见误区；每个小点尽可能配一张小图示（优先手写 SVG，存到状态目录的 assets/ 如 .continue-learning/assets/<slug>-图示.svg，正文用相对工作区路径 ![](路径.svg) 引用；也可用 PNG；必要时可加 GIF 动图）；必要时，例如软件类的知识可以加上 Python 伪代码（用 Python 代码块写清输入、步骤与判定，不混用其他语言；纯定义/清单类小点可用表格或分步示意），再加一张对比表或分步示意和一句「记忆钩子」（口诀 / 画面 / 锚点）；图要准确清晰、不堆装饰，不用 mermaid。写回时用 cl_page_upsert 传 id={2}（只写草稿，等我确认再发布），完成前先说明改动分成哪几块。",
-          [page.title, page.slug, page.id],
-        );
-        fillComposerPrompt(prompt, onToast);
-      };
 
+      const mark = (slug, text) => { if (onToast) onToast(text); uiLog("pages-action", slug + " " + text); };
+      const switchView = (slug, view) => {
+        setPageView((prev) => ({ ...prev, [slug]: view }));
+        setShowRevisions(false);
+        loadDetail(slug, view);
+      };
+      const openPage = (page) => {
+        const slug = page.slug;
+        const view = pageView[slug] ?? defaultViewOf(page);
+        setTab("pages");
+        setPageContextSlug(null);
+        setFocusSlug(null);
+        setShowAllContext(false);
+        setShowRevisions(false);
+        setExpanded(slug);
+        const info = detail[slug];
+        if (info && !info.error && info.view === view && info.sig === pagesSigRef.current) return;
+        loadDetail(slug, view);
+      };
+      const jumpPage = (slug, view) => {
+        const target = String(slug ?? "").trim();
+        if (!target) return;
+        const page = pages.find((item) => item.slug === target);
+        const nextView = view ?? pageView[target] ?? (page ? defaultViewOf(page) : "published");
+        setTab("pages");
+        setPageContextSlug(null);
+        setFocusSlug(null);
+        setShowAllContext(false);
+        setShowRevisions(false);
+        setExpanded(target);
+        const info = detail[target];
+        if (info && !info.error && info.view === nextView && info.sig === pagesSigRef.current) return;
+        loadDetail(target, nextView);
+      };
+      const goTab = (key) => {
+        const next = clpTabTransition({ key, expanded, pageContextSlug, focusSlug });
+        setPageContextSlug(next.pageContextSlug);
+        setFocusSlug(next.focusSlug);
+        setTab(key);
+        setExpanded(null);
+        setShowAllContext(false);
+        setShowRevisions(false);
+        setRevisionPick({});
+      };
       const exportPage = async (slug) => {
         const info = detail[slug];
         if (!info?.page?.id) return;
         setBusy((prev) => ({ ...prev, [slug]: "export" }));
         try {
-          // 同源本地接口：直接用字面量路径，静态能力扫描才能确认不联网（0.5.7）。
+          // 同源本地接口：直接写知识库目录，不触发浏览器下载、不联网。
           const res = await fetch("/api/continue-learning/page-export", {
             method: "POST",
             headers: { "content-type": "application/json" },
-            body: JSON.stringify({
-              cwd: uiCwd,
-              sessionId: session.sessionId,
-              id: info.page.id,
-              view: info.view ?? "published",
-            }),
+            body: JSON.stringify({ cwd: uiCwd, sessionId: session.sessionId, id: info.page.id, view: info.view ?? "published" }),
           });
           const payload = await res.json().catch(() => null);
           if (!res.ok || payload?.ok !== true) {
@@ -3935,15 +4643,11 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
             throw new Error(typeof reason === "string" ? reason : (reason?.message ?? ("HTTP " + res.status)));
           }
           const value = payload.value;
-          // 直接写到知识库目录，不触发浏览器下载、不弹文件资源管理器（用户要求 2026-12-13）。
           const target = value.path ?? value.filename;
           setDetail((prev) => {
             const current = prev[slug];
             if (!current?.page) return prev;
-            return {
-              ...prev,
-              [slug]: { ...current, export: { path: target, at: new Date().toISOString(), bytes: null }, exportPath: target },
-            };
+            return { ...prev, [slug]: { ...current, export: { path: target, at: new Date().toISOString(), bytes: null }, exportPath: target } };
           });
           onToast?.(panelExportToast(value, target, t));
         } catch (error) {
@@ -3952,6 +4656,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
           setBusy((prev) => ({ ...prev, [slug]: "" }));
         }
       };
+
       const pageCounts = data.pageCounts ?? null;
       const pageTotal = countOr(data.pagesTotal, pages.filter((page) => page.draft !== true).length);
       const previewDraftOnly = pages.filter((page) => page.draft === true).length;
@@ -3959,347 +4664,622 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
       const draftOnlyTotal = countOr(pageCounts?.draftOnly, Math.max(0, draftTotal - countOr(pageCounts?.draftsOnPublished, 0)));
       const inventoryTotal = Math.max(pageCounts ? countOr(pageCounts.total, pageTotal + draftOnlyTotal) : pages.length, pageTotal, pages.length);
       const pagesSubset = previewSubset(pages.length, inventoryTotal, "pages");
-      const graphStats = data.graphStats ?? null;
-      const graphNodes = graphStats?.nodes ?? [];
-      const graphSubset = graphStats ? previewSubset(graphNodes.length, countOr(graphStats.pages, graphNodes.length), "pages") : "";
-      const tree = pageTreeOf(pages, graphStats);
       const healthOldSum = healthTotals
         ? (healthTotals.orphanPages ?? 0) + (healthTotals.brokenLinks ?? 0) + (healthTotals.stalePages ?? 0) + (healthTotals.orphanCards ?? 0) +
-          (healthTotals.projectionMissing ?? 0) + (healthTotals.projectionStale ?? 0) + (healthTotals.projectionOutdated ?? 0) +
-          (healthTotals.projectionRootMissing ?? 0)
+          (healthTotals.projectionMissing ?? 0) + (healthTotals.projectionStale ?? 0) + (healthTotals.projectionOutdated ?? 0) + (healthTotals.projectionRootMissing ?? 0)
         : 0;
       const healthProblemCount = healthTotals ? countOr(healthTotals.problems, healthOldSum) : 0;
-      const healthIssueLine = (label, rows, listedKey, total) => {
-        const shown = countOr(health?.listed?.[listedKey], rows.length);
-        const subset = previewSubset(shown, total ?? rows.length, "issues");
-        if (!rows.length && !subset) return null;
-        return h("div", { className: "cl-faint", style: { fontSize: 11.5, marginTop: 4 } },
-          rows.length ? label + rows.join(" · ") : null,
-          rows.length && subset ? " " : null,
-          subset ? h("span", null, subset) : null);
+
+      const graphNodes = Array.isArray(graphStats?.nodes) ? graphStats.nodes.filter((node) => node && node.slug) : [];
+      const nodeBySlug = new Map(graphNodes.map((node) => [node.slug, node]));
+      const outgoing = new Map(graphNodes.map((node) => [node.slug, new Set()]));
+      const incoming = new Map(graphNodes.map((node) => [node.slug, new Set()]));
+      for (const edge of (graphStats?.edges ?? [])) {
+        if (!edge || edge.resolved === false || !nodeBySlug.has(edge.from) || !nodeBySlug.has(edge.to) || edge.from === edge.to) continue;
+        outgoing.get(edge.from).add(edge.to);
+        incoming.get(edge.to).add(edge.from);
+      }
+      const linksTotal = countOr(graphStats?.links, graphNodes.reduce((sum, node) => sum + (outgoing.get(node.slug)?.size ?? 0), 0));
+      const mutualPairs = [];
+      for (const node of graphNodes) {
+        for (const other of outgoing.get(node.slug) ?? []) {
+          if (node.slug < other && outgoing.get(other)?.has(node.slug)) mutualPairs.push([node.slug, other]);
+        }
+      }
+      const singleEdges = [];
+      for (const node of graphNodes) {
+        for (const target of outgoing.get(node.slug) ?? []) {
+          if (!incoming.get(node.slug)?.has(target)) singleEdges.push([node.slug, target]);
+        }
+      }
+      const hubs = graphNodes.map((node) => ({ slug: node.slug, title: node.title ?? node.slug, count: incoming.get(node.slug)?.size ?? 0 }))
+        .filter((row) => row.count > 0).sort((a, b) => b.count - a.count || String(a.title).localeCompare(String(b.title)));
+      const statePageBySlug = new Map(pages.map((page) => [page.slug, page]));
+      const defaultFocusSlug = graphNodes.slice().sort((a, b) =>
+        String(statePageBySlug.get(b.slug)?.updatedAt ?? "").localeCompare(String(statePageBySlug.get(a.slug)?.updatedAt ?? "")) ||
+        String(a.title ?? a.slug).localeCompare(String(b.title ?? b.slug)) || String(a.slug).localeCompare(String(b.slug)))[0]?.slug ?? null;
+      const focusNode = nodeBySlug.get(focusSlug) ?? nodeBySlug.get(defaultFocusSlug) ?? null;
+      const directionRank = { mutual: 0, out: 1, in: 2 };
+      const neighborRows = focusNode ? [...new Set([...(outgoing.get(focusNode.slug) ?? []), ...(incoming.get(focusNode.slug) ?? [])])].filter((slug) => slug !== focusNode.slug && nodeBySlug.has(slug)).map((slug) => {
+        const isOut = outgoing.get(focusNode.slug)?.has(slug) === true;
+        const isIn = incoming.get(focusNode.slug)?.has(slug) === true;
+        return { slug, node: nodeBySlug.get(slug), direction: isOut && isIn ? "mutual" : (isOut ? "out" : "in") };
+      }).sort((a, b) => directionRank[a.direction] - directionRank[b.direction] || String(a.node.title ?? a.slug).localeCompare(String(b.node.title ?? b.slug))) : [];
+      const drawnNeighbors = neighborRows.slice(0, 5);
+      const hiddenNeighborCount = Math.max(0, neighborRows.length - drawnNeighbors.length);
+      const titleOf = (slug) => nodeBySlug.get(slug)?.title ?? slug;
+      const draftRows = pages.filter((page) => page.draft === true || page.hasDraft === true).slice().sort((a, b) => String(b.draftUpdatedAt ?? b.updatedAt ?? "").localeCompare(String(a.draftUpdatedAt ?? a.updatedAt ?? "")));
+      const publishedRows = pages.filter((page) => page.draft !== true).slice().sort((a, b) => String(b.updatedAt ?? "").localeCompare(String(a.updatedAt ?? "")));
+
+      const draftPrompt = (page) => {
+        const name = page.draftTitle ?? page.title ?? page.slug;
+        fillComposerPrompt(t("请继续完善知识页草稿《{0}》（slug：{1}，id：{2}）。先读草稿，再告诉我你想补什么、怎么组织，等我确认后再用 cl_page_upsert 写入；先不要发布。", [name, page.slug, page.id]), onToast);
       };
-      const orphanIssueRows = (health?.orphanPages ?? []).map((row) => row.title ?? row.slug);
-      const brokenIssueRows = (health?.brokenLinks ?? []).map((row) => `${row.from?.slug ?? "?"} → [[${row.slug}]]`);
-      const staleIssueRows = (health?.stalePages ?? []).map((row) => `${row.title ?? row.slug}（${relDay(row.updatedAt)}）`);
-      const missingIssueRows = (health?.projection?.missing ?? []).map((row) => row.path ?? row.slug);
-      const outdatedIssueRows = (health?.projection?.outdated ?? []).map((row) => row.path ?? row.slug);
-      const staleProjectionRows = (health?.projection?.stale ?? []).map((row) => row.path ?? row.slug);
-      const renderPageNode = (page, depth) => {
-        const revisions = page.revisions ?? [];
-        const isOpen = expanded === page.slug;
-        const children = tree.childrenOf.get(page.slug) ?? [];
-        const folded = foldedPages[page.slug] === true;
-        const toggleFold = (event) => {
-          if (event) event.stopPropagation();
-          setFoldedPages((prev) => ({ ...prev, [page.slug]: !prev[page.slug] }));
+      const editPrompt = (info, slug) => {
+        fillComposerPrompt(t("请在对话里和我一起改知识页《{0}》（slug：{1}，id：{2}）。先告诉我你建议改哪几处以及为什么，等我确认后再用 cl_page_upsert 写成新草稿；先不要发布，也不要改其他页面。", [info.page.title, info.page.slug ?? slug, info.page.id]), onToast);
+      };
+      const ideaPrompt = (title, idea) => {
+        fillComposerPrompt(t("我把知识页《{0}》和想法「{1}」放在一起想到：{2}。请只围绕这条线索和我聊聊，看看是否值得再验证或补进页面；先不要改页面或想法状态。", [title, idea.title, String(idea.body ?? "").slice(0, 400)]), onToast);
+      };
+
+      const tabsView = () => h("div", { className: "clp-tabs", role: "tablist", "aria-label": t("知识库视图") },
+        [
+          ["pages", t("页面"), pageTotal, null],
+          ["relations", t("关系图"), linksTotal, null],
+          ["health", t("健康"), null, healthProblemCount > 0 ? "warm" : null],
+        ].map(([key, label, count, tone]) => h("button", {
+          key, type: "button", role: "tab", "aria-selected": tab === key ? "true" : "false", "data-on": tab === key ? "1" : "0",
+          onClick: () => goTab(key),
+        }, label, count != null ? h("span", { className: "clp-tab-count", style: tone === "warm" ? { color: "var(--cl-warm)", background: "color-mix(in srgb, var(--cl-warm) 13%, transparent)" } : null }, count) : null)));
+
+      const contextTitle = pageContextSlug
+        ? (detail[pageContextSlug]?.page?.title ?? statePageBySlug.get(pageContextSlug)?.title ?? titleOf(pageContextSlug))
+        : "";
+      const applyFocusTransition = (action) => {
+        const nextFocus = clpFocusTransition({ action, focusSlug, pageContextSlug });
+        setFocusSlug(nextFocus.focusSlug);
+        setPageContextSlug(nextFocus.pageContextSlug);
+      };
+      const exitPageContext = () => applyFocusTransition("exit-context");
+      const contextBar = pageContextSlug ? h("div", { className: "clp-context-bar", "data-context": pageContextSlug },
+        h("div", { className: "clp-context-bar-copy" },
+          h("span", { className: "clp-context-bar-kicker" }, h("span", { className: "clp-context-bar-dot", "aria-hidden": "true" }), t("正在带着这篇知识页看")),
+          h("strong", null, t("《{0}》", [clpShortTitle(contextTitle)])),
+          h("span", { className: "clp-context-bar-note" }, tab === "relations"
+            ? (nodeBySlug.has(pageContextSlug)
+              ? (focusNode && focusNode.slug === pageContextSlug
+                ? t("焦点先落在它身上；点任一邻居可以换中心，不会改动任何关系。")
+                : t("当前中心是《{0}》；可以回到它以它为中心重看。", [clpShortTitle(focusNode?.title ?? focusNode?.slug ?? "")]))
+              : t("它还没有发布，暂未进入关系图；下面先展示全库关系。"))
+            : t("下面先给出这篇的检查结果，再列全库健康概览；不会改动任何页面。"))),
+        h("div", { className: "clp-context-bar-actions" },
+          tab === "relations" && nodeBySlug.has(pageContextSlug) && focusNode && focusNode.slug !== pageContextSlug
+            ? h("button", { type: "button", className: "clp-context-btn", onClick: () => applyFocusTransition("return-context") }, "↺ ", t("回到《{0}》", [clpShortTitle(contextTitle)]))
+            : null,
+          tab === "relations"
+            ? h("button", { type: "button", className: "clp-context-btn", onClick: () => jumpPage(pageContextSlug) }, t("返回《{0}》详情", [clpShortTitle(contextTitle)]))
+            : null,
+          h("button", { type: "button", className: "clp-context-btn", onClick: exitPageContext }, t("退出这篇的上下文")))) : null;
+
+      // ── 页面列表 ───────────────────────────────────────────────
+      if (!expanded) {
+        const hero = tab === "relations"
+          ? { kicker: t("RELATIONS · 知识关系"), title: t("让知识，彼此照亮。"), lead: t("看清一篇知识和哪些内容真正相连。这里只呈现你在正文里亲手写下的链接——不猜测，不自动补线。") }
+          : tab === "health"
+            ? { kicker: t("KNOWLEDGE HEALTH · 知识健康"), title: t("知道哪里需要照顾。"), lead: t("只检查当前项目的已发布页，让每一篇都有来处、有回响；需要整理的地方列出来，由你决定。") }
+            : { kicker: t("KNOWLEDGE · 知识库"), title: t("把理解，留在这里。"), lead: t("写下的页面在这里生长。先看还在等待确认的草稿，再读已经发布的知识，以及它们之间真实的联系。") };
+        const heroView = h("section", { className: "clp-hero" },
+          h("div", { className: "clp-hero-copy" },
+            h("div", { className: "clp-eyebrow" }, hero.kicker),
+            h("h1", null, hero.title),
+            h("p", { className: "clp-lead" }, hero.lead)),
+          tab === "pages" ? h("div", { className: "clp-hero-actions" },
+            h("button", { type: "button", className: "clp-btn clp-btn-primary", onClick: () => fillComposerPrompt(t("把刚才这段理解整理成一页知识页草稿，先给我看草稿。"), onToast) }, h(Icon, { name: "book", size: 15 }), t("整理成知识页")),
+            h("button", { type: "button", className: "clp-btn", onClick: () => fillComposerPrompt(t("把知识页导出成知识包（cl_page_export），写进设置里的知识库目录，并告诉我导出到哪里。"), onToast) }, h(Icon, { name: "layers", size: 15 }), t("导出知识包"))) : null);
+
+        const pagesSummary = h("div", { className: "clp-summary", role: "group", "aria-label": t("知识库概览") },
+          [[t("已发布"), pageTotal, t("篇")], [t("待审草稿"), draftTotal, t("篇")], [t("知识链接"), linksTotal, t("条")], [t("健康提醒"), healthProblemCount, t("项")]].map(([label, value, unit]) =>
+            h("div", { key: label, className: "clp-sum-item" }, h("span", { className: "clp-sum-label" }, label), h("span", { className: "clp-sum-value" }, value, h("small", null, unit)))));
+
+        let body = null;
+        if (tab === "pages") {
+          const draftsBlock = draftRows.length > 0 ? h("section", { "aria-label": t("待你过目的草稿") },
+            h("div", { className: "clp-section-head", style: { marginBottom: 10 } },
+              h("h2", null, t("待你过目")),
+              h("span", { className: "clp-count-badge is-warm" }, t("{0} 篇草稿", [draftTotal])),
+              h("span", { className: "clp-section-note" }, t("发布前，先给你看草稿"))),
+            h("div", { className: "clp-drafts" }, draftRows.map((page) => {
+              const open = openDraft === page.slug;
+              const isNew = page.draft === true;
+              const name = page.draftTitle ?? page.title ?? page.slug;
+              const updated = page.draftUpdatedAt ?? page.updatedAt ?? "";
+              return h("article", { key: page.slug, className: "clp-draft" + (open ? " is-open" : ""), "data-draft": page.slug },
+                h("button", {
+                  type: "button", className: "clp-draft-head", "aria-expanded": open ? "true" : "false", "aria-controls": "clp-draft-body-" + page.slug,
+                  onClick: () => setOpenDraft(open ? null : page.slug),
+                },
+                  h("span", { className: "clp-draft-glyph" }, h(Icon, { name: "spark", size: 16 })),
+                  h("span", { className: "clp-draft-copy" },
+                    h("span", { className: "clp-draft-topline" }, h("span", { className: "clp-pill clp-pill-warm" }, t("待你过目")), h("span", { className: "clp-pill clp-pill-neutral" }, t("草稿 · 未发布"))),
+                    h("span", { className: "clp-draft-title" }, name),
+                    h("span", { className: "clp-draft-meta", title: fmtTime(updated) }, isNew ? t("新草稿 · 更新于 {0} · 尚未发布", [clpShortTime(updated, true)]) : t("页面更新草稿 · 更新于 {0} · 原页已发布", [clpShortTime(updated, true)]))),
+                  h("span", { className: "clp-draft-side" }, h("span", { className: "clp-diff-badge" }, isNew ? t("新页面") : t("查看草稿")), h("span", { className: "clp-chev" + (open ? " is-open" : "") }, h(Icon, { name: "expand", size: 15 })))),
+                h("div", { className: "clp-draft-body", id: "clp-draft-body-" + page.slug, "aria-hidden": open ? "false" : "true", inert: open ? undefined : "" },
+                  h("div", { className: "clp-draft-inner" },
+                    h("div", { className: "clp-draft-excerpt" }, h("p", { style: { margin: 0 } }, clpPreviewText(name, page.draftSummary || page.summary) || t("草稿暂时没有正文预览，可在对话里继续完善。"))),
+                    h("div", { className: "clp-draft-notice" }, h("span", { className: "clp-notice-mark" }, "i"), h("span", null, isNew ? t("这是一张全新页面的草稿。发布后才会进入知识库、被引用并出现在关系视图。") : t("这是一张已发布页的新草稿。旧版继续在线；发布前不会替换原文，也不会改变现有关系。"))),
+                    h("div", { className: "clp-draft-foot" },
+                      h("span", { className: "clp-source-tag" }, h(Icon, { name: "book", size: 13 }), t("草稿只在对话里修改与发布 · 工作台只读预览")),
+                      h("button", { type: "button", className: "clp-btn clp-btn-sm", tabIndex: open ? undefined : -1, onClick: () => draftPrompt(page) }, t("在对话里继续完善"), h(Icon, { name: "arrow", size: 13 }))))));
+            }))) : null;
+          const publishedBlock = h("section", { "aria-label": t("已发布的知识页") },
+            h("div", { className: "clp-section-head", style: { marginBottom: 10 } },
+              h("h2", null, t("已发布的知识页")),
+              h("span", { className: "clp-count-badge" }, t("{0} 篇", [pageTotal])),
+              h("span", { className: "clp-section-note" }, pagesSubset || t("按最近更新排序"))),
+            h("div", { className: "clp-pages-card" }, publishedRows.length === 0
+              ? h("div", { className: "clp-empty" }, h("strong", null, t("还没有已发布的知识页")), t("让 agent 和你一起把一段理解写成草稿，确认后再发布；它会出现在这里，也会成为知识关系的一部分。"))
+              : publishedRows.map((page) => {
+                  const inbound = incoming.get(page.slug)?.size ?? 0;
+                  const outbound = outgoing.get(page.slug)?.size ?? 0;
+                  return h("article", { key: page.slug, className: "clp-page-item" },
+                    h("button", { type: "button", className: "clp-page-row", "data-slug": page.slug, "aria-label": t("查看《{0}》", [page.title ?? page.slug]), onClick: () => openPage(page) },
+                      h("span", { className: "clp-glyph", "aria-hidden": "true" }, clpGlyph(page.title)),
+                      h("span", { className: "clp-page-main" },
+                        h("span", { className: "clp-page-heading" }, h("span", { className: "clp-page-title", title: page.title }, page.title ?? page.slug), h("span", { className: "clp-pill clp-pill-mint" }, t("已发布"))),
+                        h("span", { className: "clp-page-preview" }, clpPreviewText(page.title, page.summary) || t("这一页还没有正文摘要。")),
+                        h("span", { className: "clp-page-sub" }, h("span", { className: "clp-slug" }, page.slug), page.updatedAt ? h("span", { className: "clp-meta-sep", "aria-hidden": "true" }) : null, page.updatedAt ? h("span", { title: fmtTime(page.updatedAt) }, t("更新于 {0}", [clpShortTime(page.updatedAt, true)])) : null)),
+                      h("span", { className: "clp-page-rel" },
+                        h("span", { className: "clp-rel-chip", title: t("被其他已发布页引用") }, h("span", null, "↙"), t("被引"), h("strong", null, inbound)),
+                        h("span", { className: "clp-rel-chip", title: t("正文里引用了其他已发布页") }, h("span", null, "↗"), t("出链"), h("strong", null, outbound))),
+                      h("span", { className: "clp-page-chev", "aria-hidden": "true" }, h(Icon, { name: "expand", size: 15 }))));
+                })),
+            pagesSubset ? h("p", { className: "clp-reading-note" }, h("span", { className: "clp-foot-icon" }, "i"), h("span", null, pagesSubset)) : null);
+          body = h(React.Fragment, null,
+            h("div", { className: "clp-root-panel" }, draftsBlock),
+            h("div", { style: { height: 8 } }),
+            publishedBlock);
+          return h("div", { className: "clp-root", "data-clp-view": "pages" },
+            heroView,
+            pagesSummary,
+            tabsView(),
+            body,
+            h("p", { className: "clp-reading-note" }, h("span", { className: "clp-foot-icon" }, "i"), h("span", null, t("工作台只读呈现。起草、修订与发布，都在对话里由你确认后完成。"))));
+        }
+
+        if (tab === "relations") {
+          if (!graphNodes.length) return h("div", { className: "clp-root", "data-clp-view": "relations" }, heroView, tabsView(), h("div", { className: "clp-pages-card" }, h("div", { className: "clp-empty" }, h("strong", null, t("还没有已发布页面，暂无关系图。")), t("先发布一页知识，它就会在这里出现。"))));
+          const centerRect = CLP_CENTER;
+          const centerPoint = { x: centerRect.left + centerRect.width / 2, y: centerRect.top + centerRect.height / 2, hw: centerRect.width / 2, hh: centerRect.height / 2 };
+          const positions = {};
+          drawnNeighbors.forEach((row, index) => { positions[row.slug] = CLP_SLOTS[drawnNeighbors.length]?.[index] ?? CLP_SLOTS[1][0]; });
+          const p2 = (pt) => pt.x.toFixed(1) + " " + pt.y.toFixed(1);
+          const edges = drawnNeighbors.map((row) => {
+            const slot = positions[row.slug];
+            const nr = { x: slot.left + slot.width / 2, y: slot.top + slot.height / 2, hw: slot.width / 2, hh: slot.height / 2 };
+            const cToN = clpEdge(centerPoint, nr, 5);
+            const nToC = clpEdge(nr, centerPoint, 5);
+            if (row.direction === "mutual") return h("path", { key: row.slug, className: "is-mutual", d: "M " + p2(cToN) + " L " + p2(nToC), markerStart: "url(#clp-arrow-mutual-start)", markerEnd: "url(#clp-arrow-mutual-end)" });
+            if (row.direction === "out") return h("path", { key: row.slug, className: "is-single", d: "M " + p2(cToN) + " L " + p2(nToC), markerEnd: "url(#clp-arrow-single-end)" });
+            return h("path", { key: row.slug, className: "is-single", d: "M " + p2(nToC) + " L " + p2(cToN), markerEnd: "url(#clp-arrow-single-end)" });
+          });
+          const focusSummary = clpPreviewText(focusNode.title, statePageBySlug.get(focusNode.slug)?.summary);
+          const mapView = h("section", { className: "clp-map-card", "data-focus": focusNode.slug },
+            h("div", { className: "clp-map-head" },
+              h("div", null, h("h2", null, h("span", null, h(Icon, { name: "tree", size: 16 })), t("局部关系图")), h("p", { className: "clp-map-sub" }, t("从一篇出发，只看它和直接相连的一跳邻居。"))),
+              h("div", { className: "clp-map-focusline" }, h("span", null, t("当前焦点"), h("strong", null, " ", focusNode.title ?? focusNode.slug)),
+                focusNode.slug !== defaultFocusSlug ? h("button", { type: "button", className: "clp-map-reset", onClick: () => applyFocusTransition("reset-default") }, "↺ ", t("回到 {0}", [clpShortTitle(titleOf(defaultFocusSlug))])) : null)),
+            h("div", { className: "clp-map-scroll", role: "region", "aria-label": t("局部关系图，可横向滚动"), tabIndex: 0 },
+              h("div", { className: "clp-map-stage", role: "group", "aria-label": t("当前焦点：{0}。显示 {1} 个直接相连的一跳邻居。点击任一邻居可重新聚焦。", [focusNode.title ?? focusNode.slug, drawnNeighbors.length]) },
+                h("span", { className: "clp-map-aura is-outer", "aria-hidden": "true" }),
+                h("span", { className: "clp-map-aura", "aria-hidden": "true" }),
+                h("svg", { className: "clp-map-edges", width: CLP_STAGE.width, height: CLP_STAGE.height, viewBox: "0 0 " + CLP_STAGE.width + " " + CLP_STAGE.height, "aria-hidden": "true", focusable: "false" },
+                  h("defs", null,
+                    h("marker", { id: "clp-arrow-mutual-end", viewBox: "0 0 10 10", refX: 8, refY: 5, markerWidth: 6, markerHeight: 6, orient: "auto" }, h("path", { d: "M 1 1.2 L 8.8 5 L 1 8.8", fill: "none", stroke: "var(--cl-accent)", strokeWidth: 1.35, strokeLinecap: "round", strokeLinejoin: "round" })),
+                    h("marker", { id: "clp-arrow-mutual-start", viewBox: "0 0 10 10", refX: 8, refY: 5, markerWidth: 6, markerHeight: 6, orient: "auto-start-reverse" }, h("path", { d: "M 1 1.2 L 8.8 5 L 1 8.8", fill: "none", stroke: "var(--cl-accent)", strokeWidth: 1.35, strokeLinecap: "round", strokeLinejoin: "round" })),
+                    h("marker", { id: "clp-arrow-single-end", viewBox: "0 0 10 10", refX: 8, refY: 5, markerWidth: 6, markerHeight: 6, orient: "auto" }, h("path", { d: "M 1 1.2 L 8.8 5 L 1 8.8", fill: "none", stroke: "var(--clp-blue)", strokeWidth: 1.35, strokeLinecap: "round", strokeLinejoin: "round" }))),
+                  edges),
+                h("div", { className: "clp-map-center", role: "group", "aria-label": t("当前焦点 {0}", [focusNode.title ?? focusNode.slug]) },
+                  h("span", { className: "clp-node-title", title: focusNode.title ?? focusNode.slug }, clpShortTitle(focusNode.title ?? focusNode.slug)),
+                  h("span", { className: "clp-node-sub", title: focusSummary }, focusSummary || t("已发布的知识页"))),
+                drawnNeighbors.map((row) => {
+                  const slot = positions[row.slug];
+                  const fullTitle = row.node.title ?? row.slug;
+                  const summary = clpPreviewText(fullTitle, statePageBySlug.get(row.slug)?.summary);
+                  return h("button", {
+                    key: row.slug, type: "button", className: "clp-map-node", "data-node": row.slug,
+                    title: t("聚焦 {0}", [fullTitle]), "aria-label": t("聚焦 {0}", [fullTitle]),
+                    style: { left: slot.left + "px", top: slot.top + "px", width: slot.width + "px", height: slot.height + "px" },
+                    onClick: () => setFocusSlug(row.slug),
+                  },
+                    h("span", { className: "clp-node-glyph", "aria-hidden": "true" }, clpGlyph(fullTitle)),
+                    h("span", { className: "clp-node-copy" }, h("span", { className: "clp-node-title" }, clpShortTitle(fullTitle)), h("span", { className: "clp-node-sub" }, summary || t("已发布的知识页"))));
+                })),
+            h("div", { className: "clp-map-legend" },
+              h("span", { className: "clp-legend-item" }, h("i", { className: "clp-legend-line is-mutual" }), t("互相引用（双向箭头）")),
+              h("span", { className: "clp-legend-item" }, h("i", { className: "clp-legend-line is-single" }), t("单向链接（箭头指向被引用页）")),
+              h("span", { className: "clp-legend-item" }, "◉ ", t("悬停高亮 · 点击任一页，以它为中心重看")),
+              hiddenNeighborCount > 0 ? h("span", { className: "clp-legend-item" }, t("另有 {0} 个直接相连的页面，见下方完整文字关系", [hiddenNeighborCount])) : null,
+              h("span", { className: "clp-legend-item clp-legend-spacer" }, h("span", { className: "clp-foot-icon" }, "i"), t("只画已发布页 · 草稿、建议、未解析链接不入图")))));
+          const graphPageTotal = countOr(graphStats.pages, graphNodes.length);
+          const graphSubset = previewSubset(graphNodes.length, graphPageTotal, "pages");
+          const statPills = h("div", { className: "clp-fact-pills", "aria-label": t("知识关系统计") },
+            [[t("{0} 篇已发布", [graphPageTotal]), null], [t("{0} 条知识链接", [linksTotal]), null], [t("{0} 个孤页", [countOr(graphStats.isolated, 0)]), null], [t("{0} 条未解析", [countOr(graphStats.unresolved, 0)]), null], [t("{0} 项健康提醒", [healthProblemCount]), null]].map(([text]) => h("span", { key: text, className: "clp-fact-pill" }, text))
+            .concat(graphSubset ? [h("span", { key: "graph-subset", className: "clp-fact-pill is-warm", title: t("关系图当前只收到部分已发布页，统计仍用全量值") }, graphSubset)] : []));
+          const maxHub = Math.max(1, ...hubs.map((hub) => hub.count));
+          const healthSection = h("section", { className: "clp-related-card" },
+            h("div", { className: "clp-related-head" }, h("span", { className: "clp-related-icon" }, "✓"), h("h3", null, t("有没有被落下的页面？")), h("span", { className: "clp-related-count" }, t("健康提醒 {0}", [healthProblemCount]))),
+            healthProblemCount === 0
+              ? h("div", { className: "clp-health-ok" }, h("span", { className: "clp-health-check" }, "✓"), h("span", null, h("strong", null, t("没有孤页，也没有未解析的链接。")), h("br"), t("每一篇已发布页都至少有一条连接。需要留意的页面会单独列在这里，不混进正式关系。")))
+              : h("div", null,
+                  h("p", { className: "clp-related-desc" }, t("有些地方值得回去看一眼；提醒只列出来，不会自动改页面。")),
+                  healthProblemCount > 0 && healthTotals ? h("ul", { className: "clp-health-issue-list" },
+                    [["orphanPages", t("孤页")], ["brokenLinks", t("断链")], ["stalePages", t("久未更新")], ["orphanCards", t("孤儿卡")], ["projectionMissing", t("投影缺失")], ["projectionOutdated", t("投影过期")], ["projectionStale", t("投影残留")], ["projectionRootMissing", t("根脚手架缺失")]].map(([key, label]) => Number(healthTotals[key] ?? 0) > 0 ? h("li", { key }, label + " · " + Number(healthTotals[key])) : null)) : null,
+                  h("button", { type: "button", className: "clp-btn clp-btn-sm", style: { marginTop: 10 }, onClick: () => setTab("health") }, t("去健康页看看"), h(Icon, { name: "arrow", size: 12 }))));
+          const relationsText = h(React.Fragment, null,
+            h("div", { className: "clp-related-title" }, h("h2", null, t("不用看图，也能读懂的关系")), h("p", null, t("完整文字版：每一条都来自正文里的显式链接，不混入未链接建议。"))),
+            h("div", { className: "clp-related-cols" },
+              h("div", { className: "clp-related-stack" },
+                h("section", { className: "clp-related-card" },
+                  h("div", { className: "clp-related-head" }, h("span", { className: "clp-related-icon" }, "⇄"), h("h3", null, t("互相照亮")), h("span", { className: "clp-related-count" }, t("{0} 组互引", [mutualPairs.length]))),
+                  h("p", { className: "clp-related-desc" }, t("两篇都在正文里提到了对方。读其中一篇时，另一篇也值得顺手打开。")),
+                  mutualPairs.length === 0 ? h("p", { className: "clp-ctx-empty" }, t("还没有两篇已发布页在正文里互相引用。")) : h("div", { className: "clp-pair-list" },
+                    mutualPairs.map(([a, b]) => h("div", { key: a + "|" + b, className: "clp-pair-row" },
+                      h("span", { className: "clp-pair-mark", "aria-hidden": "true" }, "⇄"),
+                      h("button", { type: "button", className: "clp-linkbtn", onClick: () => jumpPage(a) }, titleOf(a)),
+                      h("span", { className: "clp-pair-dot", "aria-hidden": "true" }, "·"),
+                      h("button", { type: "button", className: "clp-linkbtn is-accent", onClick: () => jumpPage(b) }, titleOf(b)))))),
+                h("section", { className: "clp-related-card" },
+                  h("div", { className: "clp-related-head" }, h("span", { className: "clp-related-icon" }, "▥"), h("h3", null, t("被引用最多")), h("span", { className: "clp-related-count" }, t("按被引次数"))),
+                  h("p", { className: "clp-related-desc" }, t("数的是「其他已发布页的正文里有多少个链接指向它」；同一页多次提及只算一条链接。")),
+                  hubs.length === 0 ? h("p", { className: "clp-ctx-empty" }, t("还没有页面被其他已发布页引用。")) : hubs.slice(0, 5).map((hub) => h("div", { key: hub.slug, className: "clp-hub-row" },
+                    h("button", { type: "button", className: "clp-linkbtn", onClick: () => jumpPage(hub.slug) }, hub.title),
+                    h("span", { className: "clp-hub-count" }, t("{0} 次", [hub.count])),
+                    h("span", { className: "clp-hub-bar", "aria-hidden": "true" }, h("i", { style: { width: Math.max(4, Math.round(hub.count / maxHub * 100)) + "%" } })))))),
+              h("div", { className: "clp-related-stack" },
+                h("section", { className: "clp-related-card" },
+                  h("div", { className: "clp-related-head" }, h("span", { className: "clp-related-icon" }, "↗"), h("h3", null, t("单向的提及")), h("span", { className: "clp-related-count" }, t("{0} 条单向", [singleEdges.length]))),
+                  h("p", { className: "clp-related-desc" }, t("箭头从写下链接的页面指向被引用的页面。被提到一次，也已经是值得回看的线索。")),
+                  singleEdges.length === 0 ? h("p", { className: "clp-ctx-empty" }, t("还没有单向的提及。")) : h("div", { className: "clp-single-list" },
+                    singleEdges.map(([from, to]) => h("div", { key: from + "→" + to, className: "clp-single-row" },
+                      h("span", { className: "clp-single-arrow", "aria-hidden": "true" }, "→"),
+                      h("span", { className: "clp-single-copy" },
+                        h("button", { type: "button", className: "clp-linkbtn", onClick: () => jumpPage(from) }, titleOf(from)),
+                        h("span", { className: "clp-single-target" }, t("提到了"), " ", h("button", { type: "button", className: "clp-linkbtn is-accent", onClick: () => jumpPage(to) }, titleOf(to)))))))),
+                healthSection)));
+          return h("div", { className: "clp-root", "data-clp-view": "relations", "data-context": pageContextSlug ?? "" }, heroView, tabsView(), contextBar, statPills, mapView, relationsText,
+            h("p", { className: "clp-related-foot" }, h("span", { className: "clp-foot-icon" }, "i"), h("span", null, t("真正的关系只来自已发布页的正文。想让两篇相连，就在正文里写下一个显式的 [[链接]]，或在对话里确认一次修订。"))));
+        }
+
+        // tab === "health"
+        const bars = healthTotals ? [
+          [t("孤儿页"), healthTotals.orphanPages ?? 0], [t("断链"), healthTotals.brokenLinks ?? 0], [t("久未更新"), healthTotals.stalePages ?? 0],
+          [t("孤儿卡"), healthTotals.orphanCards ?? 0], [t("草稿"), healthTotals.drafts ?? 0], [t("投影缺失"), healthTotals.projectionMissing ?? 0],
+          [t("投影过期"), healthTotals.projectionOutdated ?? 0], [t("投影残留"), healthTotals.projectionStale ?? 0],
+        ] : [];
+        const maxBar = Math.max(1, ...bars.map(([, count]) => count));
+        const issueGroups = healthTotals ? [
+          [t("孤页"), (health?.orphanPages ?? []).map((row) => row.title ?? row.slug), healthTotals.orphanPages],
+          [t("断链"), (health?.brokenLinks ?? []).map((row) => (row.from?.slug ?? "?") + " → [[" + row.slug + "]]"), healthTotals.brokenLinks],
+          [t("久未更新"), (health?.stalePages ?? []).map((row) => (row.title ?? row.slug) + "（" + relDay(row.updatedAt) + "）"), healthTotals.stalePages],
+          [t("投影缺失"), (health?.projection?.missing ?? []).map((row) => row.path ?? row.slug), healthTotals.projectionMissing],
+          [t("投影过期或被改"), (health?.projection?.outdated ?? []).map((row) => row.path ?? row.slug), healthTotals.projectionOutdated],
+          [t("投影残留"), (health?.projection?.stale ?? []).map((row) => row.path ?? row.slug), healthTotals.projectionStale],
+          [t("根脚手架缺失"), (health?.projection?.rootMissing ?? []), healthTotals.projectionRootMissing],
+        ] : [];
+        const healthPrompt = t("跑一下知识健康检查（cl_page_health），列出孤儿页、断链、久未更新页、没挂页的卡、待审草稿和磁盘投影（缺失/过期/已删残留/根脚手架），先问我整理哪一类；清理前先给我看清单和确认。");
+        const contextInfo = pageContextSlug ? detail[pageContextSlug] : null;
+        const contextHealthReady = Boolean(contextInfo && !contextInfo.error && contextInfo.sig === pagesSigRef.current);
+        let contextHealthView = null;
+        if (pageContextSlug) {
+          const contextHealthKnown = contextHealthReady && Object.prototype.hasOwnProperty.call(contextInfo, "health");
+          const focusHealth = contextHealthKnown ? contextInfo.health : null;
+          let focusBody = null;
+          if (!contextHealthReady) {
+            focusBody = h("p", { className: "clp-page-health-loading" }, t("正在读取这篇的检查结果…"));
+          } else if (!contextHealthKnown) {
+            focusBody = h("div", { className: "clp-page-health-unpublished" },
+              h("p", null, t("当前宿主版本暂不提供单页健康检查；下面仍保留全库健康概览。")),
+              h("button", { type: "button", className: "clp-btn clp-btn-sm", onClick: () => jumpPage(pageContextSlug) }, t("回到《{0}》", [clpShortTitle(contextTitle)])));
+          } else if (!focusHealth || focusHealth.published !== true) {
+            focusBody = h("div", { className: "clp-page-health-unpublished" },
+              h("p", null, t("这篇还是草稿，尚未发布。草稿不参与全库健康检查，也不会进入关系图或生成磁盘投影；发布后这里会给出这篇的检查结果。")),
+              h("button", { type: "button", className: "clp-btn clp-btn-sm", onClick: () => jumpPage(pageContextSlug) }, t("回到《{0}》", [clpShortTitle(contextTitle)])));
+          } else {
+            const projection = focusHealth.projection ?? { state: "disabled", path: null, reason: null };
+            const hasBroken = (focusHealth.brokenLinks ?? []).length > 0;
+            const projectionTone = projection.state === "missing" || projection.state === "outdated" ? "warn" : projection.state === "disabled" ? "neutral" : "ok";
+            const projectionTitle = projection.state === "synced" ? t("投影已同步")
+              : projection.state === "missing" ? t("投影缺失")
+                : projection.state === "outdated" ? t("投影过期或被改") : t("未启用知识库投影");
+            const projectionDetail = projection.state === "synced"
+              ? t("已写入知识库投影：{0}", [projection.path])
+              : projection.state === "missing" ? t("知识库目录已启用，但还没有写入投影文件：{0}", [projection.path])
+                : projection.state === "outdated"
+                  ? (projection.reason === "file-modified" ? t("投影文件与导出记录不一致，可能被手改或过期：{0}", [projection.path])
+                    : projection.reason === "unmanifested" ? t("磁盘上有这个文件，但不在导出清单里：{0}", [projection.path])
+                      : t("导出记录对应的是另一版页面：{0}", [projection.path]))
+                  : t("还没有可用的知识库目录，投影检查暂未启用。");
+            const updatedAt = focusHealth.updatedAt ? clpShortTime(focusHealth.updatedAt, true) : "";
+            const facts = [
+              { key: "orphan", tone: focusHealth.orphan ? "warn" : "ok", title: focusHealth.orphan ? t("孤儿页") : t("不是孤儿页"),
+                detail: focusHealth.orphan
+                  ? t("还没有挂卡，也没有其他已发布页在正文里引用它。")
+                  : (focusHealth.counts.cards > 0 && focusHealth.counts.incoming > 0
+                    ? t("已挂 {0} 张卡，被 {1} 篇已发布页在正文里提到。", [focusHealth.counts.cards, focusHealth.counts.incoming])
+                    : focusHealth.counts.cards > 0 ? t("已挂 {0} 张卡，所以不算孤儿页；目前还没有其他已发布页引用它。", [focusHealth.counts.cards])
+                      : t("已有 {0} 篇已发布页在正文里提到它，所以不算孤儿页。", [focusHealth.counts.incoming])) },
+              { key: "broken", tone: hasBroken ? "warn" : "ok", title: hasBroken ? t("有 {0} 条未解析链接", [focusHealth.brokenLinks.length]) : t("没有断链"),
+                detail: hasBroken ? t("这些链接还找不到已发布页：{0}", [focusHealth.brokenLinks.map((item) => "[[" + item + "]]").join(" · ")]) : t("正文里引用的链接都能找到已发布页。") },
+              { key: "stale", tone: focusHealth.stale ? "warn" : "ok", title: focusHealth.stale ? t("久未更新") : t("没有标记为久未更新"),
+                detail: updatedAt
+                  ? (focusHealth.stale ? t("上次更新于 {0}，已超过 {1} 天的检查线。", [updatedAt, focusHealth.staleDays]) : t("上次更新于 {0}，在 {1} 天的检查线内。", [updatedAt, focusHealth.staleDays]))
+                  : t("这篇没有可用的更新时间，未能按久未更新规则判断。") },
+              { key: "projection", tone: projectionTone, title: projectionTitle, detail: projectionDetail },
+            ];
+            const problemCount = focusHealth.problemCount ?? 0;
+            focusBody = h(React.Fragment, null,
+              h("div", { className: "clp-page-health-head" },
+                h("div", { className: "clp-page-health-copy" },
+                  h("div", { className: "clp-page-health-kicker" }, t("当前知识页 · 只读检查")),
+                  h("h2", null, t("《{0}》的健康", [focusHealth.title ?? contextTitle])),
+                  h("p", null, t("检查的是这篇的已发布版本；结果只读，不会自动改页面或覆盖磁盘文件。"))),
+                h("span", { className: "clp-page-health-verdict " + (problemCount > 0 ? "is-warn" : "is-ok") }, problemCount > 0 ? t("这篇有 {0} 项需要留意", [problemCount]) : t("这篇没有需要留意的地方"))),
+              h("div", { className: "clp-page-health-grid", role: "list", "aria-label": t("《{0}》的逐项健康结果", [focusHealth.title ?? contextTitle]) },
+                facts.map((fact) => h("div", { key: fact.key, className: "clp-page-health-fact is-" + fact.tone, role: "listitem" },
+                  h("span", { className: "clp-page-health-mark", "aria-hidden": "true" }, fact.tone === "ok" ? "✓" : fact.tone === "warn" ? "!" : "·"),
+                  h("div", null, h("strong", null, fact.title), h("p", null, fact.detail))))),
+              h("div", { className: "clp-page-health-foot" },
+                h("span", null, t("正文出链 {0} · 被引 {1} · 关联卡 {2}", [focusHealth.counts.outgoing ?? 0, focusHealth.counts.incoming ?? 0, focusHealth.counts.cards ?? 0])),
+                focusHealth.counts.hasDraft ? h("span", { className: "clp-page-health-draft" }, t("另有新版草稿等待过目；上面的检查仍针对已发布版本。")) : null,
+                h("button", { type: "button", className: "clp-btn clp-btn-sm", onClick: () => jumpPage(pageContextSlug) }, t("回到《{0}》", [clpShortTitle(contextTitle)]))));
+          }
+          contextHealthView = h("section", { className: "clp-health-card clp-page-health-card", "data-health-context": pageContextSlug }, focusBody);
+        }
+        return h("div", { className: "clp-root", "data-clp-view": "health", "data-context": pageContextSlug ?? "" }, heroView, tabsView(), contextBar, contextHealthView,
+          h("section", { className: "clp-health-card" },
+            healthTotals ? h(React.Fragment, null,
+              h("h2", null, t("知识健康检查")),
+              h("p", null, t("只统计当前项目的已发布页，不含待审草稿；「草稿」单列供参考，不计入健康提醒。")),
+              h("p", { style: { marginTop: 3 } }, t("健康提醒按问题项累计，同一页可能跨多类重复计入，所以不是页数。")),
+              h("div", { className: "clp-hbars" }, bars.map(([label, count]) => h("div", { key: label, className: "clp-hbar-row" + ((label === t("草稿") || label === t("投影过期")) ? " is-warm" : "") },
+                h("span", null, label), h("span", { className: "clp-hbar-track", "aria-hidden": "true" }, h("i", { style: { width: (count > 0 ? Math.max(3, Math.round(count / maxBar * 100)) : 0) + "%" } })), h("b", null, count)))),
+              h("div", { style: { display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", marginTop: 12 } },
+                h("span", { className: "clp-pill " + (healthProblemCount > 0 ? "clp-pill-warm" : "clp-pill-mint") }, healthProblemCount > 0 ? t("共有 {0} 项需要留意", [healthProblemCount]) : t("健康提醒 0 项")),
+                h("button", { type: "button", className: "clp-btn clp-btn-sm clp-health-prompt", onClick: () => onCopy?.(healthPrompt) }, t("复制健康检查指令"))),
+              issueGroups.some(([, rows]) => rows.length > 0) ? h("div", { className: "clp-health-details" },
+                issueGroups.map(([label, rows, total]) => rows.length > 0 ? h("div", { key: label, className: "clp-health-detail" },
+                  h("b", null, label + "："), rows.join(" · "),
+                  rows.length < countOr(total, rows.length) ? h("span", { className: "clp-health-subset" }, previewSubset(rows.length, total, "issues")) : null) : null)) : null,
+              data.ui?.debugUiLog === true && data.toolTrace && data.toolTrace.total > 0 ? h("div", { className: "clp-health-debug" },
+                h("div", null, t("{0} 次调用 · 错误 {1} · 错误率 {2}% · p50 {3}ms · p95 {4}ms", [data.toolTrace.total ?? 0, data.toolTrace.errors ?? 0, Math.round((data.toolTrace.errorRate ?? 0) * 100), data.toolTrace.p50 ?? 0, data.toolTrace.p95 ?? 0])),
+                (data.toolTrace.byCode ?? []).slice(0, 3).map((row) => h("div", { key: row.code }, row.code + " × " + row.count)),
+                (data.toolTrace.byTool ?? []).slice(0, 4).map((row) => h("div", { key: row.tool }, row.tool + " × " + row.calls + (row.errors ? t("（错 {0}）", [row.errors]) : ""))),
+                data.toolTrace.recentErrors?.slice(0, 3).map((row) => h("div", { key: String(row.at) + "-" + row.tool }, String(row.tool) + " · " + String(row.code ?? "E_UNKNOWN") + " · " + String(row.error ?? "").slice(0, 60))),
+                h("div", null, t("每次工具调用落一行 trace，存在本工作区 runtime/ 下；只读。"))) : null)
+            : h("div", { className: "clp-empty" }, h("strong", null, t("还没有健康检查数据。")), t("刷新一下，或让我在对话里跑一次知识健康检查。"))));
+      }
+
+      // ── 页面详情 ───────────────────────────────────────────────
+      const slug = expanded;
+      const pageSummary = pages.find((item) => item.slug === slug) ?? null;
+      const currentView = pageView[slug] ?? (pageSummary ? defaultViewOf(pageSummary) : "published");
+      const info = detail[slug];
+      const ready = Boolean(info && !info.error && info.sig === pagesSigRef.current && info.view === currentView);
+      const shownIsDraft = ready ? info.view === "draft" : currentView === "draft";
+      const title = ready ? info.page.title : ((shownIsDraft ? (pageSummary?.draftTitle ?? pageSummary?.title) : pageSummary?.title) ?? slug);
+      const pageHasDraft = pageSummary?.hasDraft === true && pageSummary?.draft !== true;
+      const currentRevision = ready ? (info.page.revision ?? 1) : null;
+      const detailHeader = h("div", { className: "clp-detail-head" },
+        h("button", { type: "button", className: "clp-back", onClick: () => { setExpanded(null); setShowAllContext(false); setShowRevisions(false); } }, h(Icon, { name: "collapse", size: 13 }), t("返回知识库")),
+        h("div", { className: "clp-title-row" },
+          h("div", { className: "clp-title-wrap" },
+            h("span", { className: "clp-glyph clp-detail-glyph", "aria-hidden": "true" }, clpGlyph(title)),
+            h("div", { className: "clp-detail-titlebox" },
+              h("h1", null, title),
+              h("div", { className: "clp-detail-meta" },
+                h("span", { className: "clp-pill " + (shownIsDraft ? "clp-pill-warm" : "clp-pill-mint") }, shownIsDraft ? t("草稿预览") : t("已发布")),
+                h("span", { className: "clp-slug" }, info?.page?.slug ?? slug),
+                shownIsDraft ? h("span", null, t("尚未发布")) : null,
+                ready && info.page.updatedAt ? h("span", { title: fmtTime(info.page.updatedAt) }, shownIsDraft ? t("草稿更新于 {0}", [clpShortTime(info.page.updatedAt)]) : t("最近修订 {0}", [clpShortTime(info.page.updatedAt)])) : null,
+                pageHasDraft && !shownIsDraft ? h("span", { className: "clp-pill clp-pill-warm" }, t("有新版等待过目")) : null))),
+          h("div", { className: "clp-detail-actions" },
+            ready ? h("button", { type: "button", className: "clp-btn clp-btn-sm", disabled: busy[slug] === "export", onClick: () => exportPage(slug) }, h(Icon, { name: "layers", size: 13 }), busy[slug] === "export" ? t("导出中…") : t("导出这页")) : null,
+            ready ? h("button", { type: "button", className: "clp-btn clp-btn-sm clp-btn-primary", onClick: () => editPrompt(info, slug) }, h(Icon, { name: "book", size: 13 }), t("在对话里改这篇")) : null)),
+        pageHasDraft ? h("div", { style: { display: "flex", alignItems: "center", gap: 9, flexWrap: "wrap" } },
+          h("div", { className: "clp-tabs", role: "group", "aria-label": t("选择查看版本") },
+            [["published", t("已发布")], ["draft", t("草稿（新）")]].map(([key, label]) => h("button", { key, type: "button", "data-on": currentView === key ? "1" : "0", "aria-pressed": currentView === key ? "true" : "false", onClick: () => switchView(slug, key) }, label))),
+          h("span", { className: "clp-preview-note" }, t("旧版继续在线；发布前不会替换原文，也不会改变现有关系。"))) : null);
+
+      const renderArticle = () => {
+        if (!ready) {
+          if (info?.error) return h("div", { className: "clp-reading-loading" }, t("正文没加载出来，点「重试」再试一次。"), " ", h("button", { type: "button", className: "clp-btn clp-btn-sm", onClick: () => loadDetail(slug, currentView) }, t("重试")));
+          return h("div", { className: "clp-reading-loading" }, t("正文加载中…"));
+        }
+        const shown = info.page;
+        const links = Array.isArray(shown.links) ? shown.links : [];
+        const backlinks = Array.isArray(shown.backlinks) ? shown.backlinks : [];
+        const visibleLinks = showAllContext ? links : links.slice(0, 3);
+        const visibleBacklinks = showAllContext ? backlinks : backlinks.slice(0, 3);
+        const hiddenContext = Math.max(0, links.length - 3) + Math.max(0, backlinks.length - 3);
+        const relatedIdeas = (Array.isArray(info.ideas) ? info.ideas : []).filter((idea) => idea && idea.status === "open" && idea.title && Array.isArray(idea.matchedKeywords) && idea.matchedKeywords.length > 0).slice(0, 2);
+        const storedRevisions = Array.isArray(info.revisions) ? info.revisions.filter((row) => row && Number.isFinite(Number(row.revision))) : [];
+        const currentRow = { revision: currentRevision ?? shown.revision ?? 1, title: shown.title, at: shown.updatedAt, body: shown.body, status: shown.status ?? (shownIsDraft ? "draft" : "published"), current: true };
+        const historyRows = clpRevisionChain(currentRow, storedRevisions);
+        const revLabel = (row) => {
+          switch (clpRevisionKind(row)) {
+            case "current": return t("修订 {0} · 当前", [row.revision]);
+            case "draft": return t("修订 {0} · 草稿快照", [row.revision]);
+            case "unpublished": return t("修订 {0} · 未发布快照", [row.revision]);
+            case "first-published": return t("修订 1 · 首次发布");
+            case "published": return t("修订 {0} · 已发布历史", [row.revision]);
+            default: return t("修订 {0} · 历史版本", [row.revision]);
+          }
         };
-        const pendingDraft = page.draft === true || page.hasDraft === true;
-        return h("li", { key: page.slug, className: "cl-page-node", "data-depth": depth },
-          h("div", {
-            className: "cl-page-row" + (isOpen ? " is-open" : "") + (children.length ? " is-branch" : ""),
-            role: "button",
-            tabIndex: 0,
-            "aria-expanded": isOpen,
-            onClick: () => openPage(page.slug, pageDefaultView(page)),
-            onKeyDown: (event) => {
-              if (event.key === "Enter" || event.key === " ") {
-                event.preventDefault();
-                openPage(page.slug, pageDefaultView(page));
-              }
-            },
+        const totalRevisions = Math.max(Number(currentRevision) || 1, ...storedRevisions.map((row) => Number(row.revision) || 1));
+        const nodes = [];
+        if (shownIsDraft) {
+          nodes.push(h("div", { className: "clp-draft-banner" },
+            h("span", { className: "clp-notice-mark" }, "i"),
+            h("span", null, t("草稿预览，尚未发布。下面的正文是待确认的新内容；发布前请以旧版为准。"))));
+        }
+        nodes.push(h("div", { className: "clp-reading" },
+          h(MdBody, { text: shown.body ?? "", cwd: uiCwd, title: shown.title, onOpenPage: (target) => jumpPage(target) })));
+
+        if (links.length > 0) {
+          const chips = links.map((link) => h("button", {
+            key: link.slug, type: "button", className: "clp-sourcechip",
+            onClick: () => jumpPage(link.slug),
+          }, h("span", { className: "clp-source-doc" }, "▤"), link.title ?? link.slug));
+          nodes.push(h("section", { className: "clp-article-segment", "aria-label": t("正文引用出处") },
+            h("div", { className: "clp-seg-kicker" }, t("出处 · 正文引用")),
+            h("div", { className: "clp-seg-head" },
+              h("h2", null, t("这篇从哪些内容出发")),
+              h("span", { className: "clp-scope-note" }, "↗ ", t("正文里的显式链接"))),
+            h("div", { className: "clp-sourcechips" }, chips,
+              h("span", { className: "clp-source-count" }, t("{0} 篇都已发布", [links.length])))));
+        }
+
+        if (links.length > 0 || backlinks.length > 0) {
+          const linkButtons = visibleLinks.map((link) => h("button", {
+            key: link.slug, type: "button", className: "clp-ctx-item", onClick: () => jumpPage(link.slug),
           },
-            children.length
-              ? h("button", {
-                  type: "button",
-                  className: "cl-page-caret",
-                  "aria-label": t(folded ? "展开子页" : "折叠子页"),
-                  "aria-expanded": !folded,
-                  onClick: toggleFold,
-                }, folded ? "▸" : "▾")
-              : h("span", { className: "cl-page-caret is-leaf", "aria-hidden": "true" }, "•"),
-            h("span", { className: "cl-page-row-main" },
-              h("span", { className: "cl-page-row-title", title: page.title, style: { opacity: page.draft ? 0.7 : 1 } }, page.title),
-              h("span", { className: "cl-page-row-meta" },
-                page.slug + (page.updatedAt ? " · " + fmtTime(page.updatedAt) : ""))),
-            h("span", { className: "cl-page-row-rev cl-faint" },
-              revisions.length ? t("修订 {0}", [revisions.length]) : "—"),
-            h("span", { className: "cl-page-row-kind" },
-              h(Chip, null, TYPE_LABEL[page.kind] ?? t(page.kind ?? "concept"))),
-            h("span", { className: "cl-page-row-status" },
-              h(Chip, { tone: pendingDraft ? "warm" : null }, pendingDraft ? t("待审") : t("已发布")))),
-                            isOpen
-                    ? (() => {
-                        const info = detail[page.slug];
-                        const rows = info?.revisions ?? [];
-                        const ordinalByAt = new Map(rows.slice().sort((a, b) => String(a.at).localeCompare(String(b.at))).map((row, index) => [row.at, index + 1]));
-                        const chosen = picked[page.slug] ?? rows[0]?.at ?? null;
-                        const old = rows.find((row) => row.at === chosen) ?? rows[0] ?? null;
-                        const diff = old ? diffLines(old.body, info?.page?.body ?? "") : [];
-                        // 只把「真有增删」的对比画成差异；全是上下文行时说明两版一致。
-                        const diffChanged = diff.some((line) => line.kind === "+" || line.kind === "-");
-                        const bodyNow = info?.page?.body ?? "";
-                        const status = info?.page?.status ?? null;
-                        const hasDraft = page.hasDraft === true || info?.page?.hasDraft === true;
-                        return h("div", { className: "cl-inset", style: { marginTop: 8 } },
-                          h("div", { className: "cl-row", style: { justifyContent: "space-between", alignItems: "center", gap: 8 } },
-                            h("div", { className: "cl-row", style: { gap: 6, alignItems: "center" } },
-                              page.draft ? h(Chip, { tone: "warm" }, t("待审")) : (info?.page?.hasDraft ? null : h(Chip, { tone: status === "published" ? null : "warm" }, status === "published" ? t("已发布") : t("草稿"))),
-                              (page.draft !== true && hasDraft)
-                                ? h("div", { className: "cl-seg", style: { marginLeft: 4 } },
-                                    [["published", t("已发布")], ["draft", t("草稿（新）")]].map(([key, label]) =>
-                                      h("button", {
-                                        key,
-                                        type: "button",
-                                        "data-on": (pageView[page.slug] ?? pageDefaultView(page)) === key ? "1" : "0",
-                                        onClick: () => { setPageView((prev) => ({ ...prev, [page.slug]: key })); loadDetail(page.slug, key); },
-                                      }, label)))
-                                : null,
-                              h("span", { className: "cl-faint", style: { fontSize: 11 } }, info?.page?.slug ?? page.slug)),
-                          ),
-                          note[page.slug] ? h("div", { className: "cl-faint", style: { fontSize: 11, marginTop: 4 } }, note[page.slug]) : null,
-                          !info
-                              ? h("div", { className: "cl-faint", style: { fontSize: 11.5, marginTop: 8 } }, t("正文加载中…"))
-                              : info.error
-                                ? h("div", { className: "cl-faint", style: { fontSize: 11.5, marginTop: 8 } },
-                                    t("正文没加载出来，点「重试」再试一次。"), " ",
-                                    h(Btn, { size: "sm", variant: "ghost", onClick: () => loadDetail(page.slug, info.view ?? "published") }, t("重试")))
-                                : h(MdBody, { text: bodyNow, cwd: uiCwd, title: page.title, style: { marginTop: 8 }, onOpenPage: (slug) => jumpPage(slug) }),
-                          (info?.page?.sources ?? []).length
-                            ? h("div", { style: { marginTop: 8 } },
-                                h("div", { className: "cl-faint", style: { fontSize: 11 } }, t("来源")),
-                                h("ul", { className: "cl-list", style: { marginTop: 4 } },
-                                  (info.page.sources ?? []).map((src, index) =>
-                                    h("li", { key: index, className: "cl-faint", style: { fontSize: 11.5 } },
-                                      h("a", { href: src?.url ?? src?.ref ?? "#", target: "_blank", rel: "noreferrer" },
-                                        src?.title ?? src?.ref ?? src?.url ?? t("来源"))))))
-                            : null,
-                          h("div", { className: "cl-row", style: { gap: 6, marginTop: 8, flexWrap: "wrap" } },
-                            h(Btn, { size: "sm", variant: "ghost", onClick: () => exportPage(page.slug), disabled: busy[page.slug] === "export" }, busy[page.slug] === "export" ? t("导出中…") : t("导出")),
-                            h(Btn, { size: "sm", variant: "ghost", onClick: () => expandPage(page) }, t("扩写")),
-                            h("span", { className: "cl-faint", style: { fontSize: 11, overflowWrap: "anywhere" } },
-                              info?.export?.path
-                                ? t("已导出：{0}", [info.export.path])
-                                : info?.exportPath
-                                  ? t("从未导出过（将写入 {0}）", [info.exportPath])
-                                  : t("从未导出过"))),
-                          (info?.page?.backlinks ?? []).length
-                            ? h("div", { style: { marginTop: 8 } },
-                                h("div", { className: "cl-faint", style: { fontSize: 11 } }, t("谁引用了我")),
-                                h("ul", { className: "cl-list", style: { marginTop: 4 } },
-                                  (info.page.backlinks ?? []).map((item, index) =>
-                                    h("li", { key: index, className: "cl-faint", style: { fontSize: 11.5 } },
-                                      h("button", {
-                                        type: "button",
-                                        className: "cl-link",
-                                        onClick: () => jumpPage(item.slug),
-                                      }, `${item.title ?? item.slug}${item.slug ? ` · ${item.slug}` : ""}`)))))
-                            : null,
-                          h(Kicker, null, t("修订历史")),
-                          rows.length === 0
-                            ? h("div", { className: "cl-faint", style: { fontSize: 11.5 } }, t("还没有修订记录。"))
-                            : h("div", { style: { marginTop: 4 } },
-                                rows.map((entry) =>
-                                  h("div", {
-                                    key: entry.at,
-                                    className: "cl-rev-row" + (entry.at === chosen ? " is-on" : ""),
-                                    onClick: () => setPicked((prev) => ({ ...prev, [page.slug]: entry.at })),
-                                  },
-                                    h("div", { style: { display: "flex", justifyContent: "space-between", gap: 8, fontSize: 12 } },
-                                      h("span", null, t("第 {0} 版 · {1}", [ordinalByAt.get(entry.at) ?? "?", fmtTime(entry.at)])),
-                                      h("span", { className: "cl-faint" }, entry.title ?? "")),
-                                    entry.at === chosen
-                                      ? diffChanged
-                                        ? h("div", { className: "cl-diff" }, diff.map((line, index) =>
-                                            h("div", { key: index, className: "cl-diff-line " + (line.kind === "+" ? "add" : line.kind === "-" ? "del" : "") },
-                                              h("span", { className: "cl-diff-mark" }, line.kind === " " ? "" : line.kind),
-                                              h("span", null, line.text || " "))))
-                                        : h("div", { className: "cl-faint", style: { fontSize: 11.5, marginTop: 6 } }, t("与当前版本一致，没有差异。"))
-                                      : null))),
-                          h("div", { className: "cl-row", style: { marginTop: 8, gap: 8, alignItems: "center" } },
-                            h("span", { className: "cl-faint", style: { fontSize: 11 } }, t("对比：所选版本 → 当前")),
-                            h("button", {
-                              className: "cl-btn ghost",
-                              onClick: () => onCopy?.(t("把「{0}」的第 {1} 版恢复成草稿：用 cl_capture 更新这页，标题和正文用修订里的内容。", [page.slug, ordinalByAt.get(chosen) ?? "?"]), "revision"),
-                            }, t("复制恢复指令"))));
-                      })()
-                    : null,
-          children.length && !folded
-            ? h("ul", { className: "cl-page-tree-children" }, children.map((child) => renderPageNode(child, depth + 1)))
-            : null);
+            h("span", { className: "clp-dir-mark" }, "↗"),
+            h("span", { className: "clp-ctx-copy" },
+              h("span", { className: "clp-ctx-title" }, link.title ?? link.slug),
+              link.context ? h("p", { className: "clp-ctx-snippet" }, link.context) : null,
+              h("span", { className: "clp-ctx-source" }, t("本篇引用了它 · 来自正文的显式链接"),
+                h("span", { className: "clp-chev" }, h(Icon, { name: "expand", size: 9 }))))));
+          const backlinkButtons = visibleBacklinks.map((item, index) => h("button", {
+            key: (item.slug ?? "backlink") + "-" + index, type: "button", className: "clp-ctx-item",
+            onClick: () => item.slug && jumpPage(item.slug),
+          },
+            h("span", { className: "clp-dir-mark is-blue" }, "↙"),
+            h("span", { className: "clp-ctx-copy" },
+              h("span", { className: "clp-ctx-title" }, item.title ?? item.slug ?? t("未命名页面")),
+              item.context ? h("p", { className: "clp-ctx-snippet" }, item.context) : null,
+              h("span", { className: "clp-ctx-source" }, t("引用了本篇 · 来自正文的显式链接"),
+                h("span", { className: "clp-chev" }, h(Icon, { name: "expand", size: 9 }))))));
+          const outgoing = links.length === 0
+            ? h("p", { className: "clp-ctx-empty" }, t("这篇正文还没有引用其他已发布页。"))
+            : h("div", { className: "clp-ctx-list" }, linkButtons);
+          const incoming = backlinks.length === 0
+            ? h("p", { className: "clp-ctx-empty" }, t("还没有其他已发布页在正文里提到这篇。"))
+            : h("div", { className: "clp-ctx-list" }, backlinkButtons);
+          let moreButton = null;
+          if (hiddenContext > 0) {
+            moreButton = h("button", {
+              type: "button", className: "clp-more-context",
+              "aria-expanded": showAllContext ? "true" : "false",
+              onClick: () => setShowAllContext((value) => !value),
+            },
+              showAllContext ? t("收起其余提及") : t("展开其余 {0} 条提及", [hiddenContext]),
+              h("span", { className: "clp-chev" + (showAllContext ? " is-open" : ""), style: { transform: showAllContext ? "rotate(90deg)" : "rotate(0deg)" } },
+                h(Icon, { name: "expand", size: 11 })));
+          }
+          nodes.push(h("section", { className: "clp-article-segment", "aria-label": t("知识关系") },
+            h("div", { className: "clp-seg-kicker" }, t("关系脉络 · 仅已发布页")),
+            h("div", { className: "clp-seg-head" },
+              h("h2", null, t("这篇知识，和谁相连")),
+              h("span", { className: "clp-scope-note" }, h("span", { className: "clp-foot-icon" }, "i"), t("只展示正文中的显式提及"))),
+            h("div", { className: "clp-context-cols" },
+              h("div", { className: "clp-context-col" },
+                h("div", { className: "clp-context-label" }, h("span", { className: "clp-dir-mark" }, "↗"), t("这篇引用了 {0} 篇 · 出链", [links.length])),
+                outgoing),
+              h("div", { className: "clp-context-col" },
+                h("div", { className: "clp-context-label" }, h("span", { className: "clp-dir-mark is-blue" }, "↙"), t("有 {0} 篇提到了这篇 · 被引用", [backlinks.length])),
+                incoming)),
+            moreButton));
+        }
+
+        if (relatedIdeas.length > 0) {
+          const ideaItems = relatedIdeas.map((idea) => {
+            const evidenceWords = Array.isArray(idea.matchedPhrases) && idea.matchedPhrases.length > 0
+              ? idea.matchedPhrases
+              : (Array.isArray(idea.matchedKeywords) ? idea.matchedKeywords : []);
+            return h("div", {
+              key: idea.id ?? idea.title, className: "clp-suggestion-item",
+            },
+            h("p", { className: "clp-suggestion-title" }, h("strong", null, t("想法板里有一个还在验证的念头：")), "「" + idea.title + "」"),
+            idea.body ? h("p", { className: "clp-suggestion-quote" }, h("mark", null, String(idea.body).slice(0, 180))) : null,
+            evidenceWords.length > 0
+              ? h("p", { className: "clp-suggestion-why" }, t("两边都提到了：{0}", [evidenceWords.map((word) => "「" + word + "」").join(" ")]))
+              : null,
+            h("div", { className: "clp-suggestion-foot" },
+              h("span", { className: "clp-not-relation" }, h("span", { className: "clp-pair-mark", style: { color: "var(--cl-faint)" } }, "↗"), t("未加入知识图谱 · 不计入链接")),
+              h("button", { type: "button", className: "clp-btn clp-btn-quiet", onClick: () => ideaPrompt(title, idea) },
+                t("在对话里聊聊这条线索"), h(Icon, { name: "arrow", size: 12 }))));
+          });
+          nodes.push(h("aside", { className: "clp-suggestions", "aria-label": t("也许还可以连到") },
+            h("div", { className: "clp-suggestion-lead" },
+              h("span", { className: "clp-suggestion-bulb" }, h(Icon, { name: "bulb", size: 14 })),
+              h("div", null,
+                h("div", { className: "clp-suggestion-heading" }, t("也许还可以连到…"), h("span", { className: "clp-pill clp-pill-warm" }, t("仅作线索"))),
+                h("p", { className: "clp-suggestion-sub" }, t("这些是尚未写进正文的可能关联，只是提醒你回头看看，不会自动加入页面，也不会画进关系图。")))),
+            h("div", { className: "clp-suggestion-list" }, ideaItems)));
+        }
+
+        const revisionItems = historyRows.map((row, index) => {
+          const rowKey = String(row.revision) + "@" + String(row.at ?? index);
+          const comparable = !row.current && typeof row.body === "string";
+          // 历史快照存的是「被改写前」的正文；它天然与紧邻的更高一版对照，而不是一律对照当前版。
+          const nextRow = historyRows[index - 1] ?? null;
+          const nextRevision = Number(nextRow?.revision);
+          const canCompare = comparable && Boolean(nextRow) && Number.isFinite(nextRevision) && nextRevision !== Number(row.revision);
+          const picked = canCompare && revisionPick[slug] === rowKey;
+          const diff = picked ? diffLines(row.body ?? "", nextRow.body ?? "") : [];
+          // 只把「真有增删」的对比画成差异；全是上下文行时说明两版一致。
+          const diffChanged = diff.some((line) => line.kind === "+" || line.kind === "-");
+          return h("div", { key: rowKey, className: "clp-rev-entry" + (picked ? " is-picked" : ""), role: "listitem" },
+            h("button", {
+              type: "button", className: "clp-rev-item" + (picked ? " is-picked" : ""), disabled: !canCompare,
+              "aria-expanded": canCompare ? (picked ? "true" : "false") : undefined,
+              title: canCompare ? (picked ? t("收起旧正文与差异") : t("查看旧正文与下一版的差异")) : undefined,
+              onClick: () => { if (canCompare) setRevisionPick((prev) => ({ ...prev, [slug]: picked ? null : rowKey })); },
+            },
+              h("span", { className: "clp-rev-version" }, revLabel(row)),
+              h("span", { className: "clp-rev-summary" }, row.title || t("未命名修订"),
+                canCompare ? h("small", { className: "clp-rev-cmp-hint" }, picked ? t("正在对照修订 {0}", [nextRevision]) : t("点开看旧正文与下一版的差异")) : null),
+            h("span", { className: "clp-rev-when", title: fmtTime(row.at ?? "") }, clpShortTime(row.at ?? ""))),
+            picked
+              ? h("div", { className: "clp-rev-detail" },
+                  h("div", { className: "clp-rev-detail-label" }, t("修订 {0} 的旧正文 · 只读", [row.revision])),
+                  h("pre", { className: "clp-rev-oldbody" }, String(row.body ?? "")),
+                  h("div", { className: "clp-rev-detail-label" }, t("从修订 {0} 到修订 {1} 的变化", [row.revision, nextRevision])),
+                  diffChanged
+                    ? h("div", { className: "cl-diff clp-rev-diff" }, diff.map((line, lineIndex) =>
+                        h("div", { key: lineIndex, className: "cl-diff-line " + (line.kind === "+" ? "add" : line.kind === "-" ? "del" : "") },
+                          h("span", { className: "cl-diff-mark" }, line.kind === " " ? "" : line.kind),
+                          h("span", null, line.text || " "))))
+                    : h("div", { className: "clp-diff-same" }, t("两版正文一致，没有差异。")))
+              : null);
+        });
+        nodes.push(h("section", { className: "clp-revisions", "aria-label": t("修订记录") },
+          h("div", { className: "clp-rev-row" },
+            h("span", { className: "clp-rev-mark", "aria-hidden": "true" }, "↺"),
+            h("div", { className: "clp-rev-copy" },
+              h("div", { className: "clp-rev-title" }, t("修订记录")),
+              h("div", { className: "clp-rev-desc" }, shownIsDraft
+                ? t("当前是草稿第 {0} 次修订 · 草稿更新于 {1} · 修改前的内容仍然保留", [currentRevision ?? 1, clpShortTime(shown.updatedAt)])
+                : t("当前是第 {0} 次修订 · 最近修订 {1} · 修改前的内容仍然保留", [currentRevision ?? 1, clpShortTime(shown.updatedAt)]))),
+            h("span", { className: "clp-rev-count" }, t("{0} 次修订", [totalRevisions])),
+            h("button", {
+              type: "button", className: "clp-btn clp-btn-sm clp-rev-toggle",
+              "aria-expanded": showRevisions ? "true" : "false", onClick: () => setShowRevisions((value) => !value),
+            }, showRevisions ? t("收起修订历史") : t("查看修订历史"),
+              h("span", { className: "clp-chev" + (showRevisions ? " is-open" : "") }, h(Icon, { name: "expand", size: 11 })))),
+          showRevisions ? h("div", { className: "clp-rev-history" },
+            h("div", { className: "clp-rev-list", role: "list" }, revisionItems)) : null));
+        return h(React.Fragment, null, ...nodes);
       };
-      const tabs = [["pages", t("页面")], ["graph", t("图谱")], ["health", t("健康")]];
-      return h("div", null,
-        h(Hero, {
-          kicker: t("知识库 · {0} 页", [pageTotal]),
-          title: t("知识库"),
-          sub: t("页面只在对话里经 cl_page_* 起草 / 发布；工作台只读，发布前先给你看草稿。"),
-          actions: [
-            h(Btn, { key: "organize", variant: "primary", icon: "book", onClick: () => fillComposerPrompt(t("把刚才这段理解整理成一页知识页草稿，先给我看草稿。"), onToast) }, t("整理成知识页")),
-            h(Btn, { key: "export", variant: "ghost", icon: "layers", onClick: () => fillComposerPrompt(t("把知识页导出成知识包（cl_page_export），写进设置里的知识库目录，并告诉我导出到哪里。"), onToast) }, t("导出知识包")),
-          ],
-          stats: [
-            [t("已发布"), pageTotal],
-            [t("待审草稿"), draftTotal],
-            [t("知识链接"), graphStats?.links ?? 0],
-            [t("健康提醒"), healthProblemCount],
-          ],
-        }),
-        h("div", { className: "cl-seg cl-seg-tabs", role: "tablist", "aria-label": t("知识库视图") },
-          tabs.map(([key, label]) => h("button", {
-            key, type: "button", role: "tab", "aria-selected": tab === key, "data-on": tab === key ? "1" : "0",
-            onClick: () => setTab(key),
-          }, label))),
-        tab === "pages" ? h(Card, null, inventoryTotal === 0
-          ? h("div", { className: "cl-empty" }, t("还没有页面。让 agent 整理一段内容时会先起草，你确认后再发布。"))
-          : h("div", { className: "cl-page-tree" },
-              h("div", { className: "cl-page-tree-head", "aria-hidden": "true" },
-                h("span", null, ""),
-                h("span", null, t("页面")),
-                h("span", null, t("修订")),
-                h("span", null, t("类型")),
-                h("span", null, t("状态"))),
-              h("div", { className: "cl-page-tree-hint" },
-                t("按引用关系分层：基础页在上，引用它的页缩在下方；点箭头折叠，点标题查看正文。")),
-              h("div", { className: "cl-page-tree-hint" },
-                (pagesSubset ? pagesSubset + " · " : "") +
-                t("列表为预览：最多 20 个已发布页 + 20 个纯草稿；已发布页的新修订不单独占行，部分行带「待审」标记；待审草稿总数以上方统计为准。")),
-              h("ul", { className: "cl-page-tree-root" },
-                tree.roots.map((page) => renderPageNode(page, 0))))) : null,
-        tab === "graph"
-          ? (graphStats ? h(Card, null,
-              h(Kicker, null, t("知识关系")),
-              h("div", { className: "cl-faint", style: { fontSize: 12, marginTop: 4 } },
-                t("{0} 页 · {1} 条链接 · {2} 个孤页 · {3} 条未解析", [
-                  graphStats.pages ?? 0,
-                  graphStats.links ?? 0,
-                  graphStats.isolated ?? 0,
-                  graphStats.unresolved ?? 0,
-                ])),
-              h("div", { className: "cl-faint", style: { fontSize: 11.5, marginTop: 4 } },
-                t("图谱与统计仅取已发布页，不含待审草稿。") + (graphSubset ? " · " + graphSubset : "")),
-              (graphStats.hubs ?? []).length
-                ? h("div", { className: "cl-faint", style: { fontSize: 11.5, marginTop: 4 } },
-                    t("被引用最多：") + graphStats.hubs.map((hub) => `${hub.slug} × ${hub.backlinks}`).join(" · "))
-                : null,
-              (() => {
-                const nodes = graphStats.nodes ?? [];
-                const edges = graphStats.edges ?? [];
-                if (!nodes.length) return h("div", { className: "cl-empty" }, t("还没有已发布页面，暂无图谱。"));
-                const outgoing = new Map();
-                for (const edge of edges) {
-                  if (!outgoing.has(edge.from)) outgoing.set(edge.from, []);
-                  outgoing.get(edge.from).push(edge);
-                }
-                const unresolvedEdges = edges.filter((edge) => !edge.resolved);
-                return h("div", { style: { marginTop: 10, display: "grid", gap: 10 } },
-                  h("div", null,
-                    h(Kicker, null, t("页面关系")),
-                    h("ul", { className: "cl-list", style: { marginTop: 4 } },
-                      nodes.map((node) => {
-                        const outs = outgoing.get(node.slug) ?? [];
-                        const unresolvedOut = outs.filter((edge) => !edge.resolved).length;
-                        return h("li", { key: node.slug },
-                          h("div", {
-                            className: "cl-row",
-                            role: "button",
-                            tabIndex: 0,
-                            style: { cursor: "pointer", alignItems: "baseline", gap: 8, flexWrap: "wrap" },
-                            onClick: () => jumpPage(node.slug),
-                            onKeyDown: (event) => {
-                              if (event.key === "Enter" || event.key === " ") {
-                                event.preventDefault();
-                                jumpPage(node.slug);
-                              }
-                            },
-                          },
-                            h("span", { style: { fontSize: 12.5 } }, node.title ?? node.slug),
-                            TYPE_LABEL[node.kind ?? "concept"] ? h(Chip, { tone: "muted" }, t(TYPE_LABEL[node.kind ?? "concept"])) : null,
-                            h("span", { className: "cl-faint", style: { fontSize: 11, marginLeft: "auto" } },
-                              t("被引用 {0} 次", [node.backlinks ?? 0]) + " · " + t("出链 {0} 条", [outs.length])),
-                            unresolvedOut ? h(Chip, { tone: "warm" }, t("未解析 {0}", [unresolvedOut])) : null,
-                          ));
-                      }))),
-                  unresolvedEdges.length
-                    ? h("div", null,
-                        h(Kicker, null, t("未解析链接")),
-                        h("ul", { className: "cl-list", style: { marginTop: 4 } },
-                          unresolvedEdges.map((edge, index) => h("li", { key: `${edge.from}-${edge.to}-${index}` },
-                            h("div", { className: "cl-row", style: { fontSize: 12 } },
-                              h("span", { className: "cl-mono", style: { fontSize: 11 } }, edge.from),
-                              h("span", { className: "cl-faint" }, "→"),
-                              h("span", { className: "cl-mono", style: { fontSize: 11 } }, edge.to))))))
-                    : null);
-              })(),
-              h("div", { className: "cl-inset", style: { marginTop: 10, fontSize: 12 } },
-                h("div", null, t("需要图谱视图？先点上方「导出知识包」，再用 Obsidian 打开知识库目录查看关系图谱。")),
-                h("div", { className: "cl-faint", style: { fontSize: 11, marginTop: 2 } },
-                  t("导出目录里含 graph.md 与 [[slug]] 双链，Obsidian 会据此生成关系图谱。"))),
-              h("div", { className: "cl-faint", style: { fontSize: 11, marginTop: 6 } },
-                t("点击页面行可打开该页；正文里的 [[双链]] 与页面详情反链也可点击跳转。")))
-            : h(Card, { quiet: true }, h("div", { className: "cl-empty" }, t("还没有知识图谱数据。"))))
-          : null,
-        tab === "health"
-          ? h("div", null,
-              healthTotals
-                ? h(Card, null,
-                    h("div", null,
-                      h(Kicker, null, t("知识健康")),
-                      h("div", { className: "cl-faint", style: { fontSize: 11.5, marginTop: 4 } },
-                        t("只统计当前项目的已发布页，不含待审草稿；「草稿」单列供参考，不计入健康提醒。")),
-                      h("div", { className: "cl-faint", style: { fontSize: 11.5, marginTop: 2 } },
-                        t("健康提醒按问题项累计，同一页可能跨多类重复计入，所以不是页数。")),
-                      h(HBars, { items: [
-                        [t("孤儿页"), healthTotals.orphanPages ?? 0],
-                        [t("断链"), healthTotals.brokenLinks ?? 0],
-                        [t("久未更新"), healthTotals.stalePages ?? 0],
-                        [t("孤儿卡"), healthTotals.orphanCards ?? 0],
-                        [t("草稿"), healthTotals.drafts ?? 0],
-                        [t("投影缺失"), healthTotals.projectionMissing ?? 0],
-                        [t("投影过期"), healthTotals.projectionOutdated ?? 0],
-                        [t("投影残留"), healthTotals.projectionStale ?? 0],
-                      ] }),
-                      healthIssueLine(t("根脚手架缺失："), data.health?.projection?.rootMissing ?? [], "projectionRootMissing", healthTotals.projectionRootMissing),
-                      healthIssueLine(t("投影缺失："), missingIssueRows, "projectionMissing", healthTotals.projectionMissing),
-                      healthIssueLine(t("投影过期/被改："), outdatedIssueRows, "projectionOutdated", healthTotals.projectionOutdated),
-                      healthIssueLine(t("投影残留："), staleProjectionRows, "projectionStale", healthTotals.projectionStale),
-                      healthIssueLine(t("孤页："), orphanIssueRows, "orphanPages", healthTotals.orphanPages),
-                      healthIssueLine(t("断链："), brokenIssueRows, "brokenLinks", healthTotals.brokenLinks),
-                      healthIssueLine(t("久未更新："), staleIssueRows, "stalePages", healthTotals.stalePages),
-                      h("div", { className: "cl-row", style: { marginTop: 8, gap: 8 } },
-                        h("button", { className: "cl-btn ghost", onClick: () => onCopy?.(healthPrompt) }, t("复制健康检查指令")))))
-                : h(Card, { quiet: true }, h("div", { className: "cl-empty" }, t("还没有健康检查数据。"))),
-              data.ui?.debugUiLog === true && data.toolTrace && data.toolTrace.total > 0
-          ? h("div", { className: "cl-inset", style: { marginTop: 10 } },
-              h(Kicker, null, t("错误与延迟")),
-              h("div", { className: "cl-faint", style: { fontSize: 12, marginTop: 4 } },
-                t("{0} 次调用 · 错误 {1} · 错误率 {2}% · p50 {3}ms · p95 {4}ms", [
-                  data.toolTrace.total ?? 0,
-                  data.toolTrace.errors ?? 0,
-                  Math.round((data.toolTrace.errorRate ?? 0) * 100),
-                  data.toolTrace.p50 ?? 0,
-                  data.toolTrace.p95 ?? 0,
-                ])),
-              (data.toolTrace.byCode ?? []).length
-                ? h("div", { className: "cl-faint", style: { fontSize: 11.5, marginTop: 4 } },
-                    data.toolTrace.byCode.slice(0, 3).map((row) => `${row.code} × ${row.count}`).join(" · "))
-                : null,
-              (data.toolTrace.byTool ?? []).length
-                ? h("div", { className: "cl-faint", style: { fontSize: 11.5, marginTop: 4 } },
-                    t("按工具：") + data.toolTrace.byTool.slice(0, 4).map((row) => `${row.tool} × ${row.calls}${row.errors ? t("（错 {0}）", [row.errors]) : ""}`).join(" · "))
-                : null,
-              (data.toolTrace.recentErrors ?? []).length
-                ? h("div", { style: { marginTop: 6, display: "grid", gap: 4 } },
-                    data.toolTrace.recentErrors.slice(0, 3).map((row) => h("div", {
-                      key: `${row.at}-${row.tool}`,
-                      className: "cl-faint",
-                      style: { fontSize: 11.5 },
-                    }, `${row.tool} · ${row.code ?? "E_UNKNOWN"} · ${String(row.error ?? "").slice(0, 60)}`)))
-                : null,
-              h("div", { className: "cl-faint", style: { fontSize: 11, marginTop: 6 } }, t("每次工具调用落一行 trace，存在本工作区 runtime/ 下；只读。")))
-          : null)
-          : null,
-      );
+
+      return h("div", { className: "clp-root", "data-clp-view": "detail", "data-slug": slug },
+        detailHeader,
+        tabsView(),
+        h("article", { className: "clp-article" }, h("div", { className: "clp-article-inner" }, renderArticle())),
+        h("p", { className: "clp-reading-note" }, h("span", { className: "clp-foot-icon" }, "i"), h("span", null, t("正文只读展示。草稿、修订建议与关系确认，都在对话里由你决定。"))));
     }
+
 
     function ScreenErrors({ data, onFill }) {
       const errors = data.errors ?? { total: 0, byType: {}, byTag: {}, recent: [] };

@@ -8,11 +8,11 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const src = fs.readFileSync(path.join(here, "..", "client.js"), "utf8");
 
 test("v3 数据卡组件集中在 client.js，屏幕复用它（不做一次性涂色）", () => {
-  for (const name of ["function Ring(", "function Tiles(", "function StackBar(", "function HBars("]) {
+  for (const name of ["function Ring(", "function Tiles(", "function StackBar(", "function Spark("]) {
     assert.ok(src.includes(name), `缺少 ${name}`);
   }
   assert.match(src, /h\(StackBar, \{ items:/);
-  assert.match(src, /h\(HBars, \{ items:/);
+  assert.match(src, /h\(Spark, \{ days:/);
   // v4：今日屏改为 Apple 式克制层（hero + 四格数字 + 发丝线段落），不再用环形
   assert.match(src, /className: "cl-hero"/);
   assert.match(src, /className: "cl-statflat"/);
@@ -58,18 +58,19 @@ test("v5 全量改版：Hero 组件与各屏标题区统一", () => {
   assert.match(src, /function Hero\(\{ kicker, title, sub, actions, stats, aside \}\)/);
   assert.match(src, /h\(Hero, \{/);
   assert.match(src, /\.cl-sub \{/);
-  assert.ok((src.match(/h\(Hero, \{/g) ?? []).length >= 8, "非启动/路径屏也统一使用 Hero");
-  assert.match(src, /cl-seg cl-seg-tabs/);
+  assert.ok((src.match(/h\(Hero, \{/g) ?? []).length >= 7, "其余主屏继续复用统一 Hero 组件");
+  assert.match(src, /className: "clp-hero"/, "知识库使用 P10 专属的呈现式 Hero");
+  assert.match(src, /className: "clp-tabs"/, "知识库使用页面内预览 / 关系图 / 健康分页");
   assert.match(src, /Kicker\(\{ children: t\("工作区设置"\) \}\),/);
 });
 
 test("BUG-129 回归：非启动/路径页面按新架构统一（子页签、数据可视化、Hero）", () => {
   const pages = src.slice(src.indexOf("function ScreenPages"), src.indexOf("function ScreenErrors"));
-  assert.match(pages, /h\(Hero, \{/);
-  assert.match(pages, /className: "cl-seg cl-seg-tabs"/);
+  assert.match(pages, /className: "clp-hero"/);
+  assert.match(pages, /className: "clp-tabs"/);
   assert.match(pages, /"pages"|"graph"|"health"/);
   assert.match(pages, /t\("页面"\)/);
-  assert.match(pages, /t\("图谱"\)/);
+  assert.match(pages, /t\("关系图"\)/);
   assert.match(pages, /t\("健康"\)/);
   const errors = src.slice(src.indexOf("function ScreenErrors"), src.indexOf("function ScreenTrends"));
   assert.match(errors, /h\(Hero, \{/);
@@ -241,49 +242,35 @@ test("BUG-96 回归：待复习屏「今天待回忆」用 due.total（只算该
 });
 
 
-test("BUG-98 回归：知识库列表把待审草稿混排出来，点进去能看草稿正文", () => {
+test("BUG-98 / P10 回归：待审草稿在列表内展示并可读正文预览，不必再点进详情才看见", () => {
   const host = fs.readFileSync(path.join(here, "..", "src", "hosts", "dsh", "index.mjs"), "utf8");
   assert.ok(host.includes('const drafts = listPages(store, { project, status: "draft", limit: 20 });'), "状态接口要取草稿列表，不能只取 1 条计数");
   assert.ok(host.includes("draft: page.draft === true") && host.includes("hasDraft: page.hasDraft === true"), "页面行要带草稿标记");
-  assert.match(src, /pageDefaultView\(page\)/, "要按草稿/待审状态给出默认视图");
-  assert.match(src, /openPage\(page\.slug, pageDefaultView\(page\)\)/, "草稿行点击要默认打开草稿视图");
-  assert.ok(src.includes("page?.draft === true || page?.hasDraft === true"), "已发布页存在待审草稿时默认视图也要走草稿");
-  assert.ok(src.includes("const pendingDraft = page.draft === true || page.hasDraft === true;"), "已发布页存在待审草稿时也算待审");
-  assert.ok(src.includes('h(Chip, { tone: pendingDraft ? "warm" : null }, pendingDraft ? t("待审") : t("已发布"))'), "列表行状态列只渲染一个状态 chip（待审/已发布）");
-  assert.ok(!src.includes('page.hasDraft ? h(Chip, { tone: "warm" }, t("待审")) : null'), "状态列不能叠加第二个「待审」chip 挤爆列宽");
-  assert.ok(src.includes("const hasDraft = page.hasDraft === true || info?.page?.hasDraft === true;") && src.includes("(page.draft !== true && hasDraft)"), "纯草稿页不应出现已发布/草稿切换，待审草稿要显示切换");
-  assert.ok(src.includes('"待审": "Pending review"'), "EN 文案缺「待审」");
+  assert.ok(src.includes('const defaultViewOf = (page) => ((page?.draft === true || page?.hasDraft === true) ? "draft" : "published");'), "待审草稿的已发布页仍应优先查看草稿视图");
+  assert.ok(src.includes("const draftRows = pages.filter((page) => page.draft === true || page.hasDraft === true)"), "待审草稿（含已发布页的新修订）统一进入待你过目区");
+  assert.ok(src.includes("const publishedRows = pages.filter((page) => page.draft !== true)"), "纯草稿不混入已发布列表；已发布页的新草稿同时保留原文行");
+  const draftBlock = src.slice(src.indexOf("const draftsBlock = draftRows.length"), src.indexOf("const publishedBlock ="));
+  assert.ok(draftBlock.includes("page.draftSummary || page.summary"), "折叠头下方直接给出草稿或正文预览，不再要求进详情");
+  assert.ok(draftBlock.includes('"aria-controls": "clp-draft-body-" + page.slug') && draftBlock.includes('"aria-hidden": open ? "false" : "true"'), "卡片展开态与内容区通过无障碍属性关联");
+  assert.ok(src.includes('onClick: () => openPage(page)'), "已发布卡片点击仍进入阅读详情");
+  assert.ok(src.includes("pageView[slug] ?? defaultViewOf(page)"), "打开有草稿的已发布页时默认选草稿视图");
+  assert.ok(src.includes('h(MdBody, { text: shown.body ?? "", cwd: uiCwd,'), "详情正文通过官方 MarkdownText 渲染当前视图");
 });
 
-test("BUG-150 回归：知识页列表状态列只显示一个状态标签，待审草稿不挤占类型列", () => {
-  const start = src.indexOf("const renderPageNode = (page, depth) => {");
-  assert.ok(start >= 0, "缺少知识页列表行渲染函数");
-  const tail = src.slice(start);
-  const statusAt = tail.indexOf('className: "cl-page-row-status"');
-  assert.ok(statusAt >= 0, "状态列渲染必须存在");
-  const statusBlock = tail.slice(statusAt, tail.indexOf("isOpen", statusAt));
-  assert.equal((statusBlock.match(/h\(Chip/g) ?? []).length, 1, "状态列只能渲染一个状态标签");
-  assert.ok(!statusBlock.includes("page.hasDraft ? h(Chip"), "已发布且有待审稿时不能追加第二个标签");
-  assert.ok(src.includes("const pendingDraft = page.draft === true || page.hasDraft === true;"), "草稿页或存在待审草稿的已发布页统一按待审显示");
-  assert.ok(statusBlock.includes('pendingDraft ? t("待审") : t("已发布")'), "单一状态标签文案需覆盖已发布/待审");
-});
-
-test("BUG-133 回归：知识页面板详情按列表签名失效，默认视图能发现草稿", () => {
-  assert.ok(
-    src.includes('const pageDefaultView = (page) => ((page?.draft === true || page?.hasDraft === true) ? "draft" : "published");'),
-    "默认视图：草稿页与存在待审草稿的已发布页都应进入草稿视图",
-  );
-  assert.ok(src.includes("const [pageView, setPageView] = useState({});"), "视图切换状态必须保留，避免 pageView 未定义");
-  assert.ok(src.includes("const pagesSig = pages.map((page) => ["), "页面列表签名要包含草稿/待审/更新时间/修订数");
-  assert.ok(src.includes("page.hasDraft === true ? 1 : 0"), "列表签名要纳入 hasDraft");
-  assert.ok(src.includes("if (pagesSigRef.current === pagesSig) return;"), "列表签名未变时不重复请求详情");
-  assert.ok(src.includes("loadDetail(expanded, view);"), "列表签名变化时要按当前视图重新拉取已展开页详情");
-  assert.ok(src.includes("if (detailReq.current[slug] !== reqId) return;"), "详情请求要用序号防止乱序覆盖");
-  assert.ok(src.includes("{ ...payload.value, view, sig }"), "详情缓存要记录列表签名");
-  assert.ok(src.includes("info.view === view && info.sig === pagesSigRef.current"), "打开页面时签名变化要强制刷新缓存");
-  assert.ok(src.includes("const hasDraft = page.hasDraft === true || info?.page?.hasDraft === true;"), "切换条要同时识别列表与详情的待审标记");
-  assert.ok(src.includes("(page.draft !== true && hasDraft)"), "只有存在待审草稿的已发布页才显示已发布/草稿切换");
-  assert.ok(src.includes('pageView[page.slug] ?? pageDefaultView(page)'), "切换条高亮要跟随默认视图");
+test("BUG-150 / P10 回归：草稿独立成卡，已发布行只有一个状态标签，不叠第二个 chip", () => {
+  const pages = src.slice(src.indexOf("function ScreenPages("), src.indexOf("function ScreenErrors("));
+  const draftBlock = pages.slice(pages.indexOf("const draftsBlock = draftRows.length"), pages.indexOf("const publishedBlock ="));
+  const topLine = draftBlock.slice(draftBlock.indexOf("clp-draft-topline"), draftBlock.indexOf("clp-draft-title"));
+  assert.equal((topLine.match(/clp-pill /g) ?? []).length, 2, "草稿卡顶行只保留「待你过目」与「草稿 · 未发布」两个不同含义的徽标");
+  assert.ok(topLine.includes('t("待你过目")') && topLine.includes('t("草稿 · 未发布")'));
+  const publishedBlock = pages.slice(pages.indexOf("const publishedBlock ="));
+  const rowStart = publishedBlock.indexOf('h("article", { key: page.slug, className: "clp-page-item" }');
+  const rowEnd = publishedBlock.indexOf('h("span", { className: "clp-page-chev"', rowStart);
+  assert.ok(rowStart >= 0 && rowEnd > rowStart, "找不到已发布行渲染");
+  const publishedRow = publishedBlock.slice(rowStart, rowEnd);
+  assert.equal((publishedRow.match(/clp-pill-mint/g) ?? []).length, 1, "每一行只有一个已发布状态标签");
+  assert.ok(!publishedRow.includes("clp-pill-warm") && !publishedRow.includes('t("待审")'), "待审状态不再混入已发布行的类型/状态列");
+  assert.ok(publishedRow.includes('t("已发布")'), "已发布行状态名称保留");
 });
 
 test("BUG-101 回归：知识图谱「孤页」与 pageHealth「孤儿页」同口径（无反向链接且未挂卡）", () => {
@@ -295,11 +282,28 @@ test("BUG-101 回归：知识图谱「孤页」与 pageHealth「孤儿页」同�
   assert.ok(!host.includes("link.slug !== page.slug).length === 0"), "旧的「无出链」孤页口径应移除");
 });
 
-test("BUG-100 回归：知识健康断链行用 from.slug → [[slug]]，不能显示 [[undefined]]", async () => {
-  const src = fs.readFileSync(new URL("../client.js", import.meta.url), "utf8");
-  assert.ok(src.includes("row.from?.slug"), "断链必须显示来源页 slug");
-  assert.ok(src.includes("[[${row.slug}]]"), "断链目标取 health 行的 slug 字段");
-  assert.ok(!src.includes("[[${row.target}]]"), "health 行没有 target 字段");
+test("BUG-133 / P10 回归：详情缓存按列表签名与视图失效，待审草稿默认走草稿视图", () => {
+  const pages = src.slice(src.indexOf("function ScreenPages("), src.indexOf("function ScreenErrors("));
+  assert.ok(pages.includes('const defaultViewOf = (page) => ((page?.draft === true || page?.hasDraft === true) ? "draft" : "published");'), "默认视图：草稿页与存在待审草稿的已发布页都应进入草稿视图");
+  assert.ok(pages.includes("const [pageView, setPageView] = useState({});"), "视图切换状态必须保留，避免 pageView 未定义");
+  assert.ok(pages.includes("const pagesSig = pages.map((page) => ["), "页面列表签名要包含草稿/待审/更新时间/修订数");
+  assert.ok(pages.includes("page.hasDraft === true ? 1 : 0") && pages.includes('page.draftUpdatedAt ?? ""'), "列表签名要纳入 hasDraft 与真实草稿更新时间");
+  assert.ok(pages.includes("if (pagesSigRef.current === pagesSig) return;"), "列表签名未变时不重复请求详情");
+  assert.ok(pages.includes("loadDetail(expanded, view);"), "列表签名变化时要按当前视图重新拉取已展开页详情");
+  assert.ok(pages.includes("if (detailReq.current[slug] !== reqId) return;"), "详情请求要用序号防止乱序覆盖");
+  assert.ok(pages.includes("{ ...payload.value, view, sig }"), "详情缓存要记录请求视图与列表签名");
+  assert.ok(pages.includes("if (info && !info.error && info.view === view && info.sig === pagesSigRef.current) return;"), "打开页面时签名或视图变化要刷新缓存，失败缓存不得挡住重试");
+  assert.ok(pages.includes("if (info && !info.error && info.view === nextView && info.sig === pagesSigRef.current) return;"), "正文互链跳转同样校验视图与签名");
+  assert.ok(pages.includes("const pageHasDraft = pageSummary?.hasDraft === true && pageSummary?.draft !== true;"), "只有存在待审草稿的已发布页显示已发布/草稿切换");
+  assert.ok(pages.includes('["published", t("已发布")], ["draft", t("草稿（新）")]'), "已发布页有新草稿时提供已发布/草稿（新）切换");
+  assert.ok(pages.includes('"data-on": currentView === key ? "1" : "0"'), "切换条高亮跟随详情缓存所对应的视图");
+});
+
+test("BUG-100 / P10 回归：健康页断链行用 from.slug → [[slug]]，不显示 [[undefined]]", async () => {
+  const src2 = fs.readFileSync(new URL("../client.js", import.meta.url), "utf8");
+  assert.ok(src2.includes("row.from?.slug"), "断链必须显示来源页 slug");
+  assert.ok(src2.includes('(row.from?.slug ?? "?") + " → [[" + row.slug + "]]"'), "断链目标取 health 行的 slug 字段");
+  assert.ok(!src2.includes("[[${row.target}]]"), "health 行没有 target 字段");
 });
 
 test("BUG-105 回归：设置页「只读」用统一开关控件（拨点+开/关），仍保留开启二次确认", () => {
@@ -470,7 +474,8 @@ test("回归：今日可学 = min(额度, 库存)，面板同时展示今日额�
 test("回归：页面数据口径（草稿标记按 id、详情/导出按视图、状态修订用 id）", () => {
   const host = fs.readFileSync(path.join(here, "..", "src", "hosts", "dsh", "index.mjs"), "utf8");
   assert.ok(host.includes("const draftById = new Map([...store.draftPages.values()].map((page) => [page.id, page]));"), "待审草稿要按 id 索引全部草稿（不受 drafts 预览截断），才能同时取标记与草稿更新时间（BUG-158/D18）");
-  assert.ok(host.includes("const draft = draftById.get(page.id); return { ...page, hasDraft: Boolean(draft), draftUpdatedAt: draft?.updatedAt ?? null };"), "已发布页的待审标记与真实草稿时间按 id 判定");
+  assert.ok(host.includes("const draft = draftById.get(page.id);"), "已发布页按 id 找到待审草稿");
+  assert.match(host, /hasDraft: Boolean\(draft\),\s*draftUpdatedAt: draft\?\.updatedAt \?\? null,/, "已发布页的待审标记与真实草稿时间按 id 判定（可附只读摘要派生）");
   assert.ok(host.includes("const revisionMap = pageRevisionsMap(store, pageRows.map((page) => page.id), 4);"), "状态接口一次按 page.id 批量取修订（不是 slug、不逐页读文件）");
   assert.ok(host.includes("revisions: (revisionMap.get(page.id) ?? []).map((entry) => ({ revision: entry.revision, at: entry.at, title: entry.title })),"), "状态接口按 page.id 从修订映射取每条页面的修订");
   assert.ok(host.includes('hasDraft: Boolean(draftView && entry.store.publishedPages.get(page.id))'), "纯草稿页不应再标 hasDraft，避免已发布/草稿切换残留");
@@ -717,9 +722,9 @@ test("BUG-131 回归：同一屏不重复出现相同动作按钮", () => {
   const pagesStart = client.indexOf("function ScreenPages(");
   const pagesEnd = client.indexOf("function ScreenErrors(");
   const pages = client.slice(pagesStart, pagesEnd);
-  const graphStart = pages.indexOf('tab === "graph"');
+  const graphStart = pages.indexOf('tab === "relations"');
   const graphEnd = pages.indexOf('tab === "health"', graphStart);
-  assert.ok(graphStart >= 0 && graphEnd > graphStart && !pages.slice(graphStart, graphEnd).includes('t("导出知识包")'), "图谱页签不再重复 Hero 的导出知识包按钮");
+  assert.ok(graphStart >= 0 && graphEnd > graphStart && !pages.slice(graphStart, graphEnd).includes('t("导出知识包")'), "关系图分页不重复知识库 Hero 的导出知识包按钮");
   const startStart = client.indexOf("function ScreenStart(");
   const startBlock = client.slice(startStart, client.indexOf("function planTreeOf(", startStart));
   assert.ok(startBlock.includes("cardCanAdjust ? null : h(Btn") && startBlock.includes('key: "goal"'), "启动页已有主旨调整按钮时 Hero 不再重复调整目标");
@@ -778,88 +783,42 @@ test("BUG-137 回归：28 天热力格悬停/聚焦显示日期与次数", () =>
   assert.match(src, /\.cl-heat i:hover, \.cl-heat i:focus-visible/);
 });
 
-test("BUG-142 回归：知识图谱页只展示关系数据并提示导出后在 Obsidian 查看", () => {
-  const client = fs.readFileSync(path.join(here, "..", "client.js"), "utf8");
-  const pages = client.slice(client.indexOf("function ScreenPages("), client.indexOf("function ScreenErrors("));
-  const start = pages.indexOf('tab === "graph"');
-  const end = pages.indexOf('tab === "health"', start);
-  assert.ok(start >= 0 && end > start, "找不到图谱页签");
-  const graph = pages.slice(start, end);
-  assert.ok(!graph.includes('h("svg"') && !graph.includes("cl-arrow"), "图谱页签不再渲染 SVG 可视化");
-  assert.ok(!graph.includes("fillComposerPrompt"), "图谱页签不再重复底部指令按钮");
-  assert.ok(!graph.includes('t("导出知识包")'), "图谱页签不重复 Hero 的导出知识包按钮");
-  assert.ok(graph.includes("页面关系") && graph.includes("出链 {0} 条") && graph.includes("未解析链接"), "图谱页签只展示关系数据");
-  assert.ok(graph.includes("jumpPage(node.slug)"), "页面关系行可点击打开页面");
-  assert.ok(graph.includes("需要图谱视图？先点上方「导出知识包」，再用 Obsidian 打开知识库目录查看关系图谱。"), "图谱页签提示导出后在 Obsidian 查看");
+test("P10 关系图回归：以选中已发布页为中心画一跳关系，方向编码正确且只读可访问", () => {
+  const pages = src.slice(src.indexOf("function ScreenPages("), src.indexOf("function ScreenErrors("));
+  const start = pages.indexOf('if (tab === "relations") {');
+  const end = pages.indexOf("// tab === \"health\"", start);
+  assert.ok(start >= 0 && end > start, "找不到关系图分支");
+  const relations = pages.slice(start, end);
+  assert.ok(relations.includes('className: "clp-map-edges"') && relations.includes("markerStart:") && relations.includes("markerEnd:"), "关系图用 SVG 画边，并按方向配置箭头");
+  assert.ok(relations.includes("is-mutual") && relations.includes("is-single"), "互引与单向分别编码");
+  assert.ok(pages.includes("const drawnNeighbors = neighborRows.slice(0, 5);") && relations.includes("hiddenNeighborCount > 0") && relations.includes("另有 {0} 个直接相连的页面"), "局部图最多突出五个邻居，其余数量明确提示不静默丢弃");
+  assert.ok(relations.includes('"data-node": row.slug') && relations.includes("onClick: () => setFocusSlug(row.slug)"), "邻居是真实按钮，点击可重新聚焦");
+  assert.ok(relations.includes('role: "group"') && relations.includes("当前焦点：{0}。显示 {1} 个直接相连的一跳邻居。"), "图形有可读的焦点与邻居数量说明");
+  assert.ok(relations.includes("互相引用（双向箭头）") && relations.includes("单向链接（箭头指向被引用页）") && relations.includes("只画已发布页 · 草稿、建议、未解析链接不入图"), "图例解释双向/单向且注明不纳入草稿与建议");
+  assert.ok(relations.includes("互相照亮") && relations.includes("被引用最多") && relations.includes("单向的提及"), "关系可不用图读懂：互引、被引排行、单向提及均在");
+  assert.ok(relations.includes("jumpPage(hub.slug)") && relations.includes("jumpPage(from)") && relations.includes("jumpPage(to)"), "文字关系仍可点击互相跳转");
+  assert.ok(!relations.includes("fetch(") && !relations.includes("page-export"), "关系图只读，不发写请求");
+  assert.ok(!src.includes("#80dfbb") && !src.includes("#93c6d0"), "箭头 marker 使用主题变量，不写死颜色");
+  assert.ok(src.includes('stroke: "var(--cl-accent)"') && src.includes('stroke: "var(--clp-blue)"'), "互引/单向 marker 跟随主题变量");
 });
 
-test("BUG-143 回归：知识页列表按引用关系分层、可折叠且列对齐（与学习路径一致的层次感）", () => {
-  const client = fs.readFileSync(path.join(here, "..", "client.js"), "utf8");
-  const fnStart = client.indexOf("    function pageTreeOf(");
-  const fnEnd = client.indexOf("    function ScreenPages(", fnStart);
-  assert.ok(fnStart >= 0 && fnEnd > fnStart, "缺少 pageTreeOf 层级推导函数");
-  const pageTreeOf = new Function(client.slice(fnStart, fnEnd) + "\nreturn pageTreeOf;")();
-
-  const pages = [
-    { slug: "basics", title: "基础" },
-    { slug: "react", title: "ReAct" },
-    { slug: "reflection", title: "反思" },
-    { slug: "tool", title: "工具" },
-    { slug: "cost", title: "成本" },
-    { slug: "planning", title: "规划" },
-    { slug: "draft", title: "草稿" },
-  ];
-  const edges = [
-    { from: "react", to: "basics", resolved: true },
-    { from: "reflection", to: "basics", resolved: true },
-    { from: "reflection", to: "react", resolved: true },
-    { from: "tool", to: "basics", resolved: true },
-    { from: "tool", to: "reflection", resolved: true },
-    { from: "cost", to: "basics", resolved: true },
-    { from: "cost", to: "reflection", resolved: true },
-    { from: "cost", to: "tool", resolved: true },
-    { from: "planning", to: "react", resolved: true },
-    { from: "planning", to: "basics", resolved: true },
-    { from: "planning", to: "tool", resolved: true },
-    { from: "draft", to: "basics", resolved: false },
-    { from: "basics", to: "ghost", resolved: true },
-    { from: "basics", to: "basics", resolved: true },
-  ];
-  const tree = pageTreeOf(pages, { edges });
-  assert.deepEqual(tree.roots.map((page) => page.slug), ["basics", "draft"], "基础页与无有效引用的草稿应在顶层");
-  assert.deepEqual(
-    tree.childrenOf.get("basics").map((page) => page.slug),
-    ["react", "reflection", "tool", "cost", "planning"],
-    "引用基础页的页面按原始顺序缩进在基础页下，保持单层并列而非任意深链",
-  );
-  assert.equal(tree.parentOf.get("reflection"), "basics", "多引用时归到最基础（顺序最早）的已放置页面");
-  assert.equal(tree.parentOf.get("planning"), "basics", "多引用统一收束到基础页，避免语义误归属");
-
-  const nested = pageTreeOf(
-    [{ slug: "a" }, { slug: "b" }, { slug: "c" }],
-    { edges: [{ from: "b", to: "a", resolved: true }, { from: "c", to: "b", resolved: true }] },
-  );
-  assert.deepEqual(nested.childrenOf.get("a").map((page) => page.slug), ["b"]);
-  assert.deepEqual(nested.childrenOf.get("b").map((page) => page.slug), ["c"], "只有更细页面引用子页时才形成更深层级");
-
-  const cyclic = pageTreeOf(
-    [{ slug: "x" }, { slug: "y" }],
-    { edges: [{ from: "x", to: "y", resolved: true }, { from: "y", to: "x", resolved: true }] },
-  );
-  assert.equal(cyclic.roots.length + [...cyclic.childrenOf.values()].reduce((sum, rows) => sum + rows.length, 0), 2, "循环引用不能丢页");
-  assert.equal(cyclic.roots.length, 1, "循环引用只保留一个根");
-
-  const screen = client.slice(client.indexOf("function ScreenPages("), client.indexOf("function ScreenErrors("));
-  assert.ok(screen.includes("const tree = pageTreeOf(pages, graphStats);"), "页面列表使用引用关系树");
-  assert.ok(screen.includes('tree.roots.map((page) => renderPageNode(page, 0))'), "顶层按树根渲染");
-  assert.ok(screen.includes('children.map((child) => renderPageNode(child, depth + 1))'), "子页递归渲染并缩进");
-  assert.ok(screen.includes('const [foldedPages, setFoldedPages] = useState({});'), "分支可折叠状态");
-  assert.ok(screen.includes('children.length && !folded'), "折叠后隐藏子页");
-  assert.ok(screen.includes('className: "cl-page-tree-head"'), "列表有对齐表头");
-  assert.match(client, /\.cl-page-tree-head, \.cl-page-row \{ display: grid; grid-template-columns: 18px minmax\(0, 1fr\) 58px 48px 68px;/, "标题/修订/类型/状态列对齐");
-  assert.ok(client.includes(".cl-page-tree-children { display: grid; gap: 4px; margin-left: 18px; padding-left: 12px; border-left: 1px dashed"), "子层级用连接线缩进");
-  assert.ok(client.includes('"按引用关系分层：基础页在上，引用它的页缩在下方；点箭头折叠，点标题查看正文。": "Layered by references'), "层级提示有英文翻译");
-  assert.ok(client.includes('"展开子页": "Expand subpages"') && client.includes('"折叠子页": "Collapse subpages"'), "折叠按钮有英文翻译");
+test("BUG-143 / P10 回归：已发布列表为可访问的平铺卡片，排序稳定且不丢页", () => {
+  const pages = src.slice(src.indexOf("function ScreenPages("), src.indexOf("function ScreenErrors("));
+  assert.ok(pages.includes("const publishedRows = pages.filter((page) => page.draft !== true).slice().sort("), "已发布列表独立排序、不混入纯草稿");
+  assert.ok(pages.includes('String(b.updatedAt ?? "").localeCompare(String(a.updatedAt ?? ""))'), "按最近更新倒序排列");
+  const publishedBlock = pages.slice(pages.indexOf("const publishedBlock ="));
+  assert.ok(publishedBlock.includes("publishedRows.map((page) =>") && publishedBlock.includes('h("article", { key: page.slug, className: "clp-page-item" }'), "每篇已发布页都有独立卡片");
+  assert.ok(publishedBlock.includes('type: "button", className: "clp-page-row"') && publishedBlock.includes('"aria-label": t("查看《{0}》", [page.title ?? page.slug])'), "整行是可聚焦按钮并带可读名称");
+  assert.ok(publishedBlock.includes("page.summary") && publishedBlock.includes('t("被引")') && publishedBlock.includes('t("出链")'), "卡片同时显示正文摘要、被引与出链计数");
+  assert.ok(publishedBlock.includes("fmtTime(page.updatedAt)") && publishedBlock.includes("clpShortTime(page.updatedAt, true)"), "更新时间紧凑显示、悬停精确到秒");
+  // 关系分组辅助仍可独立求值：循环和不可解析边均不能丢页或错归属。
+  const fnStart = src.indexOf("    function pageTreeOf(");
+  const fnEnd = src.indexOf("    const CLP_SLOTS", fnStart);
+  assert.ok(fnStart >= 0 && fnEnd > fnStart, "缺少关系分组 helper");
+  const pageTreeOf = new Function(src.slice(fnStart, fnEnd) + "\nreturn pageTreeOf;")();
+  const sample = pageTreeOf([{ slug: "a" }, { slug: "b" }, { slug: "c" }], { edges: [{ from: "b", to: "a", resolved: true }, { from: "c", to: "b", resolved: true }, { from: "a", to: "c", resolved: true }] });
+  const flattened = [...sample.roots, ...[...sample.childrenOf.values()].flat()].map((page) => page.slug).sort();
+  assert.deepEqual(flattened, ["a", "b", "c"], "循环引用也不能丢页或重复计数");
 });
 
 test("BUG-145 回归：想法卡片悬停/聚焦显示完整内容", () => {
@@ -900,9 +859,11 @@ test("BUG-148 回归：近 7 天口径、待复习行布局与提示、收尾去
   assert.ok(finish.includes('const summary = data.stageReview?.sentence ?? "";'), "收尾摘要直接使用阶段回顾一句话，不再拼接重复的下一步");
   assert.ok(!finish.includes('t("下一步：{0}", [data.stageReview.next'), "阶段回顾卡片不重复渲染下一步");
   const pages = src.slice(src.indexOf("function ScreenPages("), src.indexOf("function ScreenErrors("));
-  const healthBlock = pages.slice(pages.indexOf("const healthOldSum"), pages.indexOf("const renderPageNode"));
-  assert.ok(!healthBlock.includes("healthTotals.drafts"), "健康提醒不再把待审草稿计为问题");
-  assert.ok(healthBlock.includes("const healthProblemCount = healthTotals ? countOr(healthTotals.problems, healthOldSum) : 0;"), "健康提醒优先用权威全量 problems（D18），缺字段时的旧和也包含根脚手架缺失项");
+  const healthStart = pages.indexOf("const healthOldSum");
+  const healthBlock = pages.slice(healthStart, pages.indexOf("const healthProblemCount", healthStart));
+  assert.ok(healthStart >= 0 && !healthBlock.includes("healthTotals.drafts"), "健康提醒的问题合计不再把待审草稿计为问题");
+  assert.ok(pages.includes("const healthProblemCount = healthTotals ? countOr(healthTotals.problems, healthOldSum) : 0;"), "健康提醒优先用权威全量 problems（D18），缺字段时的旧和也包含根脚手架缺失项");
+  assert.ok(pages.includes("healthTotals.drafts ?? 0") && pages.includes('t("草稿")'), "健康面板仅将草稿作为中性参考信息单列");
   assert.ok(!pages.includes('className: "cl-faint", style: { fontSize: 11, marginTop: 8 } }, t("页面只在对话里经 cl_page_* 起草/发布；工作台只读。")'), "移除知识库底部重复说明");
 });
 

@@ -230,9 +230,12 @@ test("BUG-161 面板导出成功按 noop 选择 toast，失败仍走原有 mark 
   assert.match(route, /export:\s*\{[^}]*\bstatus:\s*result\.status\b[^}]*\bnoop:\s*isExportNoop\(result\)/s, "成功响应 export 应保留 status 并新增由真实结果计算的 noop");
 });
 
-test("BUG-161 导出按钮请求中显示「导出中…」并保持禁用，完成后恢复「导出」", () => {
-  const button = src.slice(src.indexOf('onClick: () => exportPage(page.slug)'), src.indexOf('h(Btn, { size: "sm", variant: "ghost", onClick: () => expandPage(page)', src.indexOf('onClick: () => exportPage(page.slug)')));
-  assert.match(button, /disabled: busy\[page\.slug\] === "export"/, "请求中继续禁用避免重复点击");
-  assert.match(button, /busy\[page\.slug\] === "export" \? t\("导出中…"\) : t\("导出"\)/, "按钮文案需随 busy 状态切换");
+test("BUG-161 导出按钮请求中显示「导出中…」并保持禁用，完成后恢复「导出这页」", () => {
+  const at = src.indexOf('className: "clp-btn clp-btn-sm", disabled: busy[slug] === "export", onClick: () => exportPage(slug)');
+  assert.ok(at > 0, "页面详情应保留导出按钮");
+  const button = src.slice(at, src.indexOf("\n", at));
+  assert.match(button, /disabled: busy\[slug\] === "export"/, "请求中继续禁用避免重复点击");
+  assert.match(button, /busy\[slug\] === "export" \? t\("导出中…"\) : t\("导出这页"\)/, "按钮文案需随 busy 状态切换");
+  assert.match(src, /finally \{\s*setBusy\(\(prev\) => \(\{ \.\.\.prev, \[slug\]: "" \}\)\);/, "请求结束后清除 busy，让按钮恢复可用");
   assert.match(src, /"导出中…": "Exporting…"/, "新增中文文案需有英文翻译");
 });

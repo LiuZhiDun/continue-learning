@@ -161,7 +161,7 @@ test("renderQueue / renderGoal 只用在对得上的工具上", () => {
 test("修订对比只在真有增删时画差异，一致时给提示", () => {
   const src = fs.readFileSync(path.join(here, "..", "client.js"), "utf8");
   assert.match(src, /const diffChanged = diff\.some\(\(line\) => line\.kind === "\+" \|\| line\.kind === "-"\)/);
-  assert.match(src, /与当前版本一致，没有差异。/);
+  assert.match(src, /两版正文一致，没有差异。/);
 });
 
 test("出题卡片把短复习标记渲染出来", () => {
@@ -370,7 +370,15 @@ test("BUG-72 状态接口用 getCard 取卡（避免方法不存在导致面板 
 test("UI：今日/待复习列表不再写死 5 张上限", async () => {
   const fs = await import("node:fs/promises");
   const source = await fs.readFile(new URL("../client.js", import.meta.url), "utf8");
-  assert.doesNotMatch(source, /\.slice\(0, 5\)/, "列表上限不要写死 5 张");
+  for (const name of ["ScreenToday", "ScreenReview"]) {
+    const start = source.indexOf(`function ${name}(`);
+    const end = source.indexOf("\n    function ", start + 1);
+    const block = source.slice(start, end);
+    assert.ok(block.length > 1000, `缺少 ${name}`);
+    assert.doesNotMatch(block, /\.slice\(0, 5\)/, `${name} 的学习列表上限不要写死 5 张`);
+  }
+  assert.match(source, /neighborRows\.slice\(0, 5\)/, "关系图只画至多 5 个一跳邻居，并明确告知还有更多");
+  assert.match(source, /hiddenNeighborCount/, "被折叠的邻居数量必须显式告诉用户");
 });
 
 
@@ -454,9 +462,9 @@ test("界面把判据、来源原文、健康明细、工具分布、会话状�
   assert.ok(src.includes('t("判据 {0} 条", [item.criteriaTotal])'), "待复习行要显示判据条数");
   assert.ok(src.includes("title: item.quote || item.sourceTitle"), "来源徽标要悬停显示原文/标题");
   assert.ok(src.includes('t("×{0} · 上次 {1}"'), "错题行要显示次数与上次时间");
-  assert.ok(src.includes('t("孤页：")'), "知识健康要列孤页明细");
-  assert.ok(src.includes('t("断链：")'), "知识健康要列断链明细");
-  assert.ok(src.includes('t("按工具：")'), "工具轨迹要显示按工具分布");
+  assert.ok(src.includes('["orphanPages", t("孤页")]') && src.includes('["projectionRootMissing", t("根脚手架缺失")]'), "知识健康要列出全部健康类别的明细");
+  assert.ok(src.includes('t("孤页")') && src.includes('t("断链")'), "关系图健康卡片要保留孤页与断链名称");
+  assert.ok(src.includes("(data.toolTrace.byTool ?? []).slice(0, 4)") && src.includes('row.tool + " × " + row.calls'), "知识健康卡片要显示按工具分布");
   assert.ok(src.includes('t("本会话进行中 · 已回忆 {0} 张（含再次回忆）"'), "启动页要显示本会话状态，并说明是含再次回忆的已回忆张数");
   assert.ok(src.includes('role: "switch"') && src.includes(".cl-switch"), "设置开关要换成 switch 控件");
   assert.ok(src.includes('t("今天串起来的")'), "收尾页要列今天串起来的卡");

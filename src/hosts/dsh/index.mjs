@@ -22,12 +22,12 @@ import { buildStageReview, stageSentence } from "../../core/stage.mjs";
 import { loopProgress, loopSentence } from "../../core/sop.mjs";
 import { planView, planViewOf, updatePlan, reorderPlan, nodeTagFilter, planChangeRisk, proposePlanChange } from "../../core/plan.mjs";
 import { buildDiagnosis } from "../../core/diagnose.mjs";
-import { addIdea, deleteIdea, ideasOverview, listIdeas, updateIdea } from "../../core/ideas.mjs";
+import { addIdea, deleteIdea, ideasOverview, listIdeas, relatedIdeasForPage, updateIdea } from "../../core/ideas.mjs";
 import { Sessions } from "../../core/sessions.mjs";
 import { coachStatus, errorView, goalStatus, reminderCheck } from "../../core/status.mjs";
 import { scaffoldLearningDir } from "../../core/knowledge-layout.mjs";
 import { graphMindmap as pageGraphMindmap, graphMermaidBy, TEMPLATES as pageTemplates } from "../../core/pages.mjs";
-import { addReading, backlinks as pageBacklinks, cardsChangedSince, draftPage, exportPage, exportPages, findPageByContent, getPage, listPages, mergeCandidates, mergePages, migrateArtifactsDir, pageCounts, pageExportPath, pageHealth, pageLinkIndex, pageQuality, pageRevisions, pageRevisionsMap, resolveLinks, reviewPage, slugify } from "../../core/pages.mjs";
+import { addReading, backlinks as pageBacklinks, cardsChangedSince, draftPage, exportPage, exportPages, findPageByContent, getPage, linkContexts, listPages, mergeCandidates, mergePages, migrateArtifactsDir, pageCounts, pageExportPath, pageHealth, pageHealthForPage, pageLinkIndex, pageQuality, pageRevisions, pageRevisionsMap, plainTextExcerpt, resolveLinks, reviewPage, slugify } from "../../core/pages.mjs";
 import { retireLearningNotes } from "../../core/retire-notes.mjs";
 import { parseObsidianFlashcards } from "../../core/obsidian.mjs";
 import { buildContextBrief } from "../../core/context-brief.mjs";
@@ -2690,8 +2690,27 @@ function registerUiRoute(sctx, service) {
       // 待审标记按全部草稿判定（不受 drafts 列表前 20 条截断影响）；纯草稿按是否已有已发布版本区分。
       const draftById = new Map([...store.draftPages.values()].map((page) => [page.id, page]));
       const pageRows = [
-        ...pages.items.map((page) => { const draft = draftById.get(page.id); return { ...page, hasDraft: Boolean(draft), draftUpdatedAt: draft?.updatedAt ?? null }; }),
-        ...drafts.items.filter((page) => !store.publishedPages.has(page.id)).map((page) => ({ ...page, draft: true, draftUpdatedAt: page.updatedAt })),
+        ...pages.items.map((page) => {
+          const draft = draftById.get(page.id);
+          // listPages 为了轻量预览不返回正文；摘要必须从状态里的完整页面派生，不能对缺失的 body 取空。
+          const published = store.publishedPages.get(page.id);
+          return {
+            ...page,
+            hasDraft: Boolean(draft),
+            draftUpdatedAt: draft?.updatedAt ?? null,
+            summary: plainTextExcerpt(published?.body ?? "", 92),
+            draftSummary: draft ? plainTextExcerpt(draft.body ?? "", 92) : null,
+            draftTitle: draft?.title ?? null,
+          };
+        }),
+        ...drafts.items.filter((page) => !store.publishedPages.has(page.id)).map((page) => ({
+          ...page,
+          draft: true,
+          draftUpdatedAt: page.updatedAt,
+          summary: plainTextExcerpt(store.draftPages.get(page.id)?.body ?? "", 92),
+          draftSummary: plainTextExcerpt(store.draftPages.get(page.id)?.body ?? "", 92),
+          draftTitle: page.title,
+        })),
       ];
       const scopedProject = project;
       const health = pageHealth(store, { project: scopedProject, now, limit: 5 });
@@ -2857,6 +2876,9 @@ function registerUiRoute(sctx, service) {
             id: page.id,
             slug: page.slug,
             title: page.title,
+            draftTitle: page.draftTitle ?? null,
+            summary: page.summary ?? "",
+            draftSummary: page.draftSummary ?? null,
             kind: page.kind,
             draft: page.draft === true,
             hasDraft: page.hasDraft === true,
@@ -3085,6 +3107,25 @@ function registerUiRoute(sctx, service) {
       // 面板默认给已发布正文；view=draft 时只读预览未审草稿（不改状态、不发布）。
       const draftView = entry.store.draftPages.get(page.id) ?? null;
       const shown = body?.view === "draft" && draftView ? draftView : page;
+      const published = entry.store.publishedPages.get(page.id) ?? null;
+      const titles = new Map([...entry.store.publishedPages.values()].map((p) => [p.slug, p.title ?? p.slug]));
+      const outgoingContexts = published ? linkContexts(published.body, titles) : {};
+      const links = published
+        ? resolveLinks(entry.store, published).filter((link) => link.pageId && link.slug !== published.slug).map((link) => ({
+            slug: link.slug,
+            title: link.title ?? link.slug,
+            context: outgoingContexts[link.slug] ?? "",
+          }))
+        : [];
+      const backlinkRows = published ? pageBacklinks(entry.store, published).map((entry2) => {
+        const source = entry.store.publishedPages.get(entry2.id) ?? null;
+        return {
+          slug: entry2.slug ?? null,
+          title: entry2.title ?? entry2.slug,
+          project: sourceProjectLabel(entry.store, entry2.project),
+          context: source ? linkContexts(source.body, titles)[published.slug] ?? "" : "",
+        };
+      }) : [];
       const revisions = pageRevisions(entry.store, page.id, 10);
       // 面板要长期显示“导出到哪个文件”，落点与投影/导出统一：知识库目录下的桶目录。
       const exportFile = pageExportPath(entry.store, page) ?? path.join(entry.store.artifactsDir, "pages", `${page.slug || page.id.slice(0, 8)}.md`);
@@ -3108,13 +3149,22 @@ function registerUiRoute(sctx, service) {
             status: shown.status ?? null,
             tags: Array.isArray(shown.tags) ? shown.tags : [],
             updatedAt: shown.updatedAt ?? null,
-            backlinks: pageBacklinks(entry.store, page).map((entry2) => ({ slug: entry2.slug ?? null, title: entry2.title ?? entry2.slug, project: sourceProjectLabel(entry.store, entry2.project) })),
+            links,
+            backlinks: backlinkRows,
             hasDraft: Boolean(draftView && entry.store.publishedPages.get(page.id)),
             draftRevision: draftView?.revision ?? null,
             publishedRevision: page.status === "published" ? page.revision ?? null : null,
           },
           export: exported,
           exportPath: exportFile,
+          summary: plainTextExcerpt(shown.body ?? "", 92),
+          // 详情作为上下文进入关系图 / 健康时的只读诊断。草稿未发布时没有已发布版本可检查。
+          health: published
+            ? pageHealthForPage(entry.store, published)
+            : { published: false, id: page.id, slug: page.slug, title: shown.title ?? page.title ?? page.slug },
+          // 仅作可选线索：用当前显示版本的标题/正文与最近更新的最多100条 open 想法做保守关键词重叠；
+          // 不复用 /state 的 20 条预览，不把线索写入标签、链接或图谱。
+          ideas: relatedIdeasForPage(shown, listIdeas(entry.store, { status: "open", limit: 100 }), { limit: 2 }),
           revisions: revisions.map((row) => ({
             revision: row.revision,
             at: row.at,

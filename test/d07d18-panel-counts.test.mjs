@@ -49,6 +49,18 @@ const ExpandableListRow = function ExpandableListRow() {};
 const StackBar = function StackBar() {};
 const TodayProgress = function TodayProgress() {};
 const TodayFlowGuide = function TodayFlowGuide() {};
+const Icon = function Icon() {};
+const MdBody = function MdBody() {};
+const clpGlyph = (title) => Array.from(String(title ?? "").trim())[0] ?? "知";
+const clpShortTitle = (title) => String(title ?? "").trim().split(/[：:]/)[0] || String(title ?? "");
+const clpShortTime = (value) => String(value ?? "");
+const clpPreviewText = (title, summary) => {
+  const heading = String(title ?? "").trim();
+  const text = String(summary ?? "").trim();
+  return heading && text.startsWith(heading) ? text.slice(heading.length).trim() : text;
+};
+const clpEdge = () => ({ x: 0, y: 0 });
+const { CLP_SLOTS, CLP_CENTER, CLP_STAGE } = new Function(`${src.slice(src.indexOf("    const CLP_SLOTS = {"), src.indexOf("    function clpGlyph", src.indexOf("    const CLP_SLOTS = {")))}\nreturn { CLP_SLOTS, CLP_CENTER, CLP_STAGE };`)();
 
 const createScreenToday = new Function(
   "t", "countOr", "previewSubset", "newCardCounts", "newCardHelp", "h",
@@ -90,7 +102,9 @@ const IDEA_COLUMNS = [["open", "待验证"], ["verified", "已证实"], ["refute
 
 const createScreenPages = new Function(
   "t", "countOr", "previewSubset", "pageTreeOf", "h", "useState", "useRef", "useEffect",
-  "Card", "Hero", "Btn", "HBars", "Chip", "Kicker", "TYPE_LABEL",
+  "Card", "Hero", "Btn", "HBars", "Chip", "Kicker", "TYPE_LABEL", "Icon", "MdBody", "React",
+  "clpGlyph", "clpShortTitle", "clpShortTime", "clpPreviewText", "clpEdge", "clpTabTransition",
+  "CLP_SLOTS", "CLP_CENTER", "CLP_STAGE",
   "latestDraftForUi", "workspaceDirForUi", "readSession", "fmtTime", "relDay",
   `${sliceFunction("ScreenPages", "ScreenErrors")}\nreturn ScreenPages;`,
 );
@@ -118,6 +132,9 @@ function mount(data) {
   const ScreenPages = createScreenPages(t, countOr, previewSubset, pageTreeOf, h, useState, useRef, useEffect,
     Card, Hero, Btn, HBars, Chip, Kicker,
     { concept: "概念", procedure: "步骤", reference: "参考", project: "项目", problem: "问题", review: "复习" },
+    Icon, MdBody, { Fragment: Symbol("Fragment"), createElement: h }, clpGlyph, clpShortTitle, clpShortTime, clpPreviewText, clpEdge,
+    (input) => ({ pageContextSlug: input.expanded ?? input.pageContextSlug ?? null, focusSlug: null }),
+    CLP_SLOTS, CLP_CENTER, CLP_STAGE,
     () => null, () => "", () => ({}), () => "", () => "");
   const render = () => {
     stateAt = 0;
@@ -149,16 +166,26 @@ function textOf(node) {
 function openTab(renderer, label) {
   const tree = renderer.render();
   const tabs = nodesOfType(tree, "button").filter((node) => node.props.role === "tab");
-  const target = tabs.find((node) => textOf(node) === label);
+  const target = tabs.find((node) => textOf(node) === label || textOf(node).startsWith(label));
   assert.ok(target, `找不到页签：${label}`);
   target.props.onClick();
   return renderer.render();
 }
 
 function heroStats(tree) {
-  const hero = nodesOfType(tree, Hero)[0];
-  assert.ok(hero, "知识库屏缺少 Hero 统计");
-  return { stats: Object.fromEntries(hero.props.stats), kicker: hero.props.kicker };
+  const summary = nodesOfType(tree, "div").find((node) => node.props.className === "clp-summary");
+  assert.ok(summary, "知识库屏缺少全量概览统计条");
+  const stats = {};
+  for (const item of summary.children.filter((node) => node?.props?.className === "clp-sum-item")) {
+    const spans = item.children.filter((node) => node?.type === "span");
+    const label = textOf(spans[0]);
+    const value = spans[1]?.children?.find((child) => typeof child === "number" || typeof child === "string");
+    assert.ok(label && value !== undefined, "概览统计项应同时渲染标签与数值");
+    stats[label] = Number(value);
+  }
+  const eyebrow = nodesOfType(tree, "div").find((node) => node.props.className === "clp-eyebrow");
+  assert.ok(eyebrow, "知识库屏缺少顶部 eyebrow");
+  return { stats, kicker: textOf(eyebrow) };
 }
 
 // 与 /state 的新契约一致：行是预览（20 已发布 + 19 纯草稿，已发布页的新修订只带 hasDraft 不另占行），
@@ -202,7 +229,7 @@ test("D07/D18 面板：知识库统计与健康提醒用全量权威值，不从
   const renderer = mount(fullState());
   const tree = renderer.render();
   const { stats, kicker } = heroStats(tree);
-  assert.equal(kicker, "知识库 · 23 页", "顶部 kicker 用全量已发布数，不是 20 条预览");
+  assert.equal(kicker, "KNOWLEDGE · 知识库", "保留知识库的页面语义标识");
   assert.equal(stats["已发布"], 23, "已发布统计用 pagesTotal（不是可见已发布行数 20）");
   assert.equal(stats["待审草稿"], 23, "待审草稿用全量 drafts，不能只数带 hasDraft 的可见行或纯草稿预览 19");
   assert.equal(stats["知识链接"], 7);
@@ -210,39 +237,43 @@ test("D07/D18 面板：知识库统计与健康提醒用全量权威值，不从
 
   const pagesText = textOf(tree);
   assert.ok(pagesText.includes("仅显示 39 / 共 43 页"), "页面预览应按 43 个知识库存量（23 已发布 + 20 纯草稿）标注子集");
-  assert.ok(pagesText.includes("列表为预览：最多 20 个已发布页 + 20 个纯草稿"), "说明待审证据来自全量统计而非预览行");
+  assert.ok(pagesText.includes("23 篇草稿"), "待审草稿区的总数徽标用全量 23，而不是只数可见的 19 条纯草稿或 2 篇带草稿的已发布页");
 });
 
 test("D07/D18 面板：图谱/健康明确作用域与截断条数；健康条图用全量分布", () => {
   const renderer = mount(fullState());
   renderer.render();
-  const graphText = textOf(openTab(renderer, "图谱"));
-  assert.ok(graphText.includes("图谱与统计仅取已发布页，不含待审草稿。"), "图谱说明来源与范围（仅已发布）");
+  const graphText = textOf(openTab(renderer, "关系图"));
+  assert.ok(graphText.includes("只画已发布页 · 草稿、建议、未解析链接不入图"), "关系图说明来源与范围（仅已发布）");
   assert.ok(!graphText.includes("仅显示 23 / 共 23 页"), "全量节点齐时不应误报截断");
-  assert.ok(graphText.includes("23 页 · 7 条链接 · 4 个孤页 · 2 条未解析"), "图谱摘要使用宿主全量 graphStats");
+  for (const expected of ["23 篇已发布", "7 条知识链接", "4 个孤页", "2 条未解析", "35 项健康提醒"]) assert.ok(graphText.includes(expected), `关系页全量摘要缺少「${expected}」`);
 
   const healthTree = openTab(renderer, "健康");
   const healthText = textOf(healthTree);
   assert.ok(healthText.includes("只统计当前项目的已发布页，不含待审草稿；「草稿」单列供参考，不计入健康提醒。"), "健康页说明只审已发布页且草稿单列");
   assert.ok(healthText.includes("健康提醒按问题项累计，同一页可能跨多类重复计入，所以不是页数。"), "健康提醒不称作页数");
-  const bars = nodesOfType(healthTree, HBars)[0];
-  assert.ok(bars, "健康页缺少全量分布条图");
-  const barMap = Object.fromEntries(bars.props.items);
+  const rows = nodesOfType(healthTree, "div").filter((node) => typeof node.props.className === "string" && node.props.className.startsWith("clp-hbar-row"));
+  assert.ok(rows.length > 0, "健康页缺少全量分布条图");
+  const barMap = Object.fromEntries(rows.map((row) => {
+    const label = textOf(row.children.find((node) => node?.type === "span"));
+    const count = textOf(row.children.find((node) => node?.type === "b"));
+    return [label, Number(count)];
+  }));
   assert.equal(barMap["孤儿页"], 22, "条图用 totals.orphanPages（不是预览 3 条）");
   assert.equal(barMap["草稿"], 23, "草稿单列供参考");
   assert.equal(barMap["投影缺失"], 6, "条图用 totals.projectionMissing（不是预览 5 条）");
   assert.ok(healthText.includes("仅显示 3 / 共 22 项"), "孤儿页清单只列 3 条时说明全量 22 项");
   assert.ok(healthText.includes("仅显示 5 / 共 6 项"), "投影缺失清单只列 5 条时说明全量 6 项");
   assert.ok(healthText.includes("根脚手架缺失：index.md · log.md · graph.md · .cards"), "四类根脚手架缺失应逐项可核对");
-  assert.equal(heroStats(healthTree).stats["健康提醒"], 35, "切到健康页后顶部统计仍是同一全量问题项数");
+  assert.ok(healthText.includes("共有 35 项需要留意"), "健康页提醒汇总仍是同一全量问题项数，包含根脚手架缺失");
 });
 
 test("D07/D18 面板：图谱节点被截断时显示仅显示 N / 共 M 页", () => {
   const data = fullState();
   data.graphStats.nodes = data.graphStats.nodes.slice(0, 20);
   const renderer = mount(data);
-  const graphText = textOf(openTab(renderer, "图谱"));
-  assert.ok(graphText.includes("图谱与统计仅取已发布页，不含待审草稿。 · 仅显示 20 / 共 23 页"), "图谱 rows < 全量时须显示截断提示");
+  const graphText = textOf(openTab(renderer, "关系图"));
+  assert.ok(graphText.includes("仅显示 20 / 共 23 页"), "关系图节点 < 全量时须显示截断提示");
 });
 
 test("D07/D18 面板：旧宿主缺全量字段时安全回退，不出现 NaN 或空白统计", () => {

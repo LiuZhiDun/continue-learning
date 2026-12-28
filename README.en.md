@@ -11,7 +11,7 @@ English | [简体中文](https://github.com/LiuZhiDun/continue-learning/blob/mai
 
 Your AI learning companion, here to learn with you in DSH. Your agent explains and demonstrates, guides you through active recall, and helps you check your understanding against sources to fill the gaps. FSRS spaced repetition schedules reviews, and what you understand becomes a portable Markdown knowledge base you can take with you. Runs locally. No comparisons, no rushing, no anxiety—learning at your pace, with people at the heart.
 
-> Status: `0.5.23` (stable release). 41 tools · 10 screens + global settings · 2 entry points · 588 unit regression tests + 66 acceptance cases · MIT · local-only data · no network access.
+> Status: `0.5.23` (stable release). 41 tools · 10 screens + global settings · 2 entry points · 602 unit regression tests + 66 acceptance cases · MIT · local-only data · no network access.
 
 ![Start](https://raw.githubusercontent.com/LiuZhiDun/continue-learning/main/docs/screenshots/01-start-dark.jpg)
 
@@ -148,7 +148,7 @@ flowchart LR
 - **Seven recorded steps + two read-only checks**: `cl_loop_check` checks seven steps against real learning records: set a goal, diagnose your starting point, plan a path, start learning, record how recall felt, wrap up, and distill. Stage review and knowledge-base maintenance are read-only checks you can do at any time; they are not completion marks and do not block the next step.
 - **Light gamification**: Streaks with grace days, chapter/section progress, and one daily reason for the plan. No leaderboards, coins, point deductions, or broken-streak punishments.
 - **Appearance and themes**: Nine themes + custom colors + background images, with light/dark following the agent. Instant Chinese/English switching. Global settings and workspace settings are kept separate.
-- **Knowledge pages**: Markdown rendering (tables, task lists, code, workspace images including SVG/PNG and GIF when needed), clickable `[[slug]]` links and backlinks, a knowledge-relationship data view (to visualize the graph, export the knowledge package and open it in [Obsidian](https://obsidian.md/)), line-level revision diffs, incremental OKF export, and health checks. The panel is read-only; drafting, publishing, and merging all happen in conversation through `cl_page_*`.
+- **Knowledge pages**: Drafts awaiting review come first and expand in place; published pages show a summary with incoming and outgoing link counts. Opening one gives a calm long-form reading view with clickable `[[slug]]` links, followed by source links, the references actually written in published text, and related ideas kept separate as leads only. Revision history expands to show the previous version and the diff. The Relations view draws a one-hop local graph by default, distinguishes mutual references from one-way mentions with arrow direction, lets you click any node to change focus, and provides complete text lists as an alternative. Markdown supports tables, task lists, code, and workspace images (SVG/PNG and GIF when needed). The panel is read-only; links come only from explicit `[[链接]]` in published bodies — no guessed semantic relations and no suggestions written back into the graph. Drafting, publishing, and merging remain in conversation through `cl_page_*`; OKF export, health checks, and [Obsidian](https://obsidian.md/) export are still available.
 - **Runtime logs**: Off by default. When enabled, logs are written to `~/.continue-learning/log.jsonl` (512 KB rotation, kept for 7 days) and can be exported from global settings. They do not include conversation text.
 
 ---
@@ -163,7 +163,7 @@ flowchart LR
 | To review | Which old cards are due to come back? | Due today / overdue / next 6 days, a 7-day schedule starting today, a breakdown bar, and sorting by stage or time |
 | Revisits | What keeps coming to mind or feels worth another look? | Times you wanted another look over the last N days (30 by default), recall-note mix and tag hit rates, the wording of cards you have been revisiting, reference points and criteria, and optional next steps |
 | Trends | How has my rhythm been lately? | Last 7 days' learning and revisit events, new and distinct cards involved, 7-day learning/revisit bars, a 28-day heatmap of recall records by day, what you have been revisiting, and optional next steps |
-| Knowledge base | What have I distilled? | A page tree grouped by links, rendered content (diagrams/code/links/backlinks), revision history and draft switching, graph data view, health checks, and export |
+| Knowledge base | What have I distilled? | Drafts awaiting review first, then published pages; a long-form reading view with sources, link context, lead-only suggestions and revisions; an interactive one-hop relationship graph with text alternatives, health checks, and export |
 | Ideas | Which hypotheses still need checking? | A four-column board: To verify / verified / refuted / archived. Drag to change status; hover or focus to read the full text |
 | Wrap up | How do I close out today? | Rounds, recall records and distinct cards recalled today / connected today / streak / due to revisit, stage review, the questions connected today, and in-conversation wrap-up and distillation entry points |
 | Settings | How do I learn at my own pace? | Workspace settings (daily cap, new cards per day, guidance mode, knowledge-base directory, etc.) and the global settings entry point |
@@ -343,7 +343,7 @@ The interface switches instantly between Chinese and English. There are nine bui
 ## Development
 
 ```bash
-node --test test/*.test.mjs   # unit regression (588 cases)
+node --test test/*.test.mjs   # unit regression (602 cases)
 node node_modules/eslint/bin/eslint.js .   # eslint
 bash scripts/acceptance.sh   # smoke acceptance (66 cases)
 node scripts/selftest-loop.mjs   # seven recorded steps + two read-only checks self-test

@@ -1055,6 +1055,114 @@ export function parseLinks(body) {
   return out;
 }
 
+/**
+ * 只读派生：从 Markdown 正文取一段纯文本摘要，给列表和线索预览用，不改正文。
+ * 去掉常见排版标记、压缩空白，按字符（非 UTF-16 单元）截断并加省略号。
+ * @param {string} markdown
+ * @param {number} [max]
+ * @returns {string}
+ */
+function markdownPlainText(markdown) {
+  let text = String(markdown ?? "").replace(/\r\n/g, "\n");
+  text = text.replace(/```[\s\S]*?```/g, " ").replace(/`([^`\n]*)`/g, "$1");
+  text = text.replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/\[([^\]]+)\]\([^)]*\)/g, "$1");
+  text = text.replace(WIKILINK, "$1");
+  text = text.replace(/^\s{0,3}(?:#{1,6}\s+|>\s*|[-*+]\s+|\d+[.)]\s+)/gm, "");
+  text = text.replace(/^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?\s*$/gm, " ");
+  text = text.replace(/[*_~]{1,3}/g, "").replace(/<[^>]+>/g, " ").replace(/\|/g, " ");
+  return text.replace(/\s+/g, " ").trim();
+}
+
+export function plainTextExcerpt(markdown, max = 96) {
+  const text = markdownPlainText(markdown);
+  const limit = Math.max(1, Math.min(500, Number.isFinite(Number(max)) ? Math.trunc(Number(max)) : 96));
+  const chars = Array.from(text);
+  if (chars.length <= limit) return text;
+  return chars.slice(0, limit - 1).join("").trimEnd() + "…";
+}
+
+/**
+ * 只读派生：每个正式 [[slug]] 首次出现位置前后的纯文本窗口（总长约 180 字，含省略号）。
+ * 围栏/行内代码里的示例不算；别名优先；titles 只把裸 slug 的显示文字换成可读标题，不做标题→slug 解析。
+ * @param {string} body
+ * @param {Map<string,string>|Record<string,string>|null} [titles]
+ * @returns {Record<string,string>}
+ */
+export function linkContexts(body, titles = null) {
+  const original = String(body ?? "").replace(/\r\n/g, "\n");
+  const text = original.replace(/```[\s\S]*?```/g, (m) => " ".repeat(m.length)).replace(/`[^`\n]*`/g, (m) => " ".repeat(m.length));
+  const marker = ["\uE000", "\uE001", "\uE002"].find((ch) => !original.includes(ch));
+  const out = {};
+  const pattern = /\[\[([^\]|#]{1,80})(?:#[^\]|]*)?(?:\|([^\]]+))?\]\]/g;
+  for (const match of text.matchAll(pattern)) {
+    const raw = String(match[1] ?? "").trim();
+    const slug = normalizeLink(raw);
+    if (!slug || Object.prototype.hasOwnProperty.call(out, slug)) continue;
+    const at = match.index ?? 0;
+    const lineStart = original.lastIndexOf("\n", at - 1) + 1;
+    const lineEndRaw = original.indexOf("\n", at);
+    const lineEnd = lineEndRaw === -1 ? original.length : lineEndRaw;
+    const rawLine = original.slice(lineStart, lineEnd);
+    const maskedLine = text.slice(lineStart, lineEnd);
+    const label = match[2] ? String(match[2]).trim() : "";
+    const replacement = label || (titles instanceof Map ? titles.get(slug) : titles?.[slug]) || raw;
+    const relative = at - lineStart;
+    // 把同一行的其它显式链接也显示成别名或可读标题；只对目标链接留定位标记。
+    const lineLinks = [...maskedLine.matchAll(new RegExp(pattern.source, "g"))].map((item) => {
+      const itemRaw = String(item[1] ?? "").trim();
+      const itemSlug = normalizeLink(itemRaw);
+      const itemLabel = String(item[2] ?? "").trim();
+      return {
+        index: item.index ?? 0,
+        length: item[0].length,
+        display: itemLabel || (titles instanceof Map ? titles.get(itemSlug) : titles?.[itemSlug]) || itemRaw,
+      };
+    });
+    const renderLine = (targetText) => {
+      let built = "";
+      let cursor = 0;
+      for (const link of lineLinks) {
+        built += rawLine.slice(cursor, link.index);
+        built += link.index === relative ? targetText : link.display;
+        cursor = link.index + link.length;
+      }
+      return built + rawLine.slice(cursor);
+    };
+    if (!marker) {
+      // 私有区标记极罕见；正文真占满时退回原口径，仍不改原文或链接解析。
+      const excerpt = plainTextExcerpt(renderLine(replacement), 180);
+      if (excerpt) out[slug] = excerpt;
+      continue;
+    }
+    const markedLine = renderLine(marker);
+    const markedChars = Array.from(markdownPlainText(markedLine));
+    const markerAt = markedChars.indexOf(marker);
+    const display = Array.from(markdownPlainText(replacement));
+    if (markerAt < 0 || !display.length) {
+      const excerpt = plainTextExcerpt(renderLine(replacement), 180);
+      if (excerpt) out[slug] = excerpt;
+      continue;
+    }
+    const full = [...markedChars.slice(0, markerAt), ...display, ...markedChars.slice(markerAt + 1)];
+    const linkStart = markerAt;
+    const linkEnd = markerAt + display.length;
+    const limit = 180;
+    let excerpt;
+    if (full.length <= limit) {
+      excerpt = full.join("").trim();
+    } else {
+      const inner = limit - 2;
+      const from = linkEnd - linkStart > inner
+        ? linkStart
+        : Math.max(0, Math.min(full.length - inner, Math.floor((linkStart + linkEnd) / 2) - Math.floor(inner / 2)));
+      const to = Math.min(full.length, from + inner);
+      excerpt = `${from > 0 ? "…" : ""}${full.slice(from, to).join("").trim()}${to < full.length ? "…" : ""}`;
+    }
+    if (excerpt) out[slug] = excerpt;
+  }
+  return out;
+}
+
 /** 把 [[链接文本]] 归一成 slug（小写 kebab）；中文会归一为空，由调用方决定是否保留原 slug。 */
 function normalizeLink(text) {
   return String(text)
@@ -1223,6 +1331,64 @@ export function pageHealth(store, opts = {}) {
   };
 }
 
+/**
+ * 单篇已发布页的健康上下文（只读）：沿用全库检查的判定口径，只取这一页的结果。
+ * 用于详情进入「关系图 / 健康」时继续围绕同一篇页解释，而不是只看全库统计。
+ * @param {import("./store.mjs").Store} store
+ * @param {object|string} pageOrId 已发布页对象，或页面 id / slug
+ * @param {{staleDays?: number, now?: Date}} [opts]
+ */
+export function pageHealthForPage(store, pageOrId, opts = {}) {
+  const published = [...store.publishedPages.values()];
+  const target = typeof pageOrId === "string"
+    ? published.find((page) => page.id === pageOrId) ?? published.find((page) => page.slug === pageOrId) ?? null
+    : pageOrId && store.publishedPages.get(pageOrId.id) ? store.publishedPages.get(pageOrId.id) : null;
+  if (!target) return null;
+  const staleDays = Math.max(1, opts.staleDays ?? 30);
+  const now = opts.now ?? store.now();
+  const linkIndex = pageLinkIndex(store);
+  const otherPages = published.filter((page) => page.id !== target.id);
+  const resolvedByOther = new Map(otherPages.map((page) => [page.id, resolveLinks(store, page, linkIndex)]));
+  const referencedByOthers = [...resolvedByOther.values()].some((resolved) => resolved.some((link) => link.pageId === target.id));
+  const resolved = resolveLinks(store, target, linkIndex);
+  const brokenLinks = [...new Set(resolved.filter((link) => !link.pageId).map((link) => link.slug))];
+  // 与全库 pageHealth 的 refCount 同口径（含正文里指向自身的已解析链接）。
+  const referencedByAny = referencedByOthers || resolved.some((link) => link.pageId === target.id);
+  const orphan = !(target.cardIds ?? []).length && !referencedByAny;
+  const ageMs = now.getTime() - new Date(target.updatedAt ?? 0).getTime();
+  const stale = Number.isFinite(ageMs) && ageMs > staleDays * 86400000;
+  const pageProject = opts.project ?? null;
+  const scoped = published.filter((page) => pageInProject(page, pageProject));
+  const enabled = Boolean(store.artifactsDir && fs.existsSync(store.artifactsDir));
+  let projection = { state: "disabled", path: null, reason: null };
+  if (enabled) {
+    const full = projectionHealth(store, { pages: scoped, limit: 1, full: true });
+    const expectedPath = `${syncBucket(target)}/${target.slug}.md`;
+    const missing = full.missing.find((row) => row.slug === target.slug);
+    const outdated = full.outdated.find((row) => row.slug === target.slug);
+    if (missing) projection = { state: "missing", path: missing.path ?? expectedPath, reason: null };
+    else if (outdated) projection = { state: "outdated", path: outdated.path ?? expectedPath, reason: outdated.reason ?? null };
+    else projection = { state: "synced", path: expectedPath, reason: null };
+  }
+  const outgoing = resolved.filter((link) => link.pageId && link.slug !== target.slug).length;
+  const incoming = [...resolvedByOther.values()].filter((rows) => rows.some((link) => link.pageId === target.id)).length;
+  const problemCount = (orphan ? 1 : 0) + brokenLinks.length + (stale ? 1 : 0) + (projection.state === "missing" || projection.state === "outdated" ? 1 : 0);
+  return {
+    published: true,
+    id: target.id,
+    slug: target.slug,
+    title: target.title ?? target.slug,
+    updatedAt: target.updatedAt ?? null,
+    staleDays,
+    orphan,
+    brokenLinks,
+    stale,
+    projection,
+    counts: { outgoing, incoming, cards: (target.cardIds ?? []).length, hasDraft: store.draftPages.has(target.id) },
+    problemCount,
+  };
+}
+
 const PROJECTION_IMAGE = /\.(?:svg|png|jpe?g|gif|webp)$/i;
 
 function listProjectionBucketFiles(dir) {
@@ -1282,7 +1448,7 @@ function trashProjectionFile(target, rel, stamp) {
 }
 
 /** 磁盘投影健康：缺失文件、旧版本/被改文件、已删/取消发布页残留、根脚手架缺失。 */
-function projectionHealth(store, { pages, limit }) {
+function projectionHealth(store, { pages, limit, full = false }) {
   const base = store.artifactsDir || null;
   if (!base || !fs.existsSync(base)) {
     return {
@@ -1336,13 +1502,14 @@ function projectionHealth(store, { pages, limit }) {
     if (activeRels.has(file.rel) || expected.has(file.rel)) continue;
     stale.push({ path: file.rel, slug: name.replace(/\.md$/, ""), inManifest: Boolean(manifest.files[file.rel]) });
   }
+  const truncated = missing.length > limit || stale.length > limit || outdated.length > limit;
   return {
-    missing: missing.slice(0, limit),
-    stale: stale.slice(0, limit),
-    outdated: outdated.slice(0, limit),
+    missing: full ? missing : missing.slice(0, limit),
+    stale: full ? stale : stale.slice(0, limit),
+    outdated: full ? outdated : outdated.slice(0, limit),
     rootMissing,
     counts: { missing: missing.length, stale: stale.length, outdated: outdated.length },
-    truncated: missing.length > limit || stale.length > limit || outdated.length > limit,
+    truncated,
   };
 }
 

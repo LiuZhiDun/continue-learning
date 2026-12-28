@@ -164,7 +164,7 @@ test("graphMermaidBy(tag)：多标签进各自分组、无空组、解析实线/
   assert.match(mind, /subgraph g_x\[/);
 });
 
-test("host/client 回归：learningDefault 用实际产物目录、导出/健康协议与面板互链交互已接入", () => {
+test("host/client 回归：learningDefault 用实际产物目录、导出/健康协议与 P10 知识库互链可视化已接入", () => {
   const host = fs.readFileSync(path.join(process.cwd(), "src/hosts/dsh/index.mjs"), "utf8");
   const client = fs.readFileSync(path.join(process.cwd(), "client.js"), "utf8");
   assert.ok(host.includes("learningDefault: store.artifactsDir ?? null"), "面板显示实际知识库目录");
@@ -177,10 +177,11 @@ test("host/client 回归：learningDefault 用实际产物目录、导出/健康
   assert.ok(client.includes("jumpPage"), "面板支持页面跳转");
   assert.ok(client.includes("投影缺失"), "健康页展示磁盘投影");
   const pagesBlock = client.slice(client.indexOf("function ScreenPages("), client.indexOf("function ScreenErrors("));
-  const graphBlock = pagesBlock.slice(pagesBlock.indexOf('tab === "graph"'), pagesBlock.indexOf('tab === "health"'));
-  assert.ok(!graphBlock.includes('h("svg"'), "图谱页不再渲染 SVG 可视化");
-  assert.ok(graphBlock.includes("需要图谱视图？先点上方「导出知识包」，再用 Obsidian 打开知识库目录查看关系图谱。"), "图谱页提示导出知识包后在 Obsidian 查看");
-  assert.ok(graphBlock.includes("页面关系") && graphBlock.includes("未解析链接"), "图谱页只展示关系数据");
+  const graphBlock = pagesBlock.slice(pagesBlock.indexOf('if (tab === "relations") {'), pagesBlock.indexOf('// tab === "health"'));
+  assert.ok(graphBlock.includes('className: "clp-map-edges"') && graphBlock.includes('className: "clp-map-node"'), "关系图直接在只读面板绘制一跳局部图");
+  assert.ok(graphBlock.includes("互相照亮") && graphBlock.includes("单向的提及"), "图形之外提供完整文字关系，不只依赖视觉");
+  assert.ok(graphBlock.includes("未解析") && graphBlock.includes("只画已发布页"), "明确草稿、建议与未解析链接不混入正式关系");
+  assert.ok(graphBlock.includes("jumpPage(hub.slug)") && !graphBlock.includes("fetch("), "知识库互链可点开页面且保持只读");
 });
 
 test("增量导出幂等：无变化时不重写 index/graph/log/.cards/manifest，单页与整包口径一致", async () => {
