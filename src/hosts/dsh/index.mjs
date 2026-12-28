@@ -27,7 +27,7 @@ import { Sessions } from "../../core/sessions.mjs";
 import { coachStatus, errorView, goalStatus, reminderCheck } from "../../core/status.mjs";
 import { scaffoldLearningDir } from "../../core/knowledge-layout.mjs";
 import { graphMindmap as pageGraphMindmap, graphMermaidBy, TEMPLATES as pageTemplates } from "../../core/pages.mjs";
-import { addReading, backlinks as pageBacklinks, cardsChangedSince, draftPage, exportPage, exportPages, findPageByContent, getPage, linkContexts, listPages, mergeCandidates, mergePages, migrateArtifactsDir, pageCounts, pageExportPath, pageHealth, pageHealthForPage, pageLinkIndex, pageQuality, pageRevisions, pageRevisionsMap, plainTextExcerpt, resolveLinks, reviewPage, slugify } from "../../core/pages.mjs";
+import { addReading, backlinks as pageBacklinks, cardsChangedSince, draftPage, exportPage, exportPages, findPageByContent, getPage, linkContexts, listPages, mergeCandidates, mergePages, migrateArtifactsDir, pageCounts, pageExportPath, pageHealth, pageHealthForPage, pageLinkIndex, pageQuality, pageRevisions, pageRevisionsMap, plainTextExcerpt, resolveLinks, reviewPage, searchPages, slugify } from "../../core/pages.mjs";
 import { retireLearningNotes } from "../../core/retire-notes.mjs";
 import { parseObsidianFlashcards } from "../../core/obsidian.mjs";
 import { buildContextBrief } from "../../core/context-brief.mjs";
@@ -3212,6 +3212,20 @@ function registerUiRoute(sctx, service) {
     }
   };
 
+  // 只读本地检索：只返回匹配摘要；不把全量正文送进 /state，也不改动任何页面。
+  const pageSearchHandler = async (request) => {
+    try {
+      const body = await request.json().catch(() => ({}));
+      const query = typeof body?.query === "string" ? body.query : "";
+      const entry = await resolveBodyEntry(body, false);
+      if (!entry) return json({ ok: false, error: { code: ERROR_CODES.VALIDATE, message: MISSING_WORKSPACE_HINT } });
+      const result = searchPages(entry.store, { query, limit: body?.limit });
+      return json({ ok: true, value: result });
+    } catch (error) {
+      return json({ ok: false, error: { code: error?.code ?? "E_INTERNAL", message: error?.message ?? "知识页搜索失败" } });
+    }
+  };
+
   const assetHandler = async (request) => {
     try {
       const url = new URL(request.url);
@@ -3423,6 +3437,15 @@ function registerUiRoute(sctx, service) {
         }),
         "continue-learning: page-export route",
       );
+      const pageSearchRoute = scope.effect(
+        () => connection.fetch.register({
+          path: "/api/continue-learning/page-search",
+          methods: ["POST"],
+          requestBody: "buffered",
+          fetch: withRouteLog("page-search", pageSearchHandler),
+        }),
+        "continue-learning: page-search route",
+      );
       const assetRoute = scope.effect(
         () => connection.fetch.register({
           path: "/api/continue-learning/asset",
@@ -3445,6 +3468,7 @@ function registerUiRoute(sctx, service) {
         planOrderRoute?.();
         pageDetailRoute?.();
         pageExportRoute?.();
+        pageSearchRoute?.();
         assetRoute?.();
       };
       return () => dispose?.();

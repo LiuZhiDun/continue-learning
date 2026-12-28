@@ -1081,6 +1081,28 @@ const EN = {
   "退出这篇的上下文": "Leave this page context",
   "返回《{0}》详情": "Back to “{0}” details",
   "当前宿主版本暂不提供单页健康检查；下面仍保留全库健康概览。": "This host version does not provide per-page health checks yet; the full-library health overview is shown below.",
+  "搜索标题、标签、slug 或正文…": "Search titles, tags, slugs, or body text…",
+  "搜索知识页": "Search knowledge pages",
+  "清空搜索": "Clear search",
+  "搜索": "Search",
+  "正在查找「{0}」…": "Searching for “{0}”…",
+  "搜索没有完成": "Search did not complete",
+  "找到 {0} 条匹配结果": "{0} matching results",
+  "搜索「{0}」": "Search “{0}”",
+  "已发布页的新草稿": "Draft update to a published page",
+  "另有待审草稿": "Also has a draft to review",
+  "这一页还没有可检索的正文。": "This page has no searchable body text yet.",
+  "命中：{0}": "Matched in: {0}",
+  "标题": "Title",
+  "slug": "Slug",
+  "正文": "Body",
+  "已发布页 + 待审草稿 · 按字面匹配": "Published pages + drafts to review · literal matches",
+  "正在查标题、标签、slug 和正文…": "Looking through titles, tags, slugs, and body text…",
+  "暂时无法搜索": "Search is unavailable right now",
+  "没有找到匹配的知识页": "No matching knowledge pages",
+  "换个关键词或缩短一些试试；这里只查标题、标签、slug 和当前已发布、待审草稿的正文，不搜旧修订。": "Try another keyword or a shorter phrase. This searches titles, tags, slugs, and the current published and draft body text — not old revisions.",
+  "已显示前 {0} 条，共 {1} 条；可以换更具体的关键词。": "Showing the first {0} of {1} results; try a more specific keyword.",
+  "知识页搜索结果": "Knowledge page search results",
 };
 
 const ERROR_TEXT = {
@@ -1949,14 +1971,14 @@ window.__ModuleLoader__.load({
       }
 
       /* ---- P10 知识库：把理解留在这里（页面 / 关系 / 健康） ---- */
-      .clp-root { --clp-line: color-mix(in srgb, var(--cl-border) 82%, var(--cl-accent) 18%); --clp-soft: color-mix(in srgb, var(--cl-surface2) 76%, transparent); --clp-blue: color-mix(in srgb, var(--cl-accent) 36%, var(--cl-muted)); width: 100%; max-width: 1180px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; color: var(--cl-fg); font-size: 13.5px; line-height: 1.6; }
+      .clp-root { --clp-line: color-mix(in srgb, var(--cl-border) 82%, var(--cl-accent) 18%); --clp-soft: color-mix(in srgb, var(--cl-surface2) 76%, transparent); --clp-blue: color-mix(in srgb, var(--cl-accent) 36%, var(--cl-muted)); width: 100%; max-width: 1180px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; color: var(--cl-fg); font-size: 13px; line-height: 1.6; }
       .clp-root * { box-sizing: border-box; }
       .clp-root button { font-family: inherit; }
       .clp-eyebrow { color: var(--cl-accent); font-size: 11.5px; font-weight: 680; letter-spacing: .16em; text-transform: uppercase; }
       .clp-hero { display: flex; align-items: flex-end; justify-content: space-between; gap: 28px; padding-top: 8px; }
       .clp-hero-copy { min-width: 0; }
-      .clp-hero h1 { margin: 10px 0 10px; color: var(--cl-fg); font-size: clamp(30px, 3.3vw, 44px); line-height: 1.12; font-weight: 760; letter-spacing: -.045em; }
-      .clp-lead { margin: 0; max-width: 660px; color: var(--cl-muted); font-size: 14px; line-height: 1.9; }
+      .clp-hero h1 { margin: 8px 0 8px; color: var(--cl-fg); font-size: clamp(26px, 2.5vw, 32px); line-height: 1.22; font-weight: 650; letter-spacing: -.03em; }
+      .clp-lead { margin: 0; max-width: 680px; color: var(--cl-muted); font-size: 12.5px; line-height: 1.8; }
       .clp-hero-actions { display: flex; align-items: center; gap: 10px; flex-shrink: 0; padding-bottom: 2px; }
       .clp-btn { min-height: 38px; padding: 0 17px; border: 1px solid var(--cl-border); border-radius: 12px; background: color-mix(in srgb, var(--cl-surface) 72%, transparent); color: var(--cl-fg); display: inline-flex; align-items: center; justify-content: center; gap: 8px; font: inherit; font-size: 12.5px; font-weight: 650; line-height: 1.2; white-space: nowrap; cursor: pointer; transition: border-color .16s, background .16s, transform .16s; }
       .clp-btn:hover { border-color: color-mix(in srgb, var(--cl-accent) 56%, var(--cl-border)); background: color-mix(in srgb, var(--cl-accent) 7%, var(--cl-surface)); }
@@ -1974,7 +1996,7 @@ window.__ModuleLoader__.load({
       .clp-sum-label { display: flex; align-items: center; gap: 7px; color: var(--cl-muted); font-size: 11.5px; }
       .clp-sum-label::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--cl-accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--cl-accent) 13%, transparent); flex: none; }
       .clp-sum-item:nth-child(2) .clp-sum-label::before { background: var(--cl-warm); box-shadow: 0 0 0 3px color-mix(in srgb, var(--cl-warm) 13%, transparent); }
-      .clp-sum-value { display: flex; align-items: baseline; gap: 5px; color: var(--cl-fg); font-size: 27px; font-weight: 720; line-height: 1.35; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+      .clp-sum-value { display: flex; align-items: baseline; gap: 5px; color: var(--cl-fg); font-size: 22px; font-weight: 650; line-height: 1.35; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
       .clp-sum-value small { color: var(--cl-muted); font-size: 11.5px; font-weight: 450; letter-spacing: 0; }
       .clp-tabs { align-self: flex-start; display: inline-flex; align-items: center; gap: 3px; padding: 4px; border: 1px solid var(--cl-border); border-radius: 12px; background: var(--cl-surface2); }
       .clp-tabs button { min-height: 32px; padding: 0 15px; border: 0; border-radius: 8px; background: transparent; color: var(--cl-muted); display: inline-flex; align-items: center; gap: 7px; font: inherit; font-size: 12.5px; font-weight: 560; cursor: pointer; transition: background .15s, color .15s; }
@@ -1982,7 +2004,7 @@ window.__ModuleLoader__.load({
       .clp-tabs button[data-on="1"] { background: color-mix(in srgb, var(--cl-accent) 14%, var(--cl-surface)); color: var(--cl-fg); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cl-accent) 24%, var(--cl-border)); }
       .clp-tab-count { min-width: 19px; height: 18px; padding: 0 5px; border-radius: 5px; background: color-mix(in srgb, var(--cl-accent) 17%, transparent); color: var(--cl-accent); display: inline-flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 680; line-height: 1; font-variant-numeric: tabular-nums; }
       .clp-section-head { display: flex; align-items: center; gap: 10px; margin: 4px 0 -4px; }
-      .clp-section-head h2 { margin: 0; color: var(--cl-fg); font-size: 18px; font-weight: 720; letter-spacing: -.02em; }
+      .clp-section-head h2 { margin: 0; color: var(--cl-fg); font-size: 16px; font-weight: 650; letter-spacing: -.015em; }
       .clp-section-note { margin-left: auto; color: var(--cl-faint); font-size: 11.5px; }
       .clp-count-badge { padding: 2px 9px; border: 1px solid color-mix(in srgb, var(--cl-accent) 20%, var(--cl-border)); border-radius: 999px; background: color-mix(in srgb, var(--cl-accent) 9%, transparent); color: var(--cl-accent); font-size: 11px; font-weight: 620; white-space: nowrap; }
       .clp-count-badge.is-warm { border-color: color-mix(in srgb, var(--cl-warm) 25%, var(--cl-border)); background: color-mix(in srgb, var(--cl-warm) 9%, transparent); color: var(--cl-warm); }
@@ -1998,7 +2020,7 @@ window.__ModuleLoader__.load({
       .clp-pill-warm { background: color-mix(in srgb, var(--cl-warm) 11%, transparent); color: var(--cl-warm); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cl-warm) 18%, transparent); }
       .clp-pill-neutral { background: color-mix(in srgb, var(--cl-surface2) 72%, transparent); color: var(--cl-muted); box-shadow: inset 0 0 0 1px var(--cl-border); }
       .clp-pill-mint { background: color-mix(in srgb, var(--cl-accent) 12%, transparent); color: var(--cl-accent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cl-accent) 16%, transparent); }
-      .clp-draft-title { color: var(--cl-fg); font-size: 16.5px; font-weight: 690; line-height: 1.45; letter-spacing: -.01em; }
+      .clp-draft-title { color: var(--cl-fg); font-size: 15px; font-weight: 650; line-height: 1.45; letter-spacing: -.01em; }
       .clp-draft-meta { color: var(--cl-faint); font-size: 11px; line-height: 1.5; }
       .clp-draft-side { display: inline-flex; align-items: center; gap: 12px; color: var(--cl-faint); }
       .clp-diff-badge { padding: 3px 9px; border: 1px solid var(--cl-border); border-radius: 7px; background: color-mix(in srgb, var(--cl-surface2) 55%, transparent); color: var(--cl-muted); font-size: 10.5px; white-space: nowrap; }
@@ -2008,19 +2030,19 @@ window.__ModuleLoader__.load({
       .clp-draft.is-open .clp-draft-body { grid-template-rows: 1fr; }
       .clp-draft-inner { min-height: 0; overflow: hidden; padding: 0 22px; }
       .clp-draft.is-open .clp-draft-inner { padding-bottom: 18px; }
-      .clp-draft-excerpt { max-width: 880px; margin: 5px 0 0 55px; padding-left: 17px; border-left: 2px solid color-mix(in srgb, var(--cl-accent) 55%, var(--cl-border)); color: var(--cl-muted); font-size: 13.5px; line-height: 1.95; }
+      .clp-draft-excerpt { max-width: 880px; margin: 5px 0 0 55px; padding-left: 17px; border-left: 2px solid color-mix(in srgb, var(--cl-accent) 55%, var(--cl-border)); color: var(--cl-muted); font-size: 12.5px; line-height: 1.9; }
       .clp-draft-notice { max-width: max-content; margin: 13px 0 0 74px; padding: 8px 12px; border-radius: 9px; background: color-mix(in srgb, var(--cl-surface2) 56%, transparent); color: var(--cl-muted); display: flex; align-items: flex-start; gap: 8px; font-size: 11.5px; line-height: 1.65; }
       .clp-notice-mark { flex: none; width: 15px; height: 15px; margin-top: 1px; border: 1px solid color-mix(in srgb, var(--cl-accent) 55%, var(--cl-border)); border-radius: 50%; color: var(--cl-accent); display: inline-flex; align-items: center; justify-content: center; font-size: 9px; font-weight: 700; line-height: 1; }
       .clp-draft-foot { margin: 15px 0 0 74px; display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
       .clp-source-tag { color: var(--cl-faint); display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; }
       .clp-pages-card { border: 1px solid var(--cl-border); border-radius: 18px; background: color-mix(in srgb, var(--cl-surface) 90%, transparent); overflow: hidden; }
       .clp-page-item + .clp-page-item { border-top: 1px solid color-mix(in srgb, var(--cl-border) 82%, transparent); }
-      .clp-page-row { width: 100%; min-height: 96px; padding: 16px 21px; display: grid; grid-template-columns: 42px minmax(0, 1fr) auto 18px; align-items: center; gap: 16px; border: 0; border-radius: 0; background: transparent; color: inherit; text-align: left; cursor: pointer; transition: background .16s; }
+      .clp-page-row { width: 100%; min-height: 88px; padding: 14px 21px; display: grid; grid-template-columns: 40px minmax(0, 1fr) auto 18px; align-items: center; gap: 15px; border: 0; border-radius: 0; background: transparent; color: inherit; text-align: left; cursor: pointer; transition: background .16s; }
       .clp-page-row:hover { background: color-mix(in srgb, var(--cl-accent) 5%, transparent); }
-      .clp-glyph { width: 42px; height: 42px; border: 1px solid color-mix(in srgb, var(--cl-accent) 18%, var(--cl-border)); border-radius: 12px; background: color-mix(in srgb, var(--cl-accent) 8%, var(--cl-surface2)); color: var(--cl-accent); display: inline-flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 720; flex: none; }
+      .clp-glyph { width: 40px; height: 40px; border: 1px solid color-mix(in srgb, var(--cl-accent) 18%, var(--cl-border)); border-radius: 12px; background: color-mix(in srgb, var(--cl-accent) 8%, var(--cl-surface2)); color: var(--cl-accent); display: inline-flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 650; flex: none; }
       .clp-page-main { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
       .clp-page-heading { display: flex; align-items: center; gap: 8px; min-width: 0; }
-      .clp-page-title { min-width: 0; color: var(--cl-fg); font-size: 16px; font-weight: 690; line-height: 1.45; letter-spacing: -.012em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .clp-page-title { min-width: 0; color: var(--cl-fg); font-size: 14px; font-weight: 650; line-height: 1.45; letter-spacing: -.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
       .clp-page-preview { margin: 0; color: var(--cl-muted); font-size: 12.5px; line-height: 1.55; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
       .clp-page-sub { display: flex; align-items: center; gap: 8px; color: var(--cl-faint); font-size: 10.5px; line-height: 1.4; white-space: nowrap; overflow: hidden; }
       .clp-slug { color: color-mix(in srgb, var(--cl-accent) 76%, var(--cl-faint)); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; letter-spacing: -.02em; overflow: hidden; text-overflow: ellipsis; }
@@ -2030,9 +2052,47 @@ window.__ModuleLoader__.load({
       .clp-rel-chip strong { color: var(--cl-muted); font-weight: 620; font-variant-numeric: tabular-nums; }
       .clp-page-chev { color: var(--cl-faint); display: inline-flex; align-items: center; justify-content: center; }
       .clp-empty { padding: 38px 24px; color: var(--cl-muted); text-align: center; font-size: 13px; }
-      .clp-empty strong { display: block; margin-bottom: 5px; color: var(--cl-fg); font-size: 15px; font-weight: 650; }
+      .clp-empty strong { display: block; margin-bottom: 5px; color: var(--cl-fg); font-size: 14px; font-weight: 650; }
       .clp-pages-foot { margin: 0; padding: 15px 4px 0; color: var(--cl-faint); display: flex; align-items: flex-start; gap: 7px; font-size: 11px; line-height: 1.65; }
       .clp-foot-icon { flex: none; width: 14px; height: 14px; margin-top: 1px; border: 1px solid currentColor; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 9px; font-weight: 680; line-height: 1; opacity: .85; }
+
+      /* search：本地只读检索 */
+      .clp-search { display: flex; align-items: center; gap: 9px; }
+      .clp-search-field { flex: 1; min-width: 0; height: 42px; padding: 0 7px 0 13px; display: flex; align-items: center; gap: 8px; border: 1px solid var(--cl-border); border-radius: 12px; background: color-mix(in srgb, var(--cl-surface) 86%, transparent); transition: border-color .16s, box-shadow .16s; }
+      .clp-search-field:focus-within { border-color: color-mix(in srgb, var(--cl-accent) 56%, var(--cl-border)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--cl-accent) 12%, transparent); }
+      .clp-search-icon { color: var(--cl-muted); display: inline-flex; align-items: center; justify-content: center; flex: none; }
+      .clp-search-input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: transparent; color: var(--cl-fg); font: inherit; font-size: 13px; line-height: 1.5; }
+      .clp-search-input::placeholder { color: var(--cl-faint); opacity: 1; }
+      .clp-search-input::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }
+      .clp-search-clear { width: 26px; height: 26px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--cl-faint); display: inline-flex; align-items: center; justify-content: center; font: inherit; font-size: 17px; line-height: 1; cursor: pointer; flex: none; }
+      .clp-search-clear:hover { color: var(--cl-fg); background: var(--cl-surface2); }
+      .clp-search-submit { min-height: 42px; padding: 0 18px; }
+      .clp-search-clear:focus-visible, .clp-search-row:focus-visible { outline: 2px solid var(--cl-accent); outline-offset: 2px; }
+      .clp-search-results { display: flex; flex-direction: column; gap: 11px; }
+      .clp-search-results-head { display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; min-height: 24px; }
+      .clp-search-results-head strong { color: var(--cl-fg); font-size: 14px; font-weight: 650; line-height: 1.5; }
+      .clp-search-scope { color: var(--cl-faint); font-size: 11.5px; line-height: 1.6; }
+      .clp-search-card { border: 1px solid var(--cl-border); border-radius: 18px; background: color-mix(in srgb, var(--cl-surface) 90%, transparent); overflow: hidden; }
+      .clp-search-item + .clp-search-item { border-top: 1px solid color-mix(in srgb, var(--cl-border) 82%, transparent); }
+      .clp-search-row { width: 100%; padding: 14px 20px; border: 0; border-radius: 0; background: transparent; color: inherit; display: grid; grid-template-columns: 38px minmax(0, 1fr) 16px; align-items: start; gap: 14px; text-align: left; cursor: pointer; transition: background .16s; }
+      .clp-search-row:hover { background: color-mix(in srgb, var(--cl-accent) 5%, transparent); }
+      .clp-search-glyph { width: 38px; height: 38px; border-radius: 11px; }
+      .clp-search-main { min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+      .clp-search-titleline { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; }
+      .clp-search-title { min-width: 0; color: var(--cl-fg); font-size: 15px; font-weight: 650; line-height: 1.45; letter-spacing: -.01em; overflow-wrap: anywhere; }
+      .clp-search-snippet { color: var(--cl-muted); font-size: 12.5px; line-height: 1.75; overflow-wrap: anywhere; }
+      .clp-search-tags { display: flex; flex-wrap: wrap; gap: 5px; }
+      .clp-search-tag { padding: 1px 6px; border-radius: 6px; background: color-mix(in srgb, var(--cl-surface2) 74%, transparent); color: var(--cl-muted); font-size: 11px; line-height: 1.65; }
+      .clp-search-sub { display: flex; align-items: center; flex-wrap: wrap; gap: 5px 9px; color: var(--cl-faint); font-size: 11px; line-height: 1.55; }
+      .clp-search-fields { color: var(--cl-faint); }
+      .clp-search-chev { color: var(--cl-faint); display: inline-flex; align-items: center; justify-content: center; align-self: center; }
+      .clp-search-hit { padding: 0 1px; border-radius: 3px; background: color-mix(in srgb, var(--cl-warm) 24%, transparent); color: var(--cl-fg); font-weight: 650; box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--cl-warm) 52%, transparent); }
+      .clp-search-empty, .clp-search-state { padding: 28px 24px; border: 1px dashed var(--cl-border); border-radius: 16px; background: color-mix(in srgb, var(--cl-surface) 68%, transparent); color: var(--cl-muted); text-align: center; font-size: 12.5px; line-height: 1.75; }
+      .clp-search-empty strong, .clp-search-state strong { display: block; margin-bottom: 4px; color: var(--cl-fg); font-size: 14px; font-weight: 650; }
+      .clp-search-empty p { max-width: 560px; margin: 0 auto; }
+      .clp-search-state.is-error strong { color: var(--cl-warm); }
+      .clp-search-state .clp-btn { margin-top: 11px; }
+      .clp-search-more { margin: 0; padding: 0 4px; color: var(--cl-faint); font-size: 11.5px; line-height: 1.65; }
 
       /* detail */
       .clp-detail-head { display: flex; flex-direction: column; gap: 13px; padding-top: 8px; }
@@ -2040,15 +2100,15 @@ window.__ModuleLoader__.load({
       .clp-back:hover { color: var(--cl-accent); }
       .clp-title-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; flex-wrap: wrap; }
       .clp-title-wrap { min-width: 0; flex: 1 1 420px; display: flex; align-items: flex-start; gap: 16px; }
-      .clp-detail-glyph { width: 48px; height: 48px; margin-top: 3px; border-radius: 15px; font-size: 18px; }
+      .clp-detail-glyph { width: 44px; height: 44px; margin-top: 3px; border-radius: 13px; font-size: 16px; }
       .clp-detail-titlebox { min-width: 0; }
-      .clp-detail-titlebox h1 { margin: 0; color: var(--cl-fg); font-size: clamp(26px, 2.7vw, 35px); font-weight: 770; line-height: 1.25; letter-spacing: -.035em; overflow-wrap: anywhere; }
+      .clp-detail-titlebox h1 { margin: 0; color: var(--cl-fg); font-size: clamp(24px, 2.2vw, 28px); font-weight: 650; line-height: 1.32; letter-spacing: -.027em; overflow-wrap: anywhere; }
       .clp-detail-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 11px; margin-top: 9px; color: var(--cl-faint); font-size: 11.5px; line-height: 1.55; }
       .clp-detail-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding-top: 9px; }
       .clp-article { border: 1px solid var(--cl-border); border-radius: 20px; background: linear-gradient(155deg, color-mix(in srgb, var(--cl-surface) 92%, var(--cl-accent) 8%), var(--cl-surface) 44%); box-shadow: 0 22px 54px color-mix(in srgb, var(--cl-accent) 11%, transparent); overflow: hidden; }
       .clp-article-inner { padding: 32px clamp(22px, 4vw, 46px) 24px; }
-      .clp-reading { color: color-mix(in srgb, var(--cl-fg) 93%, var(--cl-muted)); font-size: 14.5px; line-height: 1.92; overflow-wrap: anywhere; }
-      .clp-reading h1, .clp-reading h2, .clp-reading h3 { color: var(--cl-fg); font-weight: 720; letter-spacing: -.02em; line-height: 1.4; }
+      .clp-reading { color: color-mix(in srgb, var(--cl-fg) 93%, var(--cl-muted)); font-size: 13.5px; line-height: 1.9; overflow-wrap: anywhere; }
+      .clp-reading h1, .clp-reading h2, .clp-reading h3 { color: var(--cl-fg); font-weight: 650; letter-spacing: -.015em; line-height: 1.45; }
       .clp-reading h2, .clp-reading h3 { margin-top: 1.35em; }
       .clp-reading p { margin: .72em 0; }
       .clp-reading a { color: var(--cl-accent); text-underline-offset: 3px; }
@@ -2063,7 +2123,7 @@ window.__ModuleLoader__.load({
       .clp-article-segment { margin-top: 26px; padding-top: 22px; border-top: 1px solid color-mix(in srgb, var(--cl-border) 84%, transparent); }
       .clp-seg-kicker { color: var(--cl-accent); font-size: 10.5px; font-weight: 620; letter-spacing: .1em; }
       .clp-seg-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 14px; flex-wrap: wrap; margin: 4px 0 12px; }
-      .clp-seg-head h2 { margin: 0; color: var(--cl-fg); font-size: 18px; font-weight: 720; line-height: 1.4; letter-spacing: -.02em; }
+      .clp-seg-head h2 { margin: 0; color: var(--cl-fg); font-size: 16px; font-weight: 650; line-height: 1.4; letter-spacing: -.015em; }
       .clp-scope-note { color: var(--cl-faint); display: inline-flex; align-items: center; gap: 6px; font-size: 11px; white-space: nowrap; }
       .clp-sourcechips { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
       .clp-sourcechip { min-height: 29px; padding: 3px 10px; border: 1px solid color-mix(in srgb, var(--cl-accent) 14%, var(--cl-border)); border-radius: 8px; background: color-mix(in srgb, var(--cl-surface2) 42%, transparent); color: var(--cl-muted); display: inline-flex; align-items: center; gap: 6px; font: inherit; font-size: 11.5px; cursor: pointer; }
@@ -2088,7 +2148,7 @@ window.__ModuleLoader__.load({
       .clp-suggestions { margin-top: 25px; padding: 19px 21px 17px; border: 1px solid color-mix(in srgb, var(--cl-warm) 17%, var(--cl-border)); border-radius: 15px; background: color-mix(in srgb, var(--cl-surface2) 30%, transparent); }
       .clp-suggestion-lead { display: flex; align-items: flex-start; gap: 11px; margin-bottom: 13px; }
       .clp-suggestion-bulb { width: 25px; height: 25px; border: 1px solid color-mix(in srgb, var(--cl-warm) 25%, var(--cl-border)); border-radius: 7px; background: color-mix(in srgb, var(--cl-warm) 8%, transparent); color: var(--cl-warm); display: inline-flex; align-items: center; justify-content: center; flex: none; }
-      .clp-suggestion-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; color: var(--cl-fg); font-size: 15px; font-weight: 690; line-height: 1.4; }
+      .clp-suggestion-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; color: var(--cl-fg); font-size: 14px; font-weight: 650; line-height: 1.4; }
       .clp-suggestion-sub { margin: 2px 0 0; color: var(--cl-muted); font-size: 11px; line-height: 1.65; }
       .clp-suggestion-list { display: flex; flex-direction: column; gap: 9px; }
       .clp-suggestion-item { padding: 12px 14px 10px; border: 1px solid var(--cl-border); border-radius: 10px; background: color-mix(in srgb, var(--cl-surface) 42%, transparent); }
@@ -2135,7 +2195,7 @@ window.__ModuleLoader__.load({
       .clp-fact-pill.is-warm { border-style: dashed; color: var(--cl-warm); background: color-mix(in srgb, var(--cl-warm) 7%, transparent); }
       .clp-map-card { border: 1px solid var(--cl-border); border-radius: 18px; background: color-mix(in srgb, var(--cl-surface) 88%, transparent); overflow: hidden; }
       .clp-map-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding: 19px 22px 5px; }
-      .clp-map-head h2 { margin: 0; color: var(--cl-fg); display: flex; align-items: center; gap: 7px; font-size: 15.5px; font-weight: 680; line-height: 1.45; }
+      .clp-map-head h2 { margin: 0; color: var(--cl-fg); display: flex; align-items: center; gap: 7px; font-size: 15px; font-weight: 650; line-height: 1.45; }
       .clp-map-head h2 span { color: var(--cl-accent); display: inline-flex; }
       .clp-map-sub { margin: 3px 0 0; color: var(--cl-muted); font-size: 11.5px; line-height: 1.6; }
       .clp-map-focusline { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 9px; color: var(--cl-faint); font-size: 10.5px; line-height: 1.6; }
@@ -2157,7 +2217,7 @@ window.__ModuleLoader__.load({
       .clp-node-title { color: var(--cl-fg); font-size: 12px; font-weight: 610; line-height: 1.45; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
       .clp-node-sub { color: var(--cl-faint); font-size: 10px; line-height: 1.4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 214px; }
       .clp-map-center { position: absolute; left: 370px; top: 173px; width: 300px; height: 74px; border: 1px solid color-mix(in srgb, var(--cl-accent) 56%, var(--cl-border)); border-radius: 15px; background: linear-gradient(135deg, color-mix(in srgb, var(--cl-accent) 15%, var(--cl-surface)), color-mix(in srgb, var(--cl-accent) 7%, var(--cl-surface))); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; z-index: 3; box-shadow: 0 0 0 6px color-mix(in srgb, var(--cl-accent) 4%, transparent), 0 12px 30px color-mix(in srgb, var(--cl-accent) 13%, transparent); }
-      .clp-map-center .clp-node-title { color: var(--cl-fg); font-size: 16px; font-weight: 680; letter-spacing: -.015em; max-width: 264px; }
+      .clp-map-center .clp-node-title { color: var(--cl-fg); font-size: 15px; font-weight: 650; letter-spacing: -.015em; max-width: 264px; }
       .clp-map-center .clp-node-sub { max-width: 260px; font-size: 10.5px; }
       .clp-map-legend { display: flex; align-items: center; flex-wrap: wrap; gap: 9px 22px; padding: 6px 22px 18px; color: var(--cl-faint); font-size: 10px; line-height: 1.6; }
       .clp-legend-item { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
@@ -2169,14 +2229,14 @@ window.__ModuleLoader__.load({
       .clp-legend-line.is-single::after { content: ""; position: absolute; right: 0; top: -4px; width: 5px; height: 5px; border-top: 1.3px solid var(--clp-blue); border-left: 1.3px solid var(--clp-blue); transform: rotate(135deg); }
       .clp-legend-spacer { margin-left: auto; }
       .clp-related-title { margin: 3px 4px -3px; }
-      .clp-related-title h2 { margin: 0; color: var(--cl-fg); font-size: 20px; font-weight: 730; letter-spacing: -.025em; line-height: 1.45; }
+      .clp-related-title h2 { margin: 0; color: var(--cl-fg); font-size: 16px; font-weight: 650; letter-spacing: -.018em; line-height: 1.45; }
       .clp-related-title p { margin: 4px 0 0; color: var(--cl-muted); font-size: 11.5px; line-height: 1.65; }
       .clp-related-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
       .clp-related-stack { min-width: 0; display: flex; flex-direction: column; gap: 16px; }
       .clp-related-card { border: 1px solid var(--cl-border); border-radius: 16px; background: color-mix(in srgb, var(--cl-surface) 78%, transparent); padding: 17px 19px 16px; min-width: 0; }
       .clp-related-head { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; margin-bottom: 8px; }
       .clp-related-icon { width: 26px; height: 26px; border: 1px solid color-mix(in srgb, var(--cl-accent) 16%, var(--cl-border)); border-radius: 8px; background: color-mix(in srgb, var(--cl-accent) 7%, transparent); color: var(--cl-accent); display: inline-flex; align-items: center; justify-content: center; flex: none; font-size: 13px; }
-      .clp-related-card h3 { margin: 0; color: var(--cl-fg); font-size: 13px; font-weight: 680; line-height: 1.45; }
+      .clp-related-card h3 { margin: 0; color: var(--cl-fg); font-size: 13px; font-weight: 650; line-height: 1.45; }
       .clp-related-count { margin-left: auto; color: var(--cl-faint); font-size: 10.5px; white-space: nowrap; }
       .clp-related-desc { margin: 0 0 10px; color: var(--cl-muted); font-size: 10.5px; line-height: 1.75; }
       .clp-pair-list, .clp-single-list { display: flex; flex-direction: column; }
@@ -2204,7 +2264,7 @@ window.__ModuleLoader__.load({
 
       /* health */
       .clp-health-card { border: 1px solid var(--cl-border); border-radius: 18px; background: color-mix(in srgb, var(--cl-surface) 86%, transparent); padding: 22px 24px; }
-      .clp-health-card h2 { margin: 0 0 4px; color: var(--cl-fg); font-size: 17px; font-weight: 690; letter-spacing: -.01em; }
+      .clp-health-card h2 { margin: 0 0 4px; color: var(--cl-fg); font-size: 16px; font-weight: 650; letter-spacing: -.01em; }
       .clp-health-card p { margin: 0; color: var(--cl-muted); font-size: 12px; line-height: 1.8; }
       .clp-hbars { margin: 15px 0 4px; display: flex; flex-direction: column; gap: 7px; }
       .clp-hbar-row { display: grid; grid-template-columns: minmax(86px, 140px) minmax(0, 1fr) 30px; align-items: center; gap: 12px; color: var(--cl-muted); font-size: 11.5px; line-height: 1.75; }
@@ -2231,7 +2291,7 @@ window.__ModuleLoader__.load({
       .clp-page-health-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px 20px; flex-wrap: wrap; }
       .clp-page-health-copy { min-width: 0; flex: 1 1 300px; }
       .clp-page-health-kicker { margin-bottom: 5px; color: var(--cl-accent); font-size: 10px; font-weight: 690; letter-spacing: .1em; }
-      .clp-page-health-card h2 { font-size: 19px; line-height: 1.45; letter-spacing: -.015em; overflow-wrap: anywhere; }
+      .clp-page-health-card h2 { font-size: 16px; line-height: 1.45; letter-spacing: -.015em; overflow-wrap: anywhere; }
       .clp-page-health-verdict { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border: 1px solid var(--cl-border); border-radius: 999px; font-size: 10.5px; font-weight: 620; line-height: 1.45; white-space: nowrap; }
       .clp-page-health-verdict::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
       .clp-page-health-verdict.is-ok { color: var(--cl-accent); border-color: color-mix(in srgb, var(--cl-accent) 25%, var(--cl-border)); background: color-mix(in srgb, var(--cl-accent) 7%, transparent); }
@@ -2260,6 +2320,9 @@ window.__ModuleLoader__.load({
       }
       @media (max-width: 680px) {
         .clp-root { gap: 16px; }
+        .clp-search { flex-wrap: wrap; }
+        .clp-search-field { flex-basis: 220px; }
+        .clp-search-submit { flex: none; }
         .clp-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
         .clp-sum-item:nth-child(3) { border-left: 0; border-top: 1px solid var(--cl-border); }
         .clp-sum-item:nth-child(4) { border-top: 1px solid var(--cl-border); }
@@ -2316,6 +2379,7 @@ window.__ModuleLoader__.load({
         bulb: ["M9 18h6M10 21h4", "M12 3a6 6 0 0 0-4 10.5c.8.8 1.3 1.7 1.5 2.5h5c.2-.8.7-1.7 1.5-2.5A6 6 0 0 0 12 3z"],
         collapse: ["M15 6l-6 6 6 6"],
         expand: ["M9 6l6 6-6 6"],
+        search: ["M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14z", "m16.2 16.2 4.3 4.3"],
       };
       const list = paths[name] ?? paths.spark;
       return h(
@@ -4388,6 +4452,26 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
       if (heading && text.startsWith(heading)) text = text.slice(heading.length).trim();
       return text;
     }
+    // 把一段文字切成命中/未命中片段；用原文大小写呈现，多个词可各自高亮。
+    function clpSearchParts(text, terms = []) {
+      const source = String(text ?? "");
+      const needles = [...new Set((Array.isArray(terms) ? terms : []).map((term) => String(term ?? "").trim().toLowerCase()).filter(Boolean))].sort((a, b) => b.length - a.length);
+      if (!source) return [];
+      if (!needles.length) return source ? [{ text: source, hit: false }] : [];
+      const re = new RegExp(needles.map((term) => term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|"), "giu");
+      const parts = [];
+      let last = 0;
+      for (const match of source.matchAll(re)) {
+        const at = match.index ?? 0;
+        if (at > last) parts.push({ text: source.slice(last, at), hit: false });
+        if (match[0]) {
+          parts.push({ text: match[0], hit: true });
+          last = at + match[0].length;
+        }
+      }
+      if (last < source.length) parts.push({ text: source.slice(last), hit: false });
+      return parts.length ? parts : [{ text: source, hit: false }];
+    }
     function clpEdge(from, to, gap) {
       const dx = to.x - from.x, dy = to.y - from.y;
       if (!dx && !dy) return { x: from.x, y: from.y };
@@ -4505,6 +4589,10 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
       const [revisionPick, setRevisionPick] = useState({});
       const [focusSlug, setFocusSlug] = useState(null);
       const [pageContextSlug, setPageContextSlug] = useState(null);
+      const [searchText, setSearchText] = useState("");
+      const [searchState, setSearchState] = useState({ query: "", status: "idle", items: [], total: 0, terms: [], error: "" });
+      const [searchNonce, setSearchNonce] = useState(0);
+      const searchSeqRef = useRef(0);
       const pagesSigRef = useRef(pagesSig);
       const detailReq = useRef({});
       const autoDraftRef = useRef((() => { const draft = latestDraftForUi(pages); return draft ? [draft.slug, draft.draftUpdatedAt ?? draft.updatedAt ?? ""].join("@") : ""; })());
@@ -4581,6 +4669,39 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
         autoDraftRef.current = key;
         if (draft) setOpenDraft(draft.slug);
       }, [pagesSig]);
+      useEffect(() => {
+        const query = searchText.trim();
+        const seq = ++searchSeqRef.current;
+        if (!query) {
+          setSearchState({ query: "", status: "idle", items: [], total: 0, terms: [], error: "" });
+          return undefined;
+        }
+        setSearchState({ query, status: "loading", items: [], total: 0, terms: [], error: "" });
+        const timer = setTimeout(async () => {
+          try {
+            const res = await fetch("/api/continue-learning/page-search", {
+              method: "POST", headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ cwd: uiCwd, sessionId: session.sessionId ?? null, query }),
+            });
+            const payload = await res.json().catch(() => null);
+            if (seq !== searchSeqRef.current) return;
+            if (!res.ok || !payload?.ok) {
+              const message = payload?.error?.message || ("HTTP " + res.status);
+              setSearchState({ query, status: "error", items: [], total: 0, terms: [], error: message });
+              return;
+            }
+            const value = payload.value ?? {};
+            setSearchState({ query, status: "done", items: Array.isArray(value.items) ? value.items : [], total: Number(value.total ?? 0), terms: Array.isArray(value.terms) ? value.terms : [], error: "" });
+          } catch (error) {
+            if (seq !== searchSeqRef.current) return;
+            setSearchState({ query, status: "error", items: [], total: 0, terms: [], error: String(error?.message ?? error) });
+          }
+        }, 250);
+        return () => {
+          clearTimeout(timer);
+          if (searchSeqRef.current === seq) searchSeqRef.current += 1;
+        };
+      }, [searchText, pagesSig, searchNonce, uiCwd, session.sessionId]);
 
       const mark = (slug, text) => { if (onToast) onToast(text); uiLog("pages-action", slug + " " + text); };
       const switchView = (slug, view) => {
@@ -4783,6 +4904,90 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
 
         let body = null;
         if (tab === "pages") {
+          const searchQuery = searchText.trim();
+          const searchActive = searchQuery !== "";
+          const searchLoading = searchActive && (searchState.status === "loading" || searchState.query !== searchQuery);
+          const searchError = searchActive && !searchLoading && searchState.query === searchQuery && searchState.status === "error" ? searchState.error : "";
+          const searchTerms = searchActive && searchState.query === searchQuery && searchState.status === "done" ? searchState.terms : [];
+          const searchFieldLabels = { title: t("标题"), tags: t("标签"), slug: t("slug"), body: t("正文") };
+          const highlightSearch = (text) => clpSearchParts(text, searchTerms).map((part, index) => part.hit
+            ? h("mark", { key: index, className: "clp-search-hit" }, part.text)
+            : h(React.Fragment, { key: index }, part.text));
+          const clearSearch = () => {
+            searchSeqRef.current += 1;
+            setSearchText("");
+            setSearchState({ query: "", status: "idle", items: [], total: 0, terms: [], error: "" });
+          };
+          const openSearchResult = (row) => {
+            setPageView((prev) => ({ ...prev, [row.slug]: row.view }));
+            jumpPage(row.slug, row.view);
+          };
+          const searchForm = h("form", {
+            className: "clp-search", role: "search",
+            onSubmit: (event) => { event.preventDefault(); if (searchQuery) setSearchNonce((n) => n + 1); },
+          },
+            h("div", { className: "clp-search-field" },
+              h("span", { className: "clp-search-icon", "aria-hidden": "true" }, h(Icon, { name: "search", size: 15 })),
+              h("input", {
+                className: "clp-search-input", type: "search", value: searchText, maxLength: 160, autoComplete: "off", spellCheck: false,
+                placeholder: t("搜索标题、标签、slug 或正文…"), "aria-label": t("搜索知识页"), "aria-controls": "clp-search-results",
+                onChange: (event) => setSearchText(event.target.value),
+                onKeyDown: (event) => {
+                  if (event.key === "Escape" && searchText !== "") {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    clearSearch();
+                  }
+                },
+              }),
+              searchText !== "" ? h("button", { type: "button", className: "clp-search-clear", "aria-label": t("清空搜索"), title: t("清空搜索"), onClick: clearSearch }, "×") : null),
+            h("button", { type: "submit", className: "clp-btn clp-search-submit" }, t("搜索")));
+          let searchResultsView = null;
+          if (searchActive) {
+            const statusTitle = searchLoading ? t("正在查找「{0}」…", [searchQuery]) : searchError ? t("搜索没有完成") : searchState.total > 0 ? t("找到 {0} 条匹配结果", [searchState.total]) : t("搜索「{0}」", [searchQuery]);
+            const resultRows = searchLoading || searchError || searchState.total === 0 ? null : h(React.Fragment, null,
+              h("div", { className: "clp-search-card", role: "list" }, searchState.items.map((row) => {
+                const isDraft = row.view === "draft";
+                const badges = [];
+                if (isDraft) {
+                  badges.push(h("span", { key: "status", className: "clp-pill clp-pill-warm" }, t("待审草稿")));
+                  badges.push(h("span", { key: "kind", className: "clp-pill clp-pill-neutral" }, row.hasPublished ? t("已发布页的新草稿") : t("新页面")));
+                } else {
+                  badges.push(h("span", { key: "status", className: "clp-pill clp-pill-mint" }, t("已发布")));
+                  if (row.hasDraft) badges.push(h("span", { key: "kind", className: "clp-pill clp-pill-neutral" }, t("另有待审草稿")));
+                }
+                const tags = Array.isArray(row.tags) ? row.tags.filter(Boolean) : [];
+                const matchedFields = Array.isArray(row.matchedFields) ? row.matchedFields : [];
+                const updated = row.updatedAt ?? "";
+                const title = row.title ?? row.slug;
+                return h("article", { key: row.slug + "@" + row.view, className: "clp-search-item", role: "listitem" },
+                  h("button", { type: "button", className: "clp-search-row", "data-slug": row.slug, "data-view": row.view, "aria-label": t("打开《{0}》", [title]), onClick: () => openSearchResult(row) },
+                    h("span", { className: "clp-glyph clp-search-glyph", "aria-hidden": "true" }, clpGlyph(title)),
+                    h("span", { className: "clp-search-main" },
+                      h("span", { className: "clp-search-titleline" }, h("span", { className: "clp-search-title", title }, highlightSearch(title)), ...badges),
+                      tags.length ? h("span", { className: "clp-search-tags" }, tags.map((tag, index) => h("span", { key: index, className: "clp-search-tag" }, h("span", { "aria-hidden": "true" }, "#"), highlightSearch(tag)))) : null,
+                      h("span", { className: "clp-search-snippet" }, highlightSearch(row.snippet || t("这一页还没有可检索的正文。"))),
+                      h("span", { className: "clp-search-sub" },
+                        h("span", { className: "clp-slug" }, highlightSearch(row.slug)),
+                        updated ? h("span", { className: "clp-meta-sep", "aria-hidden": "true" }) : null,
+                        updated ? h("span", { title: fmtTime(updated) }, t("更新于 {0}", [clpShortTime(updated, true)])) : null,
+                        matchedFields.length ? h("span", { className: "clp-search-fields" }, t("命中：{0}", [matchedFields.map((field) => searchFieldLabels[field] ?? field).join(" · ")])) : null)),
+                    h("span", { className: "clp-search-chev", "aria-hidden": "true" }, h(Icon, { name: "expand", size: 15 }))));
+              })),
+              searchState.total > searchState.items.length ? h("p", { className: "clp-search-more" }, t("已显示前 {0} 条，共 {1} 条；可以换更具体的关键词。", [searchState.items.length, searchState.total])) : null);
+            searchResultsView = h("section", { className: "clp-search-results", id: "clp-search-results", role: "status", "aria-live": "polite", "aria-label": t("知识页搜索结果") },
+              h("div", { className: "clp-search-results-head" },
+                h("strong", null, statusTitle),
+                h("span", { className: "clp-search-scope" }, t("已发布页 + 待审草稿 · 按字面匹配"))),
+              searchLoading ? h("div", { className: "clp-search-state" }, t("正在查标题、标签、slug 和正文…")) : null,
+              searchError ? h("div", { className: "clp-search-state is-error" },
+                h("strong", null, t("暂时无法搜索")), h("span", null, searchError),
+                h("div", null, h("button", { type: "button", className: "clp-btn clp-btn-sm", onClick: () => setSearchNonce((n) => n + 1) }, t("重试")))) : null,
+              !searchLoading && !searchError && searchState.total === 0 ? h("div", { className: "clp-search-empty" },
+                h("strong", null, t("没有找到匹配的知识页")),
+                h("p", null, t("换个关键词或缩短一些试试；这里只查标题、标签、slug 和当前已发布、待审草稿的正文，不搜旧修订。"))) : null,
+              resultRows);
+          }
           const draftsBlock = draftRows.length > 0 ? h("section", { "aria-label": t("待你过目的草稿") },
             h("div", { className: "clp-section-head", style: { marginBottom: 10 } },
               h("h2", null, t("待你过目")),
@@ -4835,10 +5040,11 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
                       h("span", { className: "clp-page-chev", "aria-hidden": "true" }, h(Icon, { name: "expand", size: 15 }))));
                 })),
             pagesSubset ? h("p", { className: "clp-reading-note" }, h("span", { className: "clp-foot-icon" }, "i"), h("span", null, pagesSubset)) : null);
-          body = h(React.Fragment, null,
+          const listBody = h(React.Fragment, null,
             h("div", { className: "clp-root-panel" }, draftsBlock),
             h("div", { style: { height: 8 } }),
             publishedBlock);
+          body = h(React.Fragment, null, searchForm, searchActive ? searchResultsView : listBody);
           return h("div", { className: "clp-root", "data-clp-view": "pages" },
             heroView,
             pagesSummary,

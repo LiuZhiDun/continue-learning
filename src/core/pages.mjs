@@ -278,6 +278,115 @@ export function listPages(store, { query, project, status = "published", kind, l
 }
 
 /**
+ * 只读派生：围绕正文纯文本中最早出现的搜索词取一段有界摘要（不返回全文、不改正文）。
+ * @param {string} text
+ * @param {string[]} terms
+ * @param {number} [max]
+ * @returns {string}
+ */
+function pageSearchSnippet(text, terms, max = 112) {
+  const raw = String(text ?? "");
+  if (!raw) return "";
+  const lower = raw.toLowerCase();
+  let at = -1;
+  for (const term of terms) {
+    const hit = lower.indexOf(term);
+    if (hit >= 0 && (at < 0 || hit < at)) at = hit;
+  }
+  if (at < 0) {
+    const chars = Array.from(raw);
+    return chars.length <= max ? raw : chars.slice(0, max - 1).join("").trimEnd() + "…";
+  }
+  let start = Math.max(0, at - 32);
+  let end = Math.min(raw.length, start + max);
+  if (end - start < max) start = Math.max(0, end - max);
+  let out = raw.slice(start, end).trim();
+  if (start > 0) out = "…" + out;
+  if (end < raw.length) out += "…";
+  return out;
+}
+
+/**
+ * 只读本地检索：对当前待审草稿与已发布页做字面全文搜索。
+ * 不联网、不写状态、不返回完整正文；只返回摘要与有限条结果。
+ * - 搜索范围：标题、标签、slug、Markdown 正文的去标记纯文本。
+ * - 多个以空白分隔的词必须全部命中（可分布在不同字段）；英文不区分大小写，中文按任意子串。
+ * - 相关度：标题命中 > 标签命中 > slug 命中 > 正文命中；同分按最近更新。
+ * - 仅 publishedPages + draftPages（含已有已发布版的新草稿），不搜驳回/删除/旧修订。
+ * @param {import("./store.mjs").Store} store
+ * @param {{query?: string, limit?: number}} [options]
+ */
+export function searchPages(store, { query = "", limit = 40 } = {}) {
+  const rawQuery = String(query ?? "").trim();
+  const cap = Math.max(1, Math.min(100, Number.isFinite(Number(limit)) ? Math.trunc(Number(limit)) : 40));
+  if (!rawQuery) return { query: "", terms: [], total: 0, limit: cap, items: [] };
+  if (Array.from(rawQuery).length > 160) fail(ERROR_CODES.VALIDATE, "搜索关键词过长：请控制在 160 个字符以内再试");
+  const terms = [...new Set(rawQuery.split(/\s+/u).filter(Boolean).map((term) => term.toLowerCase()))];
+  const phrase = terms.join(" ");
+  const docs = [];
+  const addDoc = (page, view, publishedExists) => {
+    const title = String(page.title ?? page.slug ?? "");
+    const slug = String(page.slug ?? "");
+    const tags = Array.isArray(page.tags) ? page.tags.map((tag) => String(tag ?? "").trim()).filter(Boolean) : [];
+    const bodyText = markdownPlainText(page.body ?? "");
+    const fields = {
+      title: title.toLowerCase(),
+      tags: tags.join(" ").toLowerCase(),
+      slug: slug.toLowerCase(),
+      body: bodyText.toLowerCase(),
+    };
+    let titleHits = 0;
+    let tagHits = 0;
+    let slugHits = 0;
+    let bodyHits = 0;
+    for (const term of terms) {
+      const inTitle = fields.title.includes(term);
+      const inTags = fields.tags.includes(term);
+      const inSlug = fields.slug.includes(term);
+      const inBody = fields.body.includes(term);
+      if (!inTitle && !inTags && !inSlug && !inBody) return;
+      if (inTitle) titleHits += 1;
+      if (inTags) tagHits += 1;
+      if (inSlug) slugHits += 1;
+      if (inBody) bodyHits += 1;
+    }
+    const matchedFields = [];
+    if (titleHits > 0) matchedFields.push("title");
+    if (tagHits > 0) matchedFields.push("tags");
+    if (slugHits > 0) matchedFields.push("slug");
+    if (bodyHits > 0) matchedFields.push("body");
+    // 命中数按字段分层计权：一个标题命中优先于任何数量的标签/正文命中；同层再比命中词数。
+    const exactTitleBonus = fields.title === phrase ? 1_000_000_000 : (fields.title.includes(phrase) ? 100_000_000 : 0);
+    const score = exactTitleBonus + titleHits * 1_000_000 + tagHits * 10_000 + slugHits * 100 + bodyHits;
+    docs.push({
+      id: page.id,
+      slug,
+      title: title || slug,
+      kind: page.kind ?? null,
+      tags,
+      view,
+      status: view,
+      hasPublished: publishedExists,
+      hasDraft: view === "published" && Boolean(store.draftPages.get(page.id)),
+      updatedAt: page.updatedAt ?? page.createdAt ?? "",
+      matchedFields,
+      snippet: pageSearchSnippet(bodyText, terms),
+      score,
+    });
+  };
+  for (const page of store.publishedPages.values()) addDoc(page, "published", true);
+  for (const page of store.draftPages.values()) addDoc(page, "draft", store.publishedPages.has(page.id));
+  docs.sort((a, b) => b.score - a.score || String(b.updatedAt).localeCompare(String(a.updatedAt)) || a.title.localeCompare(b.title));
+  return {
+    query: rawQuery,
+    terms,
+    total: docs.length,
+    limit: cap,
+    items: docs.slice(0, cap).map(({ score: _score, ...row }) => row),
+  };
+}
+
+/**
  * 页面全量计数（只读，D18）：不含 limit/offset，口径与 listPages（已发布）/ status:"draft"（待审草稿）一致。
  * - published：已发布页面数（含仍有待审新修订的已发布页；= listPages published 的 total）。
  * - drafts：待审草稿份数（= listPages draft 的 total；含已发布页的新修订草稿与纯草稿，可与 published 重叠计数）。
