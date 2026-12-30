@@ -21,7 +21,10 @@ export function buildContextBrief(store, { project = null, now = new Date() } = 
 
   const parts = [];
   const newLearnable = today.newLearnable ?? 0;
-  parts.push(`今天：该复习 ${today.due?.total ?? 0} 张 · 新卡可学 ${newLearnable} 张 · 建议 ${today.planned ?? 0} 张 · 约 ${today.minutes ?? 0} 分钟`);
+  const newReason = newLearnable > 0
+    ? ""
+    : `（新卡额度还剩 ${today.newQuota ?? 0} 张、库内待学 ${today.newAvailable ?? 0} 张、每日总上限还剩 ${today.remainingCap ?? 0} 次）`;
+  parts.push(`今天：该复习 ${today.due?.total ?? 0} 张 · 新卡可学 ${newLearnable} 张${newReason} · 建议 ${today.planned ?? 0} 张 · 约 ${today.minutes ?? 0} 分钟`);
   if (scopedGoal?.daysLeft !== null && scopedGoal?.daysLeft !== undefined) parts.push(`目标「${scopedGoal.title}」剩 ${scopedGoal.daysLeft} 天`);
   if (stage.next) parts.push(`下一步：${stage.next}`);
   if (lastCard) parts.push(`上次：${String(lastCard.front ?? "").slice(0, 24)}${last.answerSummary ? `（${String(last.answerSummary).slice(0, 20)}）` : ""}`);

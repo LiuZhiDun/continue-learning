@@ -19,7 +19,11 @@ export function queueSummary(value = {}) {
   const reviewedToday = value.todayDone ?? value.reviewedToday ?? today.todayDone ?? today.reviewedToday ?? 0;
   const reviewedCardsToday = value.reviewedCardsToday ?? today.reviewedCardsToday ?? null;
   const goal = value.goal ?? today.goal ?? null;
-  return { due, freshQuota, streakDays, progress, reviewedToday, reviewedCardsToday, goal };
+  const newQuota = fresh.quotaLeft ?? today.newQuota ?? null;
+  const newAvailable = fresh.available ?? today.newAvailable ?? null;
+  const remainingCap = fresh.remainingCap ?? today.remainingCap ?? null;
+  const reason = value.reason ?? today.reason ?? null;
+  return { due, freshQuota, newQuota, newAvailable, remainingCap, reason, streakDays, progress, reviewedToday, reviewedCardsToday, goal };
 }
 
 /** 今日回忆回执：次数与去重卡数分开写；旧载荷没有去重字段时只报次数，不推断卡数。 */

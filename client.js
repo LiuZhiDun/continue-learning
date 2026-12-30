@@ -753,7 +753,9 @@ const EN = {
   "先学再回忆": "Learn first, then recall",
   "导读 → 示范 → 理解确认 → 再收成卡一起回忆；想再听一遍就先补讲，不急着收卡。": "Guide → demonstrate → check in on understanding → make cards and recall together; if you’d like to hear it again, explain again first — no rush to make cards.",
   "先学一张新内容（今日可学 {0} / 待学总数 {1}）": "Learn a new item first ({0} available today / {1} waiting in total)",
+  "新卡额度还剩 {0} 张 · 每日总上限还剩 {1} 次 · 库内待学 {2} 张 → 实际可学 {3} 张": "New-card quota left: {0} · Daily overall cap left: {1} · Waiting in library: {2} → Actually learnable: {3}",
   "新卡额度用完了；想学新内容可以直接说「先学一个新主题」，我会先讲解，确认懂了再按需收卡。": "The new-card quota is used up; to learn something new, just say “learn a new topic first” — I'll explain and only make cards once it's understood.",
+  "每天的新卡额度设为 0，暂未开放新卡；想先听讲解，可以直接说「先学一个新主题」，懂不懂都不急着收卡。": "The daily new-card quota is set to 0, so new cards are not open yet. To hear an explanation first, just say “learn a new topic first” — no rush to make cards.",
   "卡库里暂时没有可学的新卡；想学新内容可以直接说「先学一个新主题」，我会先讲解，确认懂了再按需收卡。": "No new cards are available in the library right now; to learn something new, just say “learn a new topic first” — I'll explain and only make cards once it's understood.",
   "今天的回忆次数已经达到每日总上限，暂时不能再开始新卡；明天回来就好。想先听讲解，可以直接说「先学一个新主题」，懂不懂都不急着收卡。": "Today's recall count has reached the daily cap, so no new cards can be started right now. Come back tomorrow — or say “learn a new topic first” to hear an explanation without rushing to make cards.",
   "旧卡复习 · {0}": "Old-card review · {0}",
@@ -1902,6 +1904,7 @@ window.__ModuleLoader__.load({
       .cl-statflat span:not(.cl-help) { display: block; font-size: 10.5px; color: var(--cl-muted); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
       .cl-statflat > div.cl-statwrap span:not(.cl-help) { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; line-height: 1.35; }
       .cl-statflat .cl-help { display: inline-flex; vertical-align: middle; }
+      .cl-newcard-ledger { margin-top: 8px; color: var(--cl-muted); font-size: 11.5px; line-height: 1.55; font-variant-numeric: tabular-nums; }
       .cl-progress { margin-top: 14px; padding: 12px 14px; border: 1px solid var(--cl-border); border-radius: 10px; background: color-mix(in srgb, var(--cl-accent) 5%, var(--cl-surface)); }
       .cl-progress .cl-kicker { margin-bottom: 8px; }
       .cl-progress-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
@@ -2598,7 +2601,19 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
     function newCardCounts(queue, fallbackLearnable) {
       const learnable = queue?.newLearnable ?? fallbackLearnable ?? 0;
       const available = queue?.newAvailable ?? 0;
-      return { learnable, available, value: String(learnable) + " / " + String(available) };
+      const base = { learnable, available, value: String(learnable) + " / " + String(available) };
+      const quotaLeft = queue?.newQuotaLeft;
+      const remainingCap = queue?.remainingCap;
+      const newPerDay = queue?.newPerDay;
+      if (![quotaLeft, remainingCap, newPerDay].every((value) => Number.isSafeInteger(value) && value >= 0)) return base;
+      return { ...base, quotaLeft, remainingCap, newPerDay };
+    }
+
+    // 不只说“实际可学 0”：把剩余额度、每日总上限和库内库存并排写出来，用户一眼看出卡在哪一项。
+    function newCardLedger(display) {
+      if (!display || display.quotaLeft === undefined) return null;
+      return h("div", { className: "cl-newcard-ledger" },
+        t("新卡额度还剩 {0} 张 · 每日总上限还剩 {1} 次 · 库内待学 {2} 张 → 实际可学 {3} 张", [display.quotaLeft, display.remainingCap, display.available, display.learnable]));
     }
 
     // 面板行只保留宿主给的预览子集；总数和分布一律优先用宿主全量字段，旧宿主缺字段时回退到预览行。
@@ -2774,6 +2789,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
       const newLearnable = data.queue?.newLearnable ?? 0;
       const newQuotaLeft = data.queue?.newQuotaLeft ?? 0;
       const newAvailable = data.queue?.newAvailable ?? 0;
+      const newPerDay = data.queue?.newPerDay;
       const capped = data.queue?.capped === true;
       const oldPrompt = t("开始学习，先复习 {0} 张", [dueTotal]);
       const newPrompt = t("先学一张新内容，讲清楚再一起回忆");
@@ -2806,6 +2822,8 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
                   ? t("今天的回忆次数已经达到每日总上限，暂时不能再开始新卡；明天回来就好。想先听讲解，可以直接说「先学一个新主题」，懂不懂都不急着收卡。")
                   : newAvailable <= 0 && newQuotaLeft > 0
                   ? t("卡库里暂时没有可学的新卡；想学新内容可以直接说「先学一个新主题」，我会先讲解，确认懂了再按需收卡。")
+                  : newPerDay === 0
+                  ? t("每天的新卡额度设为 0，暂未开放新卡；想先听讲解，可以直接说「先学一个新主题」，懂不懂都不急着收卡。")
                   : t("新卡额度用完了；想学新内容可以直接说「先学一个新主题」，我会先讲解，确认懂了再按需收卡。"))));
     }
 
@@ -2915,6 +2933,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
             h("div", { className: "cl-statwrap" }, h("b", null, newCardDisplay.value), h("span", null, t("今日可学 / 待学总数"), h("span", { className: "cl-help", title: newCardHelpText, "aria-label": newCardHelpText }, "?"))),
             h("div", null, h("b", null, plan?.planned > 0 ? t("{0} 张 · {1} 分钟", [plan.planned, plan.minutes]) : "—"), h("span", null, t("今日建议"))),
             h("div", null, h("b", null, t("{0} 天", [plan?.streak?.current ?? 0])), h("span", null, t("连续"))))),
+        newCardLedger(newCardDisplay),
         h(TodayProgress, { plan }),
         h("div", { className: "cl-sect cl-today-flow" },
           h("div", { className: "cl-kicker" }, h("span", null, t("今天怎么学")), h("span", null, t("两条路：旧卡先回忆，新内容先学再一起回忆"))),
@@ -3143,6 +3162,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
             [t("近 7 天复习（次）"), t("{0} 次", [data.weekly?.totals?.reviews ?? 0])],
           ],
         }),
+        newCardLedger(newCardDisplay),
         h(TodayProgress, { plan: data.todayPlan }),
         summary,
         !goal && !planNodes.length && data.diagnosis?.phase

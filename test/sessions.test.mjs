@@ -251,5 +251,6 @@ test("BUG-117 新卡模式：有到期旧卡时也只出新卡；空新卡/额�
   const blocked = sessions.create({ mode: "new", project: "p1" });
   const reason = sessions.next({ sessionId: blocked.sessionId });
   assert.equal(reason.done, true);
-  assert.match(reason.reason, /新卡额度已用完/);
+  assert.match(reason.reason, /每天的新卡额度设为 0，暂未开放新卡/);
+  assert.doesNotMatch(reason.reason, /今天的新卡额度已用完/, "设置成 0 是未开放，不是今天已用完");
 });

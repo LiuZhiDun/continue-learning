@@ -69,7 +69,7 @@ function renderStart(plan, lang = "zh") {
   const end = client.indexOf("\n    function nextPlanNode(", start);
   assert.ok(start >= 0 && end > start, "找不到启动屏实现");
   const ScreenStart = new Function(
-    "h", "t", "nextPlanNode", "startDueDisplay", "newCardCounts", "goalWeekOf", "loc",
+    "h", "t", "nextPlanNode", "startDueDisplay", "newCardCounts", "newCardLedger", "goalWeekOf", "loc",
     "Card", "Kicker", "Chip", "Btn", "Hero", "TodayProgress", "GoalWeekActivity", "LearningFlow",
     "PHASE_LABEL", "newCardHelp", "TOOL_COUNT", "CAP_ITEMS", "SETTING_NUMBER_RULES",
     `${client.slice(start, end)}\nreturn ScreenStart;`,
@@ -78,6 +78,7 @@ function renderStart(plan, lang = "zh") {
     (value) => value?.activeNode ?? value?.nodes?.find((node) => node.status !== "done") ?? null,
     () => ({ label: "该复习", total: 0, wrap: false, help: null }),
     () => ({ learnable: 0, available: 0, value: "0 / 0" }),
+    () => null,
     () => null,
     () => "zh-CN",
     Card, Kicker, Chip, Btn, Hero, TodayProgress, GoalWeekActivity, LearningFlow,

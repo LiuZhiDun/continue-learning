@@ -220,9 +220,18 @@ export class Sessions {
       let reason = "当前没有可取的卡";
       if (queue.capped) reason = "今日配额已用完";
       else if (session.mode === "new") {
-        reason = queue.new.quotaLeft === 0
-          ? "今天的新卡额度已用完（可在设置里调大「每天新卡」或明天再来）"
-          : "当前没有可学的新卡";
+        const { quotaLeft, available, newPerDay } = queue.new;
+        if (quotaLeft === 0 && newPerDay === 0) {
+          reason = `每天的新卡额度设为 0，暂未开放新卡（库里待学 ${available} 张；可以先听一个新主题的讲解，确认理解后再决定是否收卡）`;
+        } else if (quotaLeft === 0 && available === 0) {
+          reason = "今天的新卡额度已用完，库里也没有待学的新卡（可先听一个新主题的讲解，明天的新卡额度会重新计算，或在设置里调大「每天新卡」）";
+        } else if (quotaLeft === 0) {
+          reason = `今天的新卡额度已用完，库里还有 ${available} 张待学新卡（可先听新主题讲解，明天再来，或在设置里调大「每天新卡」）`;
+        } else if (available === 0) {
+          reason = `当前没有可学的新卡：新卡额度还剩 ${quotaLeft} 张，但库里没有待学的新卡（可以先听一个新主题的讲解，确认理解后再收成卡）`;
+        } else {
+          reason = `当前没有可学的新卡：新卡额度还剩 ${quotaLeft} 张，库里待学 ${available} 张`;
+        }
       }
       return { done: true, reason, remaining: 0 };
     }

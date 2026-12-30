@@ -261,6 +261,10 @@ function renderQueue(args, value) {
     ? `\n目标：**${summary.goal.title}**${summary.goal.daysLeft != null ? ` · 还剩 ${summary.goal.daysLeft} 天` : " · 未设截止时间"}${summary.goal.doneThisWeek != null ? ` · 近 7 天已回忆 ${summary.goal.doneThisWeek} 张（${summary.goal.doneWeekReviews ?? 0} 次）` : ""}`
     : "";
   const freshQuota = summary.freshQuota;
+  const newReason = freshQuota === 0 && summary.reason ? `\n${summary.reason}` : "";
+  const newBreakdown = summary.newQuota == null
+    ? ""
+    : `（新卡额度还剩 ${summary.newQuota} 张 · 库内待学 ${summary.newAvailable ?? 0} 张 · 每日总上限还剩 ${summary.remainingCap ?? 0} 次）`;
   const streak = summary.streakDays ? `\n连续 ${summary.streakDays} 天` : "";
   const progress = summary.progress
     ? `\n今日进展：新收 **${summary.progress.createdToday}** 张卡 · 新建 **${summary.progress.pagesCreatedToday}** 张知识页`
@@ -282,7 +286,7 @@ function renderQueue(args, value) {
           .join("\n")}\n），选项须贴合当前主题并允许自填。${value.ask.instruction ? `\n${value.ask.instruction}` : ""}`
       : "";
   return text(
-    `## 今天\n该复习 **${due.total ?? 0}** 张${due.overdue ? `（其中逾期 ${due.overdue} 张）` : ""} · 还可学 **${freshQuota}** 张新卡\n${formatReviewReceipt(summary)}${streak}${goal}${progress}${pending}${ask}`,
+    `## 今天\n该复习 **${due.total ?? 0}** 张${due.overdue ? `（其中逾期 ${due.overdue} 张）` : ""} · 还可学 **${freshQuota}** 张新卡${newBreakdown}${newReason}\n${formatReviewReceipt(summary)}${streak}${goal}${progress}${pending}${ask}`,
   );
 }
 
@@ -2776,6 +2780,8 @@ function registerUiRoute(sctx, service) {
             newQuotaLeft: queue.new.quotaLeft,
             newAvailable: queue.new.available,
             newLearnable: queue.new.learnable,
+            remainingCap: queue.new.remainingCap,
+            newPerDay: queue.new.newPerDay,
             capped: queue.capped,
             cards: queue.items.slice(0, 50).map((card) => ({
               cardId: card.id,

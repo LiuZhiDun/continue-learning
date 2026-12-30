@@ -63,13 +63,14 @@ const clpEdge = () => ({ x: 0, y: 0 });
 const { CLP_SLOTS, CLP_CENTER, CLP_STAGE } = new Function(`${src.slice(src.indexOf("    const CLP_SLOTS = {"), src.indexOf("    function clpGlyph", src.indexOf("    const CLP_SLOTS = {")))}\nreturn { CLP_SLOTS, CLP_CENTER, CLP_STAGE };`)();
 
 const createScreenToday = new Function(
-  "t", "countOr", "previewSubset", "newCardCounts", "newCardHelp", "h",
+  "t", "countOr", "previewSubset", "newCardCounts", "newCardHelp", "newCardLedger", "h",
   "Ring", "ExpandableFlatRow", "Chip", "Card", "Btn", "Spark", "TodayProgress", "TodayFlowGuide",
   "loc", "RATING_TEXT_4",
   `${sliceNestedFunction("ScreenToday", "\n    // 「能力」屏")}\nreturn ScreenToday;`,
 );
 const newCardHelp = () => "今日可学与待学的口径说明";
-const ScreenToday = createScreenToday(t, countOr, previewSubset, newCardCounts, newCardHelp, h,
+const newCardLedger = () => null;
+const ScreenToday = createScreenToday(t, countOr, previewSubset, newCardCounts, newCardHelp, newCardLedger, h,
   Ring, ExpandableFlatRow, Chip, Card, Btn, Spark, TodayProgress, TodayFlowGuide,
   () => "zh-CN", ["没想起来", "没想起来", "有点卡", "想起来了", "太熟了", "太熟了"]);
 

@@ -159,7 +159,7 @@ flowchart LR
 |---|---|---|
 | Start | Where do I begin today? | Goals and progress, today's overview, the learning loop, and a capability overview |
 | Path | Which chapters do I need to learn, and where am I now? | A stage → chapter → section tree, completion, and details for nodes within a chapter; reorder nodes at the same level |
-| Today | What should I learn today, and why? | Today's suggestion (cards/minutes/reason), today's progress, the learn-first-recall-next entry point, the old-card list, and the past 7 days' rhythm |
+| Today | What should I learn today, and why? | Today's suggestion (cards/minutes/reason), today's progress, the learn-first-recall-next entry point, the old-card list, and the past 7 days' rhythm. When zero new cards are actually available, the panel and receipts separate the new-card quota, library stock, and remaining daily overall cap so you can see which limit applies. |
 | To review | Which old cards are due to come back? | Due today / overdue / next 6 days, a 7-day schedule starting today, a breakdown bar, and sorting by stage or time |
 | Revisits | What keeps coming to mind or feels worth another look? | Times you wanted another look over the last N days (30 by default), recall-note mix and tag hit rates, the wording of cards you have been revisiting, reference points and criteria, and optional next steps |
 | Trends | How has my rhythm been lately? | Last 7 days' learning and revisit events, new and distinct cards involved, 7-day learning/revisit bars, a 28-day heatmap of recall records by day, what you have been revisiting, and optional next steps |

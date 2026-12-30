@@ -123,7 +123,7 @@ test("D17：待复习页进行中会话用已回忆张数并标含低分，不�
 
 test("D17：今日空态以全量统计为准，不因预览行为空而与上方总数自相矛盾", () => {
   const createScreenToday = new Function(
-    "t", "countOr", "previewSubset", "newCardCounts", "newCardHelp", "h",
+    "t", "countOr", "previewSubset", "newCardCounts", "newCardHelp", "newCardLedger", "h",
     "Ring", "ExpandableFlatRow", "Chip", "Card", "Btn", "Spark", "TodayProgress", "TodayFlowGuide",
     "loc", "RATING_TEXT_4",
     `${sliceNestedFunction("ScreenToday", "\n    // 「能力」屏")}\nreturn ScreenToday;`,
@@ -135,7 +135,7 @@ test("D17：今日空态以全量统计为准，不因预览行为空而与上�
   ].join("\n"))(t);
   const newCardCounts = new Function("t", `${sliceFunction("newCardCounts", "countOr")}\nreturn newCardCounts;`)(t);
   const dummy = function Dummy() {};
-  const ScreenToday = createScreenToday(t, countOr, previewSubset, newCardCounts, () => "帮助", h,
+  const ScreenToday = createScreenToday(t, countOr, previewSubset, newCardCounts, () => "帮助", () => null, h,
     dummy, dummy, dummy, dummy, dummy, dummy, dummy, dummy, () => "zh-CN", []);
   const props = { onCopy: () => {}, onFill: () => {}, onChat: () => {}, go: () => {} };
   const data = {

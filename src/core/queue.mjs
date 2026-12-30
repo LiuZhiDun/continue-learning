@@ -4,6 +4,7 @@
 import { dayKey, startOfToday, toDate, localIso } from "./time.mjs";
 import { computeStreak } from "./today.mjs";
 import { MODE_LIMITS, projectMatches } from "../contracts.mjs";
+import { describeTodayReason } from "./plan-reason.mjs";
 
 const DAY_MS = 86400000;
 
@@ -143,7 +144,7 @@ export function buildQueue(store, opts) {
   return {
     items: picked,
     due: { total: dueAll.length, overdue },
-    new: { quotaLeft: newQuota, available: newAvailable, learnable: newLearnable },
+    new: { quotaLeft: newQuota, available: newAvailable, learnable: newLearnable, remainingCap, newPerDay },
     capped: remainingCap === 0,
     mode,
     limit,
@@ -191,9 +192,18 @@ export function reviewStatus(store, opts = {}) {
     project,
   });
 
+  const newLearnable = learnableNewCards(newQuotaLeft, newAvailable, remainingCap);
   return {
     due: { total: dueCards.length, overdue: overdue.length, byProject },
-    new: { quotaLeft: newQuotaLeft, available: newAvailable, learnable: learnableNewCards(newQuotaLeft, newAvailable, remainingCap) },
+    new: { quotaLeft: newQuotaLeft, available: newAvailable, learnable: newLearnable, remainingCap, newPerDay: cfg.newPerDay ?? 5 },
+    reason: describeTodayReason({
+      dueTotal: dueCards.length,
+      newQuota: newQuotaLeft,
+      newAvailable,
+      newLearnable,
+      remainingCap,
+      newPerDay: cfg.newPerDay ?? 5,
+    }),
     candidates: store.candidates.length,
     nextDueAt: nextDueAt ? localIso(new Date(nextDueAt)) : null,
     lastReviewedAt: lastReview,

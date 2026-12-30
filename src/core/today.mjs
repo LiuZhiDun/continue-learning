@@ -14,6 +14,7 @@ import {
 import { daysLeftFor } from "./goal-days.mjs";
 import { goalWeekProgress } from "./goal-progress.mjs";
 import { projectForWrite } from "../contracts.mjs";
+import { describeTodayReason } from "./plan-reason.mjs";
 
 /**
  * 连续复习天数。今天还没复习但宽限未用完时，从昨天继续数。
@@ -122,14 +123,14 @@ export function buildToday(store, opts = {}) {
   const planned = Math.min(dueCards.length + newLearnable, remainingCap);
   const minutes = planned === 0 ? 0 : Math.max(3, Math.min(budgetMinutes, planned * 2));
 
-  const parts = [];
-  if (dueCards.length > 0) parts.push(`该复习 ${dueCards.length} 张`);
-  if (newQuota > 0) {
-    if (newLearnable > 0) parts.push(`新卡还能学 ${newLearnable} 张`);
-    else if (remainingCap > 0) parts.push("新卡已学完");
-  }
-  if (remainingCap === 0) parts.push("今日已到上限");
-  const reason = parts.length ? parts.join(" · ") : "今天没有该复习的卡，按自己的节奏来";
+  const reason = describeTodayReason({
+    dueTotal: dueCards.length,
+    newQuota,
+    newAvailable,
+    newLearnable,
+    remainingCap,
+    newPerDay,
+  });
 
   const daysLeft = daysLeftFor(goal?.target, now);
   const weekProgress = goal ? goalWeekProgress(store, goal, { now, dayStartHour }) : null;
@@ -139,6 +140,8 @@ export function buildToday(store, opts = {}) {
     newQuota,
     newAvailable,
     newLearnable,
+    newPerDay,
+    remainingCap,
     dailyCap,
     reviewedToday,
     reviewedCardsToday,
