@@ -899,6 +899,9 @@ const EN = {
   "页面更新草稿 · 更新于 {0} · 原页已发布": "Update draft · updated {0} · published version still live",
   "新页面": "New page",
   "查看草稿": "View draft",
+  "查看全文": "Read full draft",
+  "查看草稿《{0}》全文（待审新草稿）": "Read the full draft “{0}” (new draft awaiting review)",
+  "查看草稿《{0}》全文（待审页面更新草稿）": "Read the full draft “{0}” (page update draft awaiting review)",
   "草稿暂时没有正文预览，可在对话里继续完善。": "No body preview for this draft yet. Continue shaping it in chat.",
   "这是一张全新页面的草稿。发布后才会进入知识库、被引用并出现在关系视图。": "This is a draft for a brand-new page. It joins the library, can be referenced, and appears in relations only after it is published.",
   "这是一张已发布页的新草稿。旧版继续在线；发布前不会替换原文，也不会改变现有关系。": "This is a new draft for a published page. The old version stays live; nothing is replaced and no current relation changes until you publish.",
@@ -2014,7 +2017,8 @@ window.__ModuleLoader__.load({
       .clp-drafts { display: flex; flex-direction: column; gap: 12px; }
       .clp-draft { border: 1px solid color-mix(in srgb, var(--cl-warm) 22%, var(--cl-border)); border-radius: 17px; background: linear-gradient(135deg, color-mix(in srgb, var(--cl-warm) 6%, var(--cl-surface)), var(--cl-surface) 66%); overflow: hidden; transition: border-color .18s; }
       .clp-draft.is-open { border-color: color-mix(in srgb, var(--cl-warm) 34%, var(--cl-border)); }
-      .clp-draft-head { width: 100%; display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; gap: 15px; padding: 17px 20px; border: 0; border-bottom: 1px solid transparent; background: transparent; color: inherit; text-align: left; cursor: pointer; }
+      .clp-draft-head { width: 100%; display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; gap: 15px; padding: 17px 20px; border: 0; border-bottom: 1px solid transparent; background: transparent; color: inherit; text-align: left; cursor: pointer; transition: background .16s; }
+      .clp-draft-head:hover { background: color-mix(in srgb, var(--cl-warm) 5%, transparent); }
       .clp-draft.is-open .clp-draft-head { border-bottom-color: color-mix(in srgb, var(--cl-warm) 14%, var(--cl-border)); }
       .clp-draft-glyph { width: 36px; height: 36px; border: 1px solid color-mix(in srgb, var(--cl-warm) 22%, var(--cl-border)); border-radius: 10px; background: color-mix(in srgb, var(--cl-warm) 8%, var(--cl-surface2)); color: var(--cl-warm); display: inline-flex; align-items: center; justify-content: center; }
       .clp-draft-copy { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
@@ -4526,6 +4530,34 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
       return { pageContextSlug, focusSlug: null };
     }
 
+    // 详情当前查看哪一版以这里为准：显式进入草稿或切换版本都要记住，后续刷新不能退回旧选择。
+    function clpRememberPageView(views, slug, view) {
+      if (!slug || (view !== "draft" && view !== "published")) return views;
+      const known = views && typeof views === "object" ? views : {};
+      return known[slug] === view ? known : { ...known, [slug]: view };
+    }
+
+    // 后端可能已经发布/驳回，不能再按请求的 view 硬贴「草稿预览」；
+    // 详情响应的实际状态才是这一版是否仍为草稿的依据。
+    function clpActualPageView(page) {
+      return page?.status === "draft" ? "draft" : "published";
+    }
+
+    // 列表摘要刷新后，若这页已经没有待审草稿，旧视图记忆要自动失效。
+    // 仍有草稿时保留用户显式切到的版本；没有记忆则沿默认：有稿看稿，否则看已发布。
+    function clpResolvePageView(views, slug, page) {
+      const known = views && typeof views === "object" ? views : {};
+      const remembered = known[slug] === "draft" || known[slug] === "published" ? known[slug] : null;
+      const hasDraft = page?.draft === true || page?.hasDraft === true;
+      if (remembered === "draft" && page && !hasDraft) {
+        const next = { ...known };
+        delete next[slug];
+        return { views: next, view: "published" };
+      }
+      if (remembered) return { views: known, view: remembered };
+      return { views: known, view: hasDraft ? "draft" : "published" };
+    }
+
     function clpRevisionKind(row) {
       if (row?.current) return "current";
       if (row?.status === "draft") return "draft";
@@ -4585,7 +4617,6 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
       const healthTotals = health?.totals ?? null;
       const session = sessionFromParent ?? readSession();
       const uiCwd = workspaceDirForUi(data, session);
-      const defaultViewOf = (page) => ((page?.draft === true || page?.hasDraft === true) ? "draft" : "published");
       const pagesSig = pages.map((page) => [
         page.slug,
         page.title ?? "",
@@ -4658,7 +4689,9 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
             setDetail((prev) => ({ ...prev, [slug]: { view, sig, error: "fail" } }));
             return;
           }
-          setDetail((prev) => ({ ...prev, [slug]: { ...payload.value, view, sig } }));
+          const actualView = clpActualPageView(payload.value?.page);
+          setDetail((prev) => ({ ...prev, [slug]: { ...payload.value, view: actualView, requestedView: view, sig } }));
+          if (actualView !== view) setPageView((prev) => clpRememberPageView(prev, slug, actualView));
           uiLog("page-detail-ms", JSON.stringify({ slug, ms: Date.now() - switchStart }));
         } catch (error) {
           if (detailReq.current[slug] !== reqId) return;
@@ -4672,15 +4705,16 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
         if (!expanded) return;
         const page = pages.find((item) => item.slug === expanded);
         if (!page) return;
-        const view = pageView[expanded] ?? defaultViewOf(page);
-        loadDetail(expanded, view);
+        const resolved = clpResolvePageView(pageView, expanded, page);
+        if (resolved.views !== pageView) setPageView(resolved.views);
+        loadDetail(expanded, resolved.view);
       }, [pagesSig, expanded]);
       useEffect(() => {
         if (!pageContextSlug) return;
         const info = detail[pageContextSlug];
         if (info && !info.error && info.sig === pagesSigRef.current) return;
         const page = pages.find((item) => item.slug === pageContextSlug);
-        loadDetail(pageContextSlug, info?.view ?? (page ? defaultViewOf(page) : "published"));
+        loadDetail(pageContextSlug, clpResolvePageView(pageView, pageContextSlug, page).view);
       }, [pageContextSlug, pagesSig]);
       useEffect(() => {
         const draft = latestDraftForUi(pages);
@@ -4725,13 +4759,15 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
 
       const mark = (slug, text) => { if (onToast) onToast(text); uiLog("pages-action", slug + " " + text); };
       const switchView = (slug, view) => {
-        setPageView((prev) => ({ ...prev, [slug]: view }));
+        setPageView((prev) => clpRememberPageView(prev, slug, view));
         setShowRevisions(false);
         loadDetail(slug, view);
       };
       const openPage = (page) => {
         const slug = page.slug;
-        const view = pageView[slug] ?? defaultViewOf(page);
+        const resolved = clpResolvePageView(pageView, slug, page);
+        if (resolved.views !== pageView) setPageView(resolved.views);
+        const view = resolved.view;
         setTab("pages");
         setPageContextSlug(null);
         setFocusSlug(null);
@@ -4746,7 +4782,8 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
         const target = String(slug ?? "").trim();
         if (!target) return;
         const page = pages.find((item) => item.slug === target);
-        const nextView = view ?? pageView[target] ?? (page ? defaultViewOf(page) : "published");
+        const nextView = view ?? clpResolvePageView(pageView, target, page).view;
+        setPageView((prev) => clpRememberPageView(prev, target, nextView));
         setTab("pages");
         setPageContextSlug(null);
         setFocusSlug(null);
@@ -4852,9 +4889,9 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
       const draftRows = pages.filter((page) => page.draft === true || page.hasDraft === true).slice().sort((a, b) => String(b.draftUpdatedAt ?? b.updatedAt ?? "").localeCompare(String(a.draftUpdatedAt ?? a.updatedAt ?? "")));
       const publishedRows = pages.filter((page) => page.draft !== true).slice().sort((a, b) => String(b.updatedAt ?? "").localeCompare(String(a.updatedAt ?? "")));
 
-      const draftPrompt = (page) => {
-        const name = page.draftTitle ?? page.title ?? page.slug;
-        fillComposerPrompt(t("请继续完善知识页草稿《{0}》（slug：{1}，id：{2}）。先读草稿，再告诉我你想补什么、怎么组织，等我确认后再用 cl_page_upsert 写入；先不要发布。", [name, page.slug, page.id]), onToast);
+      const draftPrompt = (page, slugFallback) => {
+        const name = page.draftTitle ?? page.title ?? page.slug ?? slugFallback;
+        fillComposerPrompt(t("请继续完善知识页草稿《{0}》（slug：{1}，id：{2}）。先读草稿，再告诉我你想补什么、怎么组织，等我确认后再用 cl_page_upsert 写入；先不要发布。", [name, page.slug ?? slugFallback, page.id]), onToast);
       };
       const editPrompt = (info, slug) => {
         fillComposerPrompt(t("请在对话里和我一起改知识页《{0}》（slug：{1}，id：{2}）。先告诉我你建议改哪几处以及为什么，等我确认后再用 cl_page_upsert 写成新草稿；先不要发布，也不要改其他页面。", [info.page.title, info.page.slug ?? slug, info.page.id]), onToast);
@@ -4939,7 +4976,6 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
             setSearchState({ query: "", status: "idle", items: [], total: 0, terms: [], error: "" });
           };
           const openSearchResult = (row) => {
-            setPageView((prev) => ({ ...prev, [row.slug]: row.view }));
             jumpPage(row.slug, row.view);
           };
           const searchForm = h("form", {
@@ -5020,15 +5056,16 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
               const updated = page.draftUpdatedAt ?? page.updatedAt ?? "";
               return h("article", { key: page.slug, className: "clp-draft" + (open ? " is-open" : ""), "data-draft": page.slug },
                 h("button", {
-                  type: "button", className: "clp-draft-head", "aria-expanded": open ? "true" : "false", "aria-controls": "clp-draft-body-" + page.slug,
-                  onClick: () => setOpenDraft(open ? null : page.slug),
+                  type: "button", className: "clp-draft-head", "data-draft-slug": page.slug,
+                  "aria-label": isNew ? t("查看草稿《{0}》全文（待审新草稿）", [name]) : t("查看草稿《{0}》全文（待审页面更新草稿）", [name]),
+                  onClick: () => jumpPage(page.slug, "draft"),
                 },
                   h("span", { className: "clp-draft-glyph" }, h(Icon, { name: "spark", size: 16 })),
                   h("span", { className: "clp-draft-copy" },
                     h("span", { className: "clp-draft-topline" }, h("span", { className: "clp-pill clp-pill-warm" }, t("待你过目")), h("span", { className: "clp-pill clp-pill-neutral" }, t("草稿 · 未发布"))),
                     h("span", { className: "clp-draft-title" }, name),
                     h("span", { className: "clp-draft-meta", title: fmtTime(updated) }, isNew ? t("新草稿 · 更新于 {0} · 尚未发布", [clpShortTime(updated, true)]) : t("页面更新草稿 · 更新于 {0} · 原页已发布", [clpShortTime(updated, true)]))),
-                  h("span", { className: "clp-draft-side" }, h("span", { className: "clp-diff-badge" }, isNew ? t("新页面") : t("查看草稿")), h("span", { className: "clp-chev" + (open ? " is-open" : "") }, h(Icon, { name: "expand", size: 15 })))),
+                  h("span", { className: "clp-draft-side" }, h("span", { className: "clp-diff-badge" }, t("查看全文")), h("span", { className: "clp-chev" }, h(Icon, { name: "expand", size: 15 })))),
                 h("div", { className: "clp-draft-body", id: "clp-draft-body-" + page.slug, "aria-hidden": open ? "false" : "true", inert: open ? undefined : "" },
                   h("div", { className: "clp-draft-inner" },
                     h("div", { className: "clp-draft-excerpt" }, h("p", { style: { margin: 0 } }, clpPreviewText(name, page.draftSummary || page.summary) || t("草稿暂时没有正文预览，可在对话里继续完善。"))),
@@ -5289,7 +5326,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
       // ── 页面详情 ───────────────────────────────────────────────
       const slug = expanded;
       const pageSummary = pages.find((item) => item.slug === slug) ?? null;
-      const currentView = pageView[slug] ?? (pageSummary ? defaultViewOf(pageSummary) : "published");
+      const currentView = clpResolvePageView(pageView, slug, pageSummary).view;
       const info = detail[slug];
       const ready = Boolean(info && !info.error && info.sig === pagesSigRef.current && info.view === currentView);
       const shownIsDraft = ready ? info.view === "draft" : currentView === "draft";
@@ -5311,7 +5348,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
                 pageHasDraft && !shownIsDraft ? h("span", { className: "clp-pill clp-pill-warm" }, t("有新版等待过目")) : null))),
           h("div", { className: "clp-detail-actions" },
             ready ? h("button", { type: "button", className: "clp-btn clp-btn-sm", disabled: busy[slug] === "export", onClick: () => exportPage(slug) }, h(Icon, { name: "layers", size: 13 }), busy[slug] === "export" ? t("导出中…") : t("导出这页")) : null,
-            ready ? h("button", { type: "button", className: "clp-btn clp-btn-sm clp-btn-primary", onClick: () => editPrompt(info, slug) }, h(Icon, { name: "book", size: 13 }), t("在对话里改这篇")) : null)),
+            ready ? h("button", { type: "button", className: "clp-btn clp-btn-sm clp-btn-primary", onClick: () => (shownIsDraft ? draftPrompt(info.page, slug) : editPrompt(info, slug)) }, h(Icon, { name: "book", size: 13 }), shownIsDraft ? t("在对话里继续完善") : t("在对话里改这篇")) : null)),
         pageHasDraft ? h("div", { style: { display: "flex", alignItems: "center", gap: 9, flexWrap: "wrap" } },
           h("div", { className: "clp-tabs", role: "group", "aria-label": t("选择查看版本") },
             [["published", t("已发布")], ["draft", t("草稿（新）")]].map(([key, label]) => h("button", { key, type: "button", "data-on": currentView === key ? "1" : "0", "aria-pressed": currentView === key ? "true" : "false", onClick: () => switchView(slug, key) }, label))),

@@ -242,18 +242,22 @@ test("BUG-96 回归：待复习屏「今天待回忆」用 due.total（只算该
 });
 
 
-test("BUG-98 / P10 回归：待审草稿在列表内展示并可读正文预览，不必再点进详情才看见", () => {
+test("BUG-98 / BUG-170 / P10 回归：待审草稿仍在列表内给出短摘要预览，点击卡片进入完整只读详情", () => {
   const host = fs.readFileSync(path.join(here, "..", "src", "hosts", "dsh", "index.mjs"), "utf8");
   assert.ok(host.includes('const drafts = listPages(store, { project, status: "draft", limit: 20 });'), "状态接口要取草稿列表，不能只取 1 条计数");
   assert.ok(host.includes("draft: page.draft === true") && host.includes("hasDraft: page.hasDraft === true"), "页面行要带草稿标记");
-  assert.ok(src.includes('const defaultViewOf = (page) => ((page?.draft === true || page?.hasDraft === true) ? "draft" : "published");'), "待审草稿的已发布页仍应优先查看草稿视图");
+  assert.ok(src.includes("function clpResolvePageView(views, slug, page)") && src.includes('return { views: known, view: hasDraft ? "draft" : "published" };'), "待审草稿的已发布页仍应优先查看草稿视图，并由共享解析函数按最新摘要判断");
   assert.ok(src.includes("const draftRows = pages.filter((page) => page.draft === true || page.hasDraft === true)"), "待审草稿（含已发布页的新修订）统一进入待你过目区");
   assert.ok(src.includes("const publishedRows = pages.filter((page) => page.draft !== true)"), "纯草稿不混入已发布列表；已发布页的新草稿同时保留原文行");
   const draftBlock = src.slice(src.indexOf("const draftsBlock = draftRows.length"), src.indexOf("const publishedBlock ="));
   assert.ok(draftBlock.includes("page.draftSummary || page.summary"), "折叠头下方直接给出草稿或正文预览，不再要求进详情");
-  assert.ok(draftBlock.includes('"aria-controls": "clp-draft-body-" + page.slug') && draftBlock.includes('"aria-hidden": open ? "false" : "true"'), "卡片展开态与内容区通过无障碍属性关联");
+  assert.ok(draftBlock.includes('isNew ? t("查看草稿《{0}》全文（待审新草稿）", [name]) : t("查看草稿《{0}》全文（待审页面更新草稿）", [name])'), "卡头的无障碍名称说明动作是读全文，且带新草稿/更新草稿状态");
+  assert.ok(!draftBlock.includes('"aria-expanded": open') && !draftBlock.includes('"aria-controls": "clp-draft-body-'), "进入详情的按钮不再标成只控制内联预览展开/折叠的 disclosure");
+  assert.ok(draftBlock.includes('"aria-hidden": open ? "false" : "true"') && draftBlock.includes('inert: open ? undefined : ""'), "只有当前自动预览的那份内容区可见且可聚焦，其余隐藏并退出焦点顺序");
+  assert.ok(draftBlock.includes('onClick: () => jumpPage(page.slug, "draft")'), "点击草稿卡应进入完整只读详情，并显式查看最新草稿版本");
+  assert.ok(draftBlock.includes('t("查看全文")') && !draftBlock.includes("onClick: () => setOpenDraft"), "卡头点击不应只切换或收起有限的列表摘要");
   assert.ok(src.includes('onClick: () => openPage(page)'), "已发布卡片点击仍进入阅读详情");
-  assert.ok(src.includes("pageView[slug] ?? defaultViewOf(page)"), "打开有草稿的已发布页时默认选草稿视图");
+  assert.ok(src.includes("const resolved = clpResolvePageView(pageView, slug, page);") && src.includes("const view = resolved.view;"), "打开有草稿的已发布页时默认选草稿视图，并先清理已过期的草稿记忆");
   assert.ok(src.includes('h(MdBody, { text: shown.body ?? "", cwd: uiCwd,'), "详情正文通过官方 MarkdownText 渲染当前视图");
 });
 
@@ -284,14 +288,14 @@ test("BUG-101 回归：知识图谱「孤页」与 pageHealth「孤儿页」同�
 
 test("BUG-133 / P10 回归：详情缓存按列表签名与视图失效，待审草稿默认走草稿视图", () => {
   const pages = src.slice(src.indexOf("function ScreenPages("), src.indexOf("function ScreenErrors("));
-  assert.ok(pages.includes('const defaultViewOf = (page) => ((page?.draft === true || page?.hasDraft === true) ? "draft" : "published");'), "默认视图：草稿页与存在待审草稿的已发布页都应进入草稿视图");
+  assert.ok(src.includes("function clpResolvePageView(views, slug, page)") && src.includes("const hasDraft = page?.draft === true || page?.hasDraft === true;"), "默认视图：草稿页与存在待审草稿的已发布页都应进入草稿视图，发布后无稿则自动回到已发布");
   assert.ok(pages.includes("const [pageView, setPageView] = useState({});"), "视图切换状态必须保留，避免 pageView 未定义");
   assert.ok(pages.includes("const pagesSig = pages.map((page) => ["), "页面列表签名要包含草稿/待审/更新时间/修订数");
   assert.ok(pages.includes("page.hasDraft === true ? 1 : 0") && pages.includes('page.draftUpdatedAt ?? ""'), "列表签名要纳入 hasDraft 与真实草稿更新时间");
   assert.ok(pages.includes("if (pagesSigRef.current === pagesSig) return;"), "列表签名未变时不重复请求详情");
-  assert.ok(pages.includes("loadDetail(expanded, view);"), "列表签名变化时要按当前视图重新拉取已展开页详情");
+  assert.ok(pages.includes("const resolved = clpResolvePageView(pageView, expanded, page);") && pages.includes("loadDetail(expanded, resolved.view);"), "列表签名变化时要先清理过期视图，再按解析后的当前视图重新拉取已展开页详情");
   assert.ok(pages.includes("if (detailReq.current[slug] !== reqId) return;"), "详情请求要用序号防止乱序覆盖");
-  assert.ok(pages.includes("{ ...payload.value, view, sig }"), "详情缓存要记录请求视图与列表签名");
+  assert.ok(pages.includes("{ ...payload.value, view: actualView, requestedView: view, sig }"), "详情缓存要记录后端实际视图、用户请求视图与列表签名");
   assert.ok(pages.includes("if (info && !info.error && info.view === view && info.sig === pagesSigRef.current) return;"), "打开页面时签名或视图变化要刷新缓存，失败缓存不得挡住重试");
   assert.ok(pages.includes("if (info && !info.error && info.view === nextView && info.sig === pagesSigRef.current) return;"), "正文互链跳转同样校验视图与签名");
   assert.ok(pages.includes("const pageHasDraft = pageSummary?.hasDraft === true && pageSummary?.draft !== true;"), "只有存在待审草稿的已发布页显示已发布/草稿切换");

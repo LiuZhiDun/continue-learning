@@ -153,8 +153,8 @@ test("P11 界面与字体：只读搜索接入知识库页面，字体层级收�
   assert.ok(screen.includes('onKeyDown: (event) => {'));
   assert.ok(screen.includes('if (event.key === "Escape" && searchText !== "")'));
   assert.ok(screen.includes('searchActive ? searchResultsView : listBody'));
-  assert.ok(screen.includes('setPageView((prev) => ({ ...prev, [row.slug]: row.view }));'));
-  assert.ok(screen.includes('jumpPage(row.slug, row.view);'));
+  assert.ok(!screen.includes('setPageView((prev) => ({ ...prev, [row.slug]: row.view }));'), "搜索结果不再绕过 jumpPage 单独记版本，否则跳转时目标稿件的 view 可能没同步");
+  assert.match(screen, /const openSearchResult = \(row\) => \{\s+jumpPage\(row\.slug, row\.view\);\s+\};/, "点搜索结果统一走 jumpPage，由它同步记住当前要看的草稿/已发布版本");
   assert.ok(!screen.includes("localStorage") && !screen.includes("sessionStorage"), "搜索词和结果只存在于当前界面状态，不落浏览器存储");
 
   assert.match(src, /\.clp-root \{ [^}]*font-size: 13px;/);

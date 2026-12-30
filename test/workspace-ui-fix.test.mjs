@@ -102,12 +102,16 @@ test("BUG-158：/state 给发布页与纯草稿都附带真实 draftUpdatedAt", 
   assert.match(host, /draftUpdatedAt: page\.draftUpdatedAt \?\? null,/, "面板状态输出 draftUpdatedAt");
 });
 
-test("BUG-158 / P10：新草稿默认在列表内展开供过目，普通轮询不覆盖手动选择", () => {
+test("BUG-158 / BUG-170 / P10：最新草稿默认展示自动跟随的列表短预览，普通轮询保留该预览；点击卡头进入完整只读详情", () => {
   const pages = componentBlock("ScreenPages");
   assert.match(pages, /const \[openDraft, setOpenDraft\] = useState\(\(\) => latestDraftForUi\(pages\)\?\.slug \?\? null\);/, "首次进入知识库先展开最近待审草稿，无需再点一层详情");
-  assert.match(pages, /const autoDraftRef = useRef\(\(\(\) => \{ const draft = latestDraftForUi\(pages\); return draft \? \[draft\.slug, draft\.draftUpdatedAt \?\? draft\.updatedAt \?\? ""\]\.join\("@"\) : ""; \}\)\(\)\);/, "记录已自动处理的草稿指纹，首次渲染不重复抢手动展开的草稿");
-  assert.match(pages, /if \(autoDraftRef\.current === key\) return;\n\s+autoDraftRef\.current = key;\n\s+if \(draft\) setOpenDraft\(draft\.slug\);/, "只有出现更新草稿才切换展开，普通轮询不覆盖手动选择");
+  assert.match(pages, /const autoDraftRef = useRef\(\(\(\) => \{ const draft = latestDraftForUi\(pages\); return draft \? \[draft\.slug, draft\.draftUpdatedAt \?\? draft\.updatedAt \?\? ""\]\.join\("@"\) : ""; \}\)\(\)\);/, "记录已自动处理的草稿指纹，首次渲染不重复抢已设置的预览");
+  assert.match(pages, /if \(autoDraftRef\.current === key\) return;\n\s+autoDraftRef\.current = key;\n\s+if \(draft\) setOpenDraft\(draft\.slug\);/, "只有出现更新的草稿才切到它，普通轮询保留当前列表短预览");
   assert.equal((pages.match(/setOpenDraft\(draft\.slug\)/g) ?? []).length, 1, "只有自动跟随处会打开最新草稿");
   assert.match(pages, /const open = openDraft === page\.slug;/, "展开的是当前选中的草稿卡");
-  assert.match(pages, /"aria-expanded": open \? "true" : "false", "aria-controls": "clp-draft-body-" \+ page\.slug,/, "展开态通过无障碍属性同步");
+  assert.ok(pages.includes('isNew ? t("查看草稿《{0}》全文（待审新草稿）", [name]) : t("查看草稿《{0}》全文（待审页面更新草稿）", [name])'), "卡头是无障碍名称说明读完整草稿及新稿/更新稿状态的跳转按钮");
+  assert.ok(!pages.includes('"aria-expanded": open') && !pages.includes('"aria-controls": "clp-draft-body-'), "跳转按钮不再用 aria-expanded/aria-controls 假称自己只控制内联短预览");
+  assert.ok(pages.includes('"aria-hidden": open ? "false" : "true", inert: open ? undefined : "" }'), "只有当前可见的预览内容对辅助技术与焦点顺序开放");
+  assert.ok(pages.includes('onClick: () => jumpPage(page.slug, "draft")'), "卡头点击进入完整草稿详情，不依赖这里的内联预览展开状态");
+  assert.ok(!pages.includes("onClick: () => setOpenDraft"), "用户点击不能再只是折叠或切换列表摘要");
 });
