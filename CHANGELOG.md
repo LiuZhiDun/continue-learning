@@ -7,6 +7,12 @@
 
 > 历史条目保留当时发布的事实与原界面用词；当前界面措辞以最新版本条目与 `docs/ui-design.md` 为准。
 
+## [Unreleased]
+
+### Fixed
+
+- 恢复对 DSH 0.4.0-rc.2 的兼容：`engines.dsh` 更新为 `>=0.2.1-rc.2 <0.5.0-0`，两个可选宿主 peer 增加 `^0.4.0-rc.2`。新版已移除旧的 `layout.openConversationView` 与 `workspaces().items` 读取方式，`/continue-learning` 命令及工作台「切回对话」改由当前会话可见的标签页控件完成，保留旧宿主分支；会话快照缺少 `cwd` 时从新版 `workspaces.list.getSnapshot().items` 按 `sessionIds` 反查工作区，旧接口仍兼容。调度、工具协议、存储与数据格式不变。
+
 ## [0.6.3] - 2026-12-30
 
 ### Fixed

@@ -1316,7 +1316,11 @@ window.__ModuleLoader__.load({
           try {
             const ws = workspacesService;
             const fromList = typeof ws?.workspaces === "function" ? ws.workspaces() : null;
-            const items = Array.isArray(fromList) ? fromList : Array.isArray(ws?.items) ? ws.items : [];
+            // 宿主 0.4 起 workspaces 服务只暴露 list.getSnapshot().items（与旧的 workspaces()/items 不同）。
+            const fromSnapshot = typeof ws?.list?.getSnapshot === "function" ? ws.list.getSnapshot() : null;
+            const items = Array.isArray(fromList)
+              ? fromList
+              : Array.isArray(ws?.items) ? ws.items : Array.isArray(fromSnapshot?.items) ? fromSnapshot.items : [];
             const mine = items.find((item) => Array.isArray(item?.sessionIds) && item.sessionIds.includes(id));
             const dir = mine?.path ?? mine?.directory ?? mine?.cwd ?? null;
             if (typeof dir === "string" && dir !== "") resolved.cwd = dir;
@@ -1331,6 +1335,36 @@ window.__ModuleLoader__.load({
       } catch {
         return { sessionId: explicitId ?? readStoredSessionId(), cwd: null };
       }
+    };
+    // 宿主 0.4 移除了 layout.openConversationView，也没有等价的跨视图切换接口；
+    // 会话页签仍是会话头里用户可见的 role=tab 按钮，因此通过当前可见页签切换，不依赖私有 store。
+    const clickConversationTab = (doc, target) => {
+      if (!doc || typeof doc.querySelectorAll !== "function") return false;
+      const wanted = target === "chat" ? null : String(target ?? "").replace(/\s+/g, " ").trim();
+      let tabs;
+      try { tabs = Array.from(doc.querySelectorAll("[data-conversation-tabs] [role='tab']")); } catch { return false; }
+      for (const tab of tabs) {
+        try {
+          if (!tab || typeof tab.click !== "function") continue;
+          if (tab.disabled === true || tab.hidden === true || tab.isConnected === false) continue;
+          if (tab.getAttribute?.("aria-hidden") === "true" || tab.getAttribute?.("aria-disabled") === "true") continue;
+          const rect = typeof tab.getBoundingClientRect === "function" ? tab.getBoundingClientRect() : null;
+          if (rect && rect.width <= 0 && rect.height <= 0) continue;
+          if (wanted !== null && String(tab.textContent ?? "").replace(/\s+/g, " ").trim() !== wanted) continue;
+          tab.click();
+          return true;
+        } catch { /* 当前标签不可用，继续找下一个 */ }
+      }
+      return false;
+    };
+    const openLearningViewFromCommand = (layout, doc, title) => {
+      try {
+        if (typeof layout?.openConversationView === "function") {
+          layout.openConversationView("continue-learning");
+          return "layout";
+        }
+      } catch { /* 旧接口不可用则尝试当前宿主的页签 */ }
+      return clickConversationTab(doc, title) ? "tab" : "";
     };
     const { useState, useEffect, useCallback, useRef } = React;
 
@@ -6149,7 +6183,9 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
       const { state, load, onCopy } = useLearningState(sessionId, notify, currentSession.cwd);
       // 切回对话，并把一句起步话放进输入框（用户自己按发送）。
       const goChat = (text) => {
-        try { openView?.("chat"); } catch { /* 右栏面板里可能没有 openView */ }
+        if (!clickConversationTab(typeof document === "undefined" ? null : document, "chat")) {
+          try { openView?.("chat"); } catch { /* 右栏面板里可能没有 openView */ }
+        }
         if (!text) return;
         fillComposerPrompt(text, notify);
       };
@@ -6682,7 +6718,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
           name: "continue-learning",
           description: () => t("打开持续学习工作台"),
           available: () => true,
-          ui: { kind: "action", run: () => { try { ctx.get("layout")?.openConversationView?.("continue-learning"); } catch { /* 忽略 */ } } },
+          ui: { kind: "action", run: () => { openLearningViewFromCommand(ctx.get?.("layout") ?? ctx.layout, typeof document === "undefined" ? null : document, t("持续学习")); } },
         }), "continue-learning: workbench command");
         uiLog("seat-ok", "command");
       }));
