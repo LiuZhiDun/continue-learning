@@ -172,7 +172,7 @@ test("切回对话走真实 goChat：新版点会话标签，不向已改变的 
 
 test("兼容范围声明允许当前 DSH 0.4.0-rc.2 且保留旧版支持", () => {
   const pkg = JSON.parse(fs.readFileSync(new URL("../package.json", import.meta.url), "utf8"));
-  assert.equal(pkg.version, "0.6.3", "兼容修复未获发布授权前不改版本号");
+  assert.equal(pkg.version, "0.6.4", "兼容修复随 0.6.4 补丁版发布");
   assert.equal(pkg.engines.dsh, ">=0.2.1-rc.2 <0.5.0-0");
   assert.match(pkg.peerDependencies["@deepseek-ai/dsh-tools"], /\|\| \^0\.4\.0-rc\.2$/);
   assert.match(pkg.peerDependencies["@deepseek-ai/dsh-client-ui-primitives"], /\|\| \^0\.4\.0-rc\.2$/);
