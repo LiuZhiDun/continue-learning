@@ -1338,33 +1338,102 @@ window.__ModuleLoader__.load({
     };
     // 宿主 0.4 移除了 layout.openConversationView，也没有等价的跨视图切换接口；
     // 会话页签仍是会话头里用户可见的 role=tab 按钮，因此通过当前可见页签切换，不依赖私有 store。
-    const clickConversationTab = (doc, target) => {
-      if (!doc || typeof doc.querySelectorAll !== "function") return false;
-      const wanted = target === "chat" ? null : String(target ?? "").replace(/\s+/g, " ").trim();
-      let tabs;
-      try { tabs = Array.from(doc.querySelectorAll("[data-conversation-tabs] [role='tab']")); } catch { return false; }
-      for (const tab of tabs) {
+    const normalizeViewTabLabel = (node) => String(node?.textContent ?? "").replace(/\s+/g, " ").trim();
+    // 宿主各语言里「对话」页签的显示名；用于不再假设对话固定且排在第一个可见页签。
+    const CHAT_VIEW_LABELS = ["对话", "Chat", "チャット", "Discussion", "Чат"];
+    const usableConversationTab = (tab) => {
+      try {
+        if (!tab || typeof tab.click !== "function") return false;
+        if (tab.disabled === true || tab.hidden === true || tab.isConnected === false) return false;
+        if (tab.getAttribute?.("aria-hidden") === "true" || tab.getAttribute?.("aria-disabled") === "true") return false;
+        const rect = typeof tab.getBoundingClientRect === "function" ? tab.getBoundingClientRect() : null;
+        return !(rect && rect.width <= 0 && rect.height <= 0);
+      } catch {
+        return false;
+      }
+    };
+    const conversationTabs = (doc) => {
+      if (!doc || typeof doc.querySelectorAll !== "function") return [];
+      try { return Array.from(doc.querySelectorAll("[data-conversation-tabs] [role='tab']")).filter(usableConversationTab); } catch { return []; }
+    };
+    const findViewsMoreMenuButton = (doc) => {
+      let tabList = null;
+      try { if (typeof doc.querySelector === "function") tabList = doc.querySelector("[data-conversation-tabs]"); } catch { tabList = null; }
+      // 只在页签列表所在的 .tabs 行内找 More 按钮，避免向上越界误点会话头或侧栏的其他菜单按钮。
+      const row = tabList?.parentElement ?? null;
+      if (!row || typeof row.querySelector !== "function") return null;
+      try {
+        const button = row.querySelector('[aria-haspopup="menu"]');
+        if (!usableConversationTab(button)) return null;
+        return button;
+      } catch { return null; }
+    };
+    const menuItems = (doc) => {
+      if (!doc || typeof doc.querySelectorAll !== "function") return [];
+      try { return Array.from(doc.querySelectorAll("[role='menuitem']")).filter(usableConversationTab); } catch { return []; }
+    };
+    const waitForMenuItems = async (doc, initial) => {
+      if (initial.length > 0) return initial;
+      // React 事件批处理下菜单项可能不在 click 返回前同步挂载：有限次等待，避免一直等待。
+      for (let attempt = 0; attempt < 10; attempt += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        const items = menuItems(doc);
+        if (items.length > 0) return items;
+      }
+      return menuItems(doc);
+    };
+    const clickViewFromMoreMenu = async (doc, target, label) => {
+      const button = findViewsMoreMenuButton(doc);
+      if (!button) return false;
+      const wasExpanded = button.getAttribute?.("aria-expanded") === "true";
+      try {
+        if (!wasExpanded) button.click();
+      } catch {
+        return false;
+      }
+      const items = await waitForMenuItems(doc, menuItems(doc));
+      const wanted = normalizeViewTabLabel({ textContent: label ?? (target === "chat" ? "" : target) });
+      const wantedLabels = target === "chat" && wanted === "" ? CHAT_VIEW_LABELS : [wanted];
+      let chosen = null;
+      for (const item of items) {
+        if (wantedLabels.includes(normalizeViewTabLabel(item))) { chosen = item; break; }
+      }
+      if (chosen) {
         try {
-          if (!tab || typeof tab.click !== "function") continue;
-          if (tab.disabled === true || tab.hidden === true || tab.isConnected === false) continue;
-          if (tab.getAttribute?.("aria-hidden") === "true" || tab.getAttribute?.("aria-disabled") === "true") continue;
-          const rect = typeof tab.getBoundingClientRect === "function" ? tab.getBoundingClientRect() : null;
-          if (rect && rect.width <= 0 && rect.height <= 0) continue;
-          if (wanted !== null && String(tab.textContent ?? "").replace(/\s+/g, " ").trim() !== wanted) continue;
+          chosen.click();
+          return true;
+        } catch { /* 行点击报错时按失败处理，下面负责收起菜单 */ }
+      }
+      try {
+        // 失败时统一收起菜单：无论是本次展开，还是用户此前已经展开过，避免半开菜单残留。
+        if (wasExpanded || button.getAttribute?.("aria-expanded") === "true" || menuItems(doc).length > 0) button.click();
+      } catch { /* 收起失败不影响调用方 */ }
+      return false;
+    };
+    const clickConversationTab = async (doc, target, label) => {
+      const tabs = conversationTabs(doc);
+      const explicit = label ?? (target === "chat" ? null : target);
+      const wanted = explicit === null ? null : normalizeViewTabLabel({ textContent: explicit });
+      const candidates = wanted === null ? CHAT_VIEW_LABELS : [wanted];
+      for (const tab of tabs) {
+        const text = normalizeViewTabLabel(tab);
+        if (!candidates.includes(text)) continue;
+        try {
           tab.click();
           return true;
         } catch { /* 当前标签不可用，继续找下一个 */ }
       }
-      return false;
+      return await clickViewFromMoreMenu(doc, target, explicit ?? undefined);
     };
-    const openLearningViewFromCommand = (layout, doc, title) => {
+    const openLearningViewFromCommand = async (layout, doc, title) => {
       try {
         if (typeof layout?.openConversationView === "function") {
           layout.openConversationView("continue-learning");
           return "layout";
         }
       } catch { /* 旧接口不可用则尝试当前宿主的页签 */ }
-      return clickConversationTab(doc, title) ? "tab" : "";
+      if (await clickConversationTab(doc, "continue-learning", title)) return "tab";
+      return "";
     };
     const { useState, useEffect, useCallback, useRef } = React;
 
@@ -6183,11 +6252,17 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
       const { state, load, onCopy } = useLearningState(sessionId, notify, currentSession.cwd);
       // 切回对话，并把一句起步话放进输入框（用户自己按发送）。
       const goChat = (text) => {
-        if (!clickConversationTab(typeof document === "undefined" ? null : document, "chat")) {
-          try { openView?.("chat"); } catch { /* 右栏面板里可能没有 openView */ }
-        }
-        if (!text) return;
-        fillComposerPrompt(text, notify);
+        return (async () => {
+          let clicked = false;
+          try {
+            clicked = await clickConversationTab(typeof document === "undefined" ? null : document, "chat");
+          } catch { clicked = false; }
+          if (!clicked) {
+            try { openView?.("chat"); } catch { /* 右栏面板里可能没有 openView */ }
+          }
+          if (!text) return;
+          fillComposerPrompt(text, notify);
+        })();
       };
       const enableHere = async () => {
         const session = currentSession;
@@ -6718,7 +6793,7 @@ const PHASE_LABEL = { beginner: t("从零开始"), some: t("有点基础"), soli
           name: "continue-learning",
           description: () => t("打开持续学习工作台"),
           available: () => true,
-          ui: { kind: "action", run: () => { openLearningViewFromCommand(ctx.get?.("layout") ?? ctx.layout, typeof document === "undefined" ? null : document, t("持续学习")); } },
+          ui: { kind: "action", run: () => { void openLearningViewFromCommand(ctx.get?.("layout") ?? ctx.layout, typeof document === "undefined" ? null : document, t("持续学习")); } },
         }), "continue-learning: workbench command");
         uiLog("seat-ok", "command");
       }));

@@ -249,17 +249,18 @@ test("工作区开关在客户端拿不到 cwd 时按会话反查（BUG-25/BUG-3
 
 test("状态目录当 cwd 上传时还原成工作区，且会话绑定优先于 cwd（BUG-33/BUG-35）", () => {
   const src = fs.readFileSync(path.join(here, "..", "src", "hosts", "dsh", "index.mjs"), "utf8");
+  const hostCore = fs.readFileSync(path.join(here, "..", "src", "core", "host-workspace.mjs"), "utf8");
   const core = fs.readFileSync(path.join(here, "..", "src", "core", "workspace-resolve.mjs"), "utf8");
   assert.match(core, /export function normalizeWorkspaceCwd/, "单一判定里应把 …/.continue-learning 还原成工作区根");
   assert.ok(src.includes("findBoundCwd"), "入口应能按会话绑定找到工作区");
-  assert.ok(src.includes("resolveWorkspaceTarget"), "入口应统一走 workspace-resolve 判定");
+  assert.ok(hostCore.includes("resolveWorkspaceTarget"), "入口应统一走 workspace-resolve 判定");
   assert.match(src, /workspace: workspaceView/, "状态接口应回传判定结果，供客户端统一读取");
 });
 
 test("关闭工作区后面板回到默认布局（BUG-34）", () => {
-  const src = fs.readFileSync(path.join(here, "..", "src", "hosts", "dsh", "index.mjs"), "utf8");
+  const hostCore = fs.readFileSync(path.join(here, "..", "src", "core", "host-workspace.mjs"), "utf8");
   const client = fs.readFileSync(path.join(here, "..", "client.js"), "utf8");
-  assert.match(src, /target\.reason === "closed"/, "关闭时不应把工作区当成启用");
+  assert.match(hostCore, /target\.reason === "closed"/, "关闭时不应把工作区当成启用");
   assert.ok(client.includes("const fullView = variant === \"view\";"), "会话视图应始终铺满（A02）");
 });
 

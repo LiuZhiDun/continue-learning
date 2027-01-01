@@ -4,6 +4,7 @@ import fs from "node:fs";
 
 test("协议与宿主：断点恢复 / 交接卡 / 反思建议 / 发布合并前摘要", async () => {
   const source = fs.readFileSync(new URL("../src/hosts/dsh/index.mjs", import.meta.url), "utf8");
+  const hostCore = fs.readFileSync(new URL("../src/core/host-workspace.mjs", import.meta.url), "utf8");
   const prompt = source.split("const PROMPT_TEXT = `")[1]?.split("`;")[0] ?? "";
   const hostDoc = fs.readFileSync(new URL("../docs/DESIGN.md", import.meta.url), "utf8");
   const knowledgeDoc = fs.readFileSync(new URL("../docs/KNOWLEDGE-SYSTEM.md", import.meta.url), "utf8");
@@ -39,7 +40,7 @@ test("协议与宿主：断点恢复 / 交接卡 / 反思建议 / 发布合并�
   assert.match(client, /每个小点尽可能配一张小图示.*必要时，例如软件类的知识可以加上 Python 伪代码/s, "扩写提示中文要同步按需加 Python 伪代码");
   assert.doesNotMatch(client, /统一用 Python 代码块/, "扩写提示中文不再强制统一 Python 伪代码块");
   assert.match(client, /for each key point include a small diagram when possible.*when needed, for example for software-related knowledge, add a short Python pseudocode snippet/s, "扩写提示英文要同步按需加 Python 伪代码");
-  assert.match(source, /webp\|gif\|svg/, "图片路由要继续支持 GIF 动图");
+  assert.match(hostCore, /webp\|gif\|svg/, "图片路由要继续支持 GIF 动图");
   assert.match(source, /ext === "\.gif" \? "image\/gif"/, "GIF 动图要返回 image/gif");
   assert.match(prompt, /写入正文前确认图片文件真实存在/, "协议要要求写页前确认图片存在");
   assert.match(prompt, /短复习：.*是否短间隔由 FSRS 实际排期决定，不凭推测.*已排短间隔，待再巩固.*已排入后续复习/s, "协议要说明短间隔由 FSRS 实际排期决定并区分两种去向");

@@ -9,7 +9,13 @@ import { ClError, ERROR_CODES, WORKSPACE_PROJECT_KEY, displayProject } from "../
 import { assertHostPathArg } from "../../core/path-guard.mjs";
 import { resolveStateDir, ensureStateDir, defaultArtifactsDir, setConfigValue, SETTINGS_SPEC, assertWritable } from "../../core/config.mjs";
 import { openStore } from "../../core/store.mjs";
-import { normalizeWorkspaceCwd, resolveWorkspaceTarget } from "../../core/workspace-resolve.mjs";
+import {
+  assertUsableHostCwd,
+  resolveHostAssetRequest,
+  resolveHostCwdHint,
+  resolveHostWorkspaceContext,
+  workspaceToggleRejection,
+} from "../../core/host-workspace.mjs";
 import { readGlobal, updateGlobal, readGlobalBackground, saveGlobalBackground, clearGlobalBackground, setWorkspaceEnabled, getSessionToggle, setSessionToggle, clearSessionToggle, globalStateDir } from "../../core/config.mjs";
 import { addCards, evidenceTier, rescheduleCards, proposeReschedule, RESCHEDULE_CONFIRM_THRESHOLD } from "../../core/cards.mjs";
 import { createScheduler } from "../../core/fsrs.mjs";
@@ -579,23 +585,24 @@ function createService(config = {}) {
   }
 
   async function ready(exec, options = {}) {
-    const cwd = sessionCwd(exec);
-    if (cwd) lastCwd = cwd;
-    const dir = resolveStateDir({ pluginConfig: config, cwd: cwd || process.cwd() });
+    const mapped = assertUsableHostCwd(sessionCwd(exec));
+    if (mapped) lastCwd = mapped;
+    const dir = resolveStateDir({ pluginConfig: config, cwd: mapped || process.cwd() });
     if (dir && fs.existsSync(dir)) return openAt(dir);
     // 只读场景（如每日提醒/侧栏）不创建目录；真正用时才在工作区初始化。
     if (options.init === false) throw missingDir();
-    if (!cwd) throw missingDir();
-    return openAt(ensureStateDir(cwd));
+    if (!mapped) throw missingDir();
+    return openAt(ensureStateDir(mapped));
   }
 
   async function readyWithCwd(cwd, options = {}) {
-    if (cwd) lastCwd = cwd;
-    const dir = resolveStateDir({ pluginConfig: config, cwd: cwd || process.cwd() });
+    const mapped = assertUsableHostCwd(cwd);
+    if (mapped) lastCwd = mapped;
+    const dir = resolveStateDir({ pluginConfig: config, cwd: mapped || process.cwd() });
     if (dir && fs.existsSync(dir)) return openAt(dir);
     if (options.init === false) return null;
-    if (!cwd) return null;
-    return openAt(ensureStateDir(cwd));
+    if (!mapped) return null;
+    return openAt(ensureStateDir(mapped));
   }
 
   function lastWorkspaceCwd() {
@@ -2550,21 +2557,19 @@ function registerUiRoute(sctx, service) {
      * @param {{cwd?: string|null, sessionId?: string|null, project?: string}} body
      * @param {{init?: boolean, allowActivityFallback?: boolean}} [options]
      */
+    // Windows 桌面端跑在 Windows 上，而 DSH 0.4 的 WSL 会话把 cwd 报成发行版内的 POSIX 路径
+    // （/home/...）。统一经 host-workspace 映射到 \\wsl.localhost\<发行版>\... 后再参与登记键与状态目录解析。
     const resolveContext = async (body, { init = false, allowActivityFallback = false } = {}) => {
-      let rawCwd = typeof body?.cwd === "string" && body.cwd.trim() !== "" ? body.cwd.trim() : null;
       const sessionId = typeof body?.sessionId === "string" && body.sessionId !== "" ? body.sessionId : null;
-      if (!rawCwd && !sessionId && allowActivityFallback) rawCwd = recentWorkspaceByActivity();
-      const boundDir = await findBoundCwd(sessionId);
-      const target = resolveWorkspaceTarget({ rawCwd, boundDir, registry: readGlobal().workspaces ?? {} });
-      if (!target) return { dir: null, enabled: false, reason: "none", entry: null };
-      if (target.reason === "closed") return { ...target, entry: null };
-      let entry = null;
-      try {
-        entry = await service.readyWithCwd(target.dir, { init });
-      } catch {
-        entry = null;
-      }
-      return { ...target, entry };
+      return resolveHostWorkspaceContext({
+        body,
+        boundDir: await findBoundCwd(sessionId),
+        allowActivityFallback,
+        fallbackCwd: recentWorkspaceByActivity,
+        registry: readGlobal().workspaces ?? {},
+        readyWithCwd: service.readyWithCwd,
+        init,
+      });
     };
 
   // 客户端拿不到 cwd/session（如右栏面板刚挂载）时，用「15 分钟内刚有学习活动」的已启用工作区兜底，避免把面板判成未初始化。
@@ -2623,7 +2628,7 @@ function registerUiRoute(sctx, service) {
   const handler = async (request) => {
     try {
       const body = await request.json().catch(() => ({}));
-      const cwdHint = normalizeWorkspaceCwd(typeof body?.cwd === "string" ? body.cwd : null);
+      const cwdHint = resolveHostCwdHint(typeof body?.cwd === "string" ? body.cwd : null);
       let store;
       let sessions;
       let workspaceView = null;
@@ -3048,6 +3053,8 @@ function registerUiRoute(sctx, service) {
       // 与状态接口共用同一套判定：关的是「解析出来的那个工作区」，不再各自推导。
       const context = await resolveContext(body, { init: false, allowActivityFallback: true });
       appendRuntimeLog({ ts: new Date().toISOString(), level: "info", scope: "route", event: "toggle-args", detail: JSON.stringify({ rawCwd: body?.cwd ?? null, dir: context.dir, reason: context.reason, enabled }) });
+      const rejected = workspaceToggleRejection(context);
+      if (rejected) return json({ ok: false, error: rejected });
       if (!context.dir) {
         // 按钮是全局项：工作区还没解析出来（刚重启、会话未绑定）时，先按会话记住，
         // 等下一次状态请求解析出目录再落进 workspaces 登记。
@@ -3237,12 +3244,13 @@ function registerUiRoute(sctx, service) {
       const url = new URL(request.url);
       const cwd = url.searchParams.get("cwd");
       const rel = url.searchParams.get("path");
-      if (!cwd || !rel) return new Response("missing cwd/path", { status: 400 });
-      if (!/\.(png|jpe?g|webp|gif|svg)$/i.test(rel)) return new Response("unsupported image type", { status: 400 });
-      const entry = await service.readyWithCwd(cwd, { init: false });
+      const asset = resolveHostAssetRequest({ cwd, rel });
+      if (asset.status !== 200) return new Response(asset.body, { status: asset.status });
+      const hostCwd = asset.cwd;
+      const entry = await service.readyWithCwd(hostCwd, { init: false });
       const stateDir = entry.store.dir;
-      const target = path.isAbsolute(rel) ? path.resolve(rel) : path.resolve(cwd, rel);
-      const allowedRoots = [path.resolve(cwd), path.resolve(stateDir)];
+      const target = path.isAbsolute(rel) ? path.resolve(rel) : path.resolve(hostCwd, rel);
+      const allowedRoots = [path.resolve(hostCwd), path.resolve(stateDir)];
       if (!allowedRoots.some((root) => target === root || target.startsWith(root + path.sep))) {
         return new Response("path outside workspace", { status: 400 });
       }
