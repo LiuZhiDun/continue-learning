@@ -293,6 +293,30 @@ export function planView(store) {
   return planViewOf(readPlan(store), store.config.goals ?? null);
 }
 
+function briefNode(node) {
+  if (!node) return null;
+  return { id: node.id, title: node.title, kind: node.kind, status: node.status };
+}
+
+/**
+ * 精简计划视图：保留进度、当前节点与未归档节点的大纲，省略节点概述/依赖/标签等长字段。
+ * 只用于读回执与日常写入确认；完整结构仍由 planViewOf 返回。
+ */
+export function briefPlanView(view) {
+  const allNodes = Array.isArray(view?.nodes) ? view.nodes : [];
+  const activeNodes = allNodes.filter((node) => node && node.status !== "archived");
+  return {
+    version: view?.version ?? null,
+    updatedAt: view?.updatedAt ?? null,
+    goal: view?.goal ?? null,
+    diagnosis: view?.diagnosis ?? null,
+    progress: view?.progress ?? { done: 0, total: 0, percent: 0 },
+    activeNode: briefNode(view?.activeNode),
+    nodes: activeNodes.map(briefNode),
+    archivedCount: allNodes.length - activeNodes.length,
+  };
+}
+
 /** 按节点 id 取标签过滤（节点 tags + 节点 id），供会话出卡用。 */
 export function nodeTagFilter(store, nodeId) {
   const plan = readPlan(store);

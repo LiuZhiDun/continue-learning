@@ -5,6 +5,32 @@ import { goalStatus } from "./status.mjs";
 import { projectMatches } from "../contracts.mjs";
 
 const LIMIT = 300;
+const OMITTED_SUFFIX = "；…（已省略，完整内容用 cl_today / cl_stage_review）";
+
+function fitParts(parts, limit = LIMIT) {
+  const full = parts.join("；");
+  if (full.length <= limit) return { text: full, truncated: false, omittedParts: 0 };
+  const kept = [];
+  for (const part of parts) {
+    const next = [...kept, part].join("；");
+    if (next.length + OMITTED_SUFFIX.length > limit) break;
+    kept.push(part);
+  }
+  if (kept.length) {
+    return { text: `${kept.join("；")}${OMITTED_SUFFIX}`, truncated: true, omittedParts: parts.length - kept.length };
+  }
+  // 单句就超出预算时，也只在完整句末截断，不把半句当成事实输出。
+  const raw = parts[0] ?? full;
+  let cut = Math.max(0, limit - 2);
+  for (const mark of ["。", "；", ".", ";"]) {
+    const index = raw.lastIndexOf(mark, limit - 2);
+    if (index >= 10) {
+      cut = index + 1;
+      break;
+    }
+  }
+  return { text: `${raw.slice(0, cut)}…`, truncated: true, omittedParts: parts.length };
+}
 
 /**
  * @param {import("./store.mjs").Store} store
@@ -31,7 +57,11 @@ export function buildContextBrief(store, { project = null, now = new Date() } = 
   if (stage.weakest?.length) parts.push(`近 ${stage.windowDays} 天常卡：${stage.weakest.map((item) => item.front).join(" / ")}`);
   parts.push(`连续 ${today.streak?.current ?? 0} 天 · 近 ${stage.windowDays ?? 14} 天回忆过 ${stage.reviewed ?? 0} 张（${stage.reviewedEvents ?? stage.reviewed ?? 0} 次）`);
 
-  let text = parts.join("；");
-  if (text.length > LIMIT) text = `${text.slice(0, LIMIT - 1)}…`;
-  return { text, parts, truncated: parts.join("；").length > LIMIT };
+  const fitted = fitParts(parts, LIMIT);
+  return {
+    text: fitted.text,
+    parts,
+    truncated: fitted.truncated,
+    omittedParts: fitted.omittedParts,
+  };
 }

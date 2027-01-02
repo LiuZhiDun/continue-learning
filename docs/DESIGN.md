@@ -534,7 +534,7 @@ R(t,S) = (1 + FACTOR · t / S) ^ DECAY
 | `cl_goal` | M6 | 目标三问（学什么/怎么算学完/每周分钟/截止/何时学），写工作区唯一一份 `config.goals`（`scope` 仅兼容旧数据，不参与归属/统计）；无目标且省略参数时返回 `ask.fields/instruction` 供 onboarding，已有目标时省略参数为只读查看：返回并渲染完整当前目标（不附提问引导、不改目标配置、不更新活动记录；空字段显示「未设置」，字段内换行与 Markdown 转义；查看今日用 `cl_today`；宿主统一的工具调用轨迹仍由宿主记录）；`target` 省略=保留原截止日期，显式 `null` 或空串=清除，非法日期报 `E_VALIDATE` 且不改旧值；无 `target` 时各视图统一显示「未设截止时间」；`goal` 回执含「近 7 天已回忆 X 张（Y 次）」 | `title?` `outcome?` `whenBy?` `weeklyMinutes?` `graceDays?` `when?` `target?` `scope?` `kind?` `confirm?` |
 | `cl_today` | M6 | 今日计划：该复习/新卡额度剩余/今日可学（三者取小，见 §8.9）/建议张数/约几分钟/理由/连续天数/未来 7 天；有目标时 `goal` 含 `doneThisWeek`/`doneWeekReviews`（与 `cl_goal` 的 `goalStatus`、`cl_weekly` 同源：含今天的 7 个逻辑日、截至 now、两端含、排除未来；张为去重卡数、次为复习事件次数），回执写「近 7 天已回忆 X 张（Y 次）」并注明是活动记录不是目标完成度，同时给学习/复习分项 | `project?` |
 | `cl_diagnose` | M6 | 起点诊断：从零/有点基础/直接验证 → 阶段与建议路径，写工作区 `plan.json` 的 `diagnosis`（有当前目标时附 `goalTitle` / `goalOutcome` 绑定） | `phase` `focus?` `target?` `project?` |
-| `cl_plan` | M6 | 单元/关卡路径写工作区唯一一份 `plan.json`，`activeNode` 串起每日学习；进度只统计叶子学习项（单元/小节），阶段/章节容器不计入分母 | `nodes?` `activeNode?` `goal?` `project?` |
+| `cl_plan` | M6 | 单元/关卡路径写工作区唯一一份 `plan.json`，`activeNode` 串起每日学习；进度只统计叶子学习项（单元/小节），阶段/章节容器不计入分母；`view:brief` 过滤 `archived` 节点、节点仅保留 `id/title/kind/status`，省略 `summary/dependsOn/tags` 等长字段，仍给 `goal/diagnosis/progress/activeNode/nodes/archivedCount`，默认 `full` 兼容旧调用；正常读/写回执带 `view`（`full`/`brief`） | `nodes?` `activeNode?` `goal?` `project?` `view?(full/brief)` |
 | `cl_stage_review` | M6 | 阶段回顾（严格只读，不写 `lastStageAt` 或闭环状态）：含今天的 14 个逻辑日节奏、两个最卡的点（同工作区、窗口内 `tries>=2`，各给 `tries` 总尝试与精确 `passes` 回忆程度≥3 次数）、下一步；`get` 语义 | `project?` |
 | `cl_capture` | M6 | 沉淀：页面草稿（带修订）或想法，来源可选；页面修订保留 diff | `kind?(page/idea)` `title` `body` `tags?` `source?` `id?` `slug?` `project?` |
 | `cl_ideas` | M6 | 列想法 / 改状态 / 改正文 / 删除（追加删除记录，需 confirm:true）；列表回执的 `total` 是按 project+filter 过滤后的全量条数（不受 `limit` 截断），`counts` 是该 project 四态全量计数（不受 filter 影响），`ideas` 仍是原默认 20 条的截断子集 | `action?(list/status/update/delete)` `id?` `status?` `title?` `body?` `delete?` `confirm?` `limit?` `project?` |
@@ -552,7 +552,7 @@ R(t,S) = (1 + FACTOR · t / S) ^ DECAY
 | `cl_import_obsidian` | M5 | 解析 [Obsidian](https://obsidian.md/) `问题::答案`/`#flashcard` 为候选卡（只读） | `dir` `limit?` |
 | `cl_reschedule` | M2 | 改期 | `cardIds[]` `due?` `skipLearning?` |
 | `cl_settings_set` | M1 | 写配置的唯一入口：`goals`/`readOnly`/`dayStartHour`/模式默认 | `key` `value` `confirm?`（敏感项需确认） |
-| `cl_list_cards` | M2 | 列卡（分页、状态过滤；`project` 仅兼容参数，不再筛选） | `project?` `state?` `limit?` `offset?` |
+| `cl_list_cards` | M2 | 列卡（分页、状态过滤；`project` 仅兼容参数，不再筛选）；默认 `view:full` 保持旧回执，`view:brief` 省略 `back` 全文，只回题面与元数据；回执带 `view`（`full`/`brief`） | `project?` `state?` `limit?` `offset?` `view?(full/brief)` |
 | `cl_search_cards` | M2 | 搜卡（front/back/tags/criteria）；`total` 恒为截断前的全量匹配数，`items` 仍按原排序与 `limit`（1–50，默认 20）截断；零命中保留 `query/total/items` 并附 `hint`（关键词为空，或可换关键词、检查项目范围、改用 `cl_list_cards` 后重试），有命中不附 `hint` | `query` `project?` `limit?` |
 | `cl_export` | M2 | 导出状态到空目录 | `dir` |
 | `cl_import` | M2 | 导入（默认预览，确认后先备份） | `dir` `dryRun?` `confirm?` |
@@ -1245,14 +1245,14 @@ M3 收敛时为"今日 + 复习 + 收尾 + 设置"四屏 + 知识页审阅最小
 - 分块：卡片整卡（front + back + criteria）；页面只检索已发布正文（标题 + 正文 + 标签），按页整段。
 - 索引：内存倒排表；中文按单字 + bigram，拉丁词 / 数字按词；每次按当前状态重建（卡片量级 ≤ 数千，重建成本可接受），不做持久化索引。
 - 排序：BM25（k1=1.2，b=0.75）；向量路由可插拔：`identity`（稀疏词频）与 `hashed`（FNV-1a 双哈希投影到 256 维、L2 归一化），后者是"无模型的向量检索"基线；混合 = BM25 与向量两路 RRF 融合（k=60）。真 embedding 属"可选升级"，不在默认路径（B2 不联网、不新增依赖）。
-- 输出：id、kind、片段、来源（卡片 source / 页面 slug）、score/bm25/vector；agent 负责最后的重排与引用。
+- 输出：id、kind、文本、来源（卡片 source / 页面 slug）、score/bm25/vector；默认 `view:brief` 只回卡片题面并标 `answerHidden:true`（不把 `back`/`criteria` 整段返回），页面仍沿用旧 220 字摘要片段；`view:full` 回卡片旧 220 字切片（页面两种视图一致），并附 `view` 与 `hint` 提示需要全文时显式切换；agent 负责最后的重排与引用。
 - 评测：`hit@k` / `MRR@k` / `nDCG@k` 在 core 层提供，供测试与 `scripts/judge-eval.mjs` 使用。
 - 边界：只读；不做 ANN / 向量库；不解析宿主内容；不跨工作区。
 
 ### 19.2 上下文快照（cl_context_brief）
 
 - 会话开场一次，≤300 字：到期 / 新卡 / 建议张数 / 分钟、目标倒计时、下一步单元、上次卡面（截断）、常卡、连续天数与本周复习数。
-- 目的：替代"每轮重读状态"的上下文工程；超出 300 字截断并以 `truncated` 标记。
+- 目的：替代"每轮重读状态"的上下文工程；超出预算时按整段句界省略（多段时累加可放入的整段并附 `omittedParts` 计数与提示查看 `cl_today`/`cl_stage_review`；首段单独超预算时走句末截断兜底），不硬切半句，正文始终 ≤300 字。
 - 只读；口径与 cl_today / cl_stage_review 一致（复用同一批 core 函数）。
 
 ### 19.3 工具调用 trace

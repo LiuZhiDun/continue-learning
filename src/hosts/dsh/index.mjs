@@ -26,7 +26,7 @@ import { buildToday, forecastDue } from "../../core/today.mjs";
 import { queueSummary, formatReviewReceipt, formatExportHint, isExportNoop } from "../../core/tool-view.mjs";
 import { buildStageReview, stageSentence } from "../../core/stage.mjs";
 import { loopProgress, loopSentence } from "../../core/sop.mjs";
-import { planView, planViewOf, updatePlan, reorderPlan, nodeTagFilter, planChangeRisk, proposePlanChange } from "../../core/plan.mjs";
+import { planView, planViewOf, briefPlanView, updatePlan, reorderPlan, nodeTagFilter, planChangeRisk, proposePlanChange } from "../../core/plan.mjs";
 import { buildDiagnosis } from "../../core/diagnose.mjs";
 import { addIdea, deleteIdea, ideasOverview, listIdeas, relatedIdeasForPage, updateIdea } from "../../core/ideas.mjs";
 import { Sessions } from "../../core/sessions.mjs";
@@ -81,7 +81,8 @@ const PROMPT_TEXT = `学习协议（continue-learning）：
 - 代码仓学习意图：用户表达"想学/理解/梳理某个代码仓"时，产物直接落统一知识库目录（默认 <工作区>/learning/，随工作区隔离；工作区根已是知识库时落 <工作区>/）；除非用户明确要独立知识库目录，才用 cl_learning_home 指定，不要自行另建目录或假设用户已选。
 - 代码地图：项目理解先用 cl_code_map（只读：目录树/语言/入口/顶层符号），再 cl_page_upsert 起草 overview 页；path 省略时用绑定的 source。
 - 导出：cl_page_export 属于知识库导出，也可传 slug（可配 view:"draft"）单独导出知识页；单页与整包共用同一 manifest、冲突处理与根 index/log/graph/.cards，单页导出不会回收其他投影，后续整包导出按 manifest 跳过未变页，二者完全兼容。省略 dir 时增量导出到知识库目录并按桶分文件；manifest（.continue-learning-export.json）记录哈希，未变化的文件跳过，用户手改的文件默认不覆盖并给出冲突提示与备份（用户确认后才传 force:true），已删除/改名的旧投影在 merge 模式下移入 .trash-export/；显式 dir 仅在 merge:true 时允许非空目录。
-- 检索与快照：开场可用 cl_context_brief 拿 ≤300 字今日快照（该复习 / 目标 / 上次 / 常卡），不必反复读状态；用户问「之前学的 / 哪张卡的原话 / 找一下旧知识」用 cl_recall（本地 BM25 + 向量混合检索，返回卡片 id 与页面 slug，不联网），拿到候选后按覆盖度挑 3–5 条。
+- 检索与快照：开场可用 cl_context_brief 拿 ≤300 字今日快照（该复习 / 目标 / 上次 / 常卡；整段句界省略并标 truncated，不扩预算），不必反复读状态；用户问「之前学的 / 哪张卡的原话 / 找一下旧知识」用 cl_recall（本地 BM25 + 向量混合检索，返回卡片 id 与页面 slug，不联网；默认 view:"brief" 只回题面/摘要、不返回答案与判据，需要完整卡片片段时显式传 view:"full"），拿到候选后按覆盖度挑 3–5 条。
+- 回执瘦身：cl_plan 读写与 cl_list_cards 扫描优先传 view:"brief"（cl_plan 只回进度/当前节点/去归档节点大纲；cl_list_cards 不回 back 全文）；需要完整节点字段或卡片背文时用默认 view:"full" 或显式传 full。
 - 学完一节 / 口头验收后立刻沉淀：先做示范与 1–2 个理解确认问题（或让用户复述），听懂后再出题；对照结束就主动给出「收成 N 张卡」的题面 + 判据（来源标好）并问一句要不要建；不要等用户问「最近有哪些卡」才补。口头出的题只要没走 cl_next_card，就还不算进卡库；每过完一条或一轮，立刻把这轮新题收成卡（用户确认后 cl_add_cards），并确认 cl_today 的今日进展里能看到新学卡数；不能只聊天不建卡。学完一个模块或一轮验收、累计 3 张以上相关卡后，按「页面与主动沉淀」一条主动查重并起草系统性知识页草稿。
 - 列卡前先回看刚验收的要点：用户问「看看有哪些卡 / 今天学什么」前，若对话里刚口头过完但未入库，先提示「刚聊的 X 条还没进卡库，要不要先收进去」，再列现有卡。
 - 建卡：用户确认后才调 cl_add_cards；web/skill/preset 来源必须带 criteria（缺了会被拒），并尽量带 evidence {url, quote, fetchedAt}；一卡一题、必须带 source（无来源 kind=self）；一次 ≤10 张；建完邀请复习。工具返回 warnings 时（缺 criteria / 自评来源）要在对话里如实转述一句，不要吞掉。直接 cl_add_cards 建的卡不绑定学习路径节点、不推进章节进度；已有学习路径时在章/节内学习请用 cl_start_session({nodeId}) 限定出卡范围。
@@ -711,8 +712,8 @@ const TOOL_GUIDES = {
   "cl_plan": {
     "when": "查看学习路径或修订节点/目标；写入超过 3 个节点或归档返回提案需 confirm",
     "notWhen": "单纯看今日该学什么时（用 cl_today）",
-    "returns": "节点进度、当前章节，或变更提案摘要",
-    "example": "cl_plan({nodes:[{id:\"n1\",title:\"...\"}]})"
+    "returns": "节点进度、当前章节，或变更提案摘要。view 默认 full 兼容旧调用；日常读写建议 view:\"brief\"（进度/当前节点/去归档节点大纲，省略节点概述、依赖、标签等长字段）",
+    "example": "cl_plan({view:\"brief\"}) / cl_plan({nodes:[{id:\"n1\",title:\"...\"}]})"
   },
   "cl_coach_status": {
     "when": "需要复习窗口内第一次回看时想起来的比例、回忆线索或回看节奏的粗略归档统计时",
@@ -753,7 +754,7 @@ const TOOL_GUIDES = {
   "cl_context_brief": {
     "when": "开场想拿 ≤300 字今日快照时",
     "notWhen": "要完整队列与细节时（用 cl_today）",
-    "returns": "今日安排、目标、上次与常卡快照",
+    "returns": "今日安排、目标、上次与常卡快照（≤300，整段句界省略，truncated/omittedParts 标记）",
     "example": "cl_context_brief({project:\"demo-project\"})"
   },
   "cl_export": {
@@ -795,8 +796,8 @@ const TOOL_GUIDES = {
   "cl_list_cards": {
     "when": "按状态查看卡片摘要与分页时",
     "notWhen": "要取题面或回忆感受记录时（用 cl_next_card）",
-    "returns": "卡片摘要与分页信息",
-    "example": "cl_list_cards({project:\"demo-project\",limit:20})"
+    "returns": "卡片摘要与分页信息。view 默认 full；扫描/清点可传 view:\"brief\"（每张卡不含 back 全文）",
+    "example": "cl_list_cards({view:\"brief\",limit:20})"
   },
   "cl_loop_check": {
     "when": "自查学习闭环走到哪一步、下一步做什么时",
@@ -867,8 +868,8 @@ const TOOL_GUIDES = {
   "cl_recall": {
     "when": "用户问之前学的/原话/找旧知识时",
     "notWhen": "需要联网查资料时（插件不联网）",
-    "returns": "本地 BM25+向量混合检索候选",
-    "example": "cl_recall({query:\"上次学的概念\"})"
+    "returns": "本地 BM25+向量混合检索候选。view 默认 brief：卡片只回题面（不返回答案/判据，answerHidden:true），页面保持摘要；需要卡片完整片段时显式传 view:\"full\"",
+    "example": "cl_recall({query:\"上次学的概念\"}) / cl_recall({query:\"...\",view:\"full\"})"
   },
   "cl_reminder": {
     "when": "会话开始用户没提学习时，可每天调一次看是否有可提示内容",
@@ -1271,12 +1272,13 @@ function registerTools(sctx, service) {
     register({
       name: "cl_recall",
       description:
-        "本地检索：跨卡片与已发布页面查旧知识、原话和出处（BM25 + 向量 + RRF 融合，可交给 agent 重排）。只读、不联网。",
+        "本地检索：跨卡片与已发布页面查旧知识、原话和出处（BM25 + 向量 + RRF 融合，可交给 agent 重排）。只读、不联网。默认 view:\"brief\" 卡片只回题面（不返回答案/判据），需要完整片段显式传 view:\"full\"。",
       parameters: {
         query: { type: "string", description: "要查的问题或关键词" },
         limit: { type: "number", description: "返回条数，默认 8，最多 20", default: 8 },
         mode: { type: "string", enum: ["hybrid", "bm25", "vector"], description: "检索模式，默认 hybrid", default: "hybrid" },
         embedder: { type: "string", enum: ["hashed", "identity"], description: "向量实现，默认 hashed（无模型、无依赖）", default: "hashed" },
+        view: { type: "string", enum: ["brief", "full"], description: "返回视图：默认 brief 卡片只回题面（隐藏答案/判据）；full 回完整卡片片段（最多 220 字）", default: "brief" },
         project: { type: "string", description: PROJECT_PARAM_DESC },
       },
       output: { schema: { type: "object", additionalProperties: true }, render: renderJson },
@@ -1288,30 +1290,37 @@ function registerTools(sctx, service) {
           if (!query) throw new ClError(ERROR_CODES.VALIDATE, "query 不能为空；说一句要查的问题或关键词");
           const limit = Math.max(1, Math.min(20, Number(args.limit) || 8));
           const mode = args.mode ?? "hybrid";
+          const view = args.view === "full" ? "full" : "brief";
           const docs = collectDocuments(store, { project });
           const hits = searchDocs({ docs, query, limit, mode, embedder: args.embedder ?? "hashed" });
           const byId = new Map(docs.map((doc) => [doc.id, doc]));
           const results = hits.map((hit) => {
             const doc = byId.get(hit.id);
+            const isCard = doc?.kind === "card";
+            const card = isCard ? store.getCard(hit.id) : null;
+            const cardBrief = isCard && view === "brief";
             return {
               id: hit.id,
               kind: doc?.kind ?? null,
-              text: String(doc?.text ?? "").slice(0, 220),
-              source: doc?.kind === "card" ? (store.getCard(hit.id)?.source ?? null) : null,
+              text: cardBrief ? String(card?.front ?? "") : String(doc?.text ?? "").slice(0, 220),
+              ...(cardBrief ? { answerHidden: true } : {}),
+              source: isCard ? (card?.source ?? null) : null,
               pageSlug: doc?.kind === "page" ? (doc.meta?.slug ?? null) : null,
               score: Math.round(hit.score * 10000) / 10000,
               bm25: hit.bm25,
               vector: hit.vector,
             };
           });
+          const hiddenCount = results.filter((item) => item.answerHidden).length;
           return {
             ok: true,
             query,
             mode,
+            view,
             total: docs.length,
             results,
             hint: results.length
-              ? "按覆盖度挑 3–5 条用；引用时带上卡片 id 或页面 slug"
+              ? `按覆盖度挑 3–5 条用；引用时带上卡片 id 或页面 slug${hiddenCount ? "；卡片只回了题面（默认不暴露答案/判据），需要完整片段可传 view:\"full\"" : ""}`
               : "库里没有相近内容；换个说法，或先建卡 / 页面再查",
           };
         } catch (error) {
@@ -1449,13 +1458,14 @@ function registerTools(sctx, service) {
     register({
       name: "cl_plan",
       description:
-        "学习计划：查看路径，或按节点修订（标题/类型/概述/依赖/关联标签/卡片预算/状态）。节点按 id upsert（只更新传入字段，未传字段保留原值），不物理删除。一次写入超过 3 个节点或含归档时返回提案（proposal），先经用户确认再带 confirm:true 重调。",
+        "学习计划：查看路径，或按节点修订（标题/类型/概述/依赖/关联标签/卡片预算/状态）。节点按 id upsert（只更新传入字段，未传字段保留原值），不物理删除。一次写入超过 3 个节点或含归档时返回提案（proposal），先经用户确认再带 confirm:true 重调。view 默认 full；日常读写建议 view:\"brief\"（只回进度/当前节点/去归档节点大纲），回执带 view。",
       parameters: {
         nodeId: { type: "string", description: "要改状态的节点 id（与 status 同时用）" },
         status: { type: "string", enum: ["todo", "active", "done", "archived"], description: "节点状态" },
         nodes: { type: "array", description: "要新建或修改的节点数组", items: { type: "object", additionalProperties: true } },
         goal: { type: "object", additionalProperties: true, description: "写入计划里的目标（可选，通常与 cl_goal 一致）" },
         confirm: { type: "boolean", description: "高风险变更（>3 节点/归档）经用户确认后传 true" },
+        view: { type: "string", enum: ["full", "brief"], description: "返回视图：默认 full 兼容旧调用；brief 只回进度/当前节点/去归档节点大纲", default: "full" },
         project: { type: "string", description: PROJECT_PARAM_DESC },
       },
       output: { schema: { type: "object", additionalProperties: true }, render: renderJson },
@@ -1475,7 +1485,9 @@ function registerTools(sctx, service) {
           } else {
             view = planView(store, project);
           }
-          return { ok: true, ...view, project: projectLabel(store) };
+          const viewMode = args.view === "brief" ? "brief" : "full";
+          const out = viewMode === "brief" ? briefPlanView(view) : view;
+          return { ok: true, ...out, view: viewMode, project: projectLabel(store) };
         } catch (error) {
           throw toolError(error);
         }
@@ -1581,6 +1593,7 @@ function registerTools(sctx, service) {
         state: { type: "string", enum: ["new", "learning", "review", "relearning"], description: "状态过滤（可选）" },
         limit: { type: "number", description: "每页 1–200，默认 20" },
         offset: { type: "number", description: "跳过条数，默认 0" },
+        view: { type: "string", enum: ["full", "brief"], description: "返回视图：默认 full 含 back 全文；brief 每张卡不含 back 全文", default: "full" },
       },
       output: { schema: { type: "object", additionalProperties: true }, render: renderJson },
       async execute(args, exec) {
@@ -1594,16 +1607,17 @@ function registerTools(sctx, service) {
             .filter((card) => scope.all || (card.project ?? null) === scope.project)
             .filter((card) => (args.state ? card.state === args.state : true))
             .sort((a, b) => String(b.updatedAt ?? "").localeCompare(String(a.updatedAt ?? "")));
+          const view = args.view === "brief" ? "brief" : "full";
           const page = all.slice(offset, offset + limit).map((card) => ({
             id: card.id,
             front: card.front,
-            back: card.back,
+            ...(view === "full" ? { back: card.back } : {}),
             tags: card.tags,
             state: card.state,
             due: card.due,
             project: sourceProjectLabel(store, card.project),
           }));
-          return { total: all.length, offset, limit, items: page };
+          return { total: all.length, offset, limit, view, items: page };
         } catch (error) {
           throw toolError(error);
         }
