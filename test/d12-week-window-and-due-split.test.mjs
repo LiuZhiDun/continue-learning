@@ -198,6 +198,9 @@ test("D12 宿主：/state 的 future7 首柱透出分项且与 queue/todayPlan �
 
   const store = await openStore(stateDir, { fsync: false });
   const now = new Date();
+  // 把逻辑日起点放在当前小时的前一小时，保证 now±1h 都落在同一个“今天”，
+  // 不依赖运行时的本地时区或当天时间（UTC CI 凌晨也不会跨到明天）。
+  setConfigValue(store, { key: "dayStartHour", value: (now.getHours() + 23) % 24 });
   addDueCard(store, { id: "due-now", project: "workspace-x", due: new Date(now.getTime() - 3600000).toISOString() });
   addDueCard(store, { id: "due-later", project: "legacy-tag", due: new Date(now.getTime() + 3600000).toISOString() });
   addReview(store, new Date(now.getTime() - 60000), "host", { project: "legacy-tag" });
