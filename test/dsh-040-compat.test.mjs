@@ -329,7 +329,7 @@ test("More 按钮只在页签行内查找，不会越界点击会话头或侧栏
 
 test("兼容范围声明允许当前 DSH 0.4.0-rc.2 且保留旧版支持", () => {
   const pkg = JSON.parse(fs.readFileSync(new URL("../package.json", import.meta.url), "utf8"));
-  assert.equal(pkg.version, "0.6.5", "兼容修复随 0.6.5 补丁版发布");
+  assert.equal(pkg.version, "0.6.6", "当前补丁版版本号");
   assert.equal(pkg.engines.dsh, ">=0.2.1-rc.2 <0.5.0-0");
   assert.match(pkg.peerDependencies["@deepseek-ai/dsh-tools"], /\|\| \^0\.4\.0-rc\.2$/);
   assert.match(pkg.peerDependencies["@deepseek-ai/dsh-client-ui-primitives"], /\|\| \^0\.4\.0-rc\.2$/);

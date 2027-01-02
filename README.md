@@ -11,7 +11,7 @@
 
 你的 AI 学习伙伴，在 DSH里陪你学。Agent 会讲清、示范，带你主动回忆、对照来源查漏补缺；FSRS 间隔重复安排复习，学懂的内容沉淀为可带走的 Markdown知识库。本地运行。不比较、不催促、不焦虑，以人为本，陪你慢慢学。
 
-> 状态：`0.6.5`（正式发布版）。41 个工具 · 10 个屏 + 全局设置 · 2 个入口 · 642 条单元回归 + 66 条验收用例 · MIT · 数据只存本地 · 不联网。
+> 状态：`0.6.6`（正式发布版）。41 个工具 · 10 个屏 + 全局设置 · 2 个入口 · 646 条单元回归 + 66 条验收用例 · MIT · 数据只存本地 · 不联网。
 
 ![启动](https://raw.githubusercontent.com/LiuZhiDun/continue-learning/main/docs/screenshots/01-start-dark.jpg)
 
@@ -343,7 +343,7 @@ flowchart LR
 ## 开发
 
 ```bash
-node --test test/*.test.mjs   # 单元回归（642 条）
+node --test test/*.test.mjs   # 单元回归（646 条）
 node node_modules/eslint/bin/eslint.js .   # eslint
 bash scripts/acceptance.sh   # 冒烟验收（66 条）
 node scripts/selftest-loop.mjs   # 七项记录 + 两个只读检查的闭环自测

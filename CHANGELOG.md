@@ -7,7 +7,7 @@
 
 > 历史条目保留当时发布的事实与原界面用词；当前界面措辞以最新版本条目与 `docs/ui-design.md` 为准。
 
-## [Unreleased]
+## [0.6.6] - 2027-01-02
 
 ### Added
 
@@ -17,6 +17,10 @@
 
 - `cl_recall` 新增 `view`（默认 `brief`：卡片只回题面并标记 `answerHidden`，不再把答案/判据整段返回；需要全文时显式传 `view:"full"` 回旧 220 字切片），返回体附 `view` 与切换提示；检索与排序算法不变。
 - `cl_context_brief` 超出 300 字时改为按整段句界省略（多段时累加可放入的整段并附 `omittedParts`，提示用 `cl_today`/`cl_stage_review` 看完整状态；单段兜底按句末截断），不再截出半句。
+
+### Fixed
+
+- `cl_plan` 的正常读取与写入回执补齐 `view` 字段（`full` / `brief`，默认 `full`），与 `cl_list_cards` 及文档约定一致；补回归断言并同步部署副本。
 
 ## [0.6.5] - 2027-01-01
 
